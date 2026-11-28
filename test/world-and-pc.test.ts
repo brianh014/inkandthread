@@ -353,6 +353,18 @@ test("an item the PC sheet left out is carried as the player wrote it, and a rew
   expect(saveStore(savesDir).latestState(id).inventory).toEqual({ wearing: ["oilskin coat"], carrying: ["wire spectacles", "a pocket watch on a chain"] });
 });
 
+test("a dropped item that shares only a common word with a kept one is put back, and no item is made of 'none'", async () => {
+  const dropped = JSON.stringify({ wearing: ["leather boots", "pair of gloves"], carrying: [], health: "unhurt", injuries: [], conditions: [] });
+  await withImages([dropped, generated()], png(1), png(2));
+  const { id: world } = await json(
+    app.post("/worlds", { ...form, inventory: "leather boots, leather satchel, a pair of gloves, a pair of spectacles; none else" }),
+  );
+
+  const { id } = await begin(world);
+
+  expect(saveStore(savesDir).latestState(id).inventory.carrying).toEqual(["leather satchel", "a pair of spectacles"]);
+});
+
 test("Begin creates the Save at once with the player's Art Style, and a portrait still drawing lands in it", async () => {
   let finish = (_: Uint8Array) => {};
   const slow = new Promise<Uint8Array>((resolve) => (finish = resolve));

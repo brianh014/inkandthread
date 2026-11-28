@@ -260,8 +260,8 @@ export function textProvider(
       pictureThinkingTokens,
       ...chosen
     } = settings.read();
-    const scale = longWork ? LONG_WORK : 1;
-    const thinkingTokens = (picture ? pictureThinkingTokens : textThinkingTokens) * scale;
+    const ownThinking = picture ? pictureThinkingTokens : textThinkingTokens;
+    const thinkingTokens = ownThinking * (longWork ? LONG_WORK : 1);
     if (!textModel) throw new TextProviderFailed("No text model is set, so choose one in Settings");
     const url = textBaseUrl.replace(/\/$/, "");
     const modelKey = `${url} ${textModel}`;
@@ -342,7 +342,9 @@ export function textProvider(
           stream: true,
           // OpenRouter reports usage anyway; other servers, Google's and local ones among them, only when asked.
           ...(askUsage && { stream_options: { include_usage: true } }),
-          max_tokens: textMaxTokens * scale,
+          // Room for the longer thinking, which counts toward it, but only on a hosted API with thinking on: a local server's
+          // context may hold no more. shortcut: a hosted model whose output cap is under this refuses the call; cap it if one does.
+          max_tokens: textMaxTokens + (withThinking && url.startsWith("https:") ? thinkingTokens - ownThinking : 0),
           // Changes nothing in the prompt, so the provider's cache still holds. Google takes only OpenAI's own field.
           ...(withThinking &&
             (isGoogle(url)
@@ -431,7 +433,7 @@ export function textProvider(
         if (data === "[DONE]") break;
         // A body that came in one piece is all read before fetch sees an abort, so a caller's stop must end it here.
         signal.throwIfAborted();
-        deadline ??= setTimeout(() => overrun.abort(), textReplyMinutes * scale * 60 * 1000);
+        deadline ??= setTimeout(() => overrun.abort(), textReplyMinutes * 60 * 1000);
         seen.lines = ((seen.lines as number) ?? 0) + 1;
         // Enough to tell cut-off JSON from an HTML page, and it can't hold a word of the story.
         seen.last = { chars: data.length, first: data[0], final: data.at(-1) };

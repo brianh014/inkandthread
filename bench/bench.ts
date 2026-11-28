@@ -1146,6 +1146,9 @@ async function build() {
   } catch {
     return fail(`There's a world at ${out} already, or it can't be written.`);
   }
+  // Until the world is in it, so a build stopped any way, Ctrl-C among them, leaves no empty file to take its name.
+  let written = false;
+  process.on("exit", () => written || rmSync(out, { force: true }));
   const stamp = new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-");
   const folder = join(RUNS, "builds", `${stamp}-${basename(out, ".json")}`);
   const { theme, ...given } = idea.save;
@@ -1160,13 +1163,12 @@ async function build() {
     const { save, opening } = built!;
     const { about, ...rest } = idea;
     writeFileSync(file, `${JSON.stringify({ about, ...rest, save, opening }, null, 2)}\n`);
-  } catch (error) {
-    // A world that couldn't be built leaves no empty file to take its name.
+  } finally {
     closeSync(file);
-    rmSync(out, { force: true });
-    throw error;
   }
-  closeSync(file);
+  written = true;
+  // As the repo's formatter has it, as bench/worlds is checked; a file outside the repo is left as it is.
+  Bun.spawnSync(["bunx", "biome", "format", "--write", out]);
   console.log(`World written to ${out}, and its build's log to ${folder}.`);
 }
 

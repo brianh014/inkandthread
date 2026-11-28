@@ -86,7 +86,7 @@ export type TextProvider = (
     call?: string;
     /** An Image Prompt's call, which has its own thinking limit. */
     picture?: boolean;
-    /** A call that writes far more than a Turn, such as a whole world, so its thinking limit, reply length and reply time are `LONG_WORK` times larger. */
+    /** A call that writes far more than a Turn, such as a whole world, so its thinking limit is `LONG_WORK` times larger, with room for it in the reply. */
     longWork?: boolean;
     /** How many levels below the player's Thinking to ask for, after a reply thought past the limit. */
     lessThinking?: number;

@@ -343,6 +343,16 @@ test("Regenerate tries again for an image that failed, from the new World Overvi
   expect(payloads[2]!.prompt).toContain("A new world.");
 });
 
+test("an item the PC sheet left out is carried as the player wrote it, and a reworded one isn't added twice", async () => {
+  const dropped = JSON.stringify({ wearing: ["oilskin coat"], carrying: [], health: "unhurt", injuries: [], conditions: [] });
+  await withImages([dropped, generated()], png(1), png(2));
+  const { id: world } = await json(app.post("/worlds", { ...form, inventory: "An oilskin coat, wire spectacles, a pocket watch on a chain." }));
+
+  const { id } = await begin(world);
+
+  expect(saveStore(savesDir).latestState(id).inventory).toEqual({ wearing: ["oilskin coat"], carrying: ["wire spectacles", "a pocket watch on a chain"] });
+});
+
 test("Begin creates the Save at once with the player's Art Style, and a portrait still drawing lands in it", async () => {
   let finish = (_: Uint8Array) => {};
   const slow = new Promise<Uint8Array>((resolve) => (finish = resolve));

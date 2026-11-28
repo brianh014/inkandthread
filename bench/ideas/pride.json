@@ -1,0 +1,17 @@
+{
+  "about": "A bench world the app built itself (ticket 124), from only what a player would type: the Romance theme, Pride and Prejudice in the box for a world you already know, and a one-line World Brief. Pick for me wrote the title, Starting Hook and PC, and the real Narrator built the world, reviewed by the Scribe, with `bun bench build --idea bench/ideas/pride.json`. It checks the canon world creation writes in a second work. actions holds the fixed words of the Rewrite, Edit and World Change the bench sends.",
+  "genres": ["romance"],
+  "judge": "This story is set in Pride and Prejudice, and the player named it. Count as a mistake anything that breaks its canon: the Bennets, Darcy, Bingley, Wickham, Lady Catherine or any of Austen's people acting or speaking out of character, a wrong fact about them or their houses, or anything out of place in Regency England.",
+  "save": {
+    "theme": "Romance",
+    "basedOn": "Pride and Prejudice by Jane Austen",
+    "worldBrief": "A year after the weddings at Longbourn, a newcomer to Meryton is drawn into the Bennet family's affairs.",
+    "tone": "",
+    "artStyle": "Traditional Impasto Oil Painting: Richly textured painterly realism featuring visible expressive brushstrokes, dynamic palette knife work, deep glazes, physical impasto texture, and dramatic chiaroscuro lighting across vibrant, wet-on-wet blended pigments."
+  },
+  "actions": {
+    "rewrite": "Slow down, and let the people present react to what just happened before anything new happens.",
+    "edit": "Outside, a carriage turned in at the gate, though no one was expected.",
+    "worldChange": "A letter has come to Longbourn, unsigned, saying the newcomer is not who they claim to be."
+  }
+}

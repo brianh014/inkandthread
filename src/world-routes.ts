@@ -25,6 +25,7 @@ import {
   drawSparks,
   ENHANCE_FIELDS,
   enhance,
+  CANON_SPARKS,
   generateWorld,
   PC_FIELDS,
   pcSheet,
@@ -341,7 +342,13 @@ export function worldRoutes({ options, saves, images, builds }: ServerContext) {
         return build(id, named, 201, async (signal) => {
           // First, as it's the small call, and a failure here then costs no world.
           const sheet = await pcSheet(options, pc, inventory, signal);
-          const { overview, world } = await generateWorld(options, choices, { pc, inventory }, drawSparks({ world: id, basedOn: !!choices.basedOn }), signal);
+          const { overview, world } = await generateWorld(
+            options,
+            choices,
+            { pc, inventory },
+            drawSparks({ world: id, basedOn: !!choices.basedOn }, choices.basedOn ? CANON_SPARKS : undefined),
+            signal,
+          );
           signal.throwIfAborted();
           worlds.set(id, { ...world, ...choices, pc, inventory, sheet });
           drawWorldImages(id, overview, choices);
@@ -452,7 +459,13 @@ export function worldRoutes({ options, saves, images, builds }: ServerContext) {
         const before = worlds.get(id);
         if (!before) throw new WorldNotFound();
         return build(id, named, 200, async (signal) => {
-          const { overview, world } = await generateWorld(options, choices, before, drawSparks({ world: id, basedOn: !!choices.basedOn }), signal);
+          const { overview, world } = await generateWorld(
+            options,
+            choices,
+            before,
+            drawSparks({ world: id, basedOn: !!choices.basedOn }, choices.basedOn ? CANON_SPARKS : undefined),
+            signal,
+          );
           signal.throwIfAborted();
           worlds.set(id, { ...before, ...world, ...choices });
           drawWorldImages(id, overview, choices);

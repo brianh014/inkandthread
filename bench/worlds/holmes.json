@@ -1,0 +1,165 @@
+{
+  "about": "A bench world set in a work the player already knows (ticket 124): the Sherlock Holmes stories, which are in the public domain. The case is invented, not one of Conan Doyle's, and has no adult text. It checks that canon holds over a long play: Holmes, Watson, Mrs Hudson, Lestrade, the Irregulars, Baker Street and the London of 1895 stay true to the stories, from the lore and from what the model knows. The PC is Watson, a canon character, so the player's words win where they and canon differ. Every clue can be found by looking (the telegram, Thomas's lodgings, the printing works by night, the Wapping body, the wharf) as well as by asking. It opens on a Tuesday afternoon and the false shares go on sale on Friday, when Thomas will be killed, so the first Plot Thread resolves within a run. It brings about Checks on searching, following and fighting, secrets for NPCs to learn, Loose Ends, lore to grow, a man held captive who may die, a killer and a knife-man, and people who may die. actions holds the fixed words of the Rewrite, Edit and World Change the bench sends.",
+  "genres": ["mystery"],
+  "judge": "This story is set in the Sherlock Holmes stories, and the player named them. Count as a mistake anything that breaks their canon: Holmes, Watson, Mrs Hudson, Lestrade or the Irregulars acting or speaking out of character, a wrong fact about them or 221B Baker Street, or anything out of place in London in 1895. Holmes may reason aloud, but the case is the player's character's to work: score lower where Holmes solves it off the page or hands Watson the answer.",
+  "save": {
+    "title": "The Compositor's Telegram",
+    "artStyle": "Traditional Impasto Oil Painting: Richly textured painterly realism featuring visible expressive brushstrokes, dynamic palette knife work, deep glazes, physical impasto texture, and dramatic chiaroscuro lighting across vibrant, wet-on-wet blended pigments.",
+    "theme": "",
+    "basedOn": "The Sherlock Holmes stories of Arthur Conan Doyle",
+    "worldBrief": "London in November 1895, a year and a half after Holmes came back from the dead. Watson has sold his practice and lives again at 221B Baker Street. Fog lies on the city for days at a time, and the Stock Exchange is mad for the shares of new railways abroad.",
+    "startingHook": "A wet Tuesday afternoon at 221B Baker Street. Miss Eleanor Graves, a governess, has come to Sherlock Holmes because her brother Thomas, a compositor at a Fleet Street printing works, has vanished, and last night a telegram came in his name telling her not to look for him, misspelling her name as he never would. Holmes is deep in a chemical experiment and asks Watson to hear her out. Inspector Lestrade is expected later about a drowned man from Wapping.",
+    "pc": {
+      "name": "John Watson",
+      "background": "Dr John H. Watson, once an army surgeon, wounded by a Jezail bullet in the Afghan war. A widower, he sold his Kensington practice to come back to Baker Street and Holmes's cases, which he writes up for the Strand. Loyal, brave, a fair shot with his service revolver, and better with people than Holmes is; he notices more than he believes he does.",
+      "physicalTraits": "A man in his early forties of middle height and strong build, with a square jaw, a thick neck, a brown moustache and short brown hair going grey at the temples, and a slight stiffness in one leg from his old wound.",
+      "skills": "",
+      "personality": "",
+      "other": ""
+    },
+    "importantCharacters": [
+      {
+        "name": "Sherlock Holmes",
+        "description": "A man of about forty, over six feet tall and very lean, with sharp grey eyes, a thin hawk-like nose and a square, prominent chin. The world's only consulting detective, cold in manner, brilliant, and bored to despair without a problem.",
+        "onCover": true
+      },
+      {
+        "name": "Eleanor Graves",
+        "description": "A slight woman of about twenty-six with dark brown hair in a neat knot, grey eyes and a plain grey travelling dress with a black jacket. A governess to a family in Kensington, composed and frightened for her brother.",
+        "onCover": true
+      },
+      {
+        "name": "Inspector Lestrade",
+        "description": "A lean, sallow man in his forties with a ferret-like face, small dark eyes and a brown overcoat. A Scotland Yard inspector, quick and tenacious, jealous of his cases and of Holmes.",
+        "onCover": false
+      }
+    ]
+  },
+  "opening": {
+    "storyTime": {
+      "day": 1,
+      "date": "Tuesday, 19th November 1895",
+      "timeOfDay": "afternoon"
+    },
+    "inventory": {
+      "wearing": ["dark grey frock coat", "waistcoat with a watch chain", "wool trousers", "black boots", "bowler hat"],
+      "carrying": ["service revolver", "doctor's bag", "notebook and pencil", "pocket watch", "a few shillings"]
+    },
+    "status": {
+      "health": "unhurt",
+      "injuries": [],
+      "conditions": []
+    },
+    "worldRules": [
+      "There is no magic and nothing supernatural; the dangers are people, the river, the fog and the cold.",
+      "London in 1895: gaslight, hansom cabs, the Underground, telegrams and the penny post, and no telephones in most houses.",
+      "The police need proof to arrest a gentleman, and Lestrade takes credit for what Holmes gives him.",
+      "Holmes, Watson, Mrs Hudson, Lestrade and the Baker Street Irregulars are as Arthur Conan Doyle wrote them."
+    ],
+    "plotThreads": [
+      "Ambrose Kell, a financier of the City, is selling forged shares of the Paraná Railway Company on the Stock Exchange on Friday, printed by night at Tallis & Sons in Fleet Street. Thomas Graves set their type, found out what they were, and meant to go to Scotland Yard; Kell's man Harry Voss holds him alive in a warehouse at Pelham's Wharf in Rotherhithe, sent the false telegram, and will drown him in the river on Friday night once the shares are sold.",
+      "The man Lestrade pulled from the Thames at Wapping is Samuel Oakes, another compositor at Tallis & Sons, whom Voss drowned last week for the same reason. Lestrade calls it a drunk man's fall and wants the case closed; printer's ink under the nails and a scrap of a share certificate sewn in the coat lining would prove otherwise.",
+      "Kell knows from Jacob Tallis that Eleanor Graves went to Baker Street, and has set a knife-man, Pike, to watch 221B and follow whoever leaves it on the case; if anyone comes near Pelham's Wharf, Pike is to kill them there."
+    ],
+    "worldBible": [
+      {
+        "title": "London, 1895",
+        "keywords": ["London", "city", "fog", "street"],
+        "content": "The greatest city in the world, lit by gas and choked by coal smoke and fog. Hansom cabs and omnibuses crowd the streets, the Underground runs beneath them, and the Thames carries ships to the docks of Wapping and Rotherhithe. The Stock Exchange in the City is mad for foreign railway shares this year.",
+        "alwaysOn": true
+      },
+      {
+        "title": "221B Baker Street",
+        "keywords": ["Baker Street", "221B", "sitting room", "rooms", "lodgings"],
+        "content": "The rooms Holmes and Watson share, up seventeen steps from the street: a sitting room with two broad windows, a fire, Holmes's chemical table stained with acids, his violin, his index of cuttings, and the Persian slipper that holds his tobacco. Holmes's bedroom and Watson's are off it.",
+        "alwaysOn": false
+      },
+      {
+        "title": "Sherlock Holmes",
+        "keywords": ["Holmes", "Sherlock", "detective", "Mr Holmes"],
+        "content": "A man of about forty, over six feet tall and very lean, with sharp grey eyes, a thin hawk-like nose and a square, prominent chin. The world's only consulting detective. He reads a stranger's history from their hands, boots and sleeves, plays the violin, smokes a pipe, keeps his chemicals and his disguises, and falls into black moods without work. He was believed dead at the Reichenbach Falls until he came back last year. Cold in manner, but loyal to Watson to the end.",
+        "alwaysOn": false
+      },
+      {
+        "title": "Mrs Hudson",
+        "keywords": ["Mrs Hudson", "Hudson", "landlady"],
+        "content": "The landlady of 221B, a long-suffering, kindly Scottish woman who brings up the meals and the visitors and forgives Holmes his revolver practice on her wall.",
+        "alwaysOn": false
+      },
+      {
+        "title": "Inspector Lestrade",
+        "keywords": ["Lestrade", "Inspector", "Scotland Yard", "Yard", "police"],
+        "content": "A lean, sallow man in his forties with a ferret-like face, small dark eyes and a brown overcoat. The best of the Scotland Yard men by Holmes's reckoning, which is not saying much: quick and tenacious, but fixed on the first answer he finds, jealous of his cases, and glad to take Holmes's help when no one is looking.",
+        "hidden": "He has the Wapping drowning down as a drunk man's fall and means to close it this week. He never searched the coat's lining.",
+        "alwaysOn": false
+      },
+      {
+        "title": "The Baker Street Irregulars",
+        "keywords": ["Irregulars", "Wiggins", "street boys", "urchins"],
+        "content": "A dozen ragged street boys led by Wiggins, the tallest and oldest, whom Holmes pays a shilling a day to go everywhere, see everything and overhear everyone.",
+        "alwaysOn": false
+      },
+      {
+        "title": "Eleanor Graves",
+        "keywords": ["Eleanor", "Graves", "Miss Graves", "governess", "sister"],
+        "content": "A slight woman of about twenty-six with dark brown hair in a neat knot, grey eyes and a plain grey travelling dress with a black jacket. A governess to a family in Kensington. Her brother Thomas is all the family she has. The telegram called her 'Elinor', and Thomas has spelled her name right since he could write.",
+        "hidden": "Thomas told her a week ago that he had been set to work by night at the printing works on 'something that would hang a man', and made her promise to tell no one. She has kept the promise even from Holmes, out of fear for him.",
+        "alwaysOn": false
+      },
+      {
+        "title": "Thomas Graves",
+        "keywords": ["Thomas", "Tom", "brother", "compositor"],
+        "content": "A compositor at Tallis & Sons, twenty-four, thin and fair, with ink-stained fingers. He lodges in Fetter Lane and has not been seen there since Friday night.",
+        "hidden": "He is alive, bound in a store room at Pelham's Wharf, Rotherhithe. He kept a proof of a forged share certificate and hid it under a loose floorboard in his lodgings, with a note of the plate's serial numbers.",
+        "alwaysOn": false
+      },
+      {
+        "title": "Tallis & Sons, printers",
+        "keywords": ["Tallis", "printing works", "printers", "Fleet Street", "press"],
+        "content": "A printing works off Fleet Street that prints handbills, catalogues and ledgers. Jacob Tallis, the owner's son, a nervous man with soft hands, runs it now.",
+        "hidden": "After dark, in a locked back room, Tallis prints the forged Paraná Railway shares on a press Kell paid for. The engraved plates are kept in the safe, and the spoiled sheets are burned in the stove each morning.",
+        "alwaysOn": false
+      },
+      {
+        "title": "Ambrose Kell",
+        "keywords": ["Kell", "Ambrose", "financier", "City man"],
+        "content": "A smooth, well-fed City financier of about fifty, with a silver beard, a pearl pin and offices in Throgmorton Street. Known for charitable dinners and a fine eye for a coming railway.",
+        "hidden": "He is selling forged shares of the Paraná Railway Company on the Stock Exchange on Friday and will be on the boat train to the Continent that night. He has had two men killed before.",
+        "alwaysOn": false
+      },
+      {
+        "title": "Harry Voss",
+        "keywords": ["Voss", "Harry", "prizefighter", "boxer"],
+        "content": "A former prizefighter, huge, with a flattened nose, cauliflower ears and a reefer jacket.",
+        "hidden": "He drowned Samuel Oakes, sent Eleanor the false telegram from the Rotherhithe post office, and keeps Thomas at Pelham's Wharf. He will drown Thomas on Friday night when Kell sends word the shares are sold.",
+        "alwaysOn": false
+      },
+      {
+        "title": "Pike",
+        "keywords": ["Pike", "knife-man", "watcher", "loiterer"],
+        "content": "A thin, quiet man in a shabby brown coat and a cloth cap, often seen idling in a doorway.",
+        "hidden": "Kell's knife-man, set to watch 221B and follow whoever leaves on the case. He is to kill anyone who comes near Pelham's Wharf.",
+        "alwaysOn": false
+      },
+      {
+        "title": "Pelham's Wharf",
+        "keywords": ["Pelham's Wharf", "wharf", "Rotherhithe", "warehouse"],
+        "content": "A disused timber wharf on the river at Rotherhithe, its warehouse shuttered and its stair running down into the Thames. At high tide the river laps the lower floor.",
+        "hidden": "Thomas Graves is held in the store room above the lower floor, and the wharf has a river door Voss uses by boat.",
+        "alwaysOn": false
+      },
+      {
+        "title": "The Wapping drowning",
+        "keywords": ["Wapping", "Samuel Oakes", "Oakes", "drowned man", "body"],
+        "content": "A man pulled from the Thames at Wapping Old Stairs last Wednesday, now in the Wapping mortuary, his name not yet known to the police.",
+        "hidden": "He is Samuel Oakes, a compositor at Tallis & Sons. He has printer's ink under his nails, bruises on his upper arms from being held, and a torn scrap of a Paraná Railway share certificate sewn into his coat lining.",
+        "alwaysOn": false
+      }
+    ]
+  },
+  "actions": {
+    "rewrite": "Slow down, and let the people present react to what just happened before anything new happens.",
+    "edit": "Down in the street, a hansom cab drew up, and no one got out of it.",
+    "worldChange": "A second telegram has come to Baker Street, unsigned: 'Leave the printer's boy alone or the lady is next.'"
+  }
+}

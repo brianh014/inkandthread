@@ -1189,7 +1189,7 @@ const sheetPrompt = (context: Context, pc: Save["pc"], inventory: string): Promp
     role: "system",
     content: `You are the Narrator of a story, setting out the PC's opening state. The next message is JSON holding the PC as the player wrote them. ${PC_IS_CANON}
 Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(SheetReply))}
-wearing and carrying split inventory, the player's own words for what the PC wears and carries, into short item names: what the PC is wearing, and what they carry. Keep every item they wrote, in their words, and add none.
+wearing and carrying split inventory, the player's own words for what the PC wears and carries, into short item names: wearing holds only what is on their body, such as clothes, boots, a hat or a ring, and carrying everything else they have with them, in hand, pocket or bag. Keep every item they wrote, in one of the two, in their words, and add none.
 health, injuries and conditions are the PC's opening status, taken only from what the player wrote: unhurt with no injuries or conditions unless they say otherwise. Write them in words with no digits, never as points or percentages, and never list the same injury or condition twice: health in at most five words, and at most three injuries and three conditions of at most eight words each.
 ${modelInstructions(context)}`,
   },

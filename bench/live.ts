@@ -7,6 +7,7 @@ import { z } from "zod";
 import { CONTINUE } from "../src/prompt-assembler";
 import { TONES, toneText } from "../src/tones";
 import { ART_STYLES } from "../src/web/art-styles";
+import type { PcDraft } from "../src/web/api";
 import { blank, THEMES } from "../src/web/wizard-draft";
 
 export type Sent = { ok: boolean; status: number; answer: string; offered?: string[]; message?: number; mark?: string };
@@ -51,7 +52,15 @@ A Turn's note goes on stdin too, after a line of ---`;
 const pickOne = <T>(items: T[]) => items[Math.floor(Math.random() * items.length)]!;
 
 /** The boxes a player wrote before Pick for me, which fills the rest. A Tone of "" is the world's own. */
-export type GivenBoxes = { title?: string; worldBrief?: string; basedOn?: string; startingHook?: string; tone?: string; artStyle?: string };
+export type GivenBoxes = {
+  title?: string;
+  worldBrief?: string;
+  basedOn?: string;
+  startingHook?: string;
+  tone?: string;
+  artStyle?: string;
+  pc?: Partial<PcDraft>;
+};
 
 /**
  * A story as a new player gets it with Pick for me: a theme and Tone at random, unless a theme is named, and the world the app builds.
@@ -68,16 +77,18 @@ export async function randomStory(url: URL, themeName = pickOne(Object.keys(THEM
     return (await response.json()) as Record<string, string>;
   };
   const boxes = { title: "", worldBrief: "", startingHook: "", basedOn: "", ...given };
+  const givenPc = { ...blank.pc, ...given.pc };
   const picked = await post("/worlds/pick", {
     theme,
     title: boxes.title,
     worldBrief: boxes.worldBrief,
     startingHook: boxes.startingHook,
     basedOn: boxes.basedOn,
-    pc: blank.pc,
+    pc: givenPc,
   });
   // Pick for me answers only the boxes left empty, the PC's among them.
-  const { title = boxes.title, worldBrief = boxes.worldBrief, startingHook = boxes.startingHook, inventory, ...pc } = picked;
+  const { title = boxes.title, worldBrief = boxes.worldBrief, startingHook = boxes.startingHook, ...pcPicked } = picked;
+  const { inventory, ...pc } = { ...givenPc, ...pcPicked };
   const choices = { title, theme, tone: toneText(toneName, ""), worldBrief, basedOn: boxes.basedOn, startingHook, artStyle };
   const world = await post("/worlds", { ...choices, pc, inventory });
   return (await post(`/worlds/${world.id}/begin`, { artStyle })).id!;

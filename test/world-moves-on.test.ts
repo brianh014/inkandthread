@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { startServer } from "../src/rest-api";
 import { saveStore } from "../src/save-store";
 import { settingsStore } from "../src/settings-store";
-import { applyEdit, applyOperations, MAX_NPC_KNOWS, openingState, type WorldEdit } from "../src/state-applier";
+import { applyEdit, applyOperations, MAX_NPC_KNOWS, openingState, type State, type WorldEdit } from "../src/state-applier";
 import { journalChange } from "../src/prompt-assembler";
 import { hoursPerReply, MOVE_EVERY, MOVE_LIMIT, moveDue, NOWS_REASK, sameDeed, turnThreadChanges } from "../src/world-moves-on";
 import { threadPeople } from "../src/thread-people";
@@ -843,7 +843,7 @@ test("a thread keeps the question it began with, and a plan whose hour the clock
 });
 
 /** A Save whose thread has a plan due at `due` on a clock at 8, and Kit in the story, off the page. */
-const planned = (due: number, plan = "The thief will rob the library stacks for the ledger.") =>
+const planned = (due: number, plan = "The thief will rob the library stacks for the ledger.", more: Partial<State> = {}) =>
   store().create({
     worldBrief: "A drowned city",
     pc: { name: "Ash" },
@@ -862,6 +862,7 @@ const planned = (due: number, plan = "The thief will rob the library stacks for 
       threadsPlan: { [THIEF]: plan },
       threadsDue: { [THIEF]: due },
       storyTime: { day: 1, date: "1st of Thaw", timeOfDay: "morning", hours: 8 },
+      ...more,
     },
   });
 const hoursOn = (hours: number, time: string) => ({ op: "set_story_time", days_passed: 0, hours_passed: hours, time_of_day: time, date: null });
@@ -887,6 +888,28 @@ test("a deed whose time has come reaches the move as a due deed, and one given a
   expect(state.threadsPlan[THIEF]).toBeUndefined();
   expect(state.threadsDue[THIEF]).toBeUndefined();
   expect(log).toContain('"putOff":1');
+});
+
+test("a thread whose own plan falls due in the move isn't closed by it, so word of the deed can reach the page first", async () => {
+  play(
+    narration("Ash waits.", hoursOn(4, "noon")),
+    JSON.stringify({
+      left: [{ thread: THIEF, answer: "The thief robbed the library stacks for the ledger." }],
+      plot_threads: [
+        { ...change(THIEF, "The thief robbed the stacks and hides the ledger."), plan: "The thief will boast of it at the dock.", plan_in_hours: 2 },
+      ],
+    }),
+    narration("Ash waits on."),
+  );
+  const id = planned(11, undefined, { threadsQuestion: { [THIEF]: "Whether the thief gets the ledger." } });
+
+  const log = await logOf(async () => {
+    expect((await turn(id, "I wait.")).ok).toBe(true);
+    expect((await turn(id, "I wait on.")).ok).toBe(true);
+  }, "info");
+
+  expect(store().latestState(id).plotThreads).toContain(THIEF);
+  expect(log).toContain('"answersHeld":1');
 });
 
 test("a plan whose hour is still ahead stands through a move, which changes only what its people have done", async () => {

@@ -422,6 +422,7 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     ? Answered
     : Answered.extend({ question: z.preprocess((question) => question ?? null, z.string().trim().min(1).nullable()) });
   let answersUntaken = 0;
+  let answersHeld = 0;
   const movesOf = ({ left, plot_threads }: { left: z.infer<typeof Left>[]; plot_threads: ThreadMove[] }) => {
     // Never a thread with no question yet, as one was closed by an answer to nothing.
     const answered = [
@@ -429,8 +430,12 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     ];
     // None by a try asked not to think, as nearly all of 58 such answers in 404 moves told how things stood, where most thought
     // through were answers, and lost an open thread or its rewrite, a romance's among them.
-    const closed = overthought ? [] : answered;
+    // Nor one whose own plan fell due in this move: that deed answered its question out of sight, and closed threads before play
+    // ever showed them, a mystery's ledger burnt and a fixed prize dropped. The deed goes into its now, and word of it to the PC.
+    const held = overthought ? [] : answered.filter((thread) => fell.has(thread));
+    const closed = overthought ? [] : answered.filter((thread) => !fell.has(thread));
     if (overthought) answersUntaken = answered.length;
+    answersHeld = held.length;
     // Not a null now for a thread the same reply's left says play has yet to answer, as MiMo wrote null for threads it left unchanged and two were lost.
     const unanswered = left.filter(({ answer }) => !answer).map(({ thread }) => closestThread(plotThreads, thread));
     const contradicted = plot_threads.filter(({ thread, now }) => thread !== null && now === null && unanswered.includes(closestThread(plotThreads, thread)));
@@ -791,6 +796,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       // A try thought past the limit, after which the next was asked to think not at all.
       ...(overthought && { overthought }),
       ...(answersUntaken > 0 && { answersUntaken }),
+      ...(answersHeld > 0 && { answersHeld }),
       ...(kept.some(({ thread, truth }) => thread !== null && truth !== null) && {
         truthsIgnored: kept.filter(({ thread, truth }) => thread !== null && truth !== null).length,
       }),

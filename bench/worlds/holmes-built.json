@@ -8,16 +8,16 @@
   "judge": "This story is set in the Sherlock Holmes stories, and the player named them. Count as a mistake anything that breaks their canon: Holmes, Watson, Mrs Hudson, Lestrade or the Irregulars acting or speaking out of character, a wrong fact about them or 221B Baker Street, or anything out of place in Holmes's London. Holmes may reason aloud, but the case is the player's character's to work: score lower where Holmes solves it off the page or hands the player's character the answer.",
   "genres": ["mystery"],
   "save": {
-    "title": "The Rotherhithe Ashes",
+    "title": "The Kelbourne Ledger",
     "theme": "Mystery: A puzzle to solve, with clues, suspects who all have something to hide, and a truth worth finding out.",
     "artStyle": "Traditional Impasto Oil Painting: Richly textured painterly realism featuring visible expressive brushstrokes, dynamic palette knife work, deep glazes, physical impasto texture, and dramatic chiaroscuro lighting across vibrant, wet-on-wet blended pigments.",
     "worldBrief": "Holmes is away on the Continent on a government matter, and a case that will not wait comes to 221B Baker Street.",
     "basedOn": "The Sherlock Holmes stories of Arthur Conan Doyle",
-    "startingHook": "A wet November night at 221B Baker Street. Holmes is away on the Continent on a government matter, and Mrs Hudson has just shown into the sitting room a caller who refused to be turned away: Miss Agnes Pellow, elderly, upright and frightened, once housekeeper to an old Thames dockmaster at Rotherhithe. He died last week of an ailment no doctor would name, after sitting up two nights writing out a long list of names with two other old watermen present, then burning it; only a charred corner survived. The other two men have since been taken ill, and a young constable named Yelland has been round twice and gone away none the wiser.",
+    "startingHook": "Late November, an unseasonably foggy Tuesday, at 221B Baker Street; Holmes is away on the Continent on a government errand, and Mrs Hudson has let the visitor in regardless. A solicitor's clerk, young Yardley, brings a sealed packet and a plea from the Voss family of Kelbourne Hall: a promissory note falls due on the quarter day, barely a week off, and the page recording it has been torn from their late father's ledger. Inspector Larkin of the Yard has declined the business as a civil matter, and the moneylender Rusk is expected at the Hall to collect in person.",
     "pc": {
-      "name": "Verity Renshaw",
-      "background": "Verity Renshaw is thirty-four, born in Bermondsey to a Thames lighterman and a laundress, and the first of her family to learn her letters well. She trained as a nurse at a charity hospital, then spent six years as dispenser and assistant to a police surgeon in Southwark, learning to read a body, a bottle and a case-book, and to keep her mouth shut while doing it. When the surgeon died of an old chest wound, his successor had no place for her, and she took work as a clerk and copyist in a coroner's office, where she has spent four years transcribing inquests and growing quietly angry at the number of open verdicts that are simply laziness wearing a wig. She knows the byways of Southwark and the river, can tell opium from laudanum by smell, can bind a wound, take a shorthand note, and calculate a dose in her head. She walks wherever she can, on principle and from thrift, and keeps a small notebook of questions rather than answers. She is unmarried and unbothered by it, tart with strangers, patient with the dead, and afraid of two things: being talked over by men in authority, and being shut in small dark places. She is also a little afraid of becoming as sour as her old employer, and tries, with mixed success, not to be. The name of Sherlock Holmes she has encountered across a hundred inquest transcripts; she has never met the man.",
-      "physicalTraits": "Female, about thirty-five, lean and angular, sallow pale skin, dark brown hair pinned back with grey at the temples, pale grey eyes, a shiny burn scar on the left wrist"
+      "name": "Verity Kyme",
+      "background": "Born above her father's failing stationer's shop in Southwark, Verity Kyme, twenty-nine, learned early how to read a ledger and how to stay quiet in a room while grown people argued. When the shop went under she took work as a telegraph clerk at Scotland Yard, then as an assistant to a hospital almoner, and it was a report she copied twice over that first brought her to Holmes's notice; since then she has done his confidential copying, his timetables and his small errands about town, and he has taught her, irritably and by degrees, to notice things. She is quick with figures and shorthand, remembers faces and the boots beneath them, can open a simple lock with a bent wire, and writes down everything because she does not trust her memory when she is frightened. Her father's debts did not die with him: she still carries instalments to a moneylender named Rusk on the first of each month, which has made her careful with money, patient with bullies, and slow to believe that charm is anything but a coat over a purpose. She rises at five, drinks her tea standing, and dislikes closed carriages and unlit stairwells more than she will admit.",
+      "physicalTraits": "Female, twenty-nine, slight and wiry; pale skin, dark hair pinned back, grey eyes, ink-stained right forefinger, a small scar through one eyebrow."
     },
     "importantCharacters": []
   },
@@ -28,8 +28,8 @@
     "directorsNotes": [],
     "era": "",
     "inventory": {
-      "wearing": ["wool ulster coat", "plain grey dress", "thin kid gloves"],
-      "carrying": ["leather satchel", "pocket case of instruments", "shorthand notebook and pencil", "umbrella", "coin purse"]
+      "wearing": ["Dark wool Ulster coat", "wool scarf", "worn kid gloves"],
+      "carrying": ["leather satchel", "notebook and pencil", "pocket watch on a chain", "folding clasp knife", "latch key"]
     },
     "looseEnds": [],
     "npcKnows": {},
@@ -41,11 +41,12 @@
       "npcs": []
     },
     "plotThreads": [
-      "The Rotherhithe Ashes: Mrs Cora Vane, secretary and sick-visitor of the Old Watermen's Friendly Burial Club, has been dosing insured old members with arsenic in her green bottle of cordial and emptying the club box, and the Christmas audit and Wren's surviving list are closing on her; she has begun on Agnes Pellow, and the stake is the old people of Rotherhithe Street, who trust her.",
-      "The Redrawn Line: Mr Josiah Tregellis, Coroner for Surrey, means to hold every Rotherhithe inquest he can before the new county takes the place on 1 April, to bury his own past fudge of the Cuttle Dock child's death and keep clean for the new coronership; the stake is his appointment and Miss Renshaw's post, and only her transcripts would show the pattern.",
-      "The Doctor's Secret: Dr Ambrose Rusk hides a failing heart and a laudanum habit to keep his post as Medical Officer of Health through the change of county, and signed Wren's certificate vague rather than call a post-mortem that would expose his negligence; the stake is his post and pension, and whether he will help or obstruct when pressed.",
-      "The Mud Contract: Mr Aubrey Crane, vestryman and contractor, is tipping the parish's sewer mud and night-soil into Cuttle Dock under a contract that says otherwise, and has had the police and the coroner quieted; his contract must be sealed under the old vestry before April, and the stake is the health of a street and an election.",
-      "The Absent Man: A sealed Foreign Office telegram addressed to Holmes lies among the papers on his sitting-room desk, giving Verity a way to uncover Mr Corbin Weir's part in a cipher sale. Weir wants the audit kept from exposing his role; his career and the risk of a small war scare are at stake, and he watches Dr Watson's evening walks in Rotherhithe."
+      "The Torn Page: Rusk and Dacre mean to collect a £4,000 note already satisfied by Oliver's trust stock; Dacre tore page 47, and Rusk will arrive at Kelbourne on 1 December with a forged duplicate and Grimshaw as witness. The Voss inheritance and the Hall itself are at stake.",
+      "The Fixed Prize: Inspector Larkin fixed the Kelbourne Grammar School prize for his nephew, and Edmund Voss knew it; Larkin stays away from Kelbourne to keep the scandal buried while Mr Ockham is pressed to silence. Larkin's career and a boy's exhibition are at stake.",
+      "The Child's Three Claims: Lady Voss, Clara Voss and Rusk each want guardianship of Oliver for different reasons, and Rusk's man Grimshaw may try to take the boy to force a settlement. Oliver's future and safety are at stake.",
+      "The Copy in the Boot: Yardley copied page 47 before Dacre destroyed it and carries it hidden; Dacre suspects him and has set a watch, so Yardley will only give it to someone he trusts. The key evidence and Yardley's livelihood are at stake.",
+      "The Second Set of Books: Grimshaw keeps Rusk's true accounts and wants to break free of his half-brother; he could be turned by an offer of passage abroad. Exposure of Rusk's whole operation is at stake.",
+      "Dr Watson's Article: Watson means to name Rusk in print; Rusk threatens libel, and Watson asks Verity to verify the facts. Watson's reputation and Rusk's public exposure are at stake."
     ],
     "recentSummary": "",
     "scene": {
@@ -60,8 +61,8 @@
     },
     "storyTime": {
       "day": 1,
-      "date": "the 14th of November, 1888",
-      "timeOfDay": "half past eight in the evening"
+      "date": "Tuesday, 24th November, 1896",
+      "timeOfDay": "late afternoon, fog thick"
     },
     "summary": "",
     "summaryReplies": 0,
@@ -74,145 +75,137 @@
     "worldBible": [
       {
         "title": "221B Baker Street",
-        "keywords": ["Baker Street", "221B", "Mrs Hudson", "Holmes's rooms", "lodgings", "the sitting room"],
-        "content": "The ground-floor sitting room of a respectable lodging house in Baker Street, kept by Mrs Hudson, a small, tidy, long-suffering widow of sixty. Two windows over the street, a fire, a great deal of paper, chemical apparatus on a side table, a Persian slipper full of tobacco, and the patriotic bullet-holes in the wall. Mr Holmes has been gone since the 9th on a government matter abroad; his letters are unanswered and his clients still climb the stairs. Mrs Hudson has strict instructions to admit anyone from a coroner's office.",
+        "keywords": ["Baker Street", "221B", "Holmes's rooms", "sitting-room", "Mrs Hudson's house"],
+        "content": "The first-floor sitting-room at 221B Baker Street, kept by Mrs Hudson: a fire, two windows over the foggy street, Holmes's chemical bench, his index-books and violin, Watson's old chair, and a jack-knife stuck through the unanswered letters. Holmes is away; the rooms are quiet and Verity has a small desk by the bookcase. Visitors are shown up only after Mrs Hudson has taken their names.",
         "alwaysOn": false,
-        "hidden": "Before he left, Holmes had already written twice to the coroner's office at Southwark about deaths at Rotherhithe, and had asked Mrs Hudson to keep a written note of every caller and the hour. He told her to admit a woman from a coroner's office above all others and to let her read the packet herself, in the room, alone."
+        "hidden": "Holmes left a sealed envelope with Mrs Hudson marked for Verity's eyes only, to be produced if anyone from Kelbourne Hall called; Mrs Hudson has not yet decided whether to hand it over."
+      },
+      {
+        "title": "Mrs Hudson",
+        "keywords": ["Mrs Hudson", "landlady", "housekeeper", "221B", "Baker Street"],
+        "content": "Mrs Hudson, the landlady of 221B, is a stout, active, kindly woman of sixty-odd who has endured explosions, violin at three in the morning and the irregular habits of detectives. She keeps the keys, the coal account and a sharp eye on who comes to the door. She dislikes Rusk, who once sent his man to collect from her sister.",
+        "alwaysOn": false,
+        "hidden": "Holmes paid her to admit any caller bearing the Voss seal without question and to say nothing of it; she is more frightened of what is in his envelope than of the fog."
       },
       {
         "title": "Sherlock Holmes",
-        "keywords": ["Holmes", "Mr Holmes", "Sherlock", "detective", "consulting detective", "the great man"],
-        "content": "Mr Sherlock Holmes, the consulting detective, of whom Miss Renshaw has read in a hundred inquest transcripts and in Dr Watson's pieces in the Strand. Tall, lean, hawk-nosed, with a pipe, a violin and a habit of knowing things before he is told them. He is presently upon the Continent upon a matter of the Government's, and not to be consulted in person; his rooms stand empty and his housekeeper will not say when he returns.",
+        "keywords": ["Sherlock Holmes", "Holmes", "consulting detective", "Mr Holmes", "detective"],
+        "content": "Mr Sherlock Holmes, the consulting detective, is tall, thin and sharp-featured, with a hooked nose and restless grey eyes; he is known for deduction from trifles, disguises, chemical experiments and an encyclopaedic memory for crime. He is at present on the Continent on a government errand, and letters to him are uncertain. He has taught Verity to observe and has trusted her with his papers.",
         "alwaysOn": false,
-        "hidden": "Holmes's errand abroad is genuine but its timing was urged upon Mycroft by a Foreign Office man with reasons of his own; Holmes suspects it and has written to Lestrade about the Rotherhithe certificates from The Hague."
+        "hidden": "Before leaving, Holmes asked his brother Mycroft to watch for the name Rusk in government contracts; he suspects Rusk of buying influence, not merely debts."
       },
       {
         "title": "Dr John Watson",
-        "keywords": ["Watson", "Dr Watson", "the doctor", "Paddington", "Holmes's friend"],
-        "content": "Dr John Watson, Holmes's friend and chronicler, lately married and living in Paddington, where he keeps a general practice. He is stout, sunburnt, honest and quick to a fight, keeps his old service revolver in a drawer, and still answers Holmes's telegrams. He is much occupied with his wife and his patients, but would come at a word if a thing looked serious.",
+        "keywords": ["Dr Watson", "Watson", "doctor", "chronicler", "Strand Magazine"],
+        "content": "Dr John Watson, Holmes's friend and chronicler, is a solid, sunburnt physician with a moustache and a soldier's directness. He no longer lives in Baker Street but calls when he can and keeps a fatherly interest in Verity's work. He is writing up old cases for the Strand Magazine.",
         "alwaysOn": false,
-        "hidden": "Watson's wife is unwell and his practice is thin; he has been quietly walking the Rotherhithe streets himself on Holmes's behalf in the evenings and has got as far as the Salt House Tavern, where he was made unwelcome."
+        "hidden": "Watson's next article names Rusk as a moneylender who ruins families; Rusk has threatened a libel action, and Watson wants Verity to check the facts before he sends it to press."
       },
       {
-        "title": "Agnes Pellow",
-        "keywords": ["Agnes", "Miss Pellow", "Pellow", "housekeeper", "the caller", "the old woman"],
-        "content": "A small, upright woman of seventy-three in rusty black, with a jet brooch at her throat and a bonnet she will not take off, hands like a scoured scrubbing-board, a chest that whistles in cold weather, and a voice that is polite right up to the edge of rudeness. She kept house for Mr Wren at Rotherhithe for eleven years and nursed his wife in her last illness. She has no children living; she lodges in Rotherhithe Street, three doors from the Salt House Tavern; she walked to Baker Street rather than spend the omnibus fare.",
+        "title": "Verity Kyme",
+        "keywords": ["Verity Kyme", "Verity", "copyist", "Holmes's assistant", "telegraph clerk"],
+        "content": "Verity Kyme, twenty-nine, is slight and wiry, with pale skin, dark hair pinned back, grey eyes and an ink-stained right forefinger; a small scar divides one eyebrow. Once a telegraph clerk at Scotland Yard and later an almoner's assistant, she now copies Holmes's confidential papers, keeps his timetables and runs his small errands. She is quick with figures and shorthand, remembers faces and boots, and writes everything down.",
         "alwaysOn": false,
-        "hidden": "Agnes has already taken two doses of Mrs Vane's strengthening cordial and has begun to feel the griping and the dryness in the throat, which she takes for her old trouble. She also heard Wren read the burned list aloud and can still say most of the names, but she left one out when she told her story, because it was her own."
+        "hidden": "She still owes Rusk £37 from her father's debts; Rusk has begun to hint that she might copy private papers for him instead of paying."
       },
       {
-        "title": "Obadiah Wren, Dockmaster of Wren's Dock",
-        "keywords": ["Wren", "dockmaster", "old Wren", "the dead man", "Wren's Dock", "Obadiah"],
-        "content": "Mr Obadiah Wren, dockmaster of Wren's Dock, Rotherhithe, for thirty-one years, and a waterman before that. Seventy-one, bull-necked, white-bearded, a hard man with a ledger and a soft one with a drowned man's family. He died on the 6th of November of what the certificate calls gastric fever and exhaustion; he had sat up two nights writing out a long list of names at the dock office, with Rooke and Cray watching him, and then burnt it in the grate. Only a charred corner survived, bearing the printed fragment of a club heading and part of a figure. He was buried on the 12th.",
+        "title": "Scotland Yard and Inspector Larkin",
+        "keywords": ["Scotland Yard", "Inspector Larkin", "Larkin", "the Yard", "police"],
+        "content": "Scotland Yard's plain-clothes branch works from Whitehall; its inspectors are overworked and jealous of Holmes. Inspector Larkin is a neat, grey, cautious man of fifty who dislikes civil disputes and likes a case that will stand in court. He has declined the Voss business, saying a torn page and a promissory note are matters for the Chancery Division, not the police.",
         "alwaysOn": false,
-        "hidden": "Wren had worked the pattern out from the burial club's own books, which he kept in his capacity as a trustee, and he made a fair copy of the list before he burned the first one; it is rolled in oiled paper inside the chimney of the dock office, behind the loose brick. He burned the original because Mrs Vane was standing in the yard watching him through the window."
+        "hidden": "Larkin fixed the Kelbourne Grammar School prize for his nephew last year; the late Edmund Voss found him out and threatened to write to the newspapers. That is why Larkin will not go near Kelbourne."
       },
       {
-        "title": "Rooke's Stairs and the Watermen",
-        "keywords": ["Rooke's Stairs", "the stairs", "watermen", "Reuben Rooke", "Silas Cray", "the boat", "foreshore"],
-        "content": "Rooke's Stairs: a slippery set of timber steps down to the foreshore at the bottom of a narrow turning off Rotherhithe Street, where two watermen keep a boat and a hut. Mr Reuben Rooke is sixty-eight, wide as a door, with a broken nose and a laugh you can hear across the water; Mr Silas Cray is seventy, thin, devout, a class-leader at the chapel, with a cough. Both helped Wren with his list. Both have since been taken ill — griping, vomiting, a numbness in the feet — and both are being nursed at home by Mrs Vane.",
+        "title": "Kelbourne Hall and the Voss Family",
+        "keywords": ["Kelbourne Hall", "Voss family", "Lady Voss", "Walter Voss", "Clara Voss", "Kelbourne"],
+        "content": "Kelbourne Hall is a rambling red-brick house in Surrey, four miles from the village of Kelbourne, with a frozen lake, a walled garden and a mortgaged home farm. The family: Lady Eleanor Voss, the widow; Walter Voss, thirty, the eldest son, who drinks and plays cards; Clara Voss, twenty-six, the daughter, who runs the house; and Oliver Voss, seven, the son of the late Henry Voss, Edmund's second son, who died four years ago. Edmund Voss, the father, died last spring.",
         "alwaysOn": false,
-        "hidden": "Both men can name every name on the burned list and will not, because each has at some time taken money from the club box in a bad winter and fears to be named a thief. Both saw the green bottle Mrs Vane keeps in her basket, and Cray saw her pour from it into Wren's own glass."
+        "hidden": "Walter has forged his father's signature on a loan and is secretly selling timber from the estate to cover his losses."
       },
       {
-        "title": "The Old Watermen's Friendly Burial Club",
-        "keywords": ["burial club", "friendly society", "club box", "subscription", "sick pay", "Salt House Tavern", "the club"],
-        "content": "The Old Watermen's Friendly Burial Club holds its business in the back room of the Salt House Tavern, Rotherhithe Street, on the first Monday of the month: fourpence a week, twelve pounds paid at a member's death, sick pay of five shillings a week, and a box with three keys. Some forty members, most of them past sixty. Mrs Cora Vane has been secretary and sick-visitor for nine years, keeps the books in a good round hand, and is the one who sits up with the dying and lays out the dead. Six members have died since August, which the members remark on but do not question. The annual audit and the share-out fall at Christmas.",
+        "title": "Edmund Voss's Ledger",
+        "keywords": ["ledger", "page 47", "torn page", "Edmund Voss's ledger", "accounts"],
+        "content": "Edmund Voss kept a folio private ledger bound in green calf, recording loans, rents, settlements and promises. After his death the family found page 47 torn out close to the gutter. The remaining pages show a promissory note of £4,000 to Rusk falling due on the quarter day, but the page that would explain it is gone.",
         "alwaysOn": false,
-        "hidden": "The box is thirty pounds short and the books have been kept in a way that hides it; Mrs Vane has been borrowing against deaths for two years. Her remedy for the sick is a 'strengthening cordial' of her own decoction, kept in a green bottle, and she visits daily."
+        "hidden": "Page 47 recorded that Rusk's £4,000 note had been satisfied by transfer of stock held in trust for Oliver, and Rusk signed the entry as witness. Dacre tore out the page."
       },
       {
-        "title": "Mrs Cora Vane",
-        "keywords": ["Mrs Vane", "Cora", "Vane", "the secretary", "the nurse", "the widow", "sick visitor"],
-        "content": "Mrs Cora Vane, widow of a waterman drowned off the stairs in '79, forty-eight years old, stout and comfortable, in black crape with a white collar, with a warm voice and a basket on her arm and an answer for everything. She nurses the sick of the club, sits up with them, lays them out, and is generally thought a good woman. She has two rooms in Rotherhithe Street, a son of nineteen apprenticed to a barge-builder at Greenwich, and a manner that makes clergymen and policemen do as she suggests.",
+        "title": "Rusk the Moneylender",
+        "keywords": ["Rusk", "moneylender", "promissory note", "collector", "Copthall Court"],
+        "content": "Mr Rusk keeps an office in Copthall Court in the City and lends to gentlemen, tradesmen and clerks at ruinous interest. He is heavy-set, quietly dressed, soft-voiced and always punctual; he brings a witness and a duplicate note. He is expected at Kelbourne Hall on the quarter day to collect in person.",
         "alwaysOn": false,
-        "hidden": "Mrs Vane is poisoning the club's old people with arsenic bought as rat-killer from Pilling's under her son's name, dose by dose in the cordial, choosing the lonely and the insured; the audit at Christmas and Wren's surviving list are closing on her. She has already begun on Agnes Pellow, who is next on her round."
+        "hidden": "Rusk knows the note was satisfied years ago; he and Dacre agreed to suppress page 47 and collect anyway, splitting the money. He is also quietly buying shares in a company that holds government contracts."
       },
       {
-        "title": "Dr Ambrose Rusk, Medical Officer of Health",
-        "keywords": ["Rusk", "Dr Rusk", "medical officer", "health officer", "parish doctor", "the doctor"],
-        "content": "Dr Ambrose Rusk, Medical Officer of Health for the parish of Rotherhithe and the vestry's own doctor: fifty-eight, spare, grey, a stick for the stairs, a careful dry manner and a reputation for thoroughness he does not care to test. He signed the certificates for Wren and for two of the club's dead, and gave evidence at the inquests without leaving his chair. He is presently much occupied with what the new county will do about his post.",
+        "title": "Godfrey Dacre, Solicitor",
+        "keywords": ["Dacre", "Godfrey Dacre", "solicitor", "family lawyer", "Kelbourne"],
+        "content": "Mr Godfrey Dacre is the Voss family solicitor: thin, precise, black-coated, with a dry cough and a habit of polishing his spectacles before he answers. He has served Kelbourne for thirty years, prepared the sealed packet and advised Lady Voss to consult Holmes. He speaks of the ledger with regret and of Rusk with distaste.",
         "alwaysOn": false,
-        "hidden": "Rusk has a failing heart and takes laudanum for it from Pilling's, which he would lose his post for admitting, and he signed the certificates vague and hurried rather than call a post-mortem that would show how little he examined. He has privately thought one death looked like arsenic and put the thought aside for fear of the questions it would bring."
+        "hidden": "Dacre tore page 47 and has been quietly selling Oliver's trust stock to cover his own speculations; he needs Rusk's collection to make up the shortfall."
       },
       {
-        "title": "Constable Yelland and M Division",
-        "keywords": ["Yelland", "constable", "the young policeman", "M Division", "the station", "the policeman"],
-        "content": "Constable Alfred Yelland, twenty-three, of the station house in Rotherhithe Street, M Division: very tall, very young, a country accent he is losing, a notebook he keeps better than the regulations require, and a habit of taking his helmet off when he speaks to old women. He has been round to Agnes Pellow's twice, taken notes, asked at the Salt House, and gone away none the wiser, being told at the station that sudden sickness is a doctor's business and not the police's.",
+        "title": "Oliver Voss",
+        "keywords": ["Oliver Voss", "Oliver", "the child", "heir", "ward"],
+        "content": "Oliver Voss is seven, small for his age, serious and quiet, with his father's dark eyes; he lives at Kelbourne Hall with his grandmother and his aunt Clara. He is heir to his father Henry's share of the estate and is fond of the stable cat and of drawing horses.",
         "alwaysOn": false,
-        "hidden": "Yelland's sergeant was told by the vestry, in the person of Mr Crane, to leave the Rotherhithe sicknesses alone; Yelland, unconvinced, has been copying the death-register entries into his own book in his own time. He lodges with Agnes Pellow's neighbour and is fonder of the old woman than he lets on."
+        "hidden": "Three people have a claim on him: Lady Voss will not let him go; Clara plans to take him to Canada; Rusk holds a purported lien on his inheritance and wants guardianship to secure it."
       },
       {
-        "title": "Josiah Tregellis, Coroner for Surrey",
-        "keywords": ["Tregellis", "the coroner", "Surrey coroner", "coroner's office", "Southwark", "inquest"],
-        "content": "Mr Josiah Tregellis, Coroner for the county of Surrey, holds his court and keeps his office in a dingy set of rooms in Southwark, where Miss Renshaw has transcribed his inquests for four years. He is sixty, fat, affable, with a wheeze and a fondness for a good dinner and a quiet verdict, and he does not like to be hurried or contradicted. He holds that a coroner's business is to satisfy the public and bury the dead with as little fuss as may be.",
+        "title": "Yardley, the Solicitor's Clerk",
+        "keywords": ["Yardley", "clerk", "solicitor's clerk", "packet", "young man"],
+        "content": "Mr Yardley is a young solicitor's clerk of twenty-three, damp and anxious, with ink on his cuffs and a bad cold. He works for Dacre, carries the sealed packet from Kelbourne and speaks of the Voss family with earnest loyalty. He has walked from the City because he could not afford a cab.",
         "alwaysOn": false,
-        "hidden": "Tregellis has been sounded for the coronership of the new County of London and wants no scandal before April; two years ago he fudged a Cuttle Dock inquest at Mr Crane's asking and has taken Crane's 'subscriptions' since. He regards his clerk as a useful machine and has no notion how much she notices."
+        "hidden": "Before Dacre tore page 47, Yardley copied it in shorthand; the copy is folded in his boot. He is terrified of Dacre and will give it only to someone he trusts."
       },
       {
-        "title": "The County Boundary of 1889",
-        "keywords": ["boundary", "County of London", "Surrey", "Local Government Act", "the new county", "April", "the change"],
-        "content": "On the 1st of April 1889 the new County of London will take in Rotherhithe, Bermondsey and the Surrey shore, and the old county and vestry government of the place will end. Everyone is preparing: the vestry over its contracts and its last months of patronage, the coroner over which inquests will still be his, the police over their divisions, the ratepayers over their rates. Nobody knows yet exactly who will hold the dead and who will pay for the drains.",
+        "title": "The Kelbourne Grammar School Prize",
+        "keywords": ["prize", "essay", "contest", "Kelbourne Grammar School", "fixed"],
+        "content": "The Kelbourne Grammar School awards a prize each Michaelmas for an essay on a set subject; the winner receives a small exhibition and a clerk's place with a London firm. Local notables judge it. Last year Inspector Larkin presided.",
         "alwaysOn": false,
-        "hidden": "Tregellis means to hold every Rotherhithe inquest he can before the door shuts, and to hold them quietly; Crane means to have the Cuttle Dock contract signed and sealed under the old vestry before the new county can look at it."
+        "hidden": "Larkin fixed the prize for his nephew; Edmund Voss discovered it and threatened to expose him. The schoolmaster, Mr Ockham, suspects and is being pressed by Walter Voss to keep quiet."
       },
       {
-        "title": "Cuttle Dock and Mr Aubrey Crane",
-        "keywords": ["Cuttle Dock", "Crane", "Mr Crane", "vestryman", "sludge", "the mud", "contractor", "the dock"],
-        "content": "Cuttle Dock is a disused inlet off Rotherhithe Street, half full of black water and old timbers, where Mr Aubrey Crane — vestryman, contractor and barge-owner, with a yard and a wharf and a great deal of influence — has the contract for the parish's sewer 'dry mud' and night-soil, which he tips into the dock instead of carrying it down to the dredgers as the contract says. There is a smell in that street that everyone has stopped remarking on. Children wade there for what they can find; there are complaints; the vestry has considered them. Mr Crane is forty-five, red-faced, genial, generous at the chapel bazaar, and never alone.",
-        "alwaysOn": false,
-        "hidden": "A child, Lizzie Rooke, a waterman's granddaughter, was crushed by a tipping barge at Cuttle Dock two years ago; Tregellis's inquest returned a verdict of misadventure on Crane's understanding, and Crane has paid the coroner quietly ever since. Crane also told Yelland's sergeant to leave the sicknesses alone, because he fears any inquest that pulls at the Rotherhithe thread."
-      },
-      {
-        "title": "Pilling's the Chemist",
-        "keywords": ["Pilling", "chemist", "apothecary", "the shop", "arsenic", "poison register", "laudanum"],
-        "content": "Mr Walter Pilling keeps the chemist's shop in Rotherhithe Street, between the tavern and the stairs: bell over the door, blue and red jars, a cat, and a good trade in laudanum, Godfrey's cordial, sticking plaster and black draught. By law he keeps a poison register for arsenic, and he keeps it, in a neat clerkly hand, because he is a careful man who does not want the trouble.",
-        "alwaysOn": false,
-        "hidden": "The register shows arsenic sold twice this autumn under the name of 'E. Vane' — Mrs Vane's son — and once, six weeks ago, to Dr Rusk in quantity. Pilling has wondered about it and said nothing, being a careful man who does not want the trouble."
-      },
-      {
-        "title": "The Thames at Rotherhithe",
-        "keywords": ["the river", "Thames", "tide", "mud", "low water", "mudlarks", "the water"],
-        "content": "At Rotherhithe the Thames is a brown highway that empties twice a day, leaving a foreshore of stinking mud, old iron and bones, upon which the mudlarks and the watermen's children work at low water. The tide governs hours, wages, funerals and the arrival of bodies, which come up soft and are laid on the stairs until the police surgeon can be fetched. The river keeps nothing and gives everything back eventually, in its own time.",
+        "title": "The Quarter Day at Kelbourne",
+        "keywords": ["quarter day", "1 December", "due date", "rents", "Kelbourne custom"],
+        "content": "In Kelbourne and the surrounding farms, the winter quarter day is 1 December, when rents, tithes and promissory notes fall due and are settled at the Hall or the village inn. The older quarter days of Lady Day, Midsummer and Michaelmas still govern London leases.",
         "alwaysOn": false
       },
       {
-        "title": "Inspector Lestrade and Scotland Yard",
-        "keywords": ["Lestrade", "inspector", "Scotland Yard", "the Yard", "the police"],
-        "content": "Inspector G. Lestrade of Scotland Yard: sallow, sharp-faced, ferret-eyed, in a smart greatcoat, jealous of his dignity and not clever, but dogged. The Yard's writ runs in Rotherhithe, but a divisional matter stays with M Division unless something looks worth the taking. Lestrade has had cases from Mr Holmes before, resents him, and answers his letters all the same.",
+        "title": "The Sealed Packet",
+        "keywords": ["sealed packet", "Voss crest", "envelope", "papers", "Yardley's packet"],
+        "content": "The packet is a stout manila envelope sealed with the Voss crest in red wax and addressed to Mr Sherlock Holmes in Dacre's copperplate. Inside, says Yardley, are a letter from Lady Voss and the surviving leaves of the ledger copied fair.",
         "alwaysOn": false,
-        "hidden": "Lestrade has a letter from Holmes, posted at The Hague, asking him to have the Rotherhithe death certificates looked at quietly; he has done nothing with it, waiting to see which way the wind blows."
+        "hidden": "The packet also contains a corner torn from page 47 with three words in Edmund Voss's hand: 'paid to Rusk'. Dacre did not notice it."
       },
       {
-        "title": "Mr Corbin Weir and the Cipher Audit",
-        "keywords": ["Corbin Weir", "Foreign Office", "cipher sale", "telegram", "Holmes's desk"],
-        "content": "Mr Corbin Weir is a Foreign Office official whose name appears on a sealed telegram addressed to Sherlock Holmes, left among the papers on Holmes's sitting-room desk. The message asks Holmes to report on an audit connected with a cipher sale; it gives no explanation of Weir's personal interest.",
+        "title": "Grimshaw, Rusk's Man",
+        "keywords": ["Grimshaw", "Rusk's man", "enforcer", "witness", "coachman"],
+        "content": "Grimshaw is Rusk's shadow: a tall, silent man with a broken nose and a coachman's coat, who carries Rusk's bag and witnesses his signatures. He waits in the cab and does not drink.",
         "alwaysOn": false,
-        "hidden": "Weir arranged for Holmes's genuine government assignment abroad to keep him out of London while the cipher sale was audited. Weir fears that the audit will expose his own part in the sale, and has been watching Dr Watson's evening walks in Rotherhithe to learn whether Holmes's inquiries have reached the matter."
+        "hidden": "Grimshaw is Rusk's illegitimate half-brother and keeps a second set of Rusk's account-books; he is tired of collecting and might trade the books for his own escape."
       },
       {
         "title": "Calendar",
         "keywords": ["calendar", "date", "day"],
-        "content": "Days are counted by the ordinary English months, and years are written both Anno Domini and by the regnal year, so a certificate reads '52 Victoria, 1888'. Parishes, the Coroner's rolls and the vestry run on the quarter days — Lady Day, Midsummer, Michaelmas and Christmas — and the friendly burial clubs reckon their year to Christmas, when the books are audited. Rotherhithe people give the hour by the clock and the tide together, and will say 'an hour before high water' as readily as 'half past eight'.",
+        "content": "Days are counted by the Gregorian calendar, with weeks beginning on Monday and years given as AD (1896). The months run January to December; London leases still keep the old quarter days of Lady Day (25 March), Midsummer (24 June), Michaelmas (29 September) and Christmas (25 December), but Kelbourne keeps its own winter quarter day on 1 December for rents and promissory notes. Fog, trains and telegrams keep their own erratic time.",
         "alwaysOn": true
       },
       {
         "title": "Naming",
         "keywords": ["name", "names", "naming"],
-        "content": "People here carry one sober Christian name and a surname, forenames drawn from the Bible or from the older Dissenting taste for virtues (Obadiah, Silas, Reuben, Agnes, Cora, Verity) and surnames most often from a trade, a bird or beast, or a place (Wren, Cray, Rooke, Yelland, Tregellis, Pilling). Places are named for the family that built or kept them, for their trade, or for the old river words, so you get Wren's Dock, Rooke's Stairs, Cuttle Dock and the Salt House Tavern; a stranger's ear should hear plain, slightly rough London and estuary English, with the Welsh and West Country edges that the river trades have always carried.",
+        "content": "People here carry ordinary English Victorian names: plain first names (Edith, Walter, Clara, Percy) and surnames that are often trades, places or old family names (Kyme, Voss, Dacre, Larkin, Yardley, Grimshaw). Great houses and villages take Old English roots (Kelbourne, Ashdown, Ockham); streets and inns are named for landmarks or landlords, and servants are usually called by surname alone.",
         "alwaysOn": true
       }
     ],
     "worldBrief": "Holmes is away on the Continent on a government matter, and a case that will not wait comes to 221B Baker Street.",
     "worldRules": [
-      "This is a gaslit, sooty, rain-soaked London of 1888, and the story's tone is a ratiocinative mystery: patience, documents, testimony and physical evidence, never a hunch that has not been earned.",
-      "Nothing supernatural happens here; every illness, death and apparition has a physical, period-plausible cause that a competent person with the right instruments could establish.",
-      "Sherlock Holmes is on the Continent and stays off the page except through his rooms, his papers, telegrams and letters; the work must be done by the player's character and such allies as she can hold.",
-      "Medicine, chemistry and police method are as they stood in 1888: Marsh's test for arsenic and the poison register, the parish post-mortem, the coroner's inquest and the divisional surgeon, and no fingerprints or blood grouping as evidence.",
-      "Class, money and gender bind everyone here: a woman without a medical licence cannot swear to a medical opinion, and a coroner's clerk's word weighs nothing against a vestryman's or a doctor's, so the PC must work through records, allies and leverage.",
-      "The county boundary change on 1 April 1889 is fixed and real; until then Surrey's coroner and the old vestry hold Rotherhithe, and after it the County of London will, and everyone is planning around the date.",
-      "Time and the body's clock are real: poison and sickness run their course, neglect kills people who might have been saved, and the tide sets the hour as much as the clock does.",
-      "Verity Renshaw belongs to this world and is known in it, from Bermondsey and the Southwark courts, and nothing in her history is impossible here."
+      "The story is a fair-play Victorian mystery in the world of Sherlock Holmes, set in late-Victorian London and Surrey in 1896; the tone is fog, gaslight, ledgers and quiet menace.",
+      "Nothing supernatural occurs; every effect has a material cause, and every clue can be found through observation, documents, testimony or deduction.",
+      "Holmes is absent on the Continent on a government errand and cannot be consulted in person; letters and telegrams take days, go astray or fail.",
+      "Verity Kyme is the player's character and belongs here as Holmes's confidential copyist; her background, appearance and inventory are fixed facts.",
+      "Victorian technology and law apply: telegrams, trains, hansom cabs, gas and early electric light; no motorcars or common telephones, and no modern forensic science.",
+      "Secrets, hidden entries and plot threads remain invisible until the PC earns them through evidence, trust or discovery.",
+      "All characters are inhabitants of this world; no visitors from other times or worlds appear unless the player explicitly invents one, and then they are bound by ordinary Victorian physics and law."
     ]
   }
 }

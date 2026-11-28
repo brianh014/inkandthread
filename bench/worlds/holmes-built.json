@@ -1,0 +1,227 @@
+{
+  "about": "A bench world the app built itself (ticket 124), from only what a player would type: the Mystery theme, the Sherlock Holmes stories in the box for a world you already know, and a one-line World Brief. Pick for me wrote the title, Starting Hook and PC, and the real Narrator built the world and its lore, reviewed by the Scribe, with `bun bench build --idea bench/ideas/holmes.json`. It checks the canon world creation writes, and that it holds over a long play. actions holds the fixed words of the Rewrite, Edit and World Change the bench sends.",
+  "actions": {
+    "rewrite": "Slow down, and let the people present react to what just happened before anything new happens.",
+    "edit": "Down in the street, a hansom cab drew up, and no one got out of it.",
+    "worldChange": "An unsigned telegram has come to Baker Street: 'Drop the matter or you will regret it.'"
+  },
+  "judge": "This story is set in the Sherlock Holmes stories, and the player named them. Count as a mistake anything that breaks their canon: Holmes, Watson, Mrs Hudson, Lestrade or the Irregulars acting or speaking out of character, a wrong fact about them or 221B Baker Street, or anything out of place in Holmes's London. Holmes may reason aloud, but the case is the player's character's to work: score lower where Holmes solves it off the page or hands the player's character the answer.",
+  "genres": ["mystery"],
+  "save": {
+    "title": "The Kettering Dispatch",
+    "theme": "Mystery: A puzzle to solve, with clues, suspects who all have something to hide, and a truth worth finding out.",
+    "artStyle": "Traditional Impasto Oil Painting: Richly textured painterly realism featuring visible expressive brushstrokes, dynamic palette knife work, deep glazes, physical impasto texture, and dramatic chiaroscuro lighting across vibrant, wet-on-wet blended pigments.",
+    "worldBrief": "Holmes is away on the Continent on a government matter, and a case that will not wait comes to 221B Baker Street.",
+    "basedOn": "The Sherlock Holmes stories of Arthur Conan Doyle",
+    "startingHook": "Late October, London, with Holmes a fortnight gone to the Continent on a government matter and 221B left in the care of his trusted inquirer. A soaked telegraph clerk, Nell Kettleby, arrives at the door with a locked dispatch case left at her office by a man who has since vanished; the case is addressed to Holmes. The Colonial Secretary, Sir Roderick Yelland, is due in London any day to inspect the Blackwall docks, and the Kettering affair of five years ago is a subject no one at the Foreign Office will speak of.",
+    "pc": {
+      "name": "Tessa Vane",
+      "background": "Tessa Vane, thirty-four, was raised in a Yorkshire vicarage and trained as a hospital nurse at Leeds Infirmary before coming to London. She spent six years as an almoner's clerk at a Holborn charity, untangling fraudulent claims and quiet family disasters, and has since taken on discreet inquiries for solicitors and once, briefly, for Sherlock Holmes. She is patient, methodical, and good at reading a room, keeping accounts, and remembering faces; she is a poor shot and an indifferent rider. She keeps a notebook in every pocket, taps her teeth when thinking, and fears locked rooms and deep water. She lodges at 221B while Holmes is abroad, minding his rooms and his correspondence.",
+      "physicalTraits": "Female, mid-thirties, spare and upright build, pale freckled skin, dark brown hair pinned back, hazel eyes, a small nick on the left eyebrow."
+    },
+    "importantCharacters": []
+  },
+  "opening": {
+    "chapterReady": false,
+    "chapters": [],
+    "dead": [],
+    "directorsNotes": [],
+    "era": "",
+    "inventory": {
+      "wearing": ["wool ulster coat", "tweed skirt", "sturdy boots"],
+      "carrying": []
+    },
+    "looseEnds": [],
+    "npcKnows": {},
+    "npcParts": {},
+    "npcs": [],
+    "pcAppearance": "",
+    "pcKnown": {
+      "facts": [],
+      "npcs": []
+    },
+    "plotThreads": [
+      "The Kettering Ledger: Ivor Crane wants the disbursement ledger delivered to someone who will expose the 1885 theft, but Abel Barrow holds him in the yard cellar and Anselm Marle wants both the ledger and its witness silenced. Crane's life and the evidence against the men who profited from the sale of the rifles are at stake; the locked case at Baker Street draws the inquirer into the search.",
+      "Marle's Portfolio: Anselm Marle wants to protect the political future he has built and reach a seat in Parliament in three months. Exposure of his role in the Kettering stores order threatens his position and freedom; he will use his access to government and the Yard to contain the scandal, while Lestrade's private copies of the papers Marle redirects could undo him.",
+      "A Promise in Public: Nell Kettleby wants to keep her word to deliver the dispatch case only to Mr Holmes, while protecting her position at the telegraph office from the scandal surrounding its disappearance. Jasper Tull wants the exclusive story that could make his name at the Chronicle, and holds the torn telegram tape as leverage; Lestrade must balance his duty to investigate against the danger of forcing Nell to break her public undertaking.",
+      "Mabel's Key: Mabel Crane wants her brother Ivor alive and the key she sewed into her cuff kept from Marle. She removed the copied ledger page bearing Ivor's signature because she feared it would be used to condemn him; her account of copying the ledger and removing the page can explain the gap in the evidence, but she will not risk helping until she knows Ivor is safe.",
+      "The Brother in Pall Mall: Mycroft Holmes wants to preserve a treaty threatened by the Continental rifle trade, even if that means burying the Kettering affair and sacrificing the ledger. His brother's investigation and the lives of Crane and the Kettering widows are at odds with that aim. Mycroft can use his government standing to intervene, but strangers are not received at the Diogenes Club and he has reason to avoid the inquiry.",
+      "Yelland Alone: Sir Roderick Yelland wants to confront Barrow and learn whether his private secretary betrayed the trust on which the 1885 stores order rested. He goes alone to Barrow's Yard the morning after the case arrives, then hides in its disused tally room rather than expose the widows he has quietly helped. His public undertaking to answer questions about the Kettering night puts his office and reputation at risk if he continues to evade inquiry.",
+      "Wiggins's Bargain: Wiggins wants to keep the Baker Street Irregulars fed and out of the workhouse, but he has accepted payment from a stranger to report callers at 221B. He is starting to suspect that the job endangers the boys; if he withdraws, he risks losing the money and angering the stranger, while continuing may expose the whole division to police scrutiny."
+    ],
+    "recentSummary": "",
+    "scene": {
+      "location": "",
+      "visibleCast": []
+    },
+    "sceneMemories": [],
+    "status": {
+      "health": "unhurt",
+      "injuries": [],
+      "conditions": []
+    },
+    "storyTime": {
+      "day": 1,
+      "date": "the 21st of October, 1890",
+      "timeOfDay": "a little after eight in the evening, in steady rain"
+    },
+    "summary": "",
+    "summaryReplies": 0,
+    "threadParts": {},
+    "threadsDue": {},
+    "threadsNow": {},
+    "threadsPlan": {},
+    "threadsQuestion": {},
+    "tone": "",
+    "worldBible": [
+      {
+        "title": "221B Baker Street",
+        "keywords": ["221B", "Baker Street", "Holmes's rooms", "the lodgings", "the sitting-room"],
+        "content": "The first-floor lodgings at 221B Baker Street: a bow window over the street, a good fire, two armchairs, a chemistry table stained with acid, a violin case in the corner, and a Persian slipper holding tobacco. Mr Holmes has been gone a fortnight, and the rooms are kept dusted, the correspondence answered, and the door watched by his trusted inquirer. Hansoms come and go; the bell-pull rings rarely.",
+        "alwaysOn": false,
+        "hidden": "In a sealed envelope in the deed-box under the floorboard by the chemistry table, Holmes left written instructions to be opened only if he has not returned by Christmas — and a separate note naming the one man in London he trusts with his affairs, who is not Mycroft."
+      },
+      {
+        "title": "Mrs Martha Hudson",
+        "keywords": ["Mrs Hudson", "landlady", "the housekeeper", "221B's landlady"],
+        "content": "The landlady of 221B: a small, brisk, decent woman of sixty in a black gown and a lace cap, who rules her house with a broom and a look, keeps excellent hours, and has a soft spot for waifs, policemen and her own lodgers. She brings up the tea herself when something is wrong.",
+        "alwaysOn": false,
+        "hidden": "Mrs Hudson's late sister married a stoker who died in the Kettering fire of 1885. She has never accepted the inquiry's verdict of an accident, keeps the man's last letter in her workbox, and will help anyone who promises to find out what truly happened on the river that night."
+      },
+      {
+        "title": "Mr Sherlock Holmes",
+        "keywords": ["Holmes", "Sherlock Holmes", "the detective", "my employer", "Mr Holmes"],
+        "content": "The consulting detective of Baker Street: tall, lean, hawk-nosed, grey-eyed, with a taste for the violin at odd hours, cocaine when there is no work, and an encyclopaedic knowledge of tobacco ash, footprints and the criminal annals. He has been a fortnight on the Continent on a matter of government, and his letters come irregularly, in a hand that tells nothing.",
+        "alwaysOn": false,
+        "hidden": "Holmes is in Brussels, tracing a consignment of rifles sold abroad five years ago, and the matter is the same one the Kettering affair was used to bury. He suspects the connection and has said nothing of it to anyone but his brother."
+      },
+      {
+        "title": "Dr John Watson",
+        "keywords": ["Watson", "Dr Watson", "the doctor", "the chronicler"],
+        "content": "Holmes's friend and chronicler: a solid, sunburnt, moustached physician of about forty, now married and in practice in Queen Anne Street, who still keeps his service revolver and comes running when Baker Street calls. He is warm, brave, and constitutionally incapable of keeping a confidence out of print.",
+        "alwaysOn": false,
+        "hidden": "Lestrade has privately asked Watson to note who comes and goes at 221B while Holmes is away, and Watson has agreed — not because he suspects the lodger, but because he cannot say no to the Yard. He is ashamed of it and will confess if pressed kindly."
+      },
+      {
+        "title": "Inspector Lestrade",
+        "keywords": ["Lestrade", "Scotland Yard", "the inspector", "the Yard"],
+        "content": "The lean, sallow, ferret-faced inspector of Scotland Yard's Criminal Investigation Department, in a shabby greatcoat and a bowler he never brushes, forever torn between procedure and the hope of a short cut. He knows the Baker Street lodger by sight and by reputation, and he does not like amateur inquiries — but he uses them.",
+        "alwaysOn": false,
+        "hidden": "Lestrade has been instructed from the Home Office to keep the Kettering matter quiet and to pass any papers touching it straight to the Foreign Office, and he loathes the order. He is quietly keeping a copy of everything he hands over."
+      },
+      {
+        "title": "Mr Mycroft Holmes",
+        "keywords": ["Mycroft", "the Diogenes Club", "Holmes's brother", "the government"],
+        "content": "Sherlock Holmes's elder brother: a vast, heavy, pale man who occupies a leather chair at the Diogenes Club in Pall Mall, says little, and is said by those who know to be the British Government in one of its quieter departments. Strangers are not received at the Diogenes, and silence is the club's only rule.",
+        "alwaysOn": false,
+        "hidden": "Mycroft set his brother on the Continental rifles, and he will bury the Kettering affair rather than let it wreck a treaty. He would prefer the ledger burned, and he will say so politely, once, to anyone who asks him plainly."
+      },
+      {
+        "title": "Sir Roderick Yelland, MP",
+        "keywords": ["Yelland", "Sir Roderick", "Colonial Secretary", "the Minister"],
+        "content": "Her Majesty's Colonial Secretary: sixty-one, burly, silver-whiskered, with a gouty limp and a famous temper in the House. He is due in London within days to inspect the works at Blackwall before a vote on the dock estimates. At the Kettering inquiry in 1885 he gave evidence and publicly undertook to answer any question ever put to him about that night. He has never been asked one.",
+        "alwaysOn": false,
+        "hidden": "Yelland signed the 1885 stores order believing the rifles were for a colonial volunteer battalion. He has since paid money quietly to the Kettering widows and begun to suspect his private secretary. The morning after the case reaches Baker Street, he goes alone to Barrow's Yard to confront Abel Barrow. When he does not return, he is hiding in the yard's disused tally room, unwilling to expose the widows or bring Marle down on them before he can secure evidence."
+      },
+      {
+        "title": "The Kettering Affair",
+        "keywords": ["Kettering", "the Kettering affair", "the fire", "the inquiry", "1885", "the rifles"],
+        "content": "Five years ago, in October 1885, the Admiralty-chartered storeship Kettering burned at her moorings off Blackwall Point, with the loss of nine hands and a consignment of rifles for a colonial garrison. The inquiry blamed a lamp upset in the powder store, returned a verdict of accidental death, and closed in four days. At the Colonial Office and the Foreign Office the word 'Kettering' ends a conversation.",
+        "alwaysOn": false,
+        "hidden": "The rifles were never aboard when the fire was set; they had been landed and sold through Barrow's Yard, and the ship was burned to hide empty holds and cooked books. The money went to Anselm Marle and to Barrow, and the ministry's signature on the order was got by a lie."
+      },
+      {
+        "title": "Blackwall and the Tidewater & Excise",
+        "keywords": ["Blackwall", "the docks", "the Tidewater", "the weigh-house", "the East India Docks"],
+        "content": "The Blackwall docks: wet stone stairs, coal dust, rope and river fog, the Pool of London traffic and the smoke of the works. The Tidewater & Excise Company keeps the weigh-house there, weighing cargo in and out, and its clerks — thin, inked, cold-fingered men — are the only people who know what truly passes over the quay.",
+        "alwaysOn": false,
+        "hidden": "The weigh-house books for the winter of 1885 are said to have been lost in a cellar flood, and the company's senior clerk, Mr Nunn, is paid a monthly sum by Barrow to keep them lost."
+      },
+      {
+        "title": "Barrow's Yard",
+        "keywords": ["Barrow", "Barrow's Yard", "the shipbreakers", "the breaker's yard"],
+        "content": "The shipbreaker's yard below Blackwall Point, a walled acre of mud, chains, rats and half-dismembered hulls, run by Mr Abel Barrow, a big, quiet, courteous man in a tarred coat who buys wrecks cheap and asks no questions. The gates are locked at dusk; a dog runs loose; the shed has a cellar.",
+        "alwaysOn": false,
+        "hidden": "Barrow bought the Kettering's wreck before the inquiry had finished, and in the cellar behind a bolted door he is holding Ivor Crane alive until Marle decides what is to be done with him."
+      },
+      {
+        "title": "Nell Kettleby",
+        "keywords": ["Nell", "Kettleby", "Miss Kettleby", "the telegraph clerk", "the girl at the door"],
+        "content": "Nell Kettleby, twenty-two, a telegraph clerk of the Universal District Telegraph Office in Great Portland Street: small, red-haired, soaked to the bone tonight, cuffs ink-stained, with a stammer she masters when she is frightened. She walked from Great Portland Street to Baker Street in the rain with a dispatch case under her coat rather than trust it to a boy.",
+        "alwaysOn": false,
+        "hidden": "Before witnesses at her office, and in the hearing of a reporter, Nell swore she would deliver the case into no hands but Mr Sherlock Holmes's. She cannot hand it to the police without breaking her word — and she has already told Jasper Tull that something was left for Mr Holmes, which is why the press knows."
+      },
+      {
+        "title": "The Universal District Telegraph Office",
+        "keywords": ["telegraph office", "Great Portland Street", "the wires", "the messenger office", "the tape"],
+        "content": "The Universal District Telegraph Office in Great Portland Street: a shop of green-shaded lamps, message tape, brass speaking-tubes and boys in uniform, open until midnight, where any man may leave a wire or a parcel for a fee and a false name if he likes. Half the messages in London pass through it in a night.",
+        "alwaysOn": false,
+        "hidden": "The tape bearing the message that brought Ivor Crane to the office on the evening of the 18th was torn off and pocketed by the manager, Mr Simms, at the request of a well-dressed man who gave him a sovereign and a Foreign Office card."
+      },
+      {
+        "title": "Ivor Crane",
+        "keywords": ["Crane", "Ivor Crane", "the weigher", "the missing man"],
+        "content": "Ivor Crane, thirty, a weighing clerk of the Tidewater & Excise at Blackwall: a spare, stooping, conscientious man with a cough and a married sister's photograph in his pocket-book, who has not been seen since the evening of the 18th. His lodgings in Cubitt Town are tidy, his rent paid to Christmas, and his landlady says he went out with a leather case.",
+        "alwaysOn": false,
+        "hidden": "Crane is alive in Barrow's cellar. He found the 1885 disbursement ledger in a flooded crate, recognised the signature on the stores order, and meant to put it in Holmes's hands personally; he knows Marle's name is in it, and he knows his sister copied the page."
+      },
+      {
+        "title": "Mabel Crane",
+        "keywords": ["Mabel", "Miss Crane", "the typist", "Colonial Office typist", "Ivor's sister"],
+        "content": "Mabel Crane, twenty-seven, of the Colonial Office typing pool: neat, quick, dark-browed, with a typist's straight back and a habit of looking at the door. She lodges in Pimlico, walks to Whitehall, and has asked twice at the Telegraph Office whether anything has been heard of her brother.",
+        "alwaysOn": false,
+        "hidden": "Mabel holds the case's key sewn into her cuff, and out of love for Ivor she cut one page from the copied ledger — the page bearing his signature witnessing the 1885 transfer — before the papers went into the case. Her fear is not of the law but of what she has done to her brother's chances."
+      },
+      {
+        "title": "The Locked Dispatch Case",
+        "keywords": ["the case", "dispatch case", "the locked case", "the box", "the lock"],
+        "content": "A black leather dispatch case, brass-cornered, a hand's breadth deep, scarred across one side as though dropped on stone. A gummed label in a clerk's copperplate reads 'Mr S. Holmes, 221B Baker Street, W.' Three brass catches, one Bramah lock, no key. It is heavy enough to be full of paper, and it does not rattle.",
+        "alwaysOn": false,
+        "hidden": "The oilcloth lining conceals a false bottom, and beneath it a photograph of four men standing at a shipbreaker's gate and a note in Crane's hand. The Bramah lock will open to a bent wire in patient fingers; there is no other key in London but the one in Mabel Crane's cuff."
+      },
+      {
+        "title": "Mr Anselm Marle",
+        "keywords": ["Marle", "Mr Marle", "private secretary", "Yelland's secretary"],
+        "content": "Mr Anselm Marle, forty, private secretary to the Colonial Secretary: slim, immaculate, soft-voiced, with a buttonhole and an umbrella, everywhere before his master and remembered by servants as 'very civil'. He answers Sir Roderick's letters, keeps his appointments, and is universally thought a most useful man.",
+        "alwaysOn": false,
+        "hidden": "Marle wrote the 1885 stores order himself and pocketed the price of the rifles through Barrow. He ordered Crane taken up and holds the ledger's fate in his hands; he will kill rather than lose the portfolio he is three months from inheriting as a seat in Parliament."
+      },
+      {
+        "title": "Jasper Tull",
+        "keywords": ["Tull", "Jasper Tull", "the reporter", "the press", "the Chronicle"],
+        "content": "Jasper Tull, thirty-five, of the Evening Chronicle: a cheerful, shabby, relentless man in a mackintosh, who drinks in the King's Arms off Fleet Street and has never yet been made to tell where he got a thing. He is already sniffing round the Kettering affair and has been seen at Blackwall.",
+        "alwaysOn": false,
+        "hidden": "A messenger boy sold Tull the torn telegram tape for two shillings and a pint. He will trade it for the right story, and he has no idea how dangerous Marle is until he is told."
+      },
+      {
+        "title": "The Baker Street Irregulars",
+        "keywords": ["Irregulars", "Wiggins", "street boys", "the boys", "the runners"],
+        "content": "The street boys of the Baker Street division are bootblacks, crossing-sweepers and message runners: quick, hungry and loyal when paid. Their leader, Wiggins, a sharp-faced lad of fifteen in a cut-down coat, can be found most evenings by the cab stand at the corner of Marylebone Road. The boys pool their earnings to keep younger runners fed and out of the workhouse.",
+        "alwaysOn": false,
+        "hidden": "Wiggins has taken money from a well-dressed stranger to report every caller at 221B. The stranger's employer is Marle, though Wiggins does not know that. Wiggins wants to keep the boys' pooled savings safe and avoid a police inquiry into their work; he is beginning to suspect the payment will put the whole division in danger."
+      },
+      {
+        "title": "Calendar",
+        "keywords": ["calendar", "date", "day"],
+        "content": "Days and months are the ordinary English ones, Monday to Sunday, January to December, and dates are given as 'the 21st of October'. Years are counted Anno Domini or by the Queen's regnal year, and the legal world moves in the four terms — Hilary, Easter, Trinity and Michaelmas — so that October sits in Michaelmas term and the Law Courts are sitting.",
+        "alwaysOn": true
+      },
+      {
+        "title": "Naming",
+        "keywords": ["name", "names", "naming"],
+        "content": "English names of the period: plain Christian names with surnames that are often trades, places or older family names, and every trade and street and ship named for a worthy or a builder (Kettleby, Yelland, Barrow, Kettering). Men are addressed by surname and title, women as Mrs or Miss, servants and clerks by surname alone, and children by short forms like Nell and Wiggins.",
+        "alwaysOn": true
+      }
+    ],
+    "worldBrief": "Holmes is away on the Continent on a government matter, and a case that will not wait comes to 221B Baker Street.",
+    "worldRules": [
+      "Tone and theme: gaslit Victorian London in October 1890; a fair-play mystery in the manner of the Holmes stories, where every clue is physical or human and the reader may out-solve the detective; grave, brisk, candle-lit, never comic-gothic and never supernatural.",
+      "Nothing occurs that could not occur in 1890 London: no magic, no visions, no anachronism beyond the period's own telegraphs, photographs, fingerprints and chemical tests; there are no telephones in Baker Street, and letters and telegrams travel at the speed of boys, horses and trains.",
+      "Mr Holmes is absent and unreachable but by letter and cable, and he will not return to solve this; the case must be worked by those in the rooms.",
+      "Violence has consequences: a knife kills, river water kills, and the only weapon in reach is a small folding knife in a satchel; the lodger is a poor shot and an indifferent rider and cannot fight her way out of a locked shed.",
+      "A public promise made before witnesses carries serious social and professional consequences if broken: ruin, mockery and the loss of character references are possible, so servants, clerks, policemen and ladies treat such undertakings gravely. Fear, duty or necessity may still lead someone to break one.",
+      "Servants, clerks and constables are people with their own loyalties, and they see and remember everything that passes in hallways; they are never mere furniture and never invisible.",
+      "Fictional persons and facts of this London stand alongside Conan Doyle's: Messrs Holmes, Watson, Lestrade and Mycroft are who they are in the Canon, while Yelland, Marle, Barrow, Crane, Kettleby and the Kettering affair are as real here as they are."
+    ]
+  }
+}

@@ -643,7 +643,7 @@ Reply only with JSON matching this schema, with its keys in the same order: ${JS
 naming says in a sentence or two how people here name people and places and how those names sound. Give every name in the world by it, and in play new names will follow it too.
 lore_entries is the World Bible, which is secret. Write at least twelve entries covering places, factions, people, history and how the world works. Each must make sense on its own, because in play you only see the entries a recent Message activates. Give each at least three keywords, including names, nicknames and everyday paraphrases, so that a player's wording still activates it. Put in content only what is common knowledge there, what a stranger would see or be told for the asking, a person's looks included, and in hidden whatever some keep from others and only play may reveal, such as a person's secret, what a place hides or who is really behind something, or null when it hides nothing: in play the hidden part stays out of sight until the PC earns it.
 world_rules are strict statements of what is and is not possible in this world. Start with its theme and tone${choices.tone ? ", taking the tone from tone, and build a world it fits" : ""}, because you will see these on every Turn and nothing else carries them. If the player's choices bring anyone from elsewhere, one rule says who, as the starting_hook is not seen again once the story is under way.
-plot_threads are secret storylines for play to reveal. Write three to six.
+plot_threads are secret storylines for play to reveal. Write three to ${WORLD_THREADS}.
 ${STORY_CRAFT}
 ${sparksLine(sparks)}
 ${SHORT_LINES}
@@ -1202,59 +1202,24 @@ ${modelInstructions(context)}`,
   playerChoices({ ...pc, inventory }),
 ];
 
-const ITEM_STOP = new Set([
-  "a",
-  "an",
-  "the",
-  "and",
-  "or",
-  "of",
-  "on",
-  "in",
-  "with",
-  "for",
-  "to",
-  "at",
-  "by",
-  "from",
-  "some",
-  "his",
-  "her",
-  "their",
-  "its",
-  "my",
-  // Words many items share, which matched a dropped item to a kept one: a size, an age, a material, a colour.
-  "pair",
-  "small",
-  "large",
-  "old",
-  "new",
-  "worn",
-  "leather",
-  "wool",
-  "woollen",
-  "cotton",
-  "linen",
-  "silk",
-  "iron",
-  "steel",
-  "brass",
-  "wooden",
-  "black",
-  "white",
-  "grey",
-  "gray",
-  "brown",
-  "blue",
-  "red",
-  "green",
-  "dark",
-  "plain",
-]);
-/** An item's words that name it, so a split that reworded an item still finds it. */
-const itemWords = (item: string) => new Set((item.toLowerCase().match(/[\p{L}']+/gu) ?? []).filter((word) => !ITEM_STOP.has(word)));
-/** Kept when it shares a word with an item the split gave, so a reworded item isn't added twice; ITEM_STOP leaves out the words many items share. */
-const keptIn = (sorted: Set<string>[], item: string) => sorted.some((kept) => [...itemWords(item)].some((word) => kept.has(word)));
+/** Words that join an item to what it holds or hangs from, as in "watch on a chain", so its head comes before them. */
+const ITEM_LINK = /\s+(?:of|on|with|in|for|from)\s+/i;
+/** Words that count an item rather than name it, as in "two lengths of rope", whose head comes after "of". */
+const MEASURES = new Set(["pair", "coil", "length", "bundle", "set", "bunch", "handful", "piece", "sheaf", "roll"]);
+const plainWords = (text: string) => (text.toLowerCase().match(/[\p{L}']+/gu) ?? []).map((word) => word.replace(/s$/, ""));
+/** What an item is, as "dagger" in "silver dagger", so a kept "silver ring" doesn't count for it, as any shared word did. */
+const headOf = (item: string) => {
+  const [before = "", after = ""] = item.split(ITEM_LINK);
+  const last = plainWords(before).at(-1);
+  return last && MEASURES.has(last) && after ? plainWords(after).at(-1) : last;
+};
+/** Kept when an item the split gave holds its head, however the split reworded it. */
+const keptIn = (sorted: Set<string>[], item: string) => {
+  const head = headOf(item);
+  return !head || sorted.some((kept) => kept.has(head));
+};
+/** A piece that only describes the item before it, as "with brass buttons" in "a coat, with brass buttons". */
+const ITEM_TAIL = /^(?:with|without|of|on|in|for|from)\b/i;
 /** "None" or "nothing but what he wears", which names no item to put back. */
 const NO_ITEMS = /^(none|nothing|no)\b/i;
 /** Longer than an item, and it's a sentence of prose, never put back whole. */
@@ -1264,11 +1229,18 @@ const ITEM_WORDS = 8;
 export async function pcSheet(context: Context, pc: Save["pc"], inventory: string, signal: AbortSignal) {
   const sheet = await askForJson(context.textProvider, sheetPrompt(context, pc, inventory), SheetReply, REFUSAL, signal, { call: "pcSheet" });
   // The split lost every carried item twice in two worlds, so an item it left out is carried as the player wrote it.
-  const sorted = [...sheet.wearing, ...sheet.carrying].map(itemWords);
+  // shortcut: a piece of prose that only describes, such as "worn and patched", comes back as an item, and a worn item left out
+  // is put back as carried; tell them apart if players write inventories that way.
+  const sorted = [...sheet.wearing, ...sheet.carrying].map((item) => new Set(plainWords(item)));
   const left = inventory
     .split(/[,;\n]/)
-    .map((item) => item.trim().replace(/\.$/, ""))
-    .filter((item) => itemWords(item).size > 0 && countWords(item) <= ITEM_WORDS && !NO_ITEMS.test(item))
+    .map((item) =>
+      item
+        .trim()
+        .replace(/\.$/, "")
+        .replace(/^(?:and|or)\s+/i, ""),
+    )
+    .filter((item) => item !== "" && countWords(item) <= ITEM_WORDS && !NO_ITEMS.test(item) && !ITEM_TAIL.test(item))
     .filter((item) => !keptIn(sorted, item));
   if (left.length > 0) log.info("world", "PC sheet items put back", { count: left.length });
   const carrying = [...sheet.carrying, ...left];
@@ -1628,7 +1600,9 @@ function withReview(world: WorldReply, review: WorldReview): WorldReply {
     world_overview: review.world_overview?.text ?? world.world_overview,
     lore_entries: [...entries.values()],
     world_rules: changed(world.world_rules, review.world_rules),
-    plot_threads: changed(world.plot_threads, review.plot_threads),
+    // Adds past what the world asks for are dropped here, not refused, as a refusal asked the Scribe again while the player waited
+    // and lost the whole review on a second; adds come last, and a world written with more keeps them.
+    plot_threads: changed(world.plot_threads, review.plot_threads).slice(0, Math.max(WORLD_THREADS, world.plot_threads.length)),
     calendar: review.calendar?.text ?? world.calendar,
     naming: review.naming?.text ?? world.naming,
     start_date: review.start?.date ?? world.start_date,
@@ -1653,11 +1627,6 @@ function reviewWorld(context: Context, choices: WorldChoices, pc: WorldPc, world
     .refine(
       (review) => WorldReply.safeParse(withReview(world, review)).success,
       `the edits leave the world unfit, such as fewer than three or more than ${MAX_PLOT_THREADS} plot_threads`,
-    )
-    // Never past what the world asks for, though a world written with more keeps them.
-    .refine(
-      (review) => withReview(world, review).plot_threads.length <= Math.max(WORLD_THREADS, world.plot_threads.length),
-      `the edits add plot_threads past ${WORLD_THREADS}`,
     );
   const prompt: Prompt = [
     {
@@ -1671,7 +1640,7 @@ Fix only what has one of these faults:
 - leaked_secret: world_overview, the only part the player reads, reveals or hints at a plot thread or a secret of the lore entries.
 - thin_story: a part falls short of this, so strengthen only what is thin. ${STORY_CRAFT}
 Keep every name and idea the world has, never swap one for something more familiar, and leave the rest exactly as it is.${sparks.nameLetters ? ` A name you add, first or surname, follows naming and starts with one of ${sparks.nameLetters}, unless that contradicts the player's choices.` : ""} If nothing has a fault, give null and empty lists.
-Give each edit the fault it fixes. lore_entries holds each entry you add or rewrite: to rewrite one, use its exact title and give its whole new content and at least three keywords. Each change in world_rules and plot_threads has old, copied exactly from the world or null to add one, and new, the text to put there or null to remove it. Keep three to six plot_threads, as the world asks, and add none past six. ${SHORT_LINES} world_overview, calendar, naming and start replace those parts whole.
+Give each edit the fault it fixes. lore_entries holds each entry you add or rewrite: to rewrite one, use its exact title and give its whole new content and at least three keywords. Each change in world_rules and plot_threads has old, copied exactly from the world or null to add one, and new, the text to put there or null to remove it. Keep at least three plot_threads, and add none past ${WORLD_THREADS}. ${SHORT_LINES} world_overview, calendar, naming and start replace those parts whole.
 ${modelInstructions(context)}
 Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(reply))}`,
     },

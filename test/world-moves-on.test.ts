@@ -912,6 +912,22 @@ test("a thread whose own plan falls due in the move isn't closed by it, so word 
   expect(log).toContain('"answersHeld":1');
 });
 
+test("a thread whose own plan falls due isn't removed by a null now in the same move either", async () => {
+  play(
+    narration("Ash waits.", hoursOn(4, "noon")),
+    JSON.stringify({ left: [{ thread: THIEF, answer: "The thief robbed the library stacks for the ledger." }], plot_threads: [change(THIEF, null)] }),
+    narration("Ash waits on."),
+  );
+  const id = planned(11, undefined, { threadsQuestion: { [THIEF]: "Whether the thief gets the ledger." } });
+
+  await logOf(async () => {
+    expect((await turn(id, "I wait.")).ok).toBe(true);
+    expect((await turn(id, "I wait on.")).ok).toBe(true);
+  }, "info");
+
+  expect(store().latestState(id).plotThreads).toContain(THIEF);
+});
+
 test("a plan whose hour is still ahead stands through a move, which changes only what its people have done", async () => {
   const plan = "The thief will rob the library stacks for the ledger.";
   play(

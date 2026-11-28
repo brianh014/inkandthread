@@ -1050,7 +1050,7 @@ async function playApart(index: number, seed: number, rounds: number, movesFile:
 }
 
 /** The Settings a run or a live play uses: a copy, with the models and host its flags name. */
-function setUp(world?: z.infer<typeof World>) {
+function setUp(world?: Pick<z.infer<typeof World>, "modelInstructions" | "imageInstructions">) {
   // Its own file, git-ignored like the player's, so changing the player's Settings never changes a run. Only a copy is ever changed.
   const given = option("--settings") ?? "bench/settings.json";
   if (!fake && !existsSync(given)) fail(`No Settings file at ${given}. Copy settings.json there, set up as the bench should play.`);
@@ -1125,7 +1125,11 @@ const Idea = World.omit({ save: true, opening: true }).extend({
     worldBrief: z.string().optional(),
     basedOn: z.string().optional(),
     startingHook: z.string().optional(),
-    tone: z.string().optional(),
+    // A built-in Tone's name, or empty for the world's own, as anything else would quietly become none.
+    tone: z
+      .string()
+      .refine((name) => name === "" || name in TONES, "a built-in Tone's name, or empty for the world's own")
+      .optional(),
     artStyle: z.string().optional(),
     // The PC's boxes the player wrote, such as only a name; Pick for me writes the rest.
     pc: z.object({ name: z.string(), background: z.string(), physicalTraits: z.string(), inventory: z.string() }).partial().optional(),
@@ -1136,7 +1140,8 @@ const Idea = World.omit({ save: true, opening: true }).extend({
 async function build() {
   const idea = Idea.parse(JSON.parse(readFileSync(option("--idea") ?? fail("--idea is required."), "utf8")));
   const out = resolve(option("--out") ?? fail("--out is required."));
-  const { settingsPath, provider, models } = setUp();
+  // With the idea's own instructions, so the world is built under those its plays use.
+  const { settingsPath, provider, models } = setUp(idea);
   console.log(`Builds one world on ${provider} ${models.narrator}, reviewer ${models.reviewer}: Pick for me, the world and its review, a few cents.`);
   if (!flag("--yes") && prompt("Start? [y/N]")?.trim().toLowerCase() !== "y") fail("Not started.");
   // Claimed before the build, which costs money, in the same step as the check, so nothing can take its place meanwhile.

@@ -284,7 +284,7 @@ test("Scene Memories end the first system message, as text only, and the summary
 
   expect(prompt[0]!.content.endsWith('each opening with the date and time its scene began where the story had one: ["Older.","Newer."]')).toBe(true);
   expect(prompt[0]!.content).not.toContain("firstMessage");
-  expect(prompt.at(-2)!.content).toContain("Summary of the story so far: So far.");
+  expect(prompt.at(-2)!.content).toContain("Summary of the story until a few replies back, which the Messages above carry on past: So far.");
 });
 
 test("what changes from Turn to Turn stays out of the prompt's start, so the provider can cache it", async () => {

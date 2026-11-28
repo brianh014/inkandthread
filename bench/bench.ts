@@ -40,7 +40,7 @@
 //   --reviewer-anywhere  leaves the Scribe unpinned, on the same server, for a Scribe the Narrator's host doesn't offer.
 //   --review-thinking <same|default|low|medium|high>   the Scribe's Thinking, on the copy only.
 // Each result and transcript header records the host.
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { z } from "zod";
@@ -1136,27 +1136,37 @@ const Idea = World.omit({ save: true, opening: true }).extend({
 async function build() {
   const idea = Idea.parse(JSON.parse(readFileSync(option("--idea") ?? fail("--idea is required."), "utf8")));
   const out = resolve(option("--out") ?? fail("--out is required."));
-  if (existsSync(out)) fail(`There's a world at ${out} already.`);
   const { settingsPath, provider, models } = setUp();
   console.log(`Builds one world on ${provider} ${models.narrator}, reviewer ${models.reviewer}: Pick for me, the world and its review, a few cents.`);
   if (!flag("--yes") && prompt("Start? [y/N]")?.trim().toLowerCase() !== "y") fail("Not started.");
+  // Claimed before the build, which costs money, in the same step as the check, so nothing can take its place meanwhile.
+  let file: number;
+  try {
+    file = openSync(out, "wx");
+  } catch {
+    return fail(`There's a world at ${out} already, or it can't be written.`);
+  }
   const stamp = new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-");
   const folder = join(RUNS, "builds", `${stamp}-${basename(out, ".json")}`);
   const { theme, ...given } = idea.save;
   let built: z.infer<typeof World> | undefined;
-  const { close } = await openPlay(1, 1, settingsPath, folder, async (saves, url) => {
-    const id = await randomStory(url, theme, given);
-    built = worldOf(saves, id);
-    return id;
-  });
-  await close();
-  const { save, opening } = built!;
-  const { about, ...rest } = idea;
-  writeFileSync(
-    out,
-    `${JSON.stringify({ about, ...rest, save, opening }, null, 2)}
-`,
-  );
+  try {
+    const { close } = await openPlay(1, 1, settingsPath, folder, async (saves, url) => {
+      const id = await randomStory(url, theme, given);
+      built = worldOf(saves, id);
+      return id;
+    });
+    await close();
+    const { save, opening } = built!;
+    const { about, ...rest } = idea;
+    writeFileSync(file, `${JSON.stringify({ about, ...rest, save, opening }, null, 2)}\n`);
+  } catch (error) {
+    // A world that couldn't be built leaves no empty file to take its name.
+    closeSync(file);
+    rmSync(out, { force: true });
+    throw error;
+  }
+  closeSync(file);
   console.log(`World written to ${out}, and its build's log to ${folder}.`);
 }
 

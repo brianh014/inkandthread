@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LONG_WORK } from "./limits";
 import { errorFields, log } from "./logger";
 import type { SettingsStore, TextSettings } from "./settings-store";
 import {
@@ -231,7 +232,22 @@ export function textProvider(
 
   const once: TextProvider = async (
     prompt,
-    { call, schema, picture, lessThinking = 0, thinkingBudget, thinkingMs, thinkingOff = false, firstByteMs, onText, onGeneration, onUsage, onCall, signal },
+    {
+      call,
+      schema,
+      picture,
+      longWork,
+      lessThinking = 0,
+      thinkingBudget,
+      thinkingMs,
+      thinkingOff = false,
+      firstByteMs,
+      onText,
+      onGeneration,
+      onUsage,
+      onCall,
+      signal,
+    },
   ) => {
     const {
       textBaseUrl,
@@ -244,7 +260,8 @@ export function textProvider(
       pictureThinkingTokens,
       ...chosen
     } = settings.read();
-    const thinkingTokens = picture ? pictureThinkingTokens : textThinkingTokens;
+    const scale = longWork ? LONG_WORK : 1;
+    const thinkingTokens = (picture ? pictureThinkingTokens : textThinkingTokens) * scale;
     if (!textModel) throw new TextProviderFailed("No text model is set, so choose one in Settings");
     const url = textBaseUrl.replace(/\/$/, "");
     const modelKey = `${url} ${textModel}`;
@@ -325,7 +342,7 @@ export function textProvider(
           stream: true,
           // OpenRouter reports usage anyway; other servers, Google's and local ones among them, only when asked.
           ...(askUsage && { stream_options: { include_usage: true } }),
-          max_tokens: textMaxTokens,
+          max_tokens: textMaxTokens * scale,
           // Changes nothing in the prompt, so the provider's cache still holds. Google takes only OpenAI's own field.
           ...(withThinking &&
             (isGoogle(url)
@@ -414,7 +431,7 @@ export function textProvider(
         if (data === "[DONE]") break;
         // A body that came in one piece is all read before fetch sees an abort, so a caller's stop must end it here.
         signal.throwIfAborted();
-        deadline ??= setTimeout(() => overrun.abort(), textReplyMinutes * 60 * 1000);
+        deadline ??= setTimeout(() => overrun.abort(), textReplyMinutes * scale * 60 * 1000);
         seen.lines = ((seen.lines as number) ?? 0) + 1;
         // Enough to tell cut-off JSON from an HTML page, and it can't hold a word of the story.
         seen.last = { chars: data.length, first: data[0], final: data.at(-1) };

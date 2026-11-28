@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { LONG_WORK } from "./limits";
 import { log } from "./logger";
 import type { Prompt } from "./prompt-assembler";
 import { modelName, type TextSettings, usesCommand } from "./settings-store";
@@ -26,7 +27,7 @@ export function commandInput(prompt: Prompt, schema?: object) {
  */
 export async function commandReply(
   prompt: Prompt,
-  { schema, onText, signal }: Parameters<TextProvider>[1],
+  { schema, onText, signal, longWork }: Parameters<TextProvider>[1],
   { textCommand: command, textReplyMinutes, storyInLog }: { textCommand: string[]; textReplyMinutes: number; storyInLog: boolean },
 ) {
   if (storyInLog) log.story("text", "Prompt text", { prompt });
@@ -34,7 +35,7 @@ export async function commandReply(
   // For the Server Log, so it holds how the call went and none of its text.
   const outcome: { program: string; exit?: number; stderrChars?: number; failed?: string } = { program: modelName({ textCommand: command, textModel: "" }) };
   // From the start, as a program that prints its reply in one go is silent until it ends.
-  const overrun = AbortSignal.timeout(textReplyMinutes * 60 * 1000);
+  const overrun = AbortSignal.timeout(textReplyMinutes * (longWork ? LONG_WORK : 1) * 60 * 1000);
   const stop = AbortSignal.any([signal, overrun]);
   // Empty, so a CLI that reads or changes its working folder finds nothing of Ink & Thread's, its keys and Saves among them.
   const folder = mkdtempSync(join(tmpdir(), "inkandthread-command-"));

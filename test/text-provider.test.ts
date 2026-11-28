@@ -10,6 +10,7 @@ import {
   speechOutsideLines,
   spokenLineFault,
   ThinkingBudgetReached,
+  ThoughtTooLong,
   type TextProvider,
   usableChoices,
   usableOperations,
@@ -1775,4 +1776,20 @@ test("an opening must bring on each Important Character its Starting Hook names,
 test("a sign or a title in quotes isn't speech, and a name inside another word doesn't count as meeting someone", () => {
   expect(speechOutsideLines('A sign over the door reads "THE RED LION".')).toBe(false);
   expect(peopleLeftOut("She sat leeward, annoyed.", ["Ann Lee"])).toEqual(["Ann Lee"]);
+});
+
+test("a call that writes a whole world may think three times a Turn's limit, and a Turn is still stopped at its own", async () => {
+  const thinking = async function* () {
+    // Two thousand tokens of thinking, past the lowest limit the Settings allow and inside three times it.
+    for (let at = 0; at < 2; at++) yield `data: ${JSON.stringify({ choices: [{ delta: { reasoning: "x".repeat(4000) } }] })}\n\n`;
+    yield* narrated("Done.");
+  };
+  play([thinking, thinking]);
+  const settings = settingsStore(join(folder.path, "settings.json"));
+  settings.update({ textThinkingTokens: 1000 });
+  const send = (longWork: boolean) =>
+    textProvider(settings)([{ role: "user", content: "Hi" }], { longWork, onText: () => {}, signal: new AbortController().signal });
+
+  await expect(send(false)).rejects.toBeInstanceOf(ThoughtTooLong);
+  expect(await send(true)).toContain("Done.");
 });

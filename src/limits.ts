@@ -8,3 +8,6 @@ export const withinLimit = (words: string, limit: number) => countWords(words) <
 
 /** The most people a scene picture shows: two by default, as pictures with three or more merged or dropped someone about four times as often. */
 export const SCENE_PEOPLE = { least: 1, most: 4, usual: 2 } as const;
+
+/** How many times a Turn's thinking limit, reply length and reply time a call that writes a whole world gets, as it writes several Turns' worth. */
+export const LONG_WORK = 3;

@@ -1636,7 +1636,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(reply))
     playerChoices({ choices: worldChoicesData(choices, pc), world }),
   ];
   return reviewed(context, "World", world, signal, async (reviewer) => {
-    const review = await askForJson(reviewer, prompt, reply, REFUSAL, signal, { call: "worldReview", reviewer: true });
+    const review = await askForJson(reviewer, prompt, reply, REFUSAL, signal, { call: "worldReview", reviewer: true, longWork: true });
     const faults = [
       ...[review.world_overview, review.calendar, review.naming, review.start].filter((edit) => edit !== null),
       ...review.lore_entries,
@@ -1650,7 +1650,10 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(reply))
 /** Only `overview` may reach the player. */
 export async function generateWorld(context: Context, choices: WorldChoices, pc: WorldPc, sparks: Sparks, signal: AbortSignal) {
   // The review looks for a leak in the Overview, but past that it is Narrator free text, kept clean only by the prompts.
-  const written = await askForJson(context.textProvider, worldPrompt(context, choices, pc, sparks), WorldReply, REFUSAL, signal, { call: "world" });
+  const written = await askForJson(context.textProvider, worldPrompt(context, choices, pc, sparks), WorldReply, REFUSAL, signal, {
+    call: "world",
+    longWork: true,
+  });
   const { world_overview, lore_entries, world_rules, plot_threads, calendar, naming, start_date, start_time_of_day } = await reviewWorld(
     context,
     choices,

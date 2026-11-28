@@ -217,6 +217,11 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             telling, never what happens. You can change it later in the Journal.
           </li>
           <li>
+            <b>Set it in a world you already know</b>: a book, show, film or game to set the story in, kept to its canon, with the theme, tone and World Brief
+            saying where and when in it. Leave it empty for a world of your own. The AI writes the canon the story needs into the world as it builds it, from
+            what it knows: smaller AIs, such as most you run yourself, know less of a work and invent more.
+          </li>
+          <li>
             <b>World Brief</b>: your description of the world. A line is enough; more gives you more say. You can change it later in the Journal.
           </li>
           <li>
@@ -234,7 +239,7 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
           Each box has {tool(DecideIcon, "Write")} when it's empty and {tool(DecideIcon, "Enhance")} when it isn't: the Narrator writes it or builds on your
           words. Once a box holds something, {tool(RewriteIcon, "Nudge")} has the Narrator change one thing you name, such as "a different power", and keep the
           rest. <b>Undo</b> puts your words back. {tool(DecideIcon, "Pick for me")} fills every empty box at once and leaves the ones you wrote, and never
-          touches Important Characters.
+          touches Important Characters or the world you already know.
         </p>
         <h3>2. Art</h3>
         <p>

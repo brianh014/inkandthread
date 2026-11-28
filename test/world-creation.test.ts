@@ -143,6 +143,26 @@ test("the player's choices reach the Narrator as delimited data, with Model Inst
   expect(system!.content).toContain("Write darkly.");
 });
 
+test("a world set in a work the player knows is built to its canon, which the Save keeps for Start Over", async () => {
+  play(sheet, generated());
+  const { body } = await generate({ ...choices, basedOn: " Middle-earth " });
+
+  const [system, user] = prompts[1]!;
+  expect(JSON.parse(user!.content).based_on).toBe("Middle-earth");
+  expect(system!.content).toContain("keep to its canon");
+  const id = await saveWorld(body.id);
+  expect(((await (await app.get(`/saves/${id}/setup`)).json()) as { basedOn: string }).basedOn).toBe("Middle-earth");
+});
+
+test("a world of the player's own says nothing of canon", async () => {
+  play(sheet, generated());
+  await generate();
+
+  const [system, user] = prompts[1]!;
+  expect(JSON.parse(user!.content)).not.toHaveProperty("based_on");
+  expect(system!.content).not.toContain("based_on");
+});
+
 test.each([
   ["no theme", { ...choices, theme: "  " }],
   ["no title", { ...choices, title: "  " }],

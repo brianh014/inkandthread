@@ -49,6 +49,7 @@ const WorldRequest = z.object({
   theme: z.string().trim().min(1),
   tone: z.string().trim().max(TONE_MAX).default(""),
   worldBrief: longText.min(1),
+  basedOn: z.string().trim().max(200).default(""),
   startingHook: longText,
   characters: z
     .array(z.object({ name: z.string().trim().min(1).max(80), description: longText, ref: Ref.optional(), onCover: z.boolean().optional() }))
@@ -118,6 +119,7 @@ const PickRequest = z.object({
   theme: z.string().trim().min(1),
   title: z.string().trim().max(80),
   worldBrief: longText,
+  basedOn: z.string().trim().max(200).default(""),
   startingHook: longText.optional(),
   pc: PcBoxes.optional(),
 });
@@ -132,6 +134,7 @@ const EnhanceRequest = z.object({
   theme: z.string().trim(),
   title: z.string().trim(),
   worldBrief: longText,
+  basedOn: z.string().trim().max(200).default(""),
   startingHook: longText,
   // Half-written rows, as the form holds them while the player works on them.
   characters: z.array(CharacterBoxes).max(10).default([]),
@@ -338,7 +341,7 @@ export function worldRoutes({ options, saves, images, builds }: ServerContext) {
         return build(id, named, 201, async (signal) => {
           // First, as it's the small call, and a failure here then costs no world.
           const sheet = await pcSheet(options, pc, inventory, signal);
-          const { overview, world } = await generateWorld(options, choices, { pc, inventory }, drawSparks({ world: id }), signal);
+          const { overview, world } = await generateWorld(options, choices, { pc, inventory }, drawSparks({ world: id, basedOn: !!choices.basedOn }), signal);
           signal.throwIfAborted();
           worlds.set(id, { ...world, ...choices, pc, inventory, sheet });
           drawWorldImages(id, overview, choices);
@@ -385,10 +388,11 @@ export function worldRoutes({ options, saves, images, builds }: ServerContext) {
           sheet,
           characters = [],
           pcOnCover = true,
+          basedOn = "",
         } = world;
         const opening = { worldBible, worldRules, plotThreads, storyTime, tone, ...sheet };
         const importantCharacters = characters.map(({ name, description, onCover = true }) => ({ name, description, onCover }));
-        const id = saves.create({ title, theme, worldBrief, startingHook, pc, artStyle, importantCharacters, pcOnCover, opening });
+        const id = saves.create({ title, theme, worldBrief, basedOn, startingHook, pc, artStyle, importantCharacters, pcOnCover, opening });
         worlds.delete(req.params.id);
         // Any rebuild still going is of a world the player has left behind.
         builds.drop(req.params.id);
@@ -448,7 +452,7 @@ export function worldRoutes({ options, saves, images, builds }: ServerContext) {
         const before = worlds.get(id);
         if (!before) throw new WorldNotFound();
         return build(id, named, 200, async (signal) => {
-          const { overview, world } = await generateWorld(options, choices, before, drawSparks({ world: id }), signal);
+          const { overview, world } = await generateWorld(options, choices, before, drawSparks({ world: id, basedOn: !!choices.basedOn }), signal);
           signal.throwIfAborted();
           worlds.set(id, { ...before, ...world, ...choices });
           drawWorldImages(id, overview, choices);

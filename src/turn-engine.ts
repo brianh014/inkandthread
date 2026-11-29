@@ -1956,7 +1956,8 @@ export async function askForJson<T>(
    * `call` names what the call is for in the log, as each call's token use is counted by it. `onOverthought` hears of a try that
    * thought past the limit, and has the next one think not at all, rather than a level less. `retryUnthinking`, asked after a
    * reply refused for what it holds, has every try from then on think not at all when it says so. `thinkingOff` has the first try
-   * think not at all too, and `onOverBudget` hears of a try stopped at its thinking budget.
+   * think not at all too, and `onOverBudget` hears of a try stopped at its thinking budget. `onText` hears each try's reply as it
+   * streams, with the try's number.
    */
   {
     call,
@@ -1964,6 +1965,7 @@ export async function askForJson<T>(
     thinkingScale,
     onOverthought,
     onOverBudget,
+    onText,
     retryUnthinking,
     thinkingOff: unthinking = false,
     lessThinking: fewer = 0,
@@ -1979,6 +1981,7 @@ export async function askForJson<T>(
     onOverthought?: () => void;
     onOverBudget?: () => void;
     retryUnthinking?: () => boolean;
+    onText?: (text: string, attempt: number) => void;
     thinkingOff?: boolean;
     lessThinking?: number;
     thinkingBudget?: number;
@@ -2004,7 +2007,7 @@ export async function askForJson<T>(
       thinkingMs,
       thinkingOff,
       firstByteMs,
-      onText: () => {},
+      onText: (text: string) => onText?.(text, attempt),
       onGeneration: (each: string) => (generation = each),
       onCall: (each: string) => (id = each),
       signal,

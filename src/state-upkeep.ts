@@ -5,7 +5,7 @@ import { knowsOfPresent, plainMessage, presentOf, type Prompt, withClock } from 
 import { modelName, reviewerSettings, type TextSettings } from "./settings-store";
 import { type State, StateOperation, StoryTimeMove } from "./state-applier";
 import { lowerThinking } from "./text-provider";
-import { askForJson, isJunk, jsonSchemaOf, type TextProvider } from "./turn-engine";
+import { askForJson, isJunk, jsonSchemaOf, StoppedOnPurpose, type TextProvider } from "./turn-engine";
 
 /**
  * The operations State Upkeep may give: only what a reply can show happening. Never a Plot Thread, which is World Moves On's: seeing
@@ -45,6 +45,19 @@ const operations = z.array(upkeepOperation.refine(named).nullable().catch(null))
 const replyOf = (time: boolean) =>
   time ? z.object({ state_operations: operations, story_time: StoryTimeMove.catch(undefined as never) }) : z.object({ state_operations: operations });
 const REPLY = { withTime: replyOf(true), withoutTime: replyOf(false) };
+type Answer = { state_operations: (StateOperation | null)[]; story_time?: z.infer<typeof StoryTimeMove> };
+
+/** The operations a reply stopped part-way holds whole, read up to the last one that closes, or undefined where none does. */
+export function completeOperations(written: string): Answer | undefined {
+  const start = written.indexOf("[", written.indexOf('"state_operations"'));
+  if (start < 0) return undefined;
+  for (let end = written.lastIndexOf("}"); end > start; end = written.lastIndexOf("}", end - 1)) {
+    try {
+      return REPLY.withoutTime.parse(JSON.parse(`{"state_operations":${written.slice(start, end + 1)}]}`));
+    } catch {}
+  }
+  return undefined;
+}
 
 const rules = (
   time: boolean,
@@ -184,14 +197,19 @@ export async function upkeepOperations(
   const key = `${reviewerSettings(settings).read().textBaseUrl} ${model}`;
   const unthinking = (overthinkingUpkeep.get(key) ?? 0) >= UNTHINKING_FROM;
   let cut = false;
+  // Stopped once it holds more lines on people than people were sent, as DeepSeek wrote 197 in one reply until the time limit.
+  const repeating = new AbortController();
+  const most = Object.keys(known).length + 1;
+  let written = "";
+  let writing = 0;
   try {
     // Review thinking, as a fast model on Low wrote a slip into the state as canon, unless it has been running out of time.
-    const answer: { state_operations: (StateOperation | null)[]; story_time?: z.infer<typeof StoryTimeMove> } = await askForJson(
+    const answer: Answer = await askForJson(
       provider,
       prompt,
       timed ? REPLY.withoutTime : REPLY.withTime,
       "The reviewer refused to keep the state.",
-      limited,
+      AbortSignal.any([limited, repeating.signal]),
       {
         call: "upkeep",
         lessThinking: slowReviewer.steps,
@@ -208,9 +226,20 @@ export async function upkeepOperations(
           overthinkingUpkeep.set(key, cuts);
           if (cuts === UNTHINKING_FROM) log.info("turn", "Upkeep asks for thinking off", { model, cuts });
         },
+        onText: (text, attempt) => {
+          if (attempt !== writing) [written, writing] = ["", attempt];
+          written += text;
+          if (!repeating.signal.aborted && (written.match(/"set_known_npc_summary"/g)?.length ?? 0) > most)
+            repeating.abort(new StoppedOnPurpose("repeating itself"));
+        },
         reviewer: true,
       },
-    );
+    ).catch((error) => {
+      const complete = repeating.signal.aborted && !limited.aborted ? completeOperations(written) : undefined;
+      if (!complete) throw error;
+      log.warning("turn", "Upkeep stopped repeating", { model, people: most - 1, kept: complete.state_operations.length });
+      return complete;
+    });
     if (!unthinking && !cut) overthinkingUpkeep.delete(key);
     const given = answer.state_operations;
     const time = answer.story_time ? [{ op: "set_story_time" as const, ...answer.story_time }] : [];

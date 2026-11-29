@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { dirname, join } from "node:path";
 import { startServer } from "../src/rest-api";
-import { overthinkingUpkeep, reviewTimedOut, slowReviewer, UPKEEP_LIMIT } from "../src/state-upkeep";
+import { completeOperations, overthinkingUpkeep, reviewTimedOut, slowReviewer, UPKEEP_LIMIT } from "../src/state-upkeep";
 import { saveStore } from "../src/save-store";
 import { settingsStore } from "../src/settings-store";
 import { openingState } from "../src/state-applier";
@@ -287,6 +287,37 @@ test("an Upkeep that finishes its thinking starts the count of stopped ones agai
   for (let at = 0; at < 5; at++) expect((await turn(id)).ok).toBe(true);
 
   expect(sent.filter((off) => !off)).toHaveLength(5);
+});
+
+test("an Upkeep that writes the same person's line over and over is stopped, and the operations it finished are kept", async () => {
+  const item = '{"op":"add_item","slot":"carrying","item":"a key"}';
+  const line = '{"op":"set_known_npc_summary","name":"Sam","summary":"A ferryman."}';
+  let stopped = false;
+  // Repeats itself until stopped, as a looping model would until the time limit.
+  const reviewer: TextProvider = async (_prompt, { onText, signal }) => {
+    onText(`{"state_operations":[${item}`);
+    while (!signal.aborted) {
+      onText(`,${line}`);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+    stopped = true;
+    throw signal.reason;
+  };
+  play([narration("Ash walks home.")], [], reviewer);
+  const id = createSave();
+
+  const log = await logOf(async () => expect((await turn(id)).ok).toBe(true), "info");
+
+  expect(stopped).toBe(true);
+  expect(store().latestState(id).inventory.carrying).toEqual(["a key"]);
+  expect(log).toContain("Upkeep stopped repeating");
+  expect(log).not.toContain("State Upkeep skipped");
+});
+
+test("only whole operations are kept from a reply stopped part-way", () => {
+  const written = '{"state_operations":[{"op":"add_item","slot":"carrying","item":"a key"},{"op":"set_known_npc_summary","name":"Sa';
+  expect(completeOperations(written)?.state_operations).toEqual([{ op: "add_item", slot: "carrying", item: "a key" }]);
+  expect(completeOperations('{"state_ope')).toBeUndefined();
 });
 
 test("a time-out lowers Review thinking only while it is above Low, and logs only a lowering", async () => {

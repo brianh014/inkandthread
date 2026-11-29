@@ -5,7 +5,7 @@ import { knowsOfPresent, plainMessage, presentOf, type Prompt, withClock } from 
 import { modelName, reviewerSettings, type TextSettings } from "./settings-store";
 import { type State, StateOperation, StoryTimeMove } from "./state-applier";
 import { lowerThinking } from "./text-provider";
-import { askForJson, isJunk, jsonSchemaOf, type TextProvider } from "./turn-engine";
+import { askForJson, isJunk, jsonSchemaOf, StoppedOnPurpose, type TextProvider, withoutThinking } from "./turn-engine";
 
 /**
  * The operations State Upkeep may give: only what a reply can show happening. Never a Plot Thread, which is World Moves On's: seeing
@@ -45,6 +45,51 @@ const operations = z.array(upkeepOperation.refine(named).nullable().catch(null))
 const replyOf = (time: boolean) =>
   time ? z.object({ state_operations: operations, story_time: StoryTimeMove.catch(undefined as never) }) : z.object({ state_operations: operations });
 const REPLY = { withTime: replyOf(true), withoutTime: replyOf(false) };
+type Answer = { state_operations: (StateOperation | null)[]; story_time?: z.infer<typeof StoryTimeMove> };
+
+/**
+ * The operations a reply stopped part-way holds whole, read up to the last one that closes, with each person's first line only.
+ * `timed` as for upkeepOperations, which leaves story time out. A story_time after the list is lost, as the list never closed.
+ */
+export function completeOperations(reply: string, timed = false): Answer | undefined {
+  const schema = timed ? REPLY.withoutTime : REPLY.withTime;
+  // From its first brace, as parseReply reads it, since a reply may come in a code fence.
+  const thought = withoutThinking(reply);
+  const written = thought.slice(Math.max(0, thought.indexOf("{")));
+  const key = written.indexOf('"state_operations"');
+  const start = key < 0 ? -1 : written.indexOf("[", key);
+  if (start < 0) return undefined;
+  for (let end = written.lastIndexOf("}"); end > start; end = written.lastIndexOf("}", end - 1)) {
+    let answer: Answer;
+    try {
+      answer = schema.parse(JSON.parse(`${written.slice(0, start)}${written.slice(start, end + 1)}]}`));
+    } catch {
+      continue;
+    }
+    const lined = new Set<string>();
+    answer.state_operations = answer.state_operations.filter((operation) => {
+      if (operation?.op !== "set_known_npc_summary") return true;
+      if (lined.has(operation.name)) return false;
+      lined.add(operation.name);
+      return true;
+    });
+    return answer;
+  }
+  return undefined;
+}
+/** The most lines on one person a reply may hold before it is stopped as repeating itself. */
+const LINES_EACH = 2;
+const CHECK_EVERY = 300;
+const repeatsOne = (reply: string) => {
+  const lines = new Map<string, number>();
+  for (const [line] of withoutThinking(reply).matchAll(/\{[^{}]*"set_known_npc_summary"[^{}]*\}/g)) {
+    const name = /"name"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(line)?.[1] ?? "";
+    const count = (lines.get(name) ?? 0) + 1;
+    if (count > LINES_EACH) return true;
+    lines.set(name, count);
+  }
+  return false;
+};
 
 const rules = (
   time: boolean,
@@ -68,6 +113,19 @@ export const UPKEEP_LIMIT = { ms: 25_000 };
 // from its first token, as a cut at 9 s left its hurried second try 5 s, and 14 of 29 such tries ran out of time.
 const UPKEEP_THINKING = 1_000;
 const upkeepThinkingMs = () => UPKEEP_LIMIT.ms / 3;
+
+/**
+ * Upkeeps in a row whose thinking was stopped at its budget, by host and model. From the third, Upkeep asks for thinking off from its first
+ * try, as DeepSeek Flash as the Scribe was stopped on 130 of 156 tries, each costing 15 s of the limit, so its hurried second
+ * try had 8 s left and 87 of 126 Upkeeps in one evening's play were skipped. What a cut try kept was the hurried one's anyway.
+ * Turned back on when one asked for thinking off still runs out of time, as a model that must think then thinks unstopped.
+ * shortcut: in memory and shared by every Save, as slowReviewer is.
+ */
+export const overthinkingUpkeep = new Map<string, number>();
+const UNTHINKING_FROM = 3;
+// A request sent thinking off that is silent this long is asked once more, as 18 of those 126 Upkeeps heard nothing in all 25 s,
+// while 53 of 54 thinking-off tries that answered sent their first line within 11 s.
+const UNTHINKING_FIRST_BYTE_MS = 12_000;
 
 /**
  * Thinking levels below Review thinking that reviews are sent at, raised each time one runs out of time, as a reviewer on a slow
@@ -168,22 +226,55 @@ export async function upkeepOperations(
   ];
   const started = Date.now();
   const limited = AbortSignal.any([signal, AbortSignal.timeout(UPKEEP_LIMIT.ms)]);
+  const key = `${reviewerSettings(settings).read().textBaseUrl} ${model}`;
+  const unthinking = (overthinkingUpkeep.get(key) ?? 0) >= UNTHINKING_FROM;
+  let cut = false;
+  // Stopped once it writes a third line on one person, as DeepSeek wrote 197 lines in one reply until the time limit.
+  const repeating = new AbortController();
+  let written = "";
+  let writing = 0;
+  let checked = 0;
   try {
     // Review thinking, as a fast model on Low wrote a slip into the state as canon, unless it has been running out of time.
-    const answer: { state_operations: (StateOperation | null)[]; story_time?: z.infer<typeof StoryTimeMove> } = await askForJson(
+    const answer: Answer = await askForJson(
       provider,
       prompt,
       timed ? REPLY.withoutTime : REPLY.withTime,
       "The reviewer refused to keep the state.",
-      limited,
+      AbortSignal.any([limited, repeating.signal]),
       {
         call: "upkeep",
         lessThinking: slowReviewer.steps,
         thinkingBudget: UPKEEP_THINKING,
         thinkingMs: upkeepThinkingMs(),
+        thinkingOff: unthinking,
+        ...(unthinking && { firstByteMs: UNTHINKING_FIRST_BYTE_MS }),
+        // Once an Upkeep, as its hurried try may be stopped too.
+        onOverBudget: () => {
+          if (cut) return;
+          cut = true;
+          // From the count as it is now, as Upkeeps of other Saves may run at once.
+          const cuts = (overthinkingUpkeep.get(key) ?? 0) + 1;
+          overthinkingUpkeep.set(key, cuts);
+          if (cuts === UNTHINKING_FROM) log.info("turn", "Upkeep asks for thinking off", { model, cuts });
+        },
+        onText: (text, attempt) => {
+          if (attempt !== writing) [written, writing, checked] = ["", attempt, 0];
+          written += text;
+          // Every few hundred characters, as reading the whole reply on every token grows with its square.
+          if (repeating.signal.aborted || written.length - checked < CHECK_EVERY) return;
+          checked = written.length;
+          if (repeatsOne(written)) repeating.abort(new StoppedOnPurpose("repeating itself"));
+        },
         reviewer: true,
       },
-    );
+    ).catch((error) => {
+      const complete = repeating.signal.aborted && !limited.aborted ? completeOperations(written, timed) : undefined;
+      if (!complete) throw error;
+      log.warning("turn", "Upkeep stopped repeating", { model, kept: complete.state_operations.length, storyTime: !!complete.story_time });
+      return complete;
+    });
+    if (!unthinking && !cut) overthinkingUpkeep.delete(key);
     const given = answer.state_operations;
     const time = answer.story_time ? [{ op: "set_story_time" as const, ...answer.story_time }] : [];
     // Only of those sent, so never over the player's own line nor for someone the PC doesn't know.
@@ -198,6 +289,7 @@ export async function upkeepOperations(
       lines: kept.filter(({ op }) => op === "set_known_npc_summary").length,
       ...(!timed && { storyTime: !!answer.story_time }),
       learned: kept.filter(({ op }) => op === "npc_learns").length,
+      ...(unthinking && { askedThinkingOff: true }),
       ms: Date.now() - started,
     }));
     return kept;
@@ -205,6 +297,7 @@ export async function upkeepOperations(
     if (signal.aborted) throw error;
     log.warning("turn", "State Upkeep skipped", { model, ...(limited.aborted ? { type: "time limit", ms: UPKEEP_LIMIT.ms } : errorType(error)) });
     if (limited.aborted) reviewTimedOut("State Upkeep", settings);
+    if (limited.aborted && unthinking && overthinkingUpkeep.delete(key)) log.info("turn", "Upkeep thinking asked again", { model });
     return undefined;
   }
 }

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { dirname, join } from "node:path";
 import { startServer } from "../src/rest-api";
-import { reviewTimedOut, slowReviewer, UPKEEP_LIMIT } from "../src/state-upkeep";
+import { completeOperations, overthinkingUpkeep, reviewTimedOut, slowReviewer, UPKEEP_LIMIT } from "../src/state-upkeep";
 import { saveStore } from "../src/save-store";
 import { settingsStore } from "../src/settings-store";
 import { openingState } from "../src/state-applier";
@@ -15,6 +15,7 @@ let server: ReturnType<typeof startServer>;
 beforeEach(() => {
   // Shared by every Save, so one test's time-out would lower another's thinking.
   slowReviewer.steps = 0;
+  overthinkingUpkeep.clear();
   folder = tempFolder();
   savesDir = join(folder.path, "Saves");
 });
@@ -213,6 +214,133 @@ test("State Upkeep's thinking is cut early enough that its hurried second try ha
   } finally {
     UPKEEP_LIMIT.ms = limit;
   }
+});
+
+test("after three Upkeeps in a row stopped at their thinking budget, the next is sent thinking off from its first try", async () => {
+  const sent: boolean[] = [];
+  // Thinks past its budget whenever it may think, and answers at once when it may not.
+  const reviewer: TextProvider = async (_prompt, { thinkingOff }) => {
+    sent.push(!!thinkingOff);
+    if (!thinkingOff) throw new ThinkingBudgetReached("over");
+    return upkept();
+  };
+  play(
+    Array.from({ length: 4 }, () => narration("Ash walks home.")),
+    [],
+    reviewer,
+  );
+  const id = createSave();
+
+  const log = await logOf(async () => {
+    for (let at = 0; at < 4; at++) expect((await turn(id)).ok).toBe(true);
+  }, "info");
+
+  expect(sent).toEqual([false, true, false, true, false, true, true]);
+  expect(log.match(/Upkeep asks for thinking off/g)).toHaveLength(1);
+});
+
+test("an Upkeep asked for thinking off that still runs out of time has the next think again, as a model that must think does", async () => {
+  const limit = UPKEEP_LIMIT.ms;
+  UPKEEP_LIMIT.ms = 100;
+  const sent: boolean[] = [];
+  // Stopped at its budget when it may think, and silent until the time limit when it may not.
+  const reviewer: TextProvider = (_prompt, { thinkingOff, signal }) => {
+    sent.push(!!thinkingOff);
+    if (!thinkingOff) return Promise.reject(new ThinkingBudgetReached("over"));
+    return new Promise<string>((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+  };
+  try {
+    play(
+      Array.from({ length: 5 }, () => narration("Ash walks home.")),
+      [],
+      reviewer,
+    );
+    const id = createSave();
+
+    const log = await logOf(async () => {
+      for (let at = 0; at < 5; at++) expect((await turn(id)).ok).toBe(true);
+    }, "info");
+
+    expect(sent).toEqual([false, true, false, true, false, true, true, false, true]);
+    expect(log).toContain("Upkeep thinking asked again");
+  } finally {
+    UPKEEP_LIMIT.ms = limit;
+  }
+});
+
+test("an Upkeep that finishes its thinking starts the count of stopped ones again", async () => {
+  const sent: boolean[] = [];
+  let calls = 0;
+  // Stopped at its budget twice, then finishes thinking, then is stopped twice more.
+  const reviewer: TextProvider = async (_prompt, { thinkingOff }) => {
+    sent.push(!!thinkingOff);
+    if (!thinkingOff && ++calls !== 3) throw new ThinkingBudgetReached("over");
+    return upkept();
+  };
+  play(
+    Array.from({ length: 5 }, () => narration("Ash walks home.")),
+    [],
+    reviewer,
+  );
+  const id = createSave();
+
+  for (let at = 0; at < 5; at++) expect((await turn(id)).ok).toBe(true);
+
+  expect(sent.filter((off) => !off)).toHaveLength(5);
+});
+
+test("an Upkeep that writes the same person's line over and over is stopped, and the operations it finished are kept", async () => {
+  const item = '{"op":"add_item","slot":"carrying","item":"a key"}';
+  const line = '{"op":"set_known_npc_summary","name":"Sam","summary":"A ferryman."}';
+  let stopped = false;
+  // Repeats itself until stopped, as a looping model would until the time limit.
+  const reviewer: TextProvider = async (_prompt, { onText, signal }) => {
+    onText(`{"state_operations":[${item}`);
+    while (!signal.aborted) {
+      onText(`,${line}`);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+    stopped = true;
+    throw signal.reason;
+  };
+  play([narration("Ash walks home.")], [], reviewer);
+  const id = createSave();
+
+  const log = await logOf(async () => expect((await turn(id)).ok).toBe(true), "info");
+
+  expect(stopped).toBe(true);
+  expect(store().latestState(id).inventory.carrying).toEqual(["a key"]);
+  expect(log).toContain("Upkeep stopped repeating");
+  expect(log).not.toContain("State Upkeep skipped");
+});
+
+test("an Upkeep that gives two new people a line each, as an opening does, is not stopped", async () => {
+  const lines = ["Sam", "Ida"].map((name) => ({ op: "set_known_npc_summary", name, summary: "A ferryman." }));
+  const reviewer: TextProvider = async (_prompt, { onText }) => {
+    const reply = upkept(...lines, { op: "add_item", slot: "carrying", item: "a key" }, ...lines);
+    for (let at = 0; at < reply.length; at += 20) onText(reply.slice(at, at + 20));
+    return reply;
+  };
+  play([narration("Ash walks home.")], [], reviewer);
+  const id = createSave();
+
+  const log = await logOf(async () => expect((await turn(id)).ok).toBe(true), "info");
+
+  expect(store().latestState(id).inventory.carrying).toEqual(["a key"]);
+  expect(log).not.toContain("Upkeep stopped repeating");
+});
+
+test("only whole operations are kept from a reply stopped part-way", () => {
+  const written = '{"state_operations":[{"op":"add_item","slot":"carrying","item":"a key"},{"op":"set_known_npc_summary","name":"Sa';
+  expect(completeOperations(written)?.state_operations).toEqual([{ op: "add_item", slot: "carrying", item: "a key" }]);
+  expect(completeOperations('{"state_ope')).toBeUndefined();
+  expect(
+    completeOperations(`\`\`\`json
+${written}`)?.state_operations,
+  ).toHaveLength(1);
+  // Each person's first line only, as the rest are the loop, and none of the thinking before the reply.
+  const looped = `<think>{"state_operations":[{"op":"add_item","slot":"carrying","item":"a hat"}]}</think>{"state_operations":[${["A ferryman.", "A ferryman, tired.", "A ferryman, tired, old."].map((summary) => `{"op":"set_known_npc_summary","name":"Sam","summary":"${summary}"}`).join(",")},{"op":"add_`;
+  expect(completeOperations(looped)?.state_operations).toEqual([{ op: "set_known_npc_summary", name: "Sam", summary: "A ferryman." }]);
 });
 
 test("a time-out lowers Review thinking only while it is above Low, and logs only a lowering", async () => {

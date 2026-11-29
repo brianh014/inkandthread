@@ -101,8 +101,13 @@ export const inPageServer = () => !!navigator.serviceWorker?.controller;
 export async function downloadInPage(event: { preventDefault(): void }, href: string, failed: string) {
   if (!inPageServer()) return;
   event.preventDefault();
+  await downloadFile(href, failed);
+}
+
+/** Fetches a download and hands it over, so a refusal shows in the page with `failed`, or the server's own words if none, rather than as a broken download. */
+export async function downloadFile(href: string, failed?: string) {
   const response = await fetch(href);
-  if (!response.ok) throw new Error(failed);
+  if (!response.ok) throw new Error(failed ?? (await errorMessage(response)));
   const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? href.split("/").pop()!;
   const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(await response.blob()), download: name });
   link.click();
@@ -256,7 +261,7 @@ export const requestedImageUrl = (id: string, { ref, redraws }: Pick<RequestedIm
   `/saves/${id}/requested-images/${ref}/image?v=${redraws}`;
 
 /** What a story is called. A Save from before titles has only its PC to tell it apart. */
-/** What Load Story calls a Save file that won't open. */
+/** What Your Stories calls a Save file that won't open. */
 export const UNREADABLE_SAVE = "Unreadable Save";
 export const storyName = ({ title, pc }: { title: string; pc: { name: string } }) => title || pc.name;
 

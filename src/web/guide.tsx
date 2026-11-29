@@ -21,6 +21,7 @@ import {
   RevertIcon,
   RewriteIcon,
   SendIcon,
+  ShareIcon,
   StopIcon,
   UploadIcon,
 } from "./icons";
@@ -80,7 +81,7 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
         <h3>Your first story</h3>
         <ol>
           <li>
-            Choose <b>Setup Ink & Thread</b> on the Menu. Until the AI that writes your story is set up, it takes the place of New Story and Load Story. Its
+            Choose <b>Setup Ink & Thread</b> on the Menu. Until the AI that writes your story is set up, it takes the place of New Story and Your Stories. Its
             pages go one at a time, with what to pick beside each: the AI that writes your story, its key and model, the Scribe, a second AI that keeps the
             story's record, pictures or text only, and how the story reads. Only the first AI is needed; the rest can be skipped. Beside the model,{" "}
             {tool(ChartIcon, "How the AIs compare")} shows how each AI told our test stories and what a Turn cost. {link("models", "Choosing your AI")} says
@@ -92,7 +93,7 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
           </li>
           <li>Read the Opening, then type what your PC does or says and send it. See {link("play", "Playing")}.</li>
         </ol>
-        <p>Everything saves as you go. There is no save button: come back any time with Load Story.</p>
+        <p>Everything saves as you go. There is no save button: come back any time with Your Stories.</p>
       </>
     ),
   },
@@ -445,7 +446,7 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
     body: (
       <>
         <p>
-          Each story is one Save, which saves itself after every Turn and every change. <b>Load Story</b> lists them, and from there you can:
+          Each story is one Save, which saves itself after every Turn and every change. <b>Your Stories</b> lists them, and from there you can:
         </p>
         <ul>
           <li>{tool(DuplicateIcon, "Duplicate")}: copy a Save, to branch a story or keep a backup before a risky move.</li>
@@ -453,9 +454,15 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             {tool(StartOverIcon, "Start Over")}: begin a new story from this one's first step, its world, PC and Important Characters as the story began, all
             for you to change. Nothing played and no pictures carry over, and it replaces any story you were setting up.
           </li>
+          <li>
+            {tool(ShareIcon, "Share")}: download the story for someone else to play on, from the beginning, as its opening left it, or from where you are now,
+            with the whole story so far. Take all its pictures, only the Cover and portraits, or none. It's a zip of <code>story.json</code> and the pictures,
+            so you can open it and change a name, a Lore Entry or a secret in any text editor, then zip it again. Anyone who opens it can read the world's
+            secrets. In a shared story, what came in it can't be Reverted, Duplicated from or redone; play goes on from its last Message.
+          </li>
           <li>{tool(ExportIcon, "Export")}: download a Save as one file, pictures and all, to back it up or move it to another computer.</li>
           <li>
-            <b>Import a Save</b>: bring an exported Save back in.
+            <b>Import a Save</b>: bring an exported Save back in, or a shared story's zip to play it.
           </li>
           <li>{tool(DeleteIcon, "Delete")}: remove a Save for good.</li>
         </ul>
@@ -501,9 +508,9 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             have learned, and the time, so the next reply starts from what's true. Every few replies it also writes the Story Summary. It also looks over your
             new world, and any change to it, for contradictions and plot holes, and quietly fixes them, keeping its secrets from you. It works after the reply
             shows, so you don't wait on it. Tick <b>Use another model as the Scribe</b> to have a different AI do it: we recommend one from another family than
-            the Narrator's, at least as smart, on Medium thinking, such as GPT-6 Luna. Its calls are small, so a smart one costs little, but a closed AI like
-            that one sends what it reads to its maker. It uses the Narrator's provider unless you untick <b>Same provider as the Narrator</b> and give it its
-            own. Its calls show in Usage under its own model. <b>Scribe thinking</b> lets it think harder, or less, than the story. On High, some AIs think past{" "}
+            the Narrator's, at least as smart, on Medium thinking: GLM 5.3 with DeepSeek V4.1 Flash as the Narrator, or the other way round. Its calls are
+            small, so a smart one costs little. It uses the Narrator's provider unless you untick <b>Same provider as the Narrator</b> and give it its own. Its
+            calls show in Usage under its own model. <b>Scribe thinking</b> lets it think harder, or less, than the story. On High, some AIs think past{" "}
             <b>Longest thinking</b>, and its work is then skipped.
           </li>
           <li>
@@ -632,7 +639,7 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
         </p>
         <p>
           Your stories live only on the phone, so {tool(ExportIcon, "Export")} them now and then; the Menu reminds you once a week. An exported Save opens in
-          the desktop app with <b>Import a Save</b>, and one from the desktop opens on the phone, up to 100 MB.
+          the desktop app with <b>Import a Save</b>, and one from the desktop opens on the phone, up to 100 MB. A shared story opens on either.
         </p>
       </>
     ),

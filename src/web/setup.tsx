@@ -385,7 +385,7 @@ function Steps({ initial }: { initial: Settings }) {
     [REVIEW]: (
       <>
         {/* The Guide and README name the same model, so change them together. */}
-        <p>We recommend GPT-6 Luna (search “luna”) on Medium thinking. It is a closed model, so OpenAI sees what it is sent.</p>
+        <p>We recommend GLM 5.3 (search “glm”) on Medium thinking with DeepSeek as the Narrator, or DeepSeek V4.1 Flash with GLM as the Narrator.</p>
         <ReviewSettings draft={draft} saved={saved} set={set} narratorModels={models} reviewKey={reviewKey} setReviewKey={setReviewKey} />
       </>
     ),

@@ -3,8 +3,9 @@ import { knownPortraits } from "./gallery-routes";
 import { ArtStyleRequest, imageResponse, NoFields, parseBody, routes, type ServerContext, someWords } from "./http";
 import { errorType, log } from "./logger";
 import { WorldChanging } from "./live-turns";
-import { NoteNotFound, StaleTurn } from "./save-store";
+import { InvalidSave, MAX_IMPORT_BYTES, NoteNotFound, StaleTurn } from "./save-store";
 import { VisibleEdit } from "./state-applier";
+import { isZip, readShare, writeShare } from "./story-share";
 import { toneName } from "./tones";
 import { afterMoves, askForChapterTitle, stopMoves, TurnFailed, worldMoved } from "./turn-engine";
 import { readable } from "./web/chat-style";
@@ -52,6 +53,17 @@ const WorldChangeRequest = z.object({ change: someWords });
 
 const DuplicateRequest = z.object({ fromMessage: z.number().optional() });
 
+const ShareQuery = z.object({ from: z.enum(["start", "now"]).default("start"), pictures: z.enum(["all", "cover", "none"]).default("all") });
+
+/** A file name from a story's title, in letters a download keeps on any system. */
+const shareName = (title: string) =>
+  title
+    .normalize("NFKD")
+    .replace(/[^\w\s-]/g, "")
+    .trim()
+    .replace(/\s+/g, "-")
+    .slice(0, 60) || "story";
+
 /** Saves and what they hold: opening, importing and exporting, the Journal, Chapters, edits and Reverts. */
 export function saveRoutes({ options, saves, turns, images }: ServerContext) {
   /** Every Chapter, oldest first, ending with the open one, whose `lastMessage` is null. A Chapter holds the Messages after the one before it, up to its own `lastMessage`. */
@@ -87,15 +99,19 @@ export function saveRoutes({ options, saves, turns, images }: ServerContext) {
         if (req.headers.get("content-type") !== "application/octet-stream") {
           return Response.json({ error: "A Save must be sent as application/octet-stream" }, { status: 415 });
         }
-        return Response.json({ id: saves.import(new Uint8Array(await req.arrayBuffer())) }, { status: 201 });
+        const bytes = new Uint8Array(await req.arrayBuffer());
+        if (!isZip(bytes)) return Response.json({ id: saves.import(bytes) }, { status: 201 });
+        // A shared story, which `importShared` checks again as a whole Save once it is built.
+        if (bytes.byteLength > MAX_IMPORT_BYTES) throw new InvalidSave("This file is too large to be a shared story.");
+        return Response.json({ id: saves.importShared(await readShare(bytes, MAX_IMPORT_BYTES)) }, { status: 201 });
       },
     },
     "/saves/:id": {
       GET: (req) => {
         // An allowlist, so a secret added to the Save can never reach the player by default.
-        const { title, worldBrief, tone, pc, artStyle, startingHook, hasCover, coverRedraws } = saves.read(req.params.id);
+        const { title, worldBrief, tone, pc, artStyle, startingHook, hasCover, coverRedraws, sharedUntil } = saves.read(req.params.id);
         log.info("saves", "Save opened");
-        return Response.json({ title, worldBrief, tone, pc: { name: pc.name }, artStyle, startingHook, hasCover, coverRedraws });
+        return Response.json({ title, worldBrief, tone, pc: { name: pc.name }, artStyle, startingHook, hasCover, coverRedraws, sharedUntil });
       },
       PATCH: async (req) => {
         const { artStyle } = await parseBody(req, SaveChange);
@@ -125,6 +141,26 @@ export function saveRoutes({ options, saves, turns, images }: ServerContext) {
             "Content-Disposition": `attachment; filename="inkandthread-save-${req.params.id}.sqlite"`,
           },
         }),
+    },
+    "/saves/:id/share": {
+      GET: (req) => {
+        const asked = ShareQuery.parse(Object.fromEntries(new URL(req.url).searchParams));
+        const shared = saves.shareOf(req.params.id, asked);
+        const bytes = writeShare(shared);
+        log.info("saves", "Story shared", {
+          save: req.params.id,
+          ...asked,
+          messages: shared.messages.length,
+          portraits: shared.portraits.length,
+          scenes: shared.scenes.length,
+          requested: shared.requested.length,
+          cover: shared.cover !== undefined,
+          bytes: bytes.byteLength,
+        });
+        return new Response(bytes as Uint8Array<ArrayBuffer>, {
+          headers: { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${shareName(shared.title || shared.pc.name)}.zip"` },
+        });
+      },
     },
     "/saves/:id/journal": {
       GET: (req) => {

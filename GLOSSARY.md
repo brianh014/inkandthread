@@ -203,7 +203,7 @@ The player's own global guidance to the Narrator, set in Settings and applying t
 _Avoid_: System prompt
 
 **Setup**:
-The Prologue: a page at a time through the main Settings, from the AI that writes the Story and its model to pictures and how the Story reads, each page saving only its own settings. Until a Narrator is set up, the Menu offers **Setup Ink & Thread** in place of New Story and Load Story.
+The Prologue: a page at a time through the main Settings, from the AI that writes the Story and its model to pictures and how the Story reads, each page saving only its own settings. Until a Narrator is set up, the Menu offers **Setup Ink & Thread** in place of New Story and Your Stories.
 _Avoid_: Wizard, onboarding
 
 **Guided setup**:

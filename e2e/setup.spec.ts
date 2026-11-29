@@ -10,7 +10,7 @@ test("until the Narrator is set up, the Menu offers Setup, which walks the setti
   const menu = page.getByRole("navigation", { name: "Main Menu" });
   await expect(menu.getByRole("link", { name: "Setup Ink & Thread" })).toBeVisible();
   await expect(menu.getByRole("link", { name: "New Story" })).toHaveCount(0);
-  await expect(menu.getByRole("link", { name: "Load Story" })).toHaveCount(0);
+  await expect(menu.getByRole("link", { name: "Your Stories" })).toHaveCount(0);
 
   await menu.getByRole("link", { name: "Setup Ink & Thread" }).click();
   await expect(page.getByText("Prologue · i", { exact: true })).toBeVisible();

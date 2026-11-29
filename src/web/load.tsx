@@ -1,7 +1,19 @@
 import { backedUp } from "./phone";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
-import { coverUrl, deleteSave, downloadInPage, duplicateSave, importSave, type ListedSave, listSaves, saveSetup, storyName, UNREADABLE_SAVE } from "./api";
-import { DeleteIcon, DuplicateIcon, ExportIcon, StartOverIcon } from "./icons";
+import {
+  coverUrl,
+  deleteSave,
+  downloadFile,
+  downloadInPage,
+  duplicateSave,
+  importSave,
+  type ListedSave,
+  listSaves,
+  saveSetup,
+  storyName,
+  UNREADABLE_SAVE,
+} from "./api";
+import { DeleteIcon, DuplicateIcon, ExportIcon, ShareIcon, StartOverIcon } from "./icons";
 import { ConfirmDialog, DeleteDialog, MenuRibbon, Sheet } from "./menu";
 import { draftFrom, STEPS, STORAGE_KEY } from "./wizard-draft";
 import { Zoomable } from "./zoom";
@@ -15,6 +27,7 @@ export function LoadStory() {
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<ListedSave>();
   const [duplicating, setDuplicating] = useState<{ id: string; name: string }>();
+  const [sharing, setSharing] = useState<{ id: string; name: string }>();
   const fileInput = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -70,9 +83,9 @@ export function LoadStory() {
       rail={
         <>
           <h1 className="big" ref={heading} tabIndex={-1}>
-            Load Story
+            Your Stories
           </h1>
-          <p className="muted so-far">Pick up a story, branch it, or carry it to another machine.</p>
+          <p className="muted so-far">Pick up a story, branch it, share it, or carry it to another machine.</p>
         </>
       }
       tabs={<MenuRibbon />}
@@ -88,7 +101,7 @@ export function LoadStory() {
             <button type="button" className="action" aria-disabled={busy} onClick={() => busy || fileInput.current!.click()}>
               Import a Save
             </button>
-            <input ref={fileInput} type="file" accept=".sqlite" hidden onChange={importChosen} />
+            <input ref={fileInput} type="file" accept=".sqlite,.zip" hidden onChange={importChosen} />
           </div>
         </>
       }
@@ -143,6 +156,17 @@ export function LoadStory() {
                       >
                         {StartOverIcon}
                       </button>
+                      <button
+                        type="button"
+                        className="icon"
+                        title="Share"
+                        aria-label={`Share ${name}`}
+                        aria-haspopup="dialog"
+                        aria-disabled={busy}
+                        onClick={() => busy || setSharing({ id: save.id, name })}
+                      >
+                        {ShareIcon}
+                      </button>
                       <a
                         className="icon"
                         title="Export"
@@ -179,6 +203,15 @@ export function LoadStory() {
           <p>This makes a full copy of the Save, so you can take the story another way and keep the original as it is.</p>
         </ConfirmDialog>
       )}
+      {sharing && (
+        <ShareDialog
+          name={sharing.name}
+          onShare={({ from, pictures }) =>
+            attempt(() => downloadFile(`/saves/${sharing.id}/share?from=${from}&pictures=${pictures}`), `Shared ${sharing.name}.`)
+          }
+          onClose={() => setSharing(undefined)}
+        />
+      )}
       {deleting && (
         <DeleteDialog
           name={"unreadable" in deleting ? "this unreadable Save" : storyName(deleting)}
@@ -196,5 +229,58 @@ export function LoadStory() {
         />
       )}
     </Sheet>
+  );
+}
+
+const SHARED_FROM = [
+  ["start", "The beginning, for them to play from the opening"],
+  ["now", "Where you are now, with the whole story so far"],
+] as const;
+const SHARED_PICTURES = [
+  ["all", "All of them"],
+  ["cover", "Cover and portraits"],
+  ["none", "None"],
+] as const;
+type Shared = { from: (typeof SHARED_FROM)[number][0]; pictures: (typeof SHARED_PICTURES)[number][0] };
+
+/** One choice of a Share, as radio buttons. */
+function ShareChoice<K extends keyof Shared>(props: {
+  legend: string;
+  name: K;
+  options: readonly (readonly [Shared[K], string])[];
+  shared: Shared;
+  set: (shared: Shared) => void;
+}) {
+  return (
+    <fieldset>
+      <legend>{props.legend}</legend>
+      {props.options.map(([value, label]) => (
+        <label key={value} className="toggle">
+          <input
+            type="radio"
+            name={`shared-${props.name}`}
+            checked={props.shared[props.name] === value}
+            onChange={() => props.set({ ...props.shared, [props.name]: value })}
+          />{" "}
+          {label}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/** Shares a story for someone else to play on, from its opening or from where the player is now. */
+function ShareDialog(props: { name: string; onShare: (shared: Shared) => void; onClose: () => void }) {
+  const [shared, setShared] = useState<Shared>({ from: "start", pictures: "all" });
+  return (
+    <ConfirmDialog title={`Share ${props.name}?`} confirm="Share" onConfirm={() => props.onShare(shared)} onClose={props.onClose}>
+      <p>This saves the story for someone else to play on in their own Ink & Thread.</p>
+      <ShareChoice legend="Share from" name="from" options={SHARED_FROM} shared={shared} set={setShared} />
+      <ShareChoice legend="Pictures" name="pictures" options={SHARED_PICTURES} shared={shared} set={setShared} />
+      <p className="muted">
+        It's a zip of story.json and its pictures, which you can open and change. Anyone who opens it can read the world's secrets. They play it with Import a
+        Save, and can't Revert or redo what came in it.
+      </p>
+    </ConfirmDialog>
   );
 }

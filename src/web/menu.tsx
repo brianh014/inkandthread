@@ -259,7 +259,7 @@ export function Menu() {
             {setUp ? (
               <>
                 <a href="#/new">New Story</a>
-                <a href="#/load">Load Story</a>
+                <a href="#/load">Your Stories</a>
               </>
             ) : (
               <a href="#/setup">Setup Ink & Thread</a>

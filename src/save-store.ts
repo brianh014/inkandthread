@@ -5,6 +5,7 @@ import { z } from "zod";
 import { type Check, StoredCheck } from "./check-resolver";
 import { errorFields, log } from "./logger";
 import { playersOwn, applyEdit, openingState, type State, StateSections, WorldEdit } from "./state-applier";
+import type { ReadShare, ShareFrom, SharePictures } from "./story-share";
 import { toneName } from "./tones";
 
 /**
@@ -37,6 +38,10 @@ export class PortraitNotFound extends Error {}
 export class EditNotFound extends Error {}
 export class InvalidSave extends Error {}
 export class NameTaken extends Error {}
+/** A Save with no opening reply yet, so nothing to share. */
+export class NotBegun extends Error {}
+/** A change to a Message a shared story brought, whose state before it the share never carried. */
+export class SharedHistory extends Error {}
 
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
@@ -139,8 +144,16 @@ function requireMessage(db: Database, messageId: number) {
   if (!found) throw new MessageNotFound();
 }
 
+const sharedUntil = (db: Database) => db.query<{ shared_until: number }, []>("SELECT shared_until FROM save").get()!.shared_until;
+
+/** A shared story's Messages are its history: going back is only as far as the last of them. */
+function requireNotBeforeShared(db: Database, messageId: number) {
+  if (messageId < sharedUntil(db)) throw new SharedHistory();
+}
+
 function countAfter(db: Database, messageId: number) {
   requireMessage(db, messageId);
+  requireNotBeforeShared(db, messageId);
   const { messages } = db.query<{ messages: number }, [number]>("SELECT count(*) AS messages FROM messages WHERE id > ?").get(messageId)!;
   const { images } = db
     .query<{ images: number }, [number]>(
@@ -375,6 +388,11 @@ const toVersion33 = (db: Database) => {
   if (!hasColumn(db, "save", "based_on")) db.run("ALTER TABLE save ADD COLUMN based_on TEXT NOT NULL DEFAULT ''");
 };
 
+/** The last Message a shared story brought, 0 for any other Save, as no Revert or replacement may reach it or before it. */
+const toVersion34 = (db: Database) => {
+  if (!hasColumn(db, "save", "shared_until")) db.run("ALTER TABLE save ADD COLUMN shared_until INTEGER NOT NULL DEFAULT 0");
+};
+
 /** One step per schema version, where step N takes a Save from version N to N + 1. New Saves take them too, so they can't drift from old ones. */
 const MIGRATIONS = [
   toVersion1,
@@ -410,6 +428,7 @@ const MIGRATIONS = [
   toVersion31,
   toVersion32,
   toVersion33,
+  toVersion34,
 ];
 
 function schemaVersion(db: Database) {
@@ -512,6 +531,7 @@ function assertValidSave(db: Database) {
     important_characters: jsonText(z.array(z.object({ name: z.string(), description: z.string(), onCover: z.boolean() })).max(10)).nullable(),
     pc_on_cover: z.union([z.literal(0), z.literal(1)]),
     based_on: z.string(),
+    shared_until: rowId,
     // No longer read, as whether Choices show is a Setting now; kept, as a Save's columns are checked.
     play_mode: z.string(),
   });
@@ -577,7 +597,8 @@ function assertValidSave(db: Database) {
   const requestedPlaced = requested.every(({ message_id }) => message_id !== OPENING_SNAPSHOT && snapshots.has(message_id));
   const portraitsPlaced =
     new Set(portraits.map(({ npc }) => npc)).size === portraits.length &&
-    portraits.every(({ npc, message_id }) => (npc === null ? message_id === OPENING_SNAPSHOT : narrators.has(message_id)));
+    // An Important Character's portrait from the New Story form is the opening's, like the PC's.
+    portraits.every(({ npc, message_id }) => message_id === OPENING_SNAPSHOT || (npc !== null && narrators.has(message_id)));
   if (save.length !== 1 || !answered || !complete || !imagesPlaced || !requestedPlaced || !portraitsPlaced) throw new InvalidSave(NOT_A_SAVE);
 }
 
@@ -614,6 +635,7 @@ function latestTurn(db: Database, messageId: number, replacing = false) {
     .all();
   // After a Revert to a player Message, the latest Message has no response to replace.
   if (narrator!.id !== messageId || narrator!.role !== "narrator") throw new StaleTurn();
+  if (narrator!.id <= sharedUntil(db)) throw new SharedHistory();
   // Director's Notes changed since the player Message must carry across, or the replacement would undo them. So must edits.
   const { directorsNotes } = currentState(db);
   // A pending move of the world read the response, so a new one drops it, as it kept deeds of the discarded reply in a thread's now.
@@ -663,6 +685,23 @@ export function saveStore(savesDir: string) {
 
   const open = (id: string) => connect(existingPath(id));
 
+  /** A new Save filled by `fill`, which is a Save only once it is whole, so a crash or a refusal leaves nothing behind. */
+  const build = (fill: (db: Database) => void) => {
+    const id = crypto.randomUUID();
+    const unfinishedPath = `${pathOf(id)}.unfinished`;
+    try {
+      using db = connect(unfinishedPath);
+      db.transaction(() => fill(db))();
+    } catch (error) {
+      // Else a hidden file holding the world stays in Saves, where nothing lists or deletes it.
+      rmSync(unfinishedPath, { force: true });
+      throw error;
+    }
+    // Renaming last means a crash can never leave a half-built file that looks like a Save.
+    renameSync(unfinishedPath, pathOf(id));
+    return id;
+  };
+
   return {
     create({
       worldBrief,
@@ -685,10 +724,7 @@ export function saveStore(savesDir: string) {
       basedOn?: string;
       opening?: Partial<State>;
     }) {
-      const id = crypto.randomUUID();
-      const unfinishedPath = `${pathOf(id)}.unfinished`;
-      try {
-        using db = connect(unfinishedPath);
+      const id = build((db) => {
         const { name, ...details } = pc;
         db.run(
           "INSERT INTO save (id, world_brief, pc_name, art_style, starting_hook, pc_details, title, theme, important_characters, pc_on_cover, based_on) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -705,7 +741,7 @@ export function saveStore(savesDir: string) {
             basedOn,
           ],
         );
-        // No Message has this Snapshot yet, and the file isn't a Save until the rename below.
+        // No Message has this Snapshot yet, and the file isn't a Save until it is built.
         for (const [name, value] of Object.entries({ ...opening, worldBrief })) {
           db.run(
             `UPDATE sections SET content = ? WHERE id =
@@ -713,14 +749,198 @@ export function saveStore(savesDir: string) {
             [JSON.stringify(value), name],
           );
         }
-      } catch (error) {
-        // Else a hidden file holding the world stays in Saves, where nothing lists or deletes it.
-        rmSync(unfinishedPath, { force: true });
-        throw error;
-      }
-      // Renaming last means a crash can never leave a half-built file that looks like a Save.
-      renameSync(unfinishedPath, pathOf(id));
+      });
       log.info("saves", "Save created", { save: id, tone: toneName(opening?.tone ?? ""), basedOn: basedOn !== "" });
+      return id;
+    },
+
+    /**
+     * A Save for a share: its first step, its Messages from the first up to the opening reply (`start`) or the latest (`now`),
+     * numbered from 1, the state after the last of them, and the pictures asked for, each by the number of its Message.
+     */
+    shareOf(id: string, { from, pictures }: { from: ShareFrom; pictures: SharePictures }) {
+      using db = open(id);
+      // A shared story begins where its share ended, as no Snapshot before that holds a true state.
+      const shared = sharedUntil(db);
+      const opening = from === "start" && shared === 0;
+      // Now ends at the latest response, as a player Message left unanswered after a Revert can't be answered or reverted in a share.
+      const end =
+        from === "start" && shared > 0
+          ? shared
+          : db.query<{ id: number }, []>(`SELECT id FROM messages WHERE role = 'narrator' ORDER BY id ${from === "start" ? "ASC" : "DESC"} LIMIT 1`).get()?.id;
+      if (end === undefined) throw new NotBegun();
+      const save = db
+        .query<
+          {
+            world_brief: string;
+            title: string;
+            theme: string;
+            art_style: string;
+            starting_hook: string;
+            pc_name: string;
+            pc_details: string;
+            important_characters: string | null;
+            pc_on_cover: number;
+            based_on: string;
+            memory_start: number;
+          },
+          []
+        >(
+          "SELECT world_brief, title, theme, art_style, starting_hook, pc_name, pc_details, important_characters, pc_on_cover, based_on, memory_start FROM save",
+        )
+        .get()!;
+      const rows = db.query<ChoicesRow, [number]>("SELECT id, role, text, choices FROM messages WHERE id <= ? ORDER BY id").all(end);
+      const ids = rows.map((row) => row.id);
+      // A Message's new number is its place. Ids can have gaps after a Revert, so a range keeps to the Messages it still holds.
+      const placeOf = (old: number) => ids.filter((kept) => kept <= old).length;
+      const firstFrom = (old: number) => ids.filter((kept) => kept < old).length + 1;
+      // The brief is the first step's. Now's state has any Director's Notes and edits since the latest Message.
+      const { worldBrief: _, ...state } = from === "now" && end === latestMessage(db) ? currentState(db) : toState(sectionsAt(db, end));
+      type Image = { bytes: Uint8Array; prompt: string | null };
+      type Placed = Image & { message: number; caption: string; pictured: string | null };
+      const placed = <T extends { message: number }>(images: T[]) => images.map((image) => ({ ...image, message: placeOf(image.message) }));
+      return {
+        title: save.title,
+        theme: save.theme,
+        artStyle: save.art_style,
+        basedOn: save.based_on,
+        worldBrief: save.world_brief,
+        startingHook: save.starting_hook,
+        pc: { name: save.pc_name, ...(JSON.parse(save.pc_details) as PcDetails) },
+        pcOnCover: save.pc_on_cover === 1,
+        importantCharacters: save.important_characters === null ? [] : (JSON.parse(save.important_characters) as ImportantCharacter[]),
+        messages: rows.map((row) => {
+          const { id: _id, ...message } = withChoices(row);
+          return message;
+        }),
+        memoryStart: opening || save.memory_start === 0 ? 0 : Math.min(firstFrom(save.memory_start), ids.length),
+        state: {
+          ...state,
+          chapters: opening
+            ? []
+            : state.chapters.map((chapter) => ({ ...chapter, lastMessage: chapter.lastMessage === null ? null : placeOf(chapter.lastMessage) })),
+          chapterReady: !opening && state.chapterReady,
+          sceneMemories: opening
+            ? []
+            : state.sceneMemories.map((memory) => ({ ...memory, firstMessage: firstFrom(memory.firstMessage), lastMessage: placeOf(memory.lastMessage) })),
+        },
+        cover: pictures === "none" ? undefined : (db.query<Image, []>("SELECT bytes, prompt FROM cover").get() ?? undefined),
+        portraits:
+          pictures === "none"
+            ? []
+            : placed(
+                db
+                  .query<Image & { npc: string | null; message: number }, [number]>(
+                    "SELECT npc, message_id AS message, bytes, prompt FROM portraits WHERE message_id <= ? ORDER BY id",
+                  )
+                  .all(end),
+              ),
+        scenes:
+          pictures === "all"
+            ? placed(
+                db
+                  .query<Placed, [number]>(
+                    "SELECT message_id AS message, caption, bytes, prompt, pictured FROM scene_images WHERE message_id <= ? ORDER BY message_id",
+                  )
+                  .all(end),
+              )
+            : [],
+        requested:
+          pictures === "all"
+            ? placed(
+                db
+                  .query<Placed & { prompt: string; pictured: string }, [number]>(
+                    "SELECT message_id AS message, caption, bytes, prompt, pictured FROM requested_images WHERE message_id <= ? ORDER BY id",
+                  )
+                  .all(end),
+              )
+            : [],
+      };
+    },
+
+    /**
+     * A new Save from a shared story, at its last Message, ready for the next move. Every Snapshot holds the shared state, as a share
+     * carries no other, so the Messages it brought are history that nothing reverts or replaces (`shared_until`).
+     */
+    importShared({ story, cover, portraits, scenes, requested }: ReadShare) {
+      const state: State = { ...openingState, ...story.state, worldBrief: story.worldBrief };
+      const { name: _, ...details } = story.pc;
+      const last = story.messages.length;
+      // As `import` refuses: whatever the whole-Save checks or the tables catch is a share that isn't valid.
+      const refused = (error: unknown) => (error instanceof InvalidSave ? error : new InvalidSave(NOT_A_SAVE));
+      let id: string;
+      try {
+        id = buildShared();
+      } catch (error) {
+        throw refused(error);
+      }
+      function buildShared() {
+        return build((db) => {
+          db.run(
+            "INSERT INTO save (id, world_brief, pc_name, art_style, starting_hook, pc_details, title, theme, important_characters, pc_on_cover, based_on, memory_start, shared_until) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [
+              story.worldBrief,
+              story.pc.name,
+              story.artStyle,
+              story.startingHook,
+              JSON.stringify(details),
+              story.title,
+              story.theme,
+              JSON.stringify(story.importantCharacters),
+              story.pcOnCover ? 1 : 0,
+              story.basedOn,
+              Math.min(story.memoryStart, last + 1),
+              last,
+            ],
+          );
+          for (const [name, value] of Object.entries(state)) {
+            db.run(
+              `UPDATE sections SET content = ? WHERE id =
+             (SELECT section_id FROM snapshot_sections WHERE message_id = ${OPENING_SNAPSHOT} AND name = ?)`,
+              [JSON.stringify(value), name],
+            );
+          }
+          const insert = db.query(`INSERT INTO messages (id, role, text, choices, created_at) VALUES (?, ?, ?, ?, ${NOW})`);
+          story.messages.forEach(({ role, text, choices }, index) => {
+            insert.run(index + 1, role, text, choicesText(choices));
+            writeSnapshot(db, index + 1, state);
+          });
+          if (cover) db.run("INSERT INTO cover (id, bytes, prompt) VALUES (1, ?, ?)", [cover.bytes, cover.prompt]);
+          for (const { name, message, bytes, prompt } of portraits) {
+            db.run("INSERT INTO portraits (npc, message_id, bytes, prompt) VALUES (?, ?, ?, ?)", [name, message, bytes, prompt]);
+          }
+          for (const { message, caption, bytes, prompt, pictured } of scenes) {
+            db.run("INSERT INTO scene_images (message_id, caption, bytes, prompt, pictured) VALUES (?, ?, ?, ?, ?)", [
+              message,
+              caption,
+              bytes,
+              prompt,
+              JSON.stringify(pictured),
+            ]);
+          }
+          for (const { message, caption, bytes, prompt, pictured } of requested) {
+            db.run("INSERT INTO requested_images (message_id, caption, bytes, prompt, pictured) VALUES (?, ?, ?, ?, ?)", [
+              message,
+              caption,
+              bytes,
+              prompt,
+              JSON.stringify(pictured),
+            ]);
+          }
+          // The same checks as any Save from outside, so a share can't hold what an imported Save couldn't.
+          assertValidSave(db);
+        });
+      }
+      log.info("saves", "Shared story imported", {
+        save: id,
+        messages: last,
+        lore: state.worldBible.length,
+        threads: state.plotThreads.length,
+        portraits: portraits.length,
+        scenes: scenes.length,
+        requested: requested.length,
+        cover: cover !== undefined,
+      });
       return id;
     },
 
@@ -752,6 +972,7 @@ export function saveStore(savesDir: string) {
       coverRedraws: number;
       importantCharacters?: ImportantCharacter[];
       pcOnCover: boolean;
+      sharedUntil: number;
     } {
       using db = open(id);
       const save = db
@@ -782,6 +1003,7 @@ export function saveStore(savesDir: string) {
         pcOnCover: save.pc_on_cover === 1,
         hasCover: db.query("SELECT 1 FROM cover").get() !== null,
         coverRedraws: db.query<{ redraws: number }, []>("SELECT redraws FROM cover").get()?.redraws ?? 0,
+        sharedUntil: sharedUntil(db),
       };
     },
 
@@ -1150,7 +1372,10 @@ export function saveStore(savesDir: string) {
     /** Copies the whole Save, or only as far as `fromMessage`. */
     duplicate(id: string, fromMessage?: number) {
       using source = open(id);
-      if (fromMessage !== undefined) requireMessage(source, fromMessage);
+      if (fromMessage !== undefined) {
+        requireMessage(source, fromMessage);
+        requireNotBeforeShared(source, fromMessage);
+      }
       const copyId = crypto.randomUUID();
       const unfinishedPath = `${pathOf(copyId)}.unfinished`;
       try {

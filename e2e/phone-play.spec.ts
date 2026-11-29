@@ -37,6 +37,24 @@ test("a story plays in the phone app, keeps across a reload, and exports and imp
   await expect(page.getByRole("link", { name: /^Export / })).toHaveCount(2);
 });
 
+test("the phone app shares a story and imports the share", async ({ page }) => {
+  const { title } = await newStory(page);
+
+  await page.goto("/#/load");
+  await page.getByRole("button", { name: `Share ${title}` }).click();
+  const [shared] = await Promise.all([
+    page.waitForEvent("download"),
+    page
+      .getByRole("dialog", { name: `Share ${title}?` })
+      .getByRole("button", { name: "Share" })
+      .click(),
+  ]);
+
+  await page.locator("input[type=file]").setInputFiles((await shared.path())!);
+  await expect(page.getByText(/^Imported /)).toBeVisible();
+  await expect(page.getByRole("link", { name: `Open ${title}` })).toHaveCount(2);
+});
+
 test("the phone app's log can be saved", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("link", { name: "New Story" })).toBeVisible();

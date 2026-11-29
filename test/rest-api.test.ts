@@ -1449,6 +1449,7 @@ test("a Save reports its World Brief and PC, and an unknown Save is not found", 
     startingHook: "",
     hasCover: false,
     coverRedraws: 0,
+    sharedUntil: 0,
   });
   expect(missing.status).toBe(404);
 });

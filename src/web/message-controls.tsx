@@ -21,11 +21,17 @@ export function MessageControls(props: {
   replaceable: boolean;
   /** Whether there is a Message before it, which an Edit and replay goes back to. */
   replayable: boolean;
+  /** The last Message a shared story brought, 0 for any other: nothing goes back before it or replaces it. */
+  sharedUntil: number;
   open: { rewrite: boolean; edit: boolean; chapterEnd: boolean };
   rewriteButton: Ref<HTMLButtonElement>;
   actions: MessageActions;
 }) {
-  const { message, latest, replaceable, replayable, open, rewriteButton, actions } = props;
+  const { message, latest, open, rewriteButton, actions } = props;
+  // Going back to a Message keeps it, so the share's last one is still a place to go back to, but not one to replace.
+  const reachable = message.id >= props.sharedUntil;
+  const replaceable = props.replaceable && message.id > props.sharedUntil;
+  const replayable = props.replayable && message.id > props.sharedUntil;
   // A Continue's text is only its marker, so it is named instead.
   const words = isContinue(message) ? "Continue" : message.text.slice(0, 40);
   return (
@@ -41,7 +47,7 @@ export function MessageControls(props: {
           {EditIcon}
         </button>
       )}
-      {!latest && (
+      {!latest && reachable && (
         <button
           type="button"
           className="icon revert"
@@ -52,16 +58,18 @@ export function MessageControls(props: {
           {RevertIcon}
         </button>
       )}
-      <button
-        type="button"
-        className="icon revert"
-        title="Duplicate from here"
-        aria-label={`Duplicate from this Message: ${words}`}
-        aria-haspopup="dialog"
-        onClick={() => actions.duplicate(message)}
-      >
-        {DuplicateIcon}
-      </button>
+      {reachable && (
+        <button
+          type="button"
+          className="icon revert"
+          title="Duplicate from here"
+          aria-label={`Duplicate from this Message: ${words}`}
+          aria-haspopup="dialog"
+          onClick={() => actions.duplicate(message)}
+        >
+          {DuplicateIcon}
+        </button>
+      )}
       {latest && (
         <button
           type="button"

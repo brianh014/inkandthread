@@ -4,14 +4,16 @@ import { StateSections } from "./state-applier";
 
 /**
  * A shared story: a .zip of `story.json` and the pictures it names, like the JSON and images other story apps share, so a
- * player can open it, change a name or a Plot Thread in any text editor, and zip it again. It holds a Save as its opening
- * left it, ready for someone else to play from the start.
+ * player can open it, change a name or a Plot Thread in any text editor, and zip it again. It holds a Save's Messages, from
+ * the first up to its opening or its latest, numbered from 1, and the state after the last of them, for someone else to
+ * play on from there.
  */
 export const SHARE_FORMAT = "inkandthread-story";
 export const SHARE_VERSION = 1;
 export const STORY_FILE = "story.json";
 
 const picture = z.string().regex(/^pictures\/[\w.-]+$/);
+const messageNumber = z.number().int().nonnegative();
 
 /** What each Snapshot section may hold, each one optional, so a share from before a section existed takes its opening value. */
 const SharedState = z.object(StateSections).omit({ worldBrief: true }).partial();
@@ -35,29 +37,54 @@ export const SharedStory = z.object({
     .array(z.object({ name: z.string(), description: z.string(), onCover: z.boolean().default(true) }))
     .max(10)
     .default([]),
-  opening: z.object({ text: z.string().min(1), choices: Choices.optional() }),
+  // Numbered by place, from 1. Pictures, Chapters and Scene Memories name Messages by these numbers.
+  messages: z
+    .array(z.object({ role: z.enum(["player", "narrator"]), text: z.string(), choices: Choices.optional() }))
+    .min(1)
+    .max(100_000),
+  /** The first Message Scene Memories may cover, as older ones stayed with the summary. */
+  memoryStart: z.number().int().nonnegative().default(0),
   state: SharedState.default({}),
   pictures: z
     .object({
       cover: z.object({ file: picture, prompt: z.string().nullable().default(null) }).optional(),
+      // At Message 0, the story's start, unless a Message brought them in.
       portraits: z
-        .array(z.object({ name: z.string().nullable(), file: picture, prompt: z.string().nullable().default(null) }))
-        .max(500)
+        .array(z.object({ name: z.string().nullable(), message: messageNumber.default(0), file: picture, prompt: z.string().nullable().default(null) }))
+        .max(2000)
         .default([]),
-      scene: z
-        .object({
-          file: picture,
-          caption: z.string().default(""),
-          prompt: z.string().nullable().default(null),
-          pictured: z.array(z.string().nullable()).default([]),
-        })
-        .optional(),
+      scenes: z
+        .array(
+          z.object({
+            message: messageNumber,
+            file: picture,
+            caption: z.string().default(""),
+            prompt: z.string().nullable().default(null),
+            pictured: z.array(z.string().nullable()).default([]),
+          }),
+        )
+        .max(20_000)
+        .default([]),
+      requested: z
+        .array(
+          z.object({
+            message: messageNumber,
+            file: picture,
+            caption: z.string().default(""),
+            prompt: z.string().default(""),
+            pictured: z.array(z.string().nullable()).default([]),
+          }),
+        )
+        .max(20_000)
+        .default([]),
     })
-    .default({ portraits: [] }),
+    .default({ portraits: [], scenes: [], requested: [] }),
 });
 export type SharedStory = z.infer<typeof SharedStory>;
 
 export type SharePictures = "all" | "cover" | "none";
+/** From the start, up to the opening reply, or now, up to the latest Message. */
+export type ShareFrom = "start" | "now";
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
   let c = n;
@@ -191,8 +218,10 @@ export async function unzipFiles(bytes: Uint8Array, maxBytes: number) {
 
 const extension = (bytes: Uint8Array) => ({ "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" })[imageType(bytes) ?? "image/png"];
 
-/** A share's zip of a Save's opening, as `saves.opening` reads it. */
-export function writeShare({ cover, portraits, scene, ...story }: ReturnType<SaveStore["opening"]>) {
+const pictured = (text: string | null) => (text === null ? [] : (JSON.parse(text) as (string | null)[]));
+
+/** A share's zip of a Save, as `saves.shareOf` reads it. */
+export function writeShare({ cover, portraits, scenes, requested, ...story }: ReturnType<SaveStore["shareOf"]>) {
   const files: { name: string; data: Uint8Array }[] = [];
   const add = (stem: string, bytes: Uint8Array) => {
     const name = `pictures/${stem}.${extension(bytes)}`;
@@ -205,15 +234,26 @@ export function writeShare({ cover, portraits, scene, ...story }: ReturnType<Sav
     ...story,
     pictures: {
       ...(cover && { cover: { file: add("cover", cover.bytes), prompt: cover.prompt } }),
-      portraits: portraits.map(({ npc, bytes, prompt }, index) => ({ name: npc, file: add(npc === null ? "pc" : `portrait-${index + 1}`, bytes), prompt })),
-      ...(scene && {
-        scene: {
-          file: add("opening", scene.bytes),
-          caption: scene.caption,
-          prompt: scene.prompt,
-          pictured: scene.pictured === null ? [] : (JSON.parse(scene.pictured) as (string | null)[]),
-        },
-      }),
+      portraits: portraits.map(({ npc, message, bytes, prompt }, index) => ({
+        name: npc,
+        message,
+        file: add(npc === null ? "pc" : `portrait-${index + 1}`, bytes),
+        prompt,
+      })),
+      scenes: scenes.map((scene) => ({
+        message: scene.message,
+        file: add(`scene-${scene.message}`, scene.bytes),
+        caption: scene.caption,
+        prompt: scene.prompt,
+        pictured: pictured(scene.pictured),
+      })),
+      requested: requested.map((image, index) => ({
+        message: image.message,
+        file: add(`requested-${index + 1}`, image.bytes),
+        caption: image.caption,
+        prompt: image.prompt,
+        pictured: pictured(image.pictured),
+      })),
     },
   };
   // Indented, so it reads and edits well in a text editor.
@@ -245,13 +285,15 @@ export async function readShare(bytes: Uint8Array, maxBytes: number) {
     if (!data || !imageType(data)) throw new InvalidSave(`${file} is missing, or isn't a PNG, JPEG or WebP.`);
     return data;
   };
-  const { cover, portraits, scene } = story.pictures;
+  const { cover, portraits, scenes, requested } = story.pictures;
   if (new Set(portraits.map(({ name }) => name)).size !== portraits.length) throw new InvalidSave("Two portraits in story.json are of the same person.");
+  if (new Set(scenes.map(({ message }) => message)).size !== scenes.length) throw new InvalidSave("Two scene pictures in story.json are of the same Message.");
   return {
     story,
     cover: cover && { bytes: image(cover.file), prompt: cover.prompt },
-    portraits: portraits.map(({ name, file, prompt }) => ({ name, bytes: image(file), prompt })),
-    scene: scene && { bytes: image(scene.file), caption: scene.caption, prompt: scene.prompt, pictured: scene.pictured },
+    portraits: portraits.map(({ file, ...portrait }) => ({ ...portrait, bytes: image(file) })),
+    scenes: scenes.map(({ file, ...scene }) => ({ ...scene, bytes: image(file) })),
+    requested: requested.map(({ file, ...asked }) => ({ ...asked, bytes: image(file) })),
   };
 }
 export type ReadShare = Awaited<ReturnType<typeof readShare>>;

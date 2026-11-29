@@ -702,6 +702,7 @@ export function Play({ id }: { id: string }) {
             latest={message === latest}
             replaceable={message === replaceable}
             replayable={!!before(message)}
+            sharedUntil={save?.sharedUntil ?? 0}
             open={{ rewrite: rewriting === message.id, edit: rewriting === message.id && editing, chapterEnd: endingChapter }}
             rewriteButton={rewriteButton}
             actions={actions}

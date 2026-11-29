@@ -206,7 +206,9 @@ export function LoadStory() {
       {sharing && (
         <ShareDialog
           name={sharing.name}
-          onShare={(pictures) => attempt(() => downloadFile(`/saves/${sharing.id}/share?pictures=${pictures}`), `Shared ${sharing.name}.`)}
+          onShare={({ from, pictures }) =>
+            attempt(() => downloadFile(`/saves/${sharing.id}/share?from=${from}&pictures=${pictures}`), `Shared ${sharing.name}.`)
+          }
           onClose={() => setSharing(undefined)}
         />
       )}
@@ -230,30 +232,54 @@ export function LoadStory() {
   );
 }
 
+const SHARED_FROM = [
+  ["start", "The beginning, for them to play from the opening"],
+  ["now", "Where you are now, with the whole story so far"],
+] as const;
 const SHARED_PICTURES = [
   ["all", "All of them"],
   ["cover", "Cover and portraits"],
   ["none", "None"],
 ] as const;
-type SharedPictures = (typeof SHARED_PICTURES)[number][0];
+type Shared = { from: (typeof SHARED_FROM)[number][0]; pictures: (typeof SHARED_PICTURES)[number][0] };
 
-/** Shares a story as its opening left it, for someone else to play from the start. */
-function ShareDialog(props: { name: string; onShare: (pictures: SharedPictures) => void; onClose: () => void }) {
-  const [pictures, setPictures] = useState<SharedPictures>("all");
+/** One choice of a Share, as radio buttons. */
+function ShareChoice<K extends keyof Shared>(props: {
+  legend: string;
+  name: K;
+  options: readonly (readonly [Shared[K], string])[];
+  shared: Shared;
+  set: (shared: Shared) => void;
+}) {
   return (
-    <ConfirmDialog title={`Share ${props.name}?`} confirm="Share" onConfirm={() => props.onShare(pictures)} onClose={props.onClose}>
-      <p>This saves the story as its opening left it, ready for someone else to play from the start. Nothing played after the opening goes with it.</p>
-      <fieldset>
-        <legend>Pictures</legend>
-        {SHARED_PICTURES.map(([value, label]) => (
-          <label key={value} className="toggle">
-            <input type="radio" name="shared-pictures" checked={pictures === value} onChange={() => setPictures(value)} /> {label}
-          </label>
-        ))}
-      </fieldset>
+    <fieldset>
+      <legend>{props.legend}</legend>
+      {props.options.map(([value, label]) => (
+        <label key={value} className="toggle">
+          <input
+            type="radio"
+            name={`shared-${props.name}`}
+            checked={props.shared[props.name] === value}
+            onChange={() => props.set({ ...props.shared, [props.name]: value })}
+          />{" "}
+          {label}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/** Shares a story for someone else to play on, from its opening or from where the player is now. */
+function ShareDialog(props: { name: string; onShare: (shared: Shared) => void; onClose: () => void }) {
+  const [shared, setShared] = useState<Shared>({ from: "start", pictures: "all" });
+  return (
+    <ConfirmDialog title={`Share ${props.name}?`} confirm="Share" onConfirm={() => props.onShare(shared)} onClose={props.onClose}>
+      <p>This saves the story for someone else to play on in their own Ink & Thread.</p>
+      <ShareChoice legend="Share from" name="from" options={SHARED_FROM} shared={shared} set={setShared} />
+      <ShareChoice legend="Pictures" name="pictures" options={SHARED_PICTURES} shared={shared} set={setShared} />
       <p className="muted">
         It's a zip of story.json and its pictures, which you can open and change. Anyone who opens it can read the world's secrets. They play it with Import a
-        Save.
+        Save, and can't Revert or redo what came in it.
       </p>
     </ConfirmDialog>
   );

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import { zip } from "../scripts/zip";
 import { OPENING_INPUT } from "../src/prompt-assembler";
-import { InvalidSave, MAX_IMPORT_BYTES, saveStore } from "../src/save-store";
+import { InvalidSave, MAX_IMPORT_BYTES, SharedHistory, saveStore } from "../src/save-store";
 import { readShare, STORY_FILE, unzipFiles, writeShare, zipFiles } from "../src/story-share";
 import { png, scriptedTextProvider, startApp, tempFolder } from "./support";
 
@@ -38,7 +38,7 @@ function begunStory() {
   return id;
 }
 
-const shareOf = (id: string, pictures: "all" | "cover" | "none" = "all") => writeShare(saves.opening(id, pictures));
+const shareOf = (id: string, pictures: "all" | "cover" | "none" = "all", from: "start" | "now" = "start") => writeShare(saves.shareOf(id, { from, pictures }));
 const importOf = async (bytes: Uint8Array) => saves.importShared(await readShare(bytes, MAX_IMPORT_BYTES));
 
 test("a shared story imports as a new Save at its opening, ready for the first move, with nothing after it", async () => {
@@ -79,14 +79,18 @@ test("a share holds the pictures asked for", async () => {
 test("a share is a zip of story.json, which reads and edits as JSON, and the pictures it names", async () => {
   const files = await unzipFiles(shareOf(begunStory()), MAX_IMPORT_BYTES);
 
-  expect([...files.keys()].sort()).toEqual(["pictures/cover.png", "pictures/opening.png", "pictures/pc.png", "pictures/portrait-2.png", STORY_FILE]);
+  expect([...files.keys()].sort()).toEqual(["pictures/cover.png", "pictures/pc.png", "pictures/portrait-2.png", "pictures/scene-2.png", STORY_FILE]);
   const story = JSON.parse(new TextDecoder().decode(files.get(STORY_FILE)));
-  expect(story).toMatchObject({ format: "inkandthread-story", version: 1, title: "The Drowned Bell", opening: { choices: CHOICES } });
-  expect(story.pictures.portraits).toEqual([
-    { name: null, file: "pictures/pc.png", prompt: "the PC" },
-    { name: "Mara", file: "pictures/portrait-2.png", prompt: "Mara" },
+  expect(story).toMatchObject({ format: "inkandthread-story", version: 1, title: "The Drowned Bell" });
+  expect(story.messages).toEqual([
+    { role: "player", text: OPENING_INPUT },
+    { role: "narrator", text: "The bell tolls under the water.", choices: CHOICES },
   ]);
-  expect(story.state.chapters).toBeUndefined();
+  expect(story.pictures.portraits).toEqual([
+    { name: null, message: 0, file: "pictures/pc.png", prompt: "the PC" },
+    { name: "Mara", message: 0, file: "pictures/portrait-2.png", prompt: "Mara" },
+  ]);
+  expect(story.state.chapters).toEqual([]);
   expect(story.state.worldBrief).toBeUndefined();
 });
 
@@ -111,7 +115,16 @@ const refusal = (story: object, pictures: { name: string; data: Uint8Array }[] =
     (error: Error) => (error instanceof InvalidSave ? error.message : `not refused: ${error}`),
   );
 
-const minimal = { format: "inkandthread-story", version: 1, worldBrief: "A moon", pc: { name: "Ash" }, opening: { text: "It begins." } };
+const minimal = {
+  format: "inkandthread-story",
+  version: 1,
+  worldBrief: "A moon",
+  pc: { name: "Ash" },
+  messages: [
+    { role: "player", text: OPENING_INPUT },
+    { role: "narrator", text: "It begins." },
+  ],
+};
 
 test("a share is refused, saying why, when it is from a newer version, names a missing picture, or holds what isn't a picture", async () => {
   expect(await refusal(minimal)).toBe("imported");
@@ -122,6 +135,9 @@ test("a share is refused, saying why, when it is from a newer version, names a m
   expect(await refusal({ ...minimal, pictures: cover }, [{ name: "pictures/cover.png", data: new TextEncoder().encode("<svg/>") }])).toContain("isn't a PNG");
   expect(await refusal({ ...minimal, pictures: { portraits: [{ name: "../x", file: "../story.json" }] } })).toContain("pictures.portraits");
   expect(await refusal({ ...minimal, state: { plotThreads: "not a list" } })).toContain("state.plotThreads");
+  expect(await refusal({ ...minimal, messages: [] })).toContain("messages");
+  // A response with no player Message before it, as no Save can hold.
+  expect(await refusal({ ...minimal, messages: [{ role: "narrator", text: "Hello." }] })).toContain("isn't a valid Save");
   expect(saves.list()).toHaveLength(1);
 });
 
@@ -172,4 +188,47 @@ test("the routes share a begun story as a zip named for it, refuse one not begun
   } finally {
     await app.stop();
   }
+});
+
+/** The story played on past its opening, with a Revert leaving a gap in its Message ids, a Chapter, a Scene Memory and a picture asked for. */
+function playedOn() {
+  const id = begunStory();
+  saves.revert(id, 2);
+  saves.commitTurn(id, 2, "I wait.", "Time passes.", undefined, (state) => ({
+    ...state,
+    chapters: [{ title: "The Bell", lastMessage: 6 }],
+    sceneMemories: [{ firstMessage: 1, lastMessage: 6, text: "Ash heard the bell." }],
+  }));
+  saves.addRequestedImage(id, 6, "The tide", png(6), "the tide", []);
+  return id;
+}
+
+test("a share from now carries the whole story, numbered from 1, with its Chapters, Scene Memories and pictures by those numbers", async () => {
+  const copy = await importOf(shareOf(playedOn(), "all", "now"));
+
+  expect(saves.messages(copy).map(({ id, text }) => [id, text])).toEqual([
+    [1, OPENING_INPUT],
+    [2, "The bell tolls under the water."],
+    [3, "I wait."],
+    [4, "Time passes."],
+  ]);
+  const state = saves.latestState(copy);
+  expect(state.chapters).toEqual([{ title: "The Bell", lastMessage: 4 }]);
+  expect(state.sceneMemories).toEqual([{ firstMessage: 1, lastMessage: 4, text: "Ash heard the bell." }]);
+  expect(saves.sceneImage(copy, 2)).toEqual(png(4));
+  expect(saves.requestedImages(copy).map(({ messageId }) => messageId)).toEqual([4]);
+  expect(saves.read(copy).sharedUntil).toBe(4);
+});
+
+test("nothing reverts, replaces or duplicates from before a shared story's last Message, and play after it is as any Save's", async () => {
+  const copy = await importOf(shareOf(playedOn(), "none", "now"));
+
+  expect(() => saves.revert(copy, 2)).toThrow(SharedHistory);
+  expect(() => saves.duplicate(copy, 3)).toThrow(SharedHistory);
+  expect(() => saves.turnToReplace(copy, 4)).toThrow(SharedHistory);
+
+  saves.commitTurn(copy, 4, "I swim up.", "Air.", undefined, (state) => state);
+  expect(saves.turnToReplace(copy, 6).input).toBe("I swim up.");
+  saves.revert(copy, 4);
+  expect(saves.messages(copy)).toHaveLength(4);
 });

@@ -53,7 +53,7 @@ const WorldChangeRequest = z.object({ change: someWords });
 
 const DuplicateRequest = z.object({ fromMessage: z.number().optional() });
 
-const SharePicturesQuery = z.enum(["all", "cover", "none"]).default("all");
+const ShareQuery = z.object({ from: z.enum(["start", "now"]).default("start"), pictures: z.enum(["all", "cover", "none"]).default("all") });
 
 /** A file name from a story's title, in letters a download keeps on any system. */
 const shareName = (title: string) =>
@@ -109,9 +109,9 @@ export function saveRoutes({ options, saves, turns, images }: ServerContext) {
     "/saves/:id": {
       GET: (req) => {
         // An allowlist, so a secret added to the Save can never reach the player by default.
-        const { title, worldBrief, tone, pc, artStyle, startingHook, hasCover, coverRedraws } = saves.read(req.params.id);
+        const { title, worldBrief, tone, pc, artStyle, startingHook, hasCover, coverRedraws, sharedUntil } = saves.read(req.params.id);
         log.info("saves", "Save opened");
-        return Response.json({ title, worldBrief, tone, pc: { name: pc.name }, artStyle, startingHook, hasCover, coverRedraws });
+        return Response.json({ title, worldBrief, tone, pc: { name: pc.name }, artStyle, startingHook, hasCover, coverRedraws, sharedUntil });
       },
       PATCH: async (req) => {
         const { artStyle } = await parseBody(req, SaveChange);
@@ -144,19 +144,21 @@ export function saveRoutes({ options, saves, turns, images }: ServerContext) {
     },
     "/saves/:id/share": {
       GET: (req) => {
-        const pictures = SharePicturesQuery.parse(new URL(req.url).searchParams.get("pictures") ?? undefined);
-        const opening = saves.opening(req.params.id, pictures);
-        const bytes = writeShare(opening);
+        const asked = ShareQuery.parse(Object.fromEntries(new URL(req.url).searchParams));
+        const shared = saves.shareOf(req.params.id, asked);
+        const bytes = writeShare(shared);
         log.info("saves", "Story shared", {
           save: req.params.id,
-          pictures,
-          portraits: opening.portraits.length,
-          cover: opening.cover !== undefined,
-          scene: opening.scene !== undefined,
+          ...asked,
+          messages: shared.messages.length,
+          portraits: shared.portraits.length,
+          scenes: shared.scenes.length,
+          requested: shared.requested.length,
+          cover: shared.cover !== undefined,
           bytes: bytes.byteLength,
         });
         return new Response(bytes as Uint8Array<ArrayBuffer>, {
-          headers: { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${shareName(opening.title || opening.pc.name)}.zip"` },
+          headers: { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${shareName(shared.title || shared.pc.name)}.zip"` },
         });
       },
     },

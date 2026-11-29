@@ -72,6 +72,7 @@ test("a generated world reaches the player only as its World Overview, and its S
     startingHook: "A body washes ashore",
     hasCover: false,
     coverRedraws: 0,
+    sharedUntil: 0,
     importantCharacters: [],
     pcOnCover: true,
   });

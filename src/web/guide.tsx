@@ -455,9 +455,10 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             for you to change. Nothing played and no pictures carry over, and it replaces any story you were setting up.
           </li>
           <li>
-            {tool(ShareIcon, "Share")}: download the story as its opening left it, for someone else to play from the start, with all its pictures, only the
-            Cover and portraits, or none. Nothing played after the opening goes with it. It's a zip of <code>story.json</code> and the pictures, so you can open
-            it and change a name, a Lore Entry or a secret in any text editor, then zip it again. Anyone who opens it can read the world's secrets.
+            {tool(ShareIcon, "Share")}: download the story for someone else to play on, from the beginning, as its opening left it, or from where you are now,
+            with the whole story so far. Take all its pictures, only the Cover and portraits, or none. It's a zip of <code>story.json</code> and the pictures,
+            so you can open it and change a name, a Lore Entry or a secret in any text editor, then zip it again. Anyone who opens it can read the world's
+            secrets. In a shared story, what came in it can't be Reverted, Duplicated from or redone; play goes on from its last Message.
           </li>
           <li>{tool(ExportIcon, "Export")}: download a Save as one file, pictures and all, to back it up or move it to another computer.</li>
           <li>

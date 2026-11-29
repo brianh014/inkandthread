@@ -507,9 +507,9 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             have learned, and the time, so the next reply starts from what's true. Every few replies it also writes the Story Summary. It also looks over your
             new world, and any change to it, for contradictions and plot holes, and quietly fixes them, keeping its secrets from you. It works after the reply
             shows, so you don't wait on it. Tick <b>Use another model as the Scribe</b> to have a different AI do it: we recommend one from another family than
-            the Narrator's, at least as smart, on Medium thinking, such as GPT-6 Luna. Its calls are small, so a smart one costs little, but a closed AI like
-            that one sends what it reads to its maker. It uses the Narrator's provider unless you untick <b>Same provider as the Narrator</b> and give it its
-            own. Its calls show in Usage under its own model. <b>Scribe thinking</b> lets it think harder, or less, than the story. On High, some AIs think past{" "}
+            the Narrator's, at least as smart, on Medium thinking: GLM 5.3 with DeepSeek V4.1 Flash as the Narrator, or the other way round. Its calls are
+            small, so a smart one costs little. It uses the Narrator's provider unless you untick <b>Same provider as the Narrator</b> and give it its own. Its
+            calls show in Usage under its own model. <b>Scribe thinking</b> lets it think harder, or less, than the story. On High, some AIs think past{" "}
             <b>Longest thinking</b>, and its work is then skipped.
           </li>
           <li>

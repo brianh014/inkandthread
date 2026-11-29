@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { LONG_WORK } from "./limits";
 import { errorFields, log } from "./logger";
 import type { SettingsStore, TextSettings } from "./settings-store";
 import {
@@ -236,7 +235,7 @@ export function textProvider(
       call,
       schema,
       picture,
-      longWork,
+      thinkingScale = 1,
       lessThinking = 0,
       thinkingBudget,
       thinkingMs,
@@ -261,7 +260,7 @@ export function textProvider(
       ...chosen
     } = settings.read();
     const ownThinking = picture ? pictureThinkingTokens : textThinkingTokens;
-    const thinkingTokens = ownThinking * (longWork ? LONG_WORK : 1);
+    const thinkingTokens = ownThinking * thinkingScale;
     if (!textModel) throw new TextProviderFailed("No text model is set, so choose one in Settings");
     const url = textBaseUrl.replace(/\/$/, "");
     const modelKey = `${url} ${textModel}`;

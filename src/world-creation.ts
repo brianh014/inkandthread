@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { PromptStyle } from "./graph-builder";
 import { type ImagePipeline, missingFeatures, pcLooks, pcNow, restyledBy, visibleNpcs } from "./image-pipeline";
-import { countWords, LONG_TEXT, withinLimit } from "./limits";
+import { countWords, LONG_TEXT, WORLD_THINKING, withinLimit } from "./limits";
 import { errorType, log } from "./logger";
 import { activateLore } from "./lore-activation";
 import {
@@ -1647,7 +1647,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(reply))
     playerChoices({ choices: worldChoicesData(choices, pc), world }),
   ];
   return reviewed(context, "World", world, signal, async (reviewer) => {
-    const review = await askForJson(reviewer, prompt, reply, REFUSAL, signal, { call: "worldReview", reviewer: true, longWork: true });
+    const review = await askForJson(reviewer, prompt, reply, REFUSAL, signal, { call: "worldReview", reviewer: true, thinkingScale: WORLD_THINKING });
     const faults = [
       ...[review.world_overview, review.calendar, review.naming, review.start].filter((edit) => edit !== null),
       ...review.lore_entries,
@@ -1663,7 +1663,7 @@ export async function generateWorld(context: Context, choices: WorldChoices, pc:
   // The review looks for a leak in the Overview, but past that it is Narrator free text, kept clean only by the prompts.
   const written = await askForJson(context.textProvider, worldPrompt(context, choices, pc, sparks), WorldReply, REFUSAL, signal, {
     call: "world",
-    longWork: true,
+    thinkingScale: WORLD_THINKING,
   });
   const { world_overview, lore_entries, world_rules, plot_threads, calendar, naming, start_date, start_time_of_day } = await reviewWorld(
     context,

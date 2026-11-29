@@ -86,8 +86,8 @@ export type TextProvider = (
     call?: string;
     /** An Image Prompt's call, which has its own thinking limit. */
     picture?: boolean;
-    /** A call that writes far more than a Turn, such as a whole world, so its thinking limit is `LONG_WORK` times larger, with room for it in the reply. */
-    longWork?: boolean;
+    /** How many times the Settings' thinking limit a call that writes far more than a Turn gets, such as a whole world, with room for it in the reply. */
+    thinkingScale?: number;
     /** How many levels below the player's Thinking to ask for, after a reply thought past the limit. */
     lessThinking?: number;
     /**
@@ -1960,7 +1960,7 @@ export async function askForJson<T>(
   {
     call,
     picture = false,
-    longWork = false,
+    thinkingScale,
     onOverthought,
     retryUnthinking,
     lessThinking: fewer = 0,
@@ -1972,7 +1972,7 @@ export async function askForJson<T>(
   }: {
     call: string;
     picture?: boolean;
-    longWork?: boolean;
+    thinkingScale?: number;
     onOverthought?: () => void;
     retryUnthinking?: () => boolean;
     lessThinking?: number;
@@ -1993,7 +1993,7 @@ export async function askForJson<T>(
       schema: jsonSchemaOf(schema),
       call,
       picture,
-      longWork,
+      thinkingScale,
       lessThinking,
       thinkingBudget,
       thinkingMs,

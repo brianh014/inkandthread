@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { withinLimit } from "./limits";
+import { MOVE_THINKING, withinLimit } from "./limits";
 import { EVERYDAY, secretWords } from "./known-choices";
 import { errorType, log } from "./logger";
 import { activateLore, wholeWord } from "./lore-activation";
@@ -599,6 +599,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     // with no thinking, as a level lower still thought through all the time left, and the move was lost, 7 moves of 19.
     const reply = await askForJson(textProvider, prompt, Reply, "The Narrator refused to move the world on.", signal, {
       call: "moveWorld",
+      thinkingScale: MOVE_THINKING,
       onOverthought: () => (overthought = true),
       // Only the re-ask for nows, which takes no more than its faulted threads, never one for parts, which takes the whole move.
       retryUnthinking: () => nowsSent && !partsSent,

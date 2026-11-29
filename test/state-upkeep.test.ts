@@ -236,7 +236,36 @@ test("after three Upkeeps in a row stopped at their thinking budget, the next is
   }, "info");
 
   expect(sent).toEqual([false, true, false, true, false, true, true]);
-  expect(log.match(/Upkeep thinking turned off/g)).toHaveLength(1);
+  expect(log.match(/Upkeep asks for thinking off/g)).toHaveLength(1);
+});
+
+test("an Upkeep asked for thinking off that still runs out of time has the next think again, as a model that must think does", async () => {
+  const limit = UPKEEP_LIMIT.ms;
+  UPKEEP_LIMIT.ms = 100;
+  const sent: boolean[] = [];
+  // Stopped at its budget when it may think, and silent until the time limit when it may not.
+  const reviewer: TextProvider = (_prompt, { thinkingOff, signal }) => {
+    sent.push(!!thinkingOff);
+    if (!thinkingOff) return Promise.reject(new ThinkingBudgetReached("over"));
+    return new Promise<string>((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+  };
+  try {
+    play(
+      Array.from({ length: 5 }, () => narration("Ash walks home.")),
+      [],
+      reviewer,
+    );
+    const id = createSave();
+
+    const log = await logOf(async () => {
+      for (let at = 0; at < 5; at++) expect((await turn(id)).ok).toBe(true);
+    }, "info");
+
+    expect(sent).toEqual([false, true, false, true, false, true, true, false, true]);
+    expect(log).toContain("Upkeep thinking asked again");
+  } finally {
+    UPKEEP_LIMIT.ms = limit;
+  }
 });
 
 test("an Upkeep that finishes its thinking starts the count of stopped ones again", async () => {

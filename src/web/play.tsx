@@ -628,7 +628,8 @@ export function Play({ id }: { id: string }) {
   const portraits = journal?.portraits ?? [];
   const portraitOf = (name?: string | null) => portraits.find(({ npc }) => npc === name);
   const latest = messages.at(-1);
-  const replaceable = !turn && latest?.role === "narrator" ? latest : undefined;
+  // Not a Message a shared story brought, which nothing replaces.
+  const replaceable = !turn && latest?.role === "narrator" && latest.id > save.sharedUntil ? latest : undefined;
   const scene = images.images.at(-1);
   const told = readable(turn?.replaces ? messages.slice(0, -1) : messages);
   const staged = chatStyle === "stage" && (told.length > 0 || !!turn);

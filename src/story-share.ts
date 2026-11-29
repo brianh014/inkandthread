@@ -169,7 +169,8 @@ async function inflate(bytes: Uint8Array, size: number) {
   return out;
 }
 
-const MAX_FILES = 1000;
+// The most pictures story.json may name, with the cover and story.json itself.
+const MAX_FILES = 2000 + 20_000 + 20_000 + 2;
 
 export const isZip = (bytes: Uint8Array) => bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
 

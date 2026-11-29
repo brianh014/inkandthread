@@ -4,7 +4,6 @@ import { basename, join } from "node:path";
 import { z } from "zod";
 import { type Check, StoredCheck } from "./check-resolver";
 import { errorFields, log } from "./logger";
-import { OPENING_INPUT } from "./prompt-assembler";
 import { playersOwn, applyEdit, openingState, type State, StateSections, WorldEdit } from "./state-applier";
 import type { ReadShare, ShareFrom, SharePictures } from "./story-share";
 import { toneName } from "./tones";
@@ -761,10 +760,14 @@ export function saveStore(savesDir: string) {
      */
     shareOf(id: string, { from, pictures }: { from: ShareFrom; pictures: SharePictures }) {
       using db = open(id);
+      // A shared story begins where its share ended, as no Snapshot before that holds a true state.
+      const shared = sharedUntil(db);
+      const opening = from === "start" && shared === 0;
+      // Now ends at the latest response, as a player Message left unanswered after a Revert can't be answered or reverted in a share.
       const end =
-        from === "start"
-          ? db.query<{ id: number }, []>("SELECT id FROM messages WHERE role = 'narrator' ORDER BY id LIMIT 1").get()?.id
-          : latestMessage(db) || undefined;
+        from === "start" && shared > 0
+          ? shared
+          : db.query<{ id: number }, []>(`SELECT id FROM messages WHERE role = 'narrator' ORDER BY id ${from === "start" ? "ASC" : "DESC"} LIMIT 1`).get()?.id;
       if (end === undefined) throw new NotBegun();
       const save = db
         .query<
@@ -792,7 +795,7 @@ export function saveStore(savesDir: string) {
       const placeOf = (old: number) => ids.filter((kept) => kept <= old).length;
       const firstFrom = (old: number) => ids.filter((kept) => kept < old).length + 1;
       // The brief is the first step's. Now's state has any Director's Notes and edits since the latest Message.
-      const { worldBrief: _, ...state } = from === "now" ? currentState(db) : toState(sectionsAt(db, end));
+      const { worldBrief: _, ...state } = from === "now" && end === latestMessage(db) ? currentState(db) : toState(sectionsAt(db, end));
       type Image = { bytes: Uint8Array; prompt: string | null };
       type Placed = Image & { message: number; caption: string; pictured: string | null };
       const placed = <T extends { message: number }>(images: T[]) => images.map((image) => ({ ...image, message: placeOf(image.message) }));
@@ -810,18 +813,16 @@ export function saveStore(savesDir: string) {
           const { id: _id, ...message } = withChoices(row);
           return message;
         }),
-        memoryStart: save.memory_start === 0 ? 0 : firstFrom(save.memory_start),
+        memoryStart: opening || save.memory_start === 0 ? 0 : Math.min(firstFrom(save.memory_start), ids.length),
         state: {
           ...state,
-          chapters:
-            from === "start"
-              ? []
-              : state.chapters.map((chapter) => ({ ...chapter, lastMessage: chapter.lastMessage === null ? null : placeOf(chapter.lastMessage) })),
-          chapterReady: from === "now" && state.chapterReady,
-          sceneMemories:
-            from === "start"
-              ? []
-              : state.sceneMemories.map((memory) => ({ ...memory, firstMessage: firstFrom(memory.firstMessage), lastMessage: placeOf(memory.lastMessage) })),
+          chapters: opening
+            ? []
+            : state.chapters.map((chapter) => ({ ...chapter, lastMessage: chapter.lastMessage === null ? null : placeOf(chapter.lastMessage) })),
+          chapterReady: !opening && state.chapterReady,
+          sceneMemories: opening
+            ? []
+            : state.sceneMemories.map((memory) => ({ ...memory, firstMessage: firstFrom(memory.firstMessage), lastMessage: placeOf(memory.lastMessage) })),
         },
         cover: pictures === "none" ? undefined : (db.query<Image, []>("SELECT bytes, prompt FROM cover").get() ?? undefined),
         portraits:
@@ -865,61 +866,71 @@ export function saveStore(savesDir: string) {
       const state: State = { ...openingState, ...story.state, worldBrief: story.worldBrief };
       const { name: _, ...details } = story.pc;
       const last = story.messages.length;
-      const id = build((db) => {
-        db.run(
-          "INSERT INTO save (id, world_brief, pc_name, art_style, starting_hook, pc_details, title, theme, important_characters, pc_on_cover, based_on, memory_start, shared_until) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-          [
-            story.worldBrief,
-            story.pc.name,
-            story.artStyle,
-            story.startingHook,
-            JSON.stringify(details),
-            story.title,
-            story.theme,
-            JSON.stringify(story.importantCharacters),
-            story.pcOnCover ? 1 : 0,
-            story.basedOn,
-            Math.min(story.memoryStart, last + 1),
-            last,
-          ],
-        );
-        for (const [name, value] of Object.entries(state)) {
+      // As `import` refuses: whatever the whole-Save checks or the tables catch is a share that isn't valid.
+      const refused = (error: unknown) => (error instanceof InvalidSave ? error : new InvalidSave(NOT_A_SAVE));
+      let id: string;
+      try {
+        id = buildShared();
+      } catch (error) {
+        throw refused(error);
+      }
+      function buildShared() {
+        return build((db) => {
           db.run(
-            `UPDATE sections SET content = ? WHERE id =
-             (SELECT section_id FROM snapshot_sections WHERE message_id = ${OPENING_SNAPSHOT} AND name = ?)`,
-            [JSON.stringify(value), name],
+            "INSERT INTO save (id, world_brief, pc_name, art_style, starting_hook, pc_details, title, theme, important_characters, pc_on_cover, based_on, memory_start, shared_until) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [
+              story.worldBrief,
+              story.pc.name,
+              story.artStyle,
+              story.startingHook,
+              JSON.stringify(details),
+              story.title,
+              story.theme,
+              JSON.stringify(story.importantCharacters),
+              story.pcOnCover ? 1 : 0,
+              story.basedOn,
+              Math.min(story.memoryStart, last + 1),
+              last,
+            ],
           );
-        }
-        const insert = db.query(`INSERT INTO messages (id, role, text, choices, created_at) VALUES (?, ?, ?, ?, ${NOW})`);
-        story.messages.forEach(({ role, text, choices }, index) => {
-          insert.run(index + 1, role, text, choicesText(choices));
-          writeSnapshot(db, index + 1, state);
+          for (const [name, value] of Object.entries(state)) {
+            db.run(
+              `UPDATE sections SET content = ? WHERE id =
+             (SELECT section_id FROM snapshot_sections WHERE message_id = ${OPENING_SNAPSHOT} AND name = ?)`,
+              [JSON.stringify(value), name],
+            );
+          }
+          const insert = db.query(`INSERT INTO messages (id, role, text, choices, created_at) VALUES (?, ?, ?, ?, ${NOW})`);
+          story.messages.forEach(({ role, text, choices }, index) => {
+            insert.run(index + 1, role, text, choicesText(choices));
+            writeSnapshot(db, index + 1, state);
+          });
+          if (cover) db.run("INSERT INTO cover (id, bytes, prompt) VALUES (1, ?, ?)", [cover.bytes, cover.prompt]);
+          for (const { name, message, bytes, prompt } of portraits) {
+            db.run("INSERT INTO portraits (npc, message_id, bytes, prompt) VALUES (?, ?, ?, ?)", [name, message, bytes, prompt]);
+          }
+          for (const { message, caption, bytes, prompt, pictured } of scenes) {
+            db.run("INSERT INTO scene_images (message_id, caption, bytes, prompt, pictured) VALUES (?, ?, ?, ?, ?)", [
+              message,
+              caption,
+              bytes,
+              prompt,
+              JSON.stringify(pictured),
+            ]);
+          }
+          for (const { message, caption, bytes, prompt, pictured } of requested) {
+            db.run("INSERT INTO requested_images (message_id, caption, bytes, prompt, pictured) VALUES (?, ?, ?, ?, ?)", [
+              message,
+              caption,
+              bytes,
+              prompt,
+              JSON.stringify(pictured),
+            ]);
+          }
+          // The same checks as any Save from outside, so a share can't hold what an imported Save couldn't.
+          assertValidSave(db);
         });
-        if (cover) db.run("INSERT INTO cover (id, bytes, prompt) VALUES (1, ?, ?)", [cover.bytes, cover.prompt]);
-        for (const { name, message, bytes, prompt } of portraits) {
-          db.run("INSERT INTO portraits (npc, message_id, bytes, prompt) VALUES (?, ?, ?, ?)", [name, message, bytes, prompt]);
-        }
-        for (const { message, caption, bytes, prompt, pictured } of scenes) {
-          db.run("INSERT INTO scene_images (message_id, caption, bytes, prompt, pictured) VALUES (?, ?, ?, ?, ?)", [
-            message,
-            caption,
-            bytes,
-            prompt,
-            JSON.stringify(pictured),
-          ]);
-        }
-        for (const { message, caption, bytes, prompt, pictured } of requested) {
-          db.run("INSERT INTO requested_images (message_id, caption, bytes, prompt, pictured) VALUES (?, ?, ?, ?, ?)", [
-            message,
-            caption,
-            bytes,
-            prompt,
-            JSON.stringify(pictured),
-          ]);
-        }
-        // The same checks as any Save from outside, so a share can't hold what an imported Save couldn't.
-        assertValidSave(db);
-      });
+      }
       log.info("saves", "Shared story imported", {
         save: id,
         messages: last,

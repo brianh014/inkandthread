@@ -138,6 +138,9 @@ test("a share is refused, saying why, when it is from a newer version, names a m
   expect(await refusal({ ...minimal, messages: [] })).toContain("messages");
   // A response with no player Message before it, as no Save can hold.
   expect(await refusal({ ...minimal, messages: [{ role: "narrator", text: "Hello." }] })).toContain("isn't a valid Save");
+  // A picture on a player Message, which the schema allows but no Save holds.
+  const scene = { scenes: [{ message: 1, file: "pictures/a.png" }] };
+  expect(await refusal({ ...minimal, pictures: scene }, [{ name: "pictures/a.png", data: png(7) }])).toContain("isn't a valid Save");
   expect(saves.list()).toHaveLength(1);
 });
 
@@ -231,4 +234,23 @@ test("nothing reverts, replaces or duplicates from before a shared story's last 
   expect(saves.turnToReplace(copy, 6).input).toBe("I swim up.");
   saves.revert(copy, 4);
   expect(saves.messages(copy)).toHaveLength(4);
+});
+
+test("a shared story shared again from the beginning begins where its own share ended, the earliest state it holds", async () => {
+  const copy = await importOf(shareOf(playedOn(), "none", "now"));
+  saves.commitTurn(copy, 4, "I swim up.", "Air.", undefined, (state) => ({ ...state, looseEnds: ["NEWER"] }));
+
+  const again = await importOf(shareOf(copy, "none", "start"));
+
+  expect(saves.messages(again)).toHaveLength(4);
+  expect(saves.latestState(again).looseEnds).not.toContain("NEWER");
+});
+
+test("a share from now ends at the latest response, leaving out a move a Revert left unanswered", async () => {
+  const id = begunStory();
+  saves.revert(id, 3);
+
+  const copy = await importOf(shareOf(id, "none", "now"));
+
+  expect(saves.messages(copy).at(-1)).toMatchObject({ id: 2, role: "narrator" });
 });

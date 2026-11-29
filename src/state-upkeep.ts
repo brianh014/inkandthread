@@ -5,7 +5,7 @@ import { knowsOfPresent, plainMessage, presentOf, type Prompt, withClock } from 
 import { modelName, reviewerSettings, type TextSettings } from "./settings-store";
 import { type State, StateOperation, StoryTimeMove } from "./state-applier";
 import { lowerThinking } from "./text-provider";
-import { askForJson, isJunk, jsonSchemaOf, StoppedOnPurpose, type TextProvider } from "./turn-engine";
+import { askForJson, isJunk, jsonSchemaOf, StoppedOnPurpose, type TextProvider, withoutThinking } from "./turn-engine";
 
 /**
  * The operations State Upkeep may give: only what a reply can show happening. Never a Plot Thread, which is World Moves On's: seeing
@@ -47,17 +47,45 @@ const replyOf = (time: boolean) =>
 const REPLY = { withTime: replyOf(true), withoutTime: replyOf(false) };
 type Answer = { state_operations: (StateOperation | null)[]; story_time?: z.infer<typeof StoryTimeMove> };
 
-/** The operations a reply stopped part-way holds whole, read up to the last one that closes, or undefined where none does. */
-export function completeOperations(written: string): Answer | undefined {
-  const start = written.indexOf("[", written.indexOf('"state_operations"'));
+/** The operations a reply stopped part-way holds whole, read up to the last one that closes, with each person's first line only. */
+/** `timed` as for upkeepOperations, which leaves story time out. */
+export function completeOperations(reply: string, timed = false): Answer | undefined {
+  const schema = timed ? REPLY.withoutTime : REPLY.withTime;
+  const written = withoutThinking(reply);
+  const key = written.indexOf('"state_operations"');
+  const start = key < 0 ? -1 : written.indexOf("[", key);
   if (start < 0) return undefined;
   for (let end = written.lastIndexOf("}"); end > start; end = written.lastIndexOf("}", end - 1)) {
+    let answer: Answer;
     try {
-      return REPLY.withoutTime.parse(JSON.parse(`{"state_operations":${written.slice(start, end + 1)}]}`));
-    } catch {}
+      answer = schema.parse(JSON.parse(`${written.slice(0, start)}${written.slice(start, end + 1)}]}`));
+    } catch {
+      continue;
+    }
+    const lined = new Set<string>();
+    answer.state_operations = answer.state_operations.filter((operation) => {
+      if (operation?.op !== "set_known_npc_summary") return true;
+      if (lined.has(operation.name)) return false;
+      lined.add(operation.name);
+      return true;
+    });
+    return answer;
   }
   return undefined;
 }
+/** The most lines on one person a reply may hold before it is stopped as repeating itself. */
+const LINES_EACH = 2;
+const CHECK_EVERY = 300;
+const repeatsOne = (reply: string) => {
+  const lines = new Map<string, number>();
+  for (const [line] of withoutThinking(reply).matchAll(/\{[^{}]*"set_known_npc_summary"[^{}]*\}/g)) {
+    const name = /"name"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(line)?.[1] ?? "";
+    const count = (lines.get(name) ?? 0) + 1;
+    if (count > LINES_EACH) return true;
+    lines.set(name, count);
+  }
+  return false;
+};
 
 const rules = (
   time: boolean,
@@ -197,11 +225,11 @@ export async function upkeepOperations(
   const key = `${reviewerSettings(settings).read().textBaseUrl} ${model}`;
   const unthinking = (overthinkingUpkeep.get(key) ?? 0) >= UNTHINKING_FROM;
   let cut = false;
-  // Stopped once it holds more lines on people than people were sent, as DeepSeek wrote 197 in one reply until the time limit.
+  // Stopped once it writes a third line on one person, as DeepSeek wrote 197 lines in one reply until the time limit.
   const repeating = new AbortController();
-  const most = Object.keys(known).length + 1;
   let written = "";
   let writing = 0;
+  let checked = 0;
   try {
     // Review thinking, as a fast model on Low wrote a slip into the state as canon, unless it has been running out of time.
     const answer: Answer = await askForJson(
@@ -229,15 +257,17 @@ export async function upkeepOperations(
         onText: (text, attempt) => {
           if (attempt !== writing) [written, writing] = ["", attempt];
           written += text;
-          if (!repeating.signal.aborted && (written.match(/"set_known_npc_summary"/g)?.length ?? 0) > most)
-            repeating.abort(new StoppedOnPurpose("repeating itself"));
+          // Every few hundred characters, as reading the whole reply on every token grows with its square.
+          if (repeating.signal.aborted || written.length - checked < CHECK_EVERY) return;
+          checked = written.length;
+          if (repeatsOne(written)) repeating.abort(new StoppedOnPurpose("repeating itself"));
         },
         reviewer: true,
       },
     ).catch((error) => {
-      const complete = repeating.signal.aborted && !limited.aborted ? completeOperations(written) : undefined;
+      const complete = repeating.signal.aborted && !limited.aborted ? completeOperations(written, timed) : undefined;
       if (!complete) throw error;
-      log.warning("turn", "Upkeep stopped repeating", { model, people: most - 1, kept: complete.state_operations.length });
+      log.warning("turn", "Upkeep stopped repeating", { model, kept: complete.state_operations.length, storyTime: !!complete.story_time });
       return complete;
     });
     if (!unthinking && !cut) overthinkingUpkeep.delete(key);

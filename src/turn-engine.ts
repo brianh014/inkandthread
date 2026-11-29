@@ -598,7 +598,7 @@ const COMPLETE_JSON_CHARACTERS = /^(?:[^"\\\x00-\x1f]|\\["\\/bfnrt]|\\u[0-9a-fA-
 
 // A model's thoughts can hold stray JSON, or a draft that differs from its reply. A chat template may supply the
 // opening tag, and a reply can be cut off before the closing one.
-const withoutThinking = (reply: string) => reply.replace(/^[\s\S]*<\/think>/, "").replace(/<think>[\s\S]*$/, "");
+export const withoutThinking = (reply: string) => reply.replace(/^[\s\S]*<\/think>/, "").replace(/<think>[\s\S]*$/, "");
 
 /** The check a visible reply opens with, once it's complete: null, or the rating as sent. Undefined until then. */
 function openingCheck(reply: string): unknown {

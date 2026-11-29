@@ -314,10 +314,29 @@ test("an Upkeep that writes the same person's line over and over is stopped, and
   expect(log).not.toContain("State Upkeep skipped");
 });
 
+test("an Upkeep that gives two new people a line each, as an opening does, is not stopped", async () => {
+  const lines = ["Sam", "Ida"].map((name) => ({ op: "set_known_npc_summary", name, summary: "A ferryman." }));
+  const reviewer: TextProvider = async (_prompt, { onText }) => {
+    const reply = upkept(...lines, { op: "add_item", slot: "carrying", item: "a key" }, ...lines);
+    for (let at = 0; at < reply.length; at += 20) onText(reply.slice(at, at + 20));
+    return reply;
+  };
+  play([narration("Ash walks home.")], [], reviewer);
+  const id = createSave();
+
+  const log = await logOf(async () => expect((await turn(id)).ok).toBe(true), "info");
+
+  expect(store().latestState(id).inventory.carrying).toEqual(["a key"]);
+  expect(log).not.toContain("Upkeep stopped repeating");
+});
+
 test("only whole operations are kept from a reply stopped part-way", () => {
   const written = '{"state_operations":[{"op":"add_item","slot":"carrying","item":"a key"},{"op":"set_known_npc_summary","name":"Sa';
   expect(completeOperations(written)?.state_operations).toEqual([{ op: "add_item", slot: "carrying", item: "a key" }]);
   expect(completeOperations('{"state_ope')).toBeUndefined();
+  // Each person's first line only, as the rest are the loop, and none of the thinking before the reply.
+  const looped = `<think>{"state_operations":[{"op":"add_item","slot":"carrying","item":"a hat"}]}</think>{"state_operations":[${["A ferryman.", "A ferryman, tired.", "A ferryman, tired, old."].map((summary) => `{"op":"set_known_npc_summary","name":"Sam","summary":"${summary}"}`).join(",")},{"op":"add_`;
+  expect(completeOperations(looped)?.state_operations).toEqual([{ op: "set_known_npc_summary", name: "Sam", summary: "A ferryman." }]);
 });
 
 test("a time-out lowers Review thinking only while it is above Low, and logs only a lowering", async () => {

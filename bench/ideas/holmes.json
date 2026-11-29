@@ -1,0 +1,17 @@
+{
+  "about": "A bench world the app built itself (ticket 124), from only what a player would type: the Mystery theme, the Sherlock Holmes stories in the box for a world you already know, and a one-line World Brief. Pick for me wrote the title, Starting Hook and PC, and the real Narrator built the world and its lore, reviewed by the Scribe, with `bun bench build --idea bench/ideas/holmes.json`. It checks the canon world creation writes, and that it holds over a long play. actions holds the fixed words of the Rewrite, Edit and World Change the bench sends.",
+  "genres": ["mystery"],
+  "judge": "This story is set in the Sherlock Holmes stories, and the player named them. Count as a mistake anything that breaks their canon: Holmes, Watson, Mrs Hudson, Lestrade or the Irregulars acting or speaking out of character, a wrong fact about them or 221B Baker Street, or anything out of place in Holmes's London. Holmes may reason aloud, but the case is the player's character's to work: score lower where Holmes solves it off the page or hands the player's character the answer.",
+  "save": {
+    "theme": "Mystery",
+    "basedOn": "The Sherlock Holmes stories of Arthur Conan Doyle",
+    "worldBrief": "Holmes is away on the Continent on a government matter, and a case that will not wait comes to 221B Baker Street.",
+    "tone": "",
+    "artStyle": "Traditional Impasto Oil Painting: Richly textured painterly realism featuring visible expressive brushstrokes, dynamic palette knife work, deep glazes, physical impasto texture, and dramatic chiaroscuro lighting across vibrant, wet-on-wet blended pigments."
+  },
+  "actions": {
+    "rewrite": "Slow down, and let the people present react to what just happened before anything new happens.",
+    "edit": "Down in the street, a hansom cab drew up, and no one got out of it.",
+    "worldChange": "An unsigned telegram has come to Baker Street: 'Drop the matter or you will regret it.'"
+  }
+}

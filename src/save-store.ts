@@ -370,6 +370,11 @@ const toVersion31 = addMissingSections;
 /** Who has died in play, which starts empty, as before it no death was recorded. */
 const toVersion32 = addMissingSections;
 
+/** The existing work a story is set in, from the New Story form, empty for a world of the player's own. */
+const toVersion33 = (db: Database) => {
+  if (!hasColumn(db, "save", "based_on")) db.run("ALTER TABLE save ADD COLUMN based_on TEXT NOT NULL DEFAULT ''");
+};
+
 /** One step per schema version, where step N takes a Save from version N to N + 1. New Saves take them too, so they can't drift from old ones. */
 const MIGRATIONS = [
   toVersion1,
@@ -404,6 +409,7 @@ const MIGRATIONS = [
   toVersion30,
   toVersion31,
   toVersion32,
+  toVersion33,
 ];
 
 function schemaVersion(db: Database) {
@@ -505,6 +511,7 @@ function assertValidSave(db: Database) {
     memory_start: rowId,
     important_characters: jsonText(z.array(z.object({ name: z.string(), description: z.string(), onCover: z.boolean() })).max(10)).nullable(),
     pc_on_cover: z.union([z.literal(0), z.literal(1)]),
+    based_on: z.string(),
     // No longer read, as whether Choices show is a Setting now; kept, as a Save's columns are checked.
     play_mode: z.string(),
   });
@@ -666,6 +673,7 @@ export function saveStore(savesDir: string) {
       theme = "",
       importantCharacters,
       pcOnCover = true,
+      basedOn = "",
       opening,
     }: Save & {
       artStyle?: string;
@@ -674,6 +682,7 @@ export function saveStore(savesDir: string) {
       theme?: string;
       importantCharacters?: ImportantCharacter[];
       pcOnCover?: boolean;
+      basedOn?: string;
       opening?: Partial<State>;
     }) {
       const id = crypto.randomUUID();
@@ -682,7 +691,7 @@ export function saveStore(savesDir: string) {
         using db = connect(unfinishedPath);
         const { name, ...details } = pc;
         db.run(
-          "INSERT INTO save (id, world_brief, pc_name, art_style, starting_hook, pc_details, title, theme, important_characters, pc_on_cover) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          "INSERT INTO save (id, world_brief, pc_name, art_style, starting_hook, pc_details, title, theme, important_characters, pc_on_cover, based_on) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
           [
             worldBrief,
             name,
@@ -693,6 +702,7 @@ export function saveStore(savesDir: string) {
             theme,
             importantCharacters ? JSON.stringify(importantCharacters) : null,
             pcOnCover ? 1 : 0,
+            basedOn,
           ],
         );
         // No Message has this Snapshot yet, and the file isn't a Save until the rename below.
@@ -710,7 +720,7 @@ export function saveStore(savesDir: string) {
       }
       // Renaming last means a crash can never leave a half-built file that looks like a Save.
       renameSync(unfinishedPath, pathOf(id));
-      log.info("saves", "Save created", { save: id, tone: toneName(opening?.tone ?? "") });
+      log.info("saves", "Save created", { save: id, tone: toneName(opening?.tone ?? ""), basedOn: basedOn !== "" });
       return id;
     },
 
@@ -802,9 +812,10 @@ export function saveStore(savesDir: string) {
             pc_name: string;
             pc_details: string;
             important_characters: string | null;
+            based_on: string;
           },
           []
-        >("SELECT world_brief, title, theme, starting_hook, pc_name, pc_details, important_characters FROM save")
+        >("SELECT world_brief, title, theme, starting_hook, pc_name, pc_details, important_characters, based_on FROM save")
         .get()!;
       return {
         worldBrief: save.world_brief,
@@ -815,6 +826,7 @@ export function saveStore(savesDir: string) {
         startingHook: save.starting_hook,
         pc: { ...(JSON.parse(save.pc_details) as PcDetails), name: save.pc_name },
         importantCharacters: save.important_characters === null ? [] : (JSON.parse(save.important_characters) as ImportantCharacter[]),
+        basedOn: save.based_on,
       };
     },
 

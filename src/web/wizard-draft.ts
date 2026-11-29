@@ -46,6 +46,8 @@ export const blank = {
   ownTheme: "",
   tone: WORLDS_OWN,
   ownTone: "",
+  /** An existing book, show, film or game to set the story in, empty for a world of the player's own. */
+  basedOn: "",
   worldBrief: "",
   title: "",
   hookOn: true,
@@ -131,16 +133,18 @@ export const characterLabel = (character: FormCharacter, index: number) => chara
 
 // A box's limit stops typing but not a value put in it, and Begin would then fail.
 const NAME_CHARS = 80;
+export const BASED_ON_CHARS = 200;
 const fit = (text: string | undefined, most = LONG_TEXT) => (text ?? "").slice(0, most);
 
 /** Start Over: the form's first step from a Save, and the later steps fresh, so no world or picture carries over. */
-export function draftFrom({ worldBrief, title, theme, tone, startingHook, pc, importantCharacters }: SaveSetup): Draft {
+export function draftFrom({ worldBrief, basedOn, title, theme, tone, startingHook, pc, importantCharacters }: SaveSetup): Draft {
   const background = [pc.background, pc.skills, pc.personality, pc.other].filter((part) => part?.trim()).join("\n\n");
   return {
     ...structuredClone(blank),
     ...themeFor(theme),
     ...toneFor(tone ?? ""),
     worldBrief: fit(worldBrief),
+    basedOn: fit(basedOn, BASED_ON_CHARS),
     title: fit(title, NAME_CHARS),
     hookOn: startingHook !== "",
     startingHook: fit(startingHook),

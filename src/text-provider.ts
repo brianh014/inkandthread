@@ -231,7 +231,22 @@ export function textProvider(
 
   const once: TextProvider = async (
     prompt,
-    { call, schema, picture, lessThinking = 0, thinkingBudget, thinkingMs, thinkingOff = false, firstByteMs, onText, onGeneration, onUsage, onCall, signal },
+    {
+      call,
+      schema,
+      picture,
+      thinkingScale = 1,
+      lessThinking = 0,
+      thinkingBudget,
+      thinkingMs,
+      thinkingOff = false,
+      firstByteMs,
+      onText,
+      onGeneration,
+      onUsage,
+      onCall,
+      signal,
+    },
   ) => {
     const {
       textBaseUrl,
@@ -244,7 +259,8 @@ export function textProvider(
       pictureThinkingTokens,
       ...chosen
     } = settings.read();
-    const thinkingTokens = picture ? pictureThinkingTokens : textThinkingTokens;
+    const ownThinking = picture ? pictureThinkingTokens : textThinkingTokens;
+    const thinkingTokens = ownThinking * thinkingScale;
     if (!textModel) throw new TextProviderFailed("No text model is set, so choose one in Settings");
     const url = textBaseUrl.replace(/\/$/, "");
     const modelKey = `${url} ${textModel}`;
@@ -325,7 +341,9 @@ export function textProvider(
           stream: true,
           // OpenRouter reports usage anyway; other servers, Google's and local ones among them, only when asked.
           ...(askUsage && { stream_options: { include_usage: true } }),
-          max_tokens: textMaxTokens,
+          // Room for the longer thinking, which counts toward it, but only on a hosted API with thinking on: a local server's
+          // context may hold no more. shortcut: a hosted model whose output cap is under this refuses the call; cap it if one does.
+          max_tokens: textMaxTokens + (withThinking && url.startsWith("https:") ? thinkingTokens - ownThinking : 0),
           // Changes nothing in the prompt, so the provider's cache still holds. Google takes only OpenAI's own field.
           ...(withThinking &&
             (isGoogle(url)

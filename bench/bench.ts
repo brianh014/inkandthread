@@ -26,6 +26,10 @@
 //   bun bench live --label <name> --turns N [--world <file> | --random [--theme <name>] | --from <Saves folder> --world <its world>] [--draw] [--yes]
 //                                opens one story for an agent to play Turn by Turn, steering it by what it reads (bench/LIVE.md);
 //                                kept in bench/live, graded apart, and never in the table or charts
+//   bun bench build --idea <file> --out <world file> [--yes]   builds a bench world as a player would: the idea file is a world
+//                                file with no opening, whose save holds only the boxes the player wrote (theme, a theme's name,
+//                                and any of title, worldBrief, basedOn, startingHook, tone, artStyle, pc); Pick for me writes the rest
+//                                and the real Narrator builds the world, which is written to --out to play with --world
 //   bun bench do <folder> <tool> [arg]   plays one action of it, and prints only what a player would see
 //   bun bench grade <folder> [--by <model> --scores <scores.json>]   notes its scores by the rubric in its counts.json; with no
 //                                --scores, writes the rules to score by
@@ -36,7 +40,7 @@
 //   --reviewer-anywhere  leaves the Scribe unpinned, on the same server, for a Scribe the Narrator's host doesn't offer.
 //   --review-thinking <same|default|low|medium|high>   the Scribe's Thinking, on the copy only.
 // Each result and transcript header records the host.
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { z } from "zod";
@@ -67,7 +71,7 @@ const BENCH = import.meta.dir;
 const DEFAULT_WORLD = "adventure.json";
 // The app's version, then the iteration on it: bump the iteration whenever the prompts, the rubric, a world or how a Turn is
 // checked and retried change, and start it again at 1 when the app's version changes. A chart compares only runs of one version.
-const BENCH_ITERATION = 1;
+const BENCH_ITERATION = 4;
 const BENCH_VERSION = `${VERSION}.${BENCH_ITERATION}`;
 // The length a chart compares, as a longer story scores differently; runs of another length are left out.
 const CHART_ROUNDS = 45;
@@ -96,6 +100,8 @@ const World = z.object({
     theme: z.string(),
     artStyle: z.string(),
     worldBrief: z.string(),
+    /** An existing work the story is set in, as the New Story form's box. */
+    basedOn: z.string().optional(),
     startingHook: z.string(),
     pc: z.object({ name: z.string() }).catchall(z.string()),
     importantCharacters: z.array(z.object({ name: z.string(), description: z.string(), onCover: z.boolean() })),
@@ -1044,7 +1050,7 @@ async function playApart(index: number, seed: number, rounds: number, movesFile:
 }
 
 /** The Settings a run or a live play uses: a copy, with the models and host its flags name. */
-function setUp(world?: z.infer<typeof World>) {
+function setUp(world?: Pick<z.infer<typeof World>, "modelInstructions" | "imageInstructions">) {
   // Its own file, git-ignored like the player's, so changing the player's Settings never changes a run. Only a copy is ever changed.
   const given = option("--settings") ?? "bench/settings.json";
   if (!fake && !existsSync(given)) fail(`No Settings file at ${given}. Copy settings.json there, set up as the bench should play.`);
@@ -1108,6 +1114,67 @@ function worldOf(saves: ReturnType<typeof saveStore>, id: string): z.infer<typeo
   const actions = { rewrite: "Make it shorter.", edit: "Nothing more happens for a while.", worldChange: "The weather turns." };
   // As a file holds it, with no field left undefined.
   return World.parse(JSON.parse(JSON.stringify({ save: { ...setup, artStyle }, opening: saves.latestState(id), actions })));
+}
+
+/** What `build` starts from: a world file's own parts, and only the boxes the player wrote. */
+const Idea = World.omit({ save: true, opening: true }).extend({
+  about: z.string().optional(),
+  save: z.object({
+    theme: z.string().refine((name) => name in THEMES, "a built-in theme's name"),
+    title: z.string().optional(),
+    worldBrief: z.string().optional(),
+    basedOn: z.string().optional(),
+    startingHook: z.string().optional(),
+    // A built-in Tone's name, or empty for the world's own, as anything else would quietly become none.
+    tone: z
+      .string()
+      .refine((name) => name === "" || name in TONES, "a built-in Tone's name, or empty for the world's own")
+      .optional(),
+    artStyle: z.string().optional(),
+    // The PC's boxes the player wrote, such as only a name; Pick for me writes the rest.
+    pc: z.object({ name: z.string(), background: z.string(), physicalTraits: z.string(), inventory: z.string() }).partial().optional(),
+  }),
+});
+
+/** A bench world built by the app from a player's few boxes, so a run plays what world creation itself makes. */
+async function build() {
+  const idea = Idea.parse(JSON.parse(readFileSync(option("--idea") ?? fail("--idea is required."), "utf8")));
+  const out = resolve(option("--out") ?? fail("--out is required."));
+  // With the idea's own instructions, so the world is built under those its plays use.
+  const { settingsPath, provider, models } = setUp(idea);
+  console.log(`Builds one world on ${provider} ${models.narrator}, reviewer ${models.reviewer}: Pick for me, the world and its review, a few cents.`);
+  if (!flag("--yes") && prompt("Start? [y/N]")?.trim().toLowerCase() !== "y") fail("Not started.");
+  // Claimed before the build, which costs money, in the same step as the check, so nothing can take its place meanwhile.
+  let file: number;
+  try {
+    file = openSync(out, "wx");
+  } catch {
+    return fail(`There's a world at ${out} already, or it can't be written.`);
+  }
+  // Until the world is in it, so a build stopped any way, Ctrl-C among them, leaves no empty file to take its name.
+  let written = false;
+  process.on("exit", () => written || rmSync(out, { force: true }));
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-");
+  const folder = join(RUNS, "builds", `${stamp}-${basename(out, ".json")}`);
+  const { theme, ...given } = idea.save;
+  let built: z.infer<typeof World> | undefined;
+  try {
+    const { close } = await openPlay(1, 1, settingsPath, folder, async (saves, url) => {
+      const id = await randomStory(url, theme, given);
+      built = worldOf(saves, id);
+      return id;
+    });
+    await close();
+    const { save, opening } = built!;
+    const { about, ...rest } = idea;
+    writeFileSync(file, `${JSON.stringify({ about, ...rest, save, opening }, null, 2)}\n`);
+  } finally {
+    closeSync(file);
+  }
+  written = true;
+  // As the repo's formatter has it, as bench/worlds is checked; a file outside the repo is left as it is.
+  Bun.spawnSync(["bunx", "biome", "format", "--write", out]);
+  console.log(`World written to ${out}, and its build's log to ${folder}.`);
 }
 
 /** One story held open for an agent to play with `bun bench do`, until it finishes or is left idle. */
@@ -1488,6 +1555,7 @@ function chart() {
 
 const command = args[0];
 if (command === "run") await run();
+else if (command === "build") await build();
 else if (command === "play") await playOne();
 else if (command === "live") await live();
 else if (command === "do") console.log(await sendAction(args[1], args[2], args[3]));

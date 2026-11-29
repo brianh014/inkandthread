@@ -1,3 +1,4 @@
+import { WORLD_THINKING } from "../src/limits";
 import { messageBeats } from "../src/web/chat-style";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
@@ -10,6 +11,7 @@ import {
   speechOutsideLines,
   spokenLineFault,
   ThinkingBudgetReached,
+  ThoughtTooLong,
   type TextProvider,
   usableChoices,
   usableOperations,
@@ -1775,4 +1777,20 @@ test("an opening must bring on each Important Character its Starting Hook names,
 test("a sign or a title in quotes isn't speech, and a name inside another word doesn't count as meeting someone", () => {
   expect(speechOutsideLines('A sign over the door reads "THE RED LION".')).toBe(false);
   expect(peopleLeftOut("She sat leeward, annoyed.", ["Ann Lee"])).toEqual(["Ann Lee"]);
+});
+
+test("a call given a thinking scale may think that many times the limit, and a Turn is still stopped at its own", async () => {
+  const thinking = async function* () {
+    // Two thousand tokens of thinking, past the lowest limit the Settings allow and inside three times it.
+    for (let at = 0; at < 2; at++) yield `data: ${JSON.stringify({ choices: [{ delta: { reasoning: "x".repeat(4000) } }] })}\n\n`;
+    yield* narrated("Done.");
+  };
+  play([thinking, thinking]);
+  const settings = settingsStore(join(folder.path, "settings.json"));
+  settings.update({ textThinkingTokens: 1000 });
+  const send = (thinkingScale: number) =>
+    textProvider(settings)([{ role: "user", content: "Hi" }], { thinkingScale, onText: () => {}, signal: new AbortController().signal });
+
+  await expect(send(1)).rejects.toBeInstanceOf(ThoughtTooLong);
+  expect(await send(WORLD_THINKING)).toContain("Done.");
 });

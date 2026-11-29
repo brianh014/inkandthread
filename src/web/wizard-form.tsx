@@ -4,7 +4,7 @@ import type { Character, EnhanceField, PcDraft, WorldField } from "./api";
 import { LONG_TEXT } from "../limits";
 import { ConfirmDialog } from "./menu";
 import { TonePicker } from "./tone-picker";
-import { characterLabel, type Draft, MAX_CHARACTERS, newRef, OWN_THEME, THEMES } from "./wizard-draft";
+import { BASED_ON_CHARS, characterLabel, type Draft, MAX_CHARACTERS, newRef, OWN_THEME, THEMES } from "./wizard-draft";
 
 /** A box's Enhance, or Write when it's empty, with an Undo. `row` is for an Important Character's box. */
 export type EnhanceTools = (
@@ -59,6 +59,13 @@ export function WorldForm(props: {
             <input value={draft.ownTheme} onChange={(e) => set({ ownTheme: e.target.value })} />
           </label>
         )}
+        <label>
+          Set it in a world you already know (optional)
+          <input maxLength={BASED_ON_CHARS} value={draft.basedOn} onChange={(e) => set({ basedOn: e.target.value })} aria-describedby="based-on-hint" />
+        </label>
+        <p id="based-on-hint" className="muted">
+          A book, show, film or game: Star Trek, Middle-earth, Pride and Prejudice. Leave it empty for a world of your own.
+        </p>
         <TonePicker tone={draft.tone} ownTone={draft.ownTone} onChange={set} />
         <div className="enhanceable">
           <label>

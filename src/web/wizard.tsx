@@ -138,6 +138,7 @@ export function NewStory({ step }: { step?: string }) {
     theme: themeForNarrator,
     tone: toneText(draft.tone, draft.ownTone),
     worldBrief: draft.worldBrief,
+    basedOn: draft.basedOn.trim(),
     startingHook: draft.hookOn ? draft.startingHook : "",
     characters: withCoverChoice(draft.characters),
     pcOnCover: draft.pcOnCover,
@@ -147,7 +148,8 @@ export function NewStory({ step }: { step?: string }) {
     inPlace(() =>
       run("The Narrator is thinking…", async (signal) => {
         const { title, worldBrief, startingHook, pc } = draft;
-        const picked = Object.entries(await pickForMe(themeForNarrator, { title, worldBrief, ...(draft.hookOn && { startingHook }), pc }, signal));
+        const form = { title, worldBrief, basedOn: worldChoices.basedOn, ...(draft.hookOn && { startingHook }), pc };
+        const picked = Object.entries(await pickForMe(themeForNarrator, form, signal));
         const isPc = ([field]: [string, unknown]) => field in blank.pc;
         setDraft((current) => ({
           ...current,
@@ -472,6 +474,7 @@ export function NewStory({ step }: { step?: string }) {
           <dl>
             {shown("Theme", theme)}
             {shown("Tone", toneLabel(toneText(draft.tone, draft.ownTone)))}
+            {worldChoices.basedOn && shown("Set in", worldChoices.basedOn)}
             {shown("World Brief", draft.worldBrief)}
             {shown("Starting Hook", worldChoices.startingHook || "None. Your PC just starts in the world.")}
             {shown("Your Character", draft.pc.name)}

@@ -37,10 +37,11 @@ test("a Tone comes back as its pick, a player's own as their words, and none as 
 });
 
 test("Start Over fills only the first step, with no world or pictures", () => {
-  const draft = draftFrom(setup());
+  const draft = draftFrom(setup({ basedOn: "Middle-earth" }));
 
   expect(draft).toMatchObject({
     theme: "Noir",
+    basedOn: "Middle-earth",
     worldBrief: "A drowned city",
     title: "Tides",
     hookOn: false,

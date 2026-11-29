@@ -119,6 +119,7 @@ export const listSaves = () => request<{ saves: ListedSave[] }>("/saves").then((
 export const getSave = (id: string) => request<OpenSave>(`/saves/${id}`);
 /** A Save's first step of the New Story form, as the story began, for Start Over. */
 export type SaveSetup = Pick<OpenSave, "worldBrief" | "title" | "theme" | "tone" | "startingHook"> & {
+  basedOn?: string;
   pc: OpenSave["pc"];
   importantCharacters: Pick<Character, "name" | "description">[];
 };
@@ -402,7 +403,7 @@ export const beginStory = (id: string, artStyle: string, signal?: AbortSignal) =
   request<{ id: string }>(`/worlds/${id}/begin`, { ...jsonBody({ artStyle }), signal });
 
 /** Writes the empty boxes of the form. Leave out a box that shouldn't be written. */
-export const pickForMe = (theme: string, form: Partial<Record<WorldField, string>> & { pc: PcDraft }, signal?: AbortSignal) =>
+export const pickForMe = (theme: string, form: Partial<Record<WorldField, string>> & { pc: PcDraft; basedOn?: string }, signal?: AbortSignal) =>
   request<Partial<Record<WorldField, string> & PcDraft>>("/worlds/pick", { ...jsonBody({ theme, ...form }), signal });
 
 export const enhance = (

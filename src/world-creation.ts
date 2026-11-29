@@ -980,9 +980,10 @@ const editReply = z.object({
 });
 
 // shortcut: a list of the marks seen added; widen it if redraws invent others. "mark" too, as a "faint red mark" was painted as blood.
-// Not "scarf", nor "wound" as of a wrap wound close, which redraws copied from the old portrait and were refused for.
+// Not "scarf", nor "wound" as of a wrap wound close, nor "cut" as of a low-cut sweater or hair cut short, which redraws copied
+// from the old portrait and were refused for.
 const MARKS =
-  /\b(?:soot\w*|smudge\w*|smear\w*|stain\w*|streak\w*|grime\w*|dirt\w*|mud\w*|ash|ashes|blood\w*|bruise\w*|scar(?!f|let)\w*|scratch\w*|cut|cuts|(?<!\b(?:is|are|was|were|been)\s)wound(?!\s+(?:close|tight|tightly|around|round)\b)|wounds|wounded|mark|marks|marked)\b/g;
+  /\b(?:soot\w*|smudge\w*|smear\w*|stain\w*|streak\w*|grime\w*|dirt\w*|mud\w*|ash|ashes|blood\w*|bruise\w*|scar(?!f|let)\w*|scratch\w*|(?<!-)cut(?!-|\s+(?:short|close|low|high|long|straight|square|away)\b)|cuts|(?<!\b(?:is|are|was|were|been)\s)wound(?!\s+(?:close|tight|tightly|around|round)\b)|wounds|wounded|mark|marks|marked)\b/g;
 // Each mark by its root, so "bloodied" or "muddy" is named by blood or mud in the looks.
 const MARK_ROOTS = ["soot", "smudge", "smear", "stain", "streak", "grime", "dirt", "mud", "ash", "blood", "bruise", "scar", "scratch", "cut", "wound", "mark"];
 // The marks the looks and nudge don't name. A mark right after another is its verb, as in "a scar marks her jaw".

@@ -122,7 +122,8 @@ test("a new build of the phone app waits for the player, then takes over on Relo
 test("a second tab says the app is open elsewhere, then opens by itself once the first closes", async ({ page, context }) => {
   test.setTimeout(90_000);
   await page.goto("/");
-  await expect(page.getByRole("link", { name: /Setup Ink & Thread/ })).toBeVisible();
+  // A fresh app starts its workers and SQLite before the Menu shows, which CI once took past 5 s for.
+  await expect(page.getByRole("link", { name: /Setup Ink & Thread/ })).toBeVisible({ timeout: 30_000 });
 
   const second = await context.newPage();
   await second.goto("/");

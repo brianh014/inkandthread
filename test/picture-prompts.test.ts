@@ -327,7 +327,7 @@ test("an Update's portrait keeps a scarf, a wrap wound close, a low-cut sweater 
   const ask = { ...portrait, looks: "a woman with a scarred jaw, ash on her cheek, blood on her collar and a bolt wound in her shoulder", was: "A woman." };
   for (const changes of [
     "A wool scarf is wound around her neck. Her indigo head-wrap is wound close.",
-    "She wears a low-cut grey sweater. Her hair is cut short.",
+    "She wears a low-cut grey sweater. Her hair is cut short, a pixie cut. The cut of her coat is plain.",
     "A scar marks her jaw. Ash smudges her cheek. A bolt wound shows high in her shoulder. Her collar is bloodied.",
   ]) {
     const { written, prompts } = write(ask, "prose", JSON.stringify({ keep, changes }));
@@ -336,7 +336,14 @@ test("an Update's portrait keeps a scarf, a wrap wound close, a low-cut sweater 
   }
   // A mark the looks don't name is still refused, its verb or not.
   const plain = { ...portrait, looks: "a woman in a grey coat", was: "A woman." };
-  for (const changes of ["A smear of soot marks her collarbone.", "A fresh wound across her neck.", "Scarring runs down her neck.", "A cut on her neck."]) {
+  for (const changes of [
+    "A smear of soot marks her collarbone.",
+    "A fresh wound across her neck.",
+    "Scarring runs down her neck.",
+    "A cut on her neck.",
+    "A cut high on her cheek.",
+    "A knife-cut on her jaw.",
+  ]) {
     const refused = write(plain, "prose", JSON.stringify({ keep, changes }), JSON.stringify({ keep, changes: "She wears a grey coat." }));
     await refused.written;
     expect(refused.prompts).toHaveLength(2);

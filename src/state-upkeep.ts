@@ -199,7 +199,9 @@ export async function upkeepOperations(
         thinkingMs: upkeepThinkingMs(),
         thinkingOff: unthinking,
         ...(unthinking && { firstByteMs: UNTHINKING_FIRST_BYTE_MS }),
+        // Once an Upkeep, as its hurried try may be stopped too.
         onOverBudget: () => {
+          if (cut) return;
           cut = true;
           // From the count as it is now, as Upkeeps of other Saves may run at once.
           const cuts = (overthinkingUpkeep.get(key) ?? 0) + 1;

@@ -47,11 +47,15 @@ const replyOf = (time: boolean) =>
 const REPLY = { withTime: replyOf(true), withoutTime: replyOf(false) };
 type Answer = { state_operations: (StateOperation | null)[]; story_time?: z.infer<typeof StoryTimeMove> };
 
-/** The operations a reply stopped part-way holds whole, read up to the last one that closes, with each person's first line only. */
-/** `timed` as for upkeepOperations, which leaves story time out. */
+/**
+ * The operations a reply stopped part-way holds whole, read up to the last one that closes, with each person's first line only.
+ * `timed` as for upkeepOperations, which leaves story time out. A story_time after the list is lost, as the list never closed.
+ */
 export function completeOperations(reply: string, timed = false): Answer | undefined {
   const schema = timed ? REPLY.withoutTime : REPLY.withTime;
-  const written = withoutThinking(reply);
+  // From its first brace, as parseReply reads it, since a reply may come in a code fence.
+  const thought = withoutThinking(reply);
+  const written = thought.slice(Math.max(0, thought.indexOf("{")));
   const key = written.indexOf('"state_operations"');
   const start = key < 0 ? -1 : written.indexOf("[", key);
   if (start < 0) return undefined;
@@ -255,7 +259,7 @@ export async function upkeepOperations(
           if (cuts === UNTHINKING_FROM) log.info("turn", "Upkeep asks for thinking off", { model, cuts });
         },
         onText: (text, attempt) => {
-          if (attempt !== writing) [written, writing] = ["", attempt];
+          if (attempt !== writing) [written, writing, checked] = ["", attempt, 0];
           written += text;
           // Every few hundred characters, as reading the whole reply on every token grows with its square.
           if (repeating.signal.aborted || written.length - checked < CHECK_EVERY) return;

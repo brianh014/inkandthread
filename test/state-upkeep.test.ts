@@ -334,6 +334,10 @@ test("only whole operations are kept from a reply stopped part-way", () => {
   const written = '{"state_operations":[{"op":"add_item","slot":"carrying","item":"a key"},{"op":"set_known_npc_summary","name":"Sa';
   expect(completeOperations(written)?.state_operations).toEqual([{ op: "add_item", slot: "carrying", item: "a key" }]);
   expect(completeOperations('{"state_ope')).toBeUndefined();
+  expect(
+    completeOperations(`\`\`\`json
+${written}`)?.state_operations,
+  ).toHaveLength(1);
   // Each person's first line only, as the rest are the loop, and none of the thinking before the reply.
   const looped = `<think>{"state_operations":[{"op":"add_item","slot":"carrying","item":"a hat"}]}</think>{"state_operations":[${["A ferryman.", "A ferryman, tired.", "A ferryman, tired, old."].map((summary) => `{"op":"set_known_npc_summary","name":"Sam","summary":"${summary}"}`).join(",")},{"op":"add_`;
   expect(completeOperations(looped)?.state_operations).toEqual([{ op: "set_known_npc_summary", name: "Sam", summary: "A ferryman." }]);

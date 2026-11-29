@@ -256,7 +256,7 @@ test("the wizard asks before removing an Important Character and before regenera
   await expect(regenerateDialog).toHaveCount(0);
 });
 
-test("Load Story opens a story, and a Duplicate is a second one", async ({ page }) => {
+test("Your Stories opens a story, and a Duplicate is a second one", async ({ page }) => {
   const { title } = await newStory(page);
 
   await page.goto("/#/load");
@@ -278,7 +278,7 @@ test("Load Story opens a story, and a Duplicate is a second one", async ({ page 
   await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
 });
 
-/** Imports a file on Load Story and opens the Save it made, found by id, as every fake story has the same title. */
+/** Imports a file on Your Stories and opens the Save it made, found by id, as every fake story has the same title. */
 async function openImport(page: Page, file: string) {
   const ids = async () => ((await (await page.request.get("/saves")).json()) as { saves: { id: string }[] }).saves.map(({ id }) => id);
   const before = await ids();

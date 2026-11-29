@@ -239,7 +239,7 @@ test("a Save from before the personality field went keeps it, and a new PC can't
   expect(JSON.stringify(script.prompts[0])).not.toContain("personality");
 });
 
-test("a world's title goes with it into its Save and the Load Story list", async () => {
+test("a world's title goes with it into its Save and the Your Stories list", async () => {
   await withImages([sheet, generated], png(1));
 
   const id = await begin(await newWorld());

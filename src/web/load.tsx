@@ -83,9 +83,9 @@ export function LoadStory() {
       rail={
         <>
           <h1 className="big" ref={heading} tabIndex={-1}>
-            Load Story
+            Your Stories
           </h1>
-          <p className="muted so-far">Pick up a story, branch it, or carry it to another machine.</p>
+          <p className="muted so-far">Pick up a story, branch it, share it, or carry it to another machine.</p>
         </>
       }
       tabs={<MenuRibbon />}

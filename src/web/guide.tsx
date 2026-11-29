@@ -81,7 +81,7 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
         <h3>Your first story</h3>
         <ol>
           <li>
-            Choose <b>Setup Ink & Thread</b> on the Menu. Until the AI that writes your story is set up, it takes the place of New Story and Load Story. Its
+            Choose <b>Setup Ink & Thread</b> on the Menu. Until the AI that writes your story is set up, it takes the place of New Story and Your Stories. Its
             pages go one at a time, with what to pick beside each: the AI that writes your story, its key and model, the Scribe, a second AI that keeps the
             story's record, pictures or text only, and how the story reads. Only the first AI is needed; the rest can be skipped. Beside the model,{" "}
             {tool(ChartIcon, "How the AIs compare")} shows how each AI told our test stories and what a Turn cost. {link("models", "Choosing your AI")} says
@@ -93,7 +93,7 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
           </li>
           <li>Read the Opening, then type what your PC does or says and send it. See {link("play", "Playing")}.</li>
         </ol>
-        <p>Everything saves as you go. There is no save button: come back any time with Load Story.</p>
+        <p>Everything saves as you go. There is no save button: come back any time with Your Stories.</p>
       </>
     ),
   },
@@ -446,7 +446,7 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
     body: (
       <>
         <p>
-          Each story is one Save, which saves itself after every Turn and every change. <b>Load Story</b> lists them, and from there you can:
+          Each story is one Save, which saves itself after every Turn and every change. <b>Your Stories</b> lists them, and from there you can:
         </p>
         <ul>
           <li>{tool(DuplicateIcon, "Duplicate")}: copy a Save, to branch a story or keep a backup before a risky move.</li>

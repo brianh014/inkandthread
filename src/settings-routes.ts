@@ -241,7 +241,7 @@ export function settingsRoutes({ options, images, saves }: ServerContext, { draw
       // startServer always gives one.
       GET: (req) => Response.json(options.usage!.summary(UsageQuery.parse(Object.fromEntries(new URL(req.url).searchParams)).by)),
     },
-    // Counts only, with each story's title as Load Story shows it. A deleted story's counts stay in the file but aren't shown.
+    // Counts only, with each story's title as Your Stories shows it. A deleted story's counts stay in the file but aren't shown.
     "/settings/usage/narrator": {
       GET: () => {
         const titles = new Map(saves.list().map((save) => [save.id, "unreadable" in save ? UNREADABLE_SAVE : storyName(save)]));

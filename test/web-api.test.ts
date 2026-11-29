@@ -323,7 +323,7 @@ test("a replacement whose stream drops with nothing committed says so, and keeps
   });
 });
 
-test("the Load Story calls duplicate, import and delete a Save", async () => {
+test("Your Stories' calls duplicate, import and delete a Save", async () => {
   start(reply("Unused."));
   const id = await app.createSave();
   const bytes = await app.get(`/saves/${id}/export`).then((r) => r.bytes());

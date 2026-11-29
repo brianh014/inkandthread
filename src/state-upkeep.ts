@@ -70,6 +70,18 @@ const UPKEEP_THINKING = 1_000;
 const upkeepThinkingMs = () => UPKEEP_LIMIT.ms / 3;
 
 /**
+ * Upkeeps in a row whose thinking was stopped at its budget, by model. From the third, Upkeep is sent thinking off from its first
+ * try, as DeepSeek Flash as the Scribe was stopped on 130 of 156 tries, each costing 15 s of the limit, so its hurried second
+ * try had 8 s left and 87 of 126 Upkeeps in one evening's play were skipped. What a cut try kept was the hurried one's anyway.
+ * shortcut: in memory and never turned back on until the app restarts, as slowReviewer is.
+ */
+export const overthinkingUpkeep = new Map<string, number>();
+const UNTHINKING_FROM = 3;
+// A request sent thinking off that is silent this long is asked once more, as 18 of those 126 Upkeeps heard nothing in all 25 s,
+// while 53 of 54 thinking-off tries that answered sent their first line within 11 s.
+const UNTHINKING_FIRST_BYTE_MS = 12_000;
+
+/**
  * Thinking levels below Review thinking that reviews are sent at, raised each time one runs out of time, as a reviewer on a slow
  * model or provider was cut off a third of the time on the bench, and a review cut off does nothing. Never below Low, as with
  * thinking off fixes came back empty. Never raised again until the app restarts, as each raise undid a lowering a time-out at that
@@ -168,6 +180,9 @@ export async function upkeepOperations(
   ];
   const started = Date.now();
   const limited = AbortSignal.any([signal, AbortSignal.timeout(UPKEEP_LIMIT.ms)]);
+  const cuts = overthinkingUpkeep.get(model) ?? 0;
+  const unthinking = cuts >= UNTHINKING_FROM;
+  let cut = false;
   try {
     // Review thinking, as a fast model on Low wrote a slip into the state as canon, unless it has been running out of time.
     const answer: { state_operations: (StateOperation | null)[]; story_time?: z.infer<typeof StoryTimeMove> } = await askForJson(
@@ -181,9 +196,17 @@ export async function upkeepOperations(
         lessThinking: slowReviewer.steps,
         thinkingBudget: UPKEEP_THINKING,
         thinkingMs: upkeepThinkingMs(),
+        thinkingOff: unthinking,
+        ...(unthinking && { firstByteMs: UNTHINKING_FIRST_BYTE_MS }),
+        onOverBudget: () => {
+          cut = true;
+          overthinkingUpkeep.set(model, cuts + 1);
+          if (cuts + 1 === UNTHINKING_FROM) log.info("turn", "Upkeep thinking turned off", { model, cuts: cuts + 1 });
+        },
         reviewer: true,
       },
     );
+    if (!unthinking && !cut) overthinkingUpkeep.delete(model);
     const given = answer.state_operations;
     const time = answer.story_time ? [{ op: "set_story_time" as const, ...answer.story_time }] : [];
     // Only of those sent, so never over the player's own line nor for someone the PC doesn't know.
@@ -198,6 +221,7 @@ export async function upkeepOperations(
       lines: kept.filter(({ op }) => op === "set_known_npc_summary").length,
       ...(!timed && { storyTime: !!answer.story_time }),
       learned: kept.filter(({ op }) => op === "npc_learns").length,
+      ...(unthinking && { thinking: "off" }),
       ms: Date.now() - started,
     }));
     return kept;

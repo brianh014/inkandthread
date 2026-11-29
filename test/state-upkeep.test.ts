@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { dirname, join } from "node:path";
 import { startServer } from "../src/rest-api";
-import { reviewTimedOut, slowReviewer, UPKEEP_LIMIT } from "../src/state-upkeep";
+import { overthinkingUpkeep, reviewTimedOut, slowReviewer, UPKEEP_LIMIT } from "../src/state-upkeep";
 import { saveStore } from "../src/save-store";
 import { settingsStore } from "../src/settings-store";
 import { openingState } from "../src/state-applier";
@@ -15,6 +15,7 @@ let server: ReturnType<typeof startServer>;
 beforeEach(() => {
   // Shared by every Save, so one test's time-out would lower another's thinking.
   slowReviewer.steps = 0;
+  overthinkingUpkeep.clear();
   folder = tempFolder();
   savesDir = join(folder.path, "Saves");
 });
@@ -213,6 +214,50 @@ test("State Upkeep's thinking is cut early enough that its hurried second try ha
   } finally {
     UPKEEP_LIMIT.ms = limit;
   }
+});
+
+test("after three Upkeeps in a row stopped at their thinking budget, the next is sent thinking off from its first try", async () => {
+  const sent: boolean[] = [];
+  // Thinks past its budget whenever it may think, and answers at once when it may not.
+  const reviewer: TextProvider = async (_prompt, { thinkingOff }) => {
+    sent.push(!!thinkingOff);
+    if (!thinkingOff) throw new ThinkingBudgetReached("over");
+    return upkept();
+  };
+  play(
+    Array.from({ length: 4 }, () => narration("Ash walks home.")),
+    [],
+    reviewer,
+  );
+  const id = createSave();
+
+  const log = await logOf(async () => {
+    for (let at = 0; at < 4; at++) expect((await turn(id)).ok).toBe(true);
+  }, "info");
+
+  expect(sent).toEqual([false, true, false, true, false, true, true]);
+  expect(log.match(/Upkeep thinking turned off/g)).toHaveLength(1);
+});
+
+test("an Upkeep that finishes its thinking starts the count of stopped ones again", async () => {
+  const sent: boolean[] = [];
+  let calls = 0;
+  // Stopped at its budget twice, then finishes thinking, then is stopped twice more.
+  const reviewer: TextProvider = async (_prompt, { thinkingOff }) => {
+    sent.push(!!thinkingOff);
+    if (!thinkingOff && ++calls !== 3) throw new ThinkingBudgetReached("over");
+    return upkept();
+  };
+  play(
+    Array.from({ length: 5 }, () => narration("Ash walks home.")),
+    [],
+    reviewer,
+  );
+  const id = createSave();
+
+  for (let at = 0; at < 5; at++) expect((await turn(id)).ok).toBe(true);
+
+  expect(sent.filter((off) => !off)).toHaveLength(5);
 });
 
 test("a time-out lowers Review thinking only while it is above Low, and logs only a lowering", async () => {

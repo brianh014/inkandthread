@@ -1955,14 +1955,17 @@ export async function askForJson<T>(
    * model in the log. `hurried: false` fails a reply stopped at its thinking budget rather than ask for it with little thinking.
    * `call` names what the call is for in the log, as each call's token use is counted by it. `onOverthought` hears of a try that
    * thought past the limit, and has the next one think not at all, rather than a level less. `retryUnthinking`, asked after a
-   * reply refused for what it holds, has every try from then on think not at all when it says so.
+   * reply refused for what it holds, has every try from then on think not at all when it says so. `thinkingOff` has the first try
+   * think not at all too, and `onOverBudget` hears of a try stopped at its thinking budget.
    */
   {
     call,
     picture = false,
     thinkingScale,
     onOverthought,
+    onOverBudget,
     retryUnthinking,
+    thinkingOff: unthinking = false,
     lessThinking: fewer = 0,
     thinkingBudget,
     thinkingMs,
@@ -1974,7 +1977,9 @@ export async function askForJson<T>(
     picture?: boolean;
     thinkingScale?: number;
     onOverthought?: () => void;
+    onOverBudget?: () => void;
     retryUnthinking?: () => boolean;
+    thinkingOff?: boolean;
     lessThinking?: number;
     thinkingBudget?: number;
     thinkingMs?: number;
@@ -1986,7 +1991,7 @@ export async function askForJson<T>(
   let generation: string | undefined;
   let id: string | undefined;
   let lessThinking = fewer;
-  let thinkingOff = false;
+  let thinkingOff = unthinking;
   let asked = prompt;
   for (let attempt = 1; ; attempt++) {
     const request = {
@@ -2021,7 +2026,10 @@ export async function askForJson<T>(
         if (retryUnthinking?.()) thinkingOff = true;
       }
       // Sent without thinking, as hurried tries sent at Low thought past the budget again (11 State Upkeeps in one bench play).
-      if (reason === OVER_BUDGET) thinkingOff = true;
+      if (reason === OVER_BUDGET) {
+        thinkingOff = true;
+        onOverBudget?.();
+      }
     }
   }
 }

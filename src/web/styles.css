@@ -1057,14 +1057,22 @@ input {
   gap: 18px;
 }
 
-.wizard fieldset {
+.wizard fieldset,
+dialog fieldset {
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.wizard legend {
+/* A choice in a dialog, such as what a Share holds, one option to a line. */
+dialog fieldset {
+  display: grid;
+  gap: 6px;
+}
+
+.wizard legend,
+dialog legend {
   padding: 0;
   color: var(--accent);
 }

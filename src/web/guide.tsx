@@ -21,6 +21,7 @@ import {
   RevertIcon,
   RewriteIcon,
   SendIcon,
+  ShareIcon,
   StopIcon,
   UploadIcon,
 } from "./icons";
@@ -453,9 +454,14 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             {tool(StartOverIcon, "Start Over")}: begin a new story from this one's first step, its world, PC and Important Characters as the story began, all
             for you to change. Nothing played and no pictures carry over, and it replaces any story you were setting up.
           </li>
+          <li>
+            {tool(ShareIcon, "Share")}: download the story as its opening left it, for someone else to play from the start, with all its pictures, only the
+            Cover and portraits, or none. Nothing played after the opening goes with it. It's a zip of <code>story.json</code> and the pictures, so you can open
+            it and change a name, a Lore Entry or a secret in any text editor, then zip it again. Anyone who opens it can read the world's secrets.
+          </li>
           <li>{tool(ExportIcon, "Export")}: download a Save as one file, pictures and all, to back it up or move it to another computer.</li>
           <li>
-            <b>Import a Save</b>: bring an exported Save back in.
+            <b>Import a Save</b>: bring an exported Save back in, or a shared story's zip to play it.
           </li>
           <li>{tool(DeleteIcon, "Delete")}: remove a Save for good.</li>
         </ul>
@@ -632,7 +638,7 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
         </p>
         <p>
           Your stories live only on the phone, so {tool(ExportIcon, "Export")} them now and then; the Menu reminds you once a week. An exported Save opens in
-          the desktop app with <b>Import a Save</b>, and one from the desktop opens on the phone, up to 100 MB.
+          the desktop app with <b>Import a Save</b>, and one from the desktop opens on the phone, up to 100 MB. A shared story opens on either.
         </p>
       </>
     ),

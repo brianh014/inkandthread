@@ -278,6 +278,32 @@ test("Load Story opens a story, and a Duplicate is a second one", async ({ page 
   await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
 });
 
+test("Share downloads a story at its opening, which Import a Save brings back to play from the start", async ({ page }) => {
+  const { title } = await newStory(page);
+  await sendTurn(page, "I look around the quay.");
+
+  await page.goto("/#/load");
+  await page
+    .getByRole("button", { name: `Share ${title}` })
+    .first()
+    .click();
+  const dialog = page.getByRole("dialog", { name: `Share ${title}?` });
+  await dialog.getByRole("radio", { name: "Cover and portraits" }).check();
+  const [shared] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Share" }).click()]);
+  expect(shared.suggestedFilename()).toMatch(/\.zip$/);
+  await expect(page.getByText(`Shared ${title}.`)).toBeVisible();
+
+  await page.locator("input[type=file]").setInputFiles((await shared.path())!);
+  await expect(page.getByText(/^Imported /)).toBeVisible();
+  // The newest Save, first in the list: the share, at its opening.
+  await page
+    .getByRole("link", { name: `Open ${title}` })
+    .first()
+    .click();
+  await expect(page.getByTestId("message-narrator")).toHaveCount(1);
+  await expect(page.getByTestId("message-player")).toHaveCount(0);
+});
+
 test("Start Over opens the New Story form filled in from a Save's first step, with no pictures", async ({ page }) => {
   const { title } = await newStory(page);
 

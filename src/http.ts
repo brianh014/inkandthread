@@ -14,6 +14,7 @@ import {
   MessageNotFound,
   NameTaken,
   NoteNotFound,
+  NotBegun,
   PortraitNotFound,
   type SaveStore,
   SaveNotFound,
@@ -143,6 +144,7 @@ export function errorResponse(error: unknown) {
   if (error instanceof NoteNotFound) return Response.json({ error: "Note not found" }, { status: 404 });
   if (error instanceof EditNotFound) return Response.json({ error: "That's no longer in the Journal" }, { status: 404 });
   if (error instanceof NameTaken) return Response.json({ error: "Someone already has that name" }, { status: 409 });
+  if (error instanceof NotBegun) return Response.json({ error: "This story hasn't begun yet, so there's nothing to share." }, { status: 409 });
   if (error instanceof WorldNotFound) {
     return Response.json({ error: "This world is no longer held. Go back to your choices and generate it again." }, { status: 404 });
   }

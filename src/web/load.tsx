@@ -1,7 +1,19 @@
 import { backedUp } from "./phone";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
-import { coverUrl, deleteSave, downloadInPage, duplicateSave, importSave, type ListedSave, listSaves, saveSetup, storyName, UNREADABLE_SAVE } from "./api";
-import { DeleteIcon, DuplicateIcon, ExportIcon, StartOverIcon } from "./icons";
+import {
+  coverUrl,
+  deleteSave,
+  downloadFile,
+  downloadInPage,
+  duplicateSave,
+  importSave,
+  type ListedSave,
+  listSaves,
+  saveSetup,
+  storyName,
+  UNREADABLE_SAVE,
+} from "./api";
+import { DeleteIcon, DuplicateIcon, ExportIcon, ShareIcon, StartOverIcon } from "./icons";
 import { ConfirmDialog, DeleteDialog, MenuRibbon, Sheet } from "./menu";
 import { draftFrom, STEPS, STORAGE_KEY } from "./wizard-draft";
 import { Zoomable } from "./zoom";
@@ -15,6 +27,7 @@ export function LoadStory() {
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<ListedSave>();
   const [duplicating, setDuplicating] = useState<{ id: string; name: string }>();
+  const [sharing, setSharing] = useState<{ id: string; name: string }>();
   const fileInput = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -88,7 +101,7 @@ export function LoadStory() {
             <button type="button" className="action" aria-disabled={busy} onClick={() => busy || fileInput.current!.click()}>
               Import a Save
             </button>
-            <input ref={fileInput} type="file" accept=".sqlite" hidden onChange={importChosen} />
+            <input ref={fileInput} type="file" accept=".sqlite,.zip" hidden onChange={importChosen} />
           </div>
         </>
       }
@@ -143,6 +156,17 @@ export function LoadStory() {
                       >
                         {StartOverIcon}
                       </button>
+                      <button
+                        type="button"
+                        className="icon"
+                        title="Share"
+                        aria-label={`Share ${name}`}
+                        aria-haspopup="dialog"
+                        aria-disabled={busy}
+                        onClick={() => busy || setSharing({ id: save.id, name })}
+                      >
+                        {ShareIcon}
+                      </button>
                       <a
                         className="icon"
                         title="Export"
@@ -179,6 +203,13 @@ export function LoadStory() {
           <p>This makes a full copy of the Save, so you can take the story another way and keep the original as it is.</p>
         </ConfirmDialog>
       )}
+      {sharing && (
+        <ShareDialog
+          name={sharing.name}
+          onShare={(pictures) => attempt(() => downloadFile(`/saves/${sharing.id}/share?pictures=${pictures}`), `Shared ${sharing.name}.`)}
+          onClose={() => setSharing(undefined)}
+        />
+      )}
       {deleting && (
         <DeleteDialog
           name={"unreadable" in deleting ? "this unreadable Save" : storyName(deleting)}
@@ -196,5 +227,34 @@ export function LoadStory() {
         />
       )}
     </Sheet>
+  );
+}
+
+const SHARED_PICTURES = [
+  ["all", "All of them"],
+  ["cover", "Cover and portraits"],
+  ["none", "None"],
+] as const;
+type SharedPictures = (typeof SHARED_PICTURES)[number][0];
+
+/** Shares a story as its opening left it, for someone else to play from the start. */
+function ShareDialog(props: { name: string; onShare: (pictures: SharedPictures) => void; onClose: () => void }) {
+  const [pictures, setPictures] = useState<SharedPictures>("all");
+  return (
+    <ConfirmDialog title={`Share ${props.name}?`} confirm="Share" onConfirm={() => props.onShare(pictures)} onClose={props.onClose}>
+      <p>This saves the story as its opening left it, ready for someone else to play from the start. Nothing played after the opening goes with it.</p>
+      <fieldset>
+        <legend>Pictures</legend>
+        {SHARED_PICTURES.map(([value, label]) => (
+          <label key={value} className="toggle">
+            <input type="radio" name="shared-pictures" checked={pictures === value} onChange={() => setPictures(value)} /> {label}
+          </label>
+        ))}
+      </fieldset>
+      <p className="muted">
+        It's a zip of story.json and its pictures, which you can open and change. Anyone who opens it can read the world's secrets. They play it with Import a
+        Save.
+      </p>
+    </ConfirmDialog>
   );
 }

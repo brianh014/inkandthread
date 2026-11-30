@@ -513,9 +513,10 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             new world, and any change to it, for contradictions and plot holes, and quietly fixes them, keeping its secrets from you. It works after the reply
             shows, so you don't wait on it. Tick <b>Use another model as the Scribe</b> to have a different AI do it: we recommend one from another family than
             the Narrator's, at least as smart, on Medium thinking: GLM 5.3 with DeepSeek V4.1 Flash as the Narrator, or the other way round. Its calls are
-            small, so a smart one costs little. It uses the Narrator's provider unless you untick <b>Same provider as the Narrator</b> and give it its own. Its
-            calls show in Usage under its own model. <b>Scribe thinking</b> lets it think harder, or less, than the story. On High, some AIs think past{" "}
-            <b>Longest thinking</b>, and its work is then skipped.
+            small, so a smart one costs little. It uses the Narrator's provider unless you untick <b>Same provider as the Narrator</b> and give it its own. On
+            OpenRouter, <b>Scribe's OpenRouter provider</b> pins the company that runs it, as the Narrator's <b>Provider</b> does. Its calls show in Usage under
+            its own model. <b>Scribe thinking</b> lets it think harder, or less, than the story. On High, some AIs think past <b>Longest thinking</b>, and its
+            work is then skipped.
           </li>
           <li>
             <b>Longest reply, in tokens</b> and <b>in minutes</b>: limits on one reply.

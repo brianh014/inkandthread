@@ -136,7 +136,7 @@ export async function textModels(settings: TextSettings, signal: AbortSignal) {
 const MODEL_ID = /^\w[\w.-]*\/\w[\w.:-]*$/;
 
 /** Who hosts a model on the saved server, each once. Empty if it can't say. */
-export async function textHosts(settings: SettingsStore, model: string, signal: AbortSignal) {
+export async function textHosts(settings: TextSettings, model: string, signal: AbortSignal) {
   if (!MODEL_ID.test(model)) return [];
   const { textBaseUrl, textApiKey } = settings.read();
   // A variant such as `:free` shares its model's page.

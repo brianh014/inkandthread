@@ -54,6 +54,9 @@ export const SettingsUpdate = z
     // A second look at the world and World Changes. Off, it runs on the Narrator's model; on, on this one, so a different model can catch the first's slips.
     reviewOtherModel: z.boolean(),
     reviewModel: z.string(),
+    // The Scribe's OpenRouter provider. Blank follows the Narrator's on its server, and lets OpenRouter route on its own.
+    reviewHost: z.string(),
+    reviewHostFallback: z.boolean(),
     reviewSameProvider: z.boolean(),
     reviewBaseUrl: z.url({ protocol: /^https?$/ }),
     reviewApiKey: z.string(),
@@ -178,6 +181,8 @@ const defaults = {
   pictureThinkingTokens: 14_000,
   reviewOtherModel: false,
   reviewModel: "",
+  reviewHost: "",
+  reviewHostFallback: true,
   reviewSameProvider: true,
   reviewBaseUrl: "https://openrouter.ai/api/v1",
   reviewApiKey: "",
@@ -236,10 +241,12 @@ export const reviewerSettings = (settings: TextSettings): TextSettings => ({
     if (!all.reviewOtherModel) return { ...all, ...thinking };
     // Its own server is a text server, never the Narrator's command.
     const server = all.reviewSameProvider ? {} : { textBaseUrl: all.reviewBaseUrl, textApiKey: all.reviewApiKey, textCommand: [] };
-    // On the Narrator's server the reviewer keeps the player's host and fallback, as a host pinned for privacy must hold for
-    // every call; with fallback on, a host that doesn't offer the reviewer's model routes it elsewhere. A host names nothing on
-    // another server.
-    return { ...all, ...server, ...thinking, textModel: all.reviewModel, ...(!all.reviewSameProvider && { textHost: "" }) };
+    // On the Narrator's server the reviewer keeps the player's host unless it has its own, as a host pinned for privacy must hold
+    // for every call; with fallback on, a host that doesn't offer the reviewer's model routes it elsewhere. The Narrator's host
+    // names nothing on another server.
+    const textHost = all.reviewHost || (all.reviewSameProvider ? all.textHost : "");
+    const textHostFallback = all.reviewHost ? all.reviewHostFallback : all.textHostFallback;
+    return { ...all, ...server, ...thinking, textModel: all.reviewModel, textHost, textHostFallback };
   },
 });
 

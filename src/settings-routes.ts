@@ -15,7 +15,7 @@ import { GOOGLE_URL, NANOGPT_URL, OPENROUTER_URL, storyName, UNREADABLE_SAVE } f
 const ImageModelsQuery = z.object({ provider: OnlineImageProvider });
 const TextModelsQuery = z.strictObject({ for: z.enum(["review"]).optional() });
 const UsageQuery = z.strictObject({ by: z.enum(["day", "week", "month"]) });
-const TextHostsQuery = z.object({ model: z.string().max(200).default("") });
+const TextHostsQuery = z.object({ model: z.string().max(200).default(""), for: z.enum(["review"]).optional() });
 
 /** `profiles` with each one's key taken out. */
 const unkeyed = <T extends object>(profiles: Record<string, T>, key: keyof T) =>
@@ -61,6 +61,8 @@ export function settingsRoutes({ options, images, saves }: ServerContext, { draw
       pictureThinkingTokens,
       reviewOtherModel,
       reviewModel,
+      reviewHost,
+      reviewHostFallback,
       reviewSameProvider,
       reviewBaseUrl,
       reviewApiKey,
@@ -127,6 +129,8 @@ export function settingsRoutes({ options, images, saves }: ServerContext, { draw
       pictureThinkingTokens,
       reviewOtherModel,
       reviewModel,
+      reviewHost,
+      reviewHostFallback,
       reviewSameProvider,
       reviewBaseUrl,
       hasReviewApiKey: reviewApiKey !== "",
@@ -256,8 +260,8 @@ export function settingsRoutes({ options, images, saves }: ServerContext, { draw
     },
     "/settings/text-hosts": {
       GET: async (req) => {
-        const { model } = TextHostsQuery.parse(Object.fromEntries(new URL(req.url).searchParams));
-        return Response.json({ hosts: await textHosts(settings, model, req.signal) });
+        const { model, for: whose } = TextHostsQuery.parse(Object.fromEntries(new URL(req.url).searchParams));
+        return Response.json({ hosts: await textHosts(whose === "review" ? reviewerSettings(settings) : settings, model, req.signal) });
       },
     },
     // The prompt and Model Instructions alone, with no schema, so a failure points at the model and not at the app.

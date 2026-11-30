@@ -4,6 +4,7 @@ import type { ImageAdapter, ImagePayload } from "./image-adapter";
 import { errorType, log } from "./logger";
 import { type ImageTarget, imageType, OPENING_SNAPSHOT, type Pictured, type Save, SaveNotFound, type SaveStore } from "./save-store";
 import type { SettingsStore } from "./settings-store";
+import { wholeWord } from "./lore-activation";
 import { findPerson, isBody, named, type State, type StateOperation } from "./state-applier";
 import type { PictureAsk } from "./world-creation";
 
@@ -113,7 +114,7 @@ export const pcNow = <Pc extends Save["pc"]>(pc: Pc, { pcAppearance }: Pick<Stat
  */
 export function pcLooks({ name, physicalTraits = "" }: Save["pc"], wearing: string[], outfit = "") {
   // A PC on the form may have no name yet, and an empty search would match between every letter.
-  const unnamed = (text: string) => (name ? text.replaceAll(name, "this person") : text);
+  const unnamed = (text: string) => (name ? text.replace(wholeWord(name, "gu"), "this person") : text);
   const traits = unnamed(
     physicalTraits
       .trim()
@@ -348,7 +349,8 @@ export function flashlights(prompt: string, era = "") {
 }
 
 /** `text` with each of `names` taken out, as a name in an image prompt gets lettered into the picture. */
-export const unnamed = (names: string[], text: string) => names.filter(Boolean).reduce((words, name) => words.replaceAll(name, "someone"), text.trim());
+export const unnamed = (names: string[], text: string) =>
+  names.filter(Boolean).reduce((words, name) => words.replace(wholeWord(name, "gu"), "someone"), text.trim());
 
 /**
  * The PC, unless `withPc` is false, and the Important Characters the player put on it, as a cover shows them, by looks alone. `ref` is whose portrait each is drawn from: null for the PC.

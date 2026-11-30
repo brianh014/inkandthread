@@ -35,8 +35,9 @@ export function Gallery({ id }: { id: string }) {
           if (gallery.pending) timer = setTimeout(load, IMAGE_CHECK_MS);
         },
         (failure: Error) => {
-          // A failed look for a finished Redraw mustn't take away a Gallery already on the page.
+          // A failed look for a finished Redraw mustn't take away a Gallery already on the page, and is tried again.
           if (!loaded.current) setLoadError(failure.message);
+          else if (!leaving) timer = setTimeout(load, IMAGE_CHECK_MS);
         },
       );
     load();

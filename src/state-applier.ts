@@ -1231,8 +1231,12 @@ export function applyEdit(state: State, edit: WorldEdit): State {
       return { ...state, npcs: state.npcs.map((npc) => (npc.name === edit.name ? { name: npc.name, appearance: edit.appearance } : npc)) };
     case "status":
       return { ...state, status: { health: edit.health, injuries: edit.injuries.slice(-MAX_STATUS), conditions: edit.conditions.slice(-MAX_STATUS) } };
-    case "storyTime":
-      return { ...state, storyTime: { ...state.storyTime, day: state.storyTime?.day ?? 1, date: edit.date, timeOfDay: edit.timeOfDay, dateDue: undefined } };
+    case "storyTime": {
+      // A new time of day takes the clock with it, read from the day and those words, so plans fall due by the time the player set.
+      const { hours, ...time } = state.storyTime ?? { day: 1 };
+      const kept = edit.timeOfDay === state.storyTime?.timeOfDay && hours !== undefined ? { hours } : {};
+      return { ...state, storyTime: { ...time, ...kept, day: time.day ?? 1, date: edit.date, timeOfDay: edit.timeOfDay, dateDue: undefined } };
+    }
     case "chapterTitle":
       return { ...state, chapters: state.chapters.map((chapter, index) => (index === edit.index ? { ...chapter, title: edit.title } : chapter)) };
     // A second close before any new Message would make an empty Chapter.

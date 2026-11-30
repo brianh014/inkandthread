@@ -836,7 +836,7 @@ ${modelInstructions(context)}`,
       inventory,
       status,
       known_facts: pcKnown.facts,
-      recent_story: messages.slice(-RECENT_STORY),
+      recent_story: messages.slice(-RECENT_STORY).map(plainMessage),
     }),
   ];
   return (await askForJson(context.textProvider, prompt, PickReply, REFUSAL, signal, { call: "decideForPc" })).text;
@@ -880,7 +880,7 @@ ${modelInstructions(context)}`,
       known_facts: pcKnown.facts,
       loose_ends: looseEnds,
       scene_memories: sceneMemories.map(({ text }) => text),
-      recent_story: recent,
+      recent_story: recent.map(plainMessage),
       lore: lore.map(({ title, content }) => ({ title, content })),
     }),
   ];

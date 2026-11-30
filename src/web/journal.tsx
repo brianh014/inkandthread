@@ -329,8 +329,9 @@ export function Journal({ id }: { id: string }) {
           if (pending && !leaving) timer = setTimeout(load, IMAGE_CHECK_MS);
         },
         (failure: Error) => {
-          // A failed look for a portrait mustn't take away a Journal already on the page.
+          // A failed look for a portrait mustn't take away a Journal already on the page, and is tried again.
           if (!loaded) setLoadError(failure.message);
+          else if (!leaving) timer = setTimeout(load, IMAGE_CHECK_MS);
         },
       );
     load();

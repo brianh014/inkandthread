@@ -54,7 +54,7 @@ import { keepSummary, summaryDue } from "./story-summary";
 import { readable, withoutStrayMarks } from "./web/chat-style";
 import { applyWorldChange } from "./world-creation";
 import { foldKnows } from "./knowledge-folds";
-import { nextFolds, withFolds } from "./memory-folds";
+import { nextFold, withFold } from "./memory-folds";
 import { closeLooseEnds } from "./loose-ends-check";
 import { growLore } from "./lore-growth";
 import { forgetUnread, MOVE_LIMIT, moveDue, moveSoon, moveWorldOn, planShown, sameDeed, storyPace, turnThreadChanges } from "./world-moves-on";
@@ -765,8 +765,8 @@ function turnPrompt(
     due,
     memory: Promise.all([
       nextMemory(textProvider, messages, state.sceneMemories, memoryStart, current.textRecentMessages, signal),
-      nextFolds(textProvider, state, memoryTimes, signal),
-    ]).then(([scene, folds]) => ({ scene, folds })),
+      nextFold(textProvider, state, memoryTimes, signal),
+    ]).then(([scene, fold]) => ({ scene, fold })),
     clockBack: clockBack(saves, id, messages),
     // The player's moves before this one, so the Choices offer none again, as the same safe beat was offered three times in nine rounds.
     recentMoves: messages
@@ -1525,7 +1525,7 @@ async function narrate(
       if (dropped) log.warning("turn", "Picture dropped without set_scene", { attempt, generation });
       let upkeepRefused = 0;
       let upkeepDropped: Refusal[] = [];
-      const { scene: memory, folds } = await pendingMemory;
+      const { scene: memory, fold } = await pendingMemory;
       let moved = false;
       let location = "";
       let npcs: Scene["npcs"] = [];
@@ -1601,7 +1601,7 @@ async function narrate(
           ignored = harmless;
           if (recent_summary?.trim()) next.recentSummary = recent_summary.trim();
           if (memory) next.sceneMemories.push(memory);
-          if (folds.length > 0) next.foldedMemories = withFolds(next.foldedMemories, folds);
+          if (fold) next.foldedMemories = withFold(next.foldedMemories, fold);
           next.chapterReady = !!chapter_ends;
           moved = movedScene(state, next);
           location = next.scene.location;
@@ -2020,7 +2020,7 @@ async function askNarrator(
   }
 }
 
-type Remembered = { scene: SceneMemory | null; folds: SceneMemory[] };
+type Remembered = { scene: SceneMemory | null; fold: SceneMemory | null };
 
 /** One reply matching `schema`, with the retries and failures of a Turn. Nothing streams, as a reply may hold secrets. */
 const SceneMemoryReply = z.object({ scene_memory: z.string().refine((text) => text.trim() !== "") });
@@ -2093,6 +2093,7 @@ export async function askForJson<T>(
     firstByteMs,
     reviewer = false,
     hurried = true,
+    once = false,
   }: {
     call: string;
     picture?: boolean;
@@ -2108,6 +2109,8 @@ export async function askForJson<T>(
     firstByteMs?: number;
     reviewer?: boolean;
     hurried?: boolean;
+    /** No second try, for a call the player waits on that the next Turn asks again. */
+    once?: boolean;
   },
 ) {
   let generation: string | undefined;
@@ -2135,6 +2138,7 @@ export async function askForJson<T>(
       return parseReply(await askNarrator(textProvider, asked, request, "", refusal), schema);
     } catch (cause) {
       if (!hurried && cause instanceof InvalidResponse && cause.cause === OVER_BUDGET) throw new ThinkingBudgetReached(OVER_BUDGET);
+      if (once) throw cause;
       retryIfInvalid(cause, attempt, "", { id, generation }, reviewer ? "reviewer" : "Narrator");
       const reason = whyInvalid(cause as InvalidResponse);
       // The same level would most likely think past the limit again.

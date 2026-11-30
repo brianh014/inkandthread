@@ -282,7 +282,11 @@ test("Scene Memories end the first system message, as text only, and the summary
     promptStyle: null,
   });
 
-  expect(prompt[0]!.content.endsWith('each opening with the date and time its scene began where the story had one: ["Older.","Newer."]')).toBe(true);
+  expect(
+    prompt[0]!.content.endsWith(
+      `each opening with the date and time its scene began, or the first and last scenes' for one that stands for several, where the story had one: ["Older.","Newer."]`,
+    ),
+  ).toBe(true);
   expect(prompt[0]!.content).not.toContain("firstMessage");
   expect(prompt.at(-2)!.content).toContain("Summary of the story up to a recent reply, which the Messages above may carry on past: So far.");
 });

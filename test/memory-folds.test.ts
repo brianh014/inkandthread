@@ -66,46 +66,61 @@ const lastFront = () => turnPrompts().at(-1)![0]!.content;
 const foldCalls = () => prompts.filter((prompt) => prompt[0]!.content.startsWith(FOLD_ASK));
 const sentTokens = (id: string) => memoriesSent(store().latestState(id)).reduce((sum, { text }) => sum + estimateTokens(text), 0);
 
-test("past the ceiling a Turn folds the oldest memories, and the next sends the folds and the newest word for word, while the Save keeps all", async () => {
+test("past the ceiling each Turn folds the oldest batch, until the folds and the newest memories word for word are under it, while the Save keeps all", async () => {
   const id = longStory();
+  const due = foldsDue(store().latestState(id)).length;
+  expect(due).toBeGreaterThan(1);
 
   const log = await logOf(() => turn(id));
 
-  const { foldedMemories = [], sceneMemories } = store().latestState(id);
-  expect(foldedMemories.length).toBeGreaterThan(0);
-  expect(foldedMemories[0]).toEqual({ firstMessage: 1, lastMessage: FOLD_SIZE * 2, text: FOLD });
-  expect(sentTokens(id)).toBeLessThanOrEqual(MEMORY_CEILING);
-  expect(sceneMemories).toHaveLength(MEMORIES);
+  expect(foldCalls()).toHaveLength(1);
+  expect(store().latestState(id).foldedMemories).toEqual([{ firstMessage: 1, lastMessage: FOLD_SIZE * 2, text: FOLD }]);
   expect(log).toContain("Scene Memories folded");
   expect(log).not.toContain("flooded street");
-  // Each fold is sent its memories alone, oldest first, and the fold before it for context.
+  // Each fold is sent its memories alone, oldest first.
   expect(foldCalls()[0]!.at(-1)!.content).toContain("Memory 0.");
   expect(foldCalls()[0]!.at(-1)!.content).not.toContain(`Memory ${FOLD_SIZE}.`);
 
+  for (let more = 1; more < due; more++) await turn(id);
   await turn(id);
 
+  // Never more than first due, as each Turn counts the folds already written at their own size.
+  expect(foldCalls().length).toBeGreaterThan(1);
+  expect(foldCalls().length).toBeLessThanOrEqual(due);
+  expect(foldsDue(store().latestState(id))).toEqual([]);
+  // And the fold before it, for context.
+  expect(foldCalls()[1]![0]!.content).toContain(FOLD);
+  expect(sentTokens(id)).toBeLessThanOrEqual(MEMORY_CEILING);
   expect(lastFront()).toContain(FOLD);
   expect(lastFront()).not.toContain("Memory 0.");
   expect(lastFront()).toContain(memoryText(MEMORIES - 1));
-  expect(foldCalls()).toHaveLength(foldedMemories.length);
+  expect(store().latestState(id).sceneMemories).toHaveLength(MEMORIES);
   expect(((await (await app.get(`/saves/${id}/journal`)).json()) as { sceneMemories: SceneMemory[] }).sceneMemories).toHaveLength(MEMORIES);
 });
 
-test("an edit to a folded memory sends its batch as it stands, and the next Turn folds it again", async () => {
+test("an edit to a memory of an older fold sends its batch as it stands, and the next Turn folds it again", async () => {
   const id = longStory();
   await turn(id);
-  const folds = store().latestState(id).foldedMemories!.length;
+  await turn(id);
+  expect(store().latestState(id).foldedMemories).toHaveLength(2);
 
-  expect((await app.post(`/saves/${id}/edits`, { edit: "sceneMemory", firstMessage: 3, text: "Ash never reached the ferry." })).status).toBe(200);
+  const log = await logOf(async () =>
+    expect((await app.post(`/saves/${id}/edits`, { edit: "sceneMemory", firstMessage: 3, text: "Ash never reached the ferry." })).status).toBe(200),
+  );
   await turn(id);
 
+  expect(log).toContain("Folded Memory dropped by an edit");
   expect(lastFront()).toContain("Ash never reached the ferry.");
   expect(lastFront()).toContain("Memory 0.");
   expect(foldCalls().at(-1)!.at(-1)!.content).toContain("Ash never reached the ferry.");
-  expect(store().latestState(id).foldedMemories).toHaveLength(folds);
+  expect(
+    store()
+      .latestState(id)
+      .foldedMemories!.map(({ firstMessage }) => firstMessage),
+  ).toEqual([1, FOLD_SIZE * 2 + 1]);
 });
 
-test("a failed fold sends every memory, and the next Turn asks again", async () => {
+test("a failed fold is asked once, sends every memory, and the next Turn asks again", async () => {
   const id = longStory();
   foldsFail = true;
 
@@ -114,7 +129,7 @@ test("a failed fold sends every memory, and the next Turn asks again", async () 
 
   expect(store().latestState(id).foldedMemories).toEqual([]);
   expect(lastFront()).toContain("Memory 0.");
-  expect(foldCalls().length).toBeGreaterThan(foldsDue({ sceneMemories: store().latestState(id).sceneMemories }).length);
+  expect(foldCalls()).toHaveLength(2);
 });
 
 test("a Revert to before the Turn that folded takes its folds away", async () => {

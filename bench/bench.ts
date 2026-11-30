@@ -234,6 +234,8 @@ type Result = {
   continued?: { from: string; round: number; at?: number; tone?: string };
   /** RUBRIC_VERSION it was judged by; absent on runs judged before the second, whose scores don't compare. */
   rubric?: number;
+  /** --memory-ceiling and --memory-drop, which change what the Narrator is sent, so charts leave such a run out. */
+  memory?: { ceiling?: number; drop?: boolean };
   plays: Flat[];
 };
 
@@ -246,6 +248,11 @@ const option = (name: string) => {
 // Read by the server; each play's process is handed the flags, as it did not see the variables set here.
 if (option("--memory-ceiling")) process.env.INKANDTHREAD_MEMORY_CEILING = option("--memory-ceiling");
 if (flag("--memory-drop")) process.env.INKANDTHREAD_MEMORY_DROP = "1";
+/** The run's --memory-ceiling and --memory-drop, if either was given. */
+const memorySwitches = () =>
+  option("--memory-ceiling") || flag("--memory-drop")
+    ? { ...(option("--memory-ceiling") && { ceiling: Number(option("--memory-ceiling")) }), ...(flag("--memory-drop") && { drop: true }) }
+    : undefined;
 const count = (name: string) => {
   const value = Number(option(name));
   if (!Number.isInteger(value) || value < 1) fail(`${name} is required: a whole number of at least 1.`);
@@ -446,6 +453,11 @@ function hiddenChanges(before: State, after: State) {
     ({ firstMessage }) => !before.sceneMemories.some((memory) => memory.firstMessage === firstMessage),
   ))
     lines.push(`Scene Memory of Messages ${firstMessage} to ${lastMessage}: ${text}`);
+  // What the Narrator reads in place of ten Scene Memories, once they pass the ceiling; empty under --memory-drop.
+  for (const { firstMessage, lastMessage, text } of (after.foldedMemories ?? []).filter(
+    (fold) => !(before.foldedMemories ?? []).some(({ firstMessage, text }) => firstMessage === fold.firstMessage && text === fold.text),
+  ))
+    lines.push(`${text ? "Folded Memory" : "Dropped Scene Memories"} of Messages ${firstMessage} to ${lastMessage}${text ? `: ${text}` : ""}`);
   for (const { title } of after.chapters.slice(before.chapters.length)) lines.push(`Chapter closed: ${title}`);
   return lines;
 }
@@ -748,7 +760,9 @@ async function openPlay(
     }
 
     const { textHost, textHostFallback } = settings.read();
-    const setup = `Narrator host: ${textHost ? `${textHost}${textHostFallback ? ", falling back" : ", no fallback"}` : "any"}.`;
+    const switches = memorySwitches();
+    const memory = switches ? ` Scene Memories ${switches.drop ? "dropped" : "folded"} past ${switches.ceiling ?? "the app's"} tokens.` : "";
+    const setup = `Narrator host: ${textHost ? `${textHost}${textHostFallback ? ", falling back" : ", no fallback"}` : "any"}.${memory}`;
     writeFileSync(join(folder, "transcript.md"), transcript(world, saves, id, steps, setup, resumed));
     if (draw) keepPictures(saves, id, join(folder, "pictures"));
     cpSync(savesDir, join(folder, "Saves"), { recursive: true });
@@ -1310,6 +1324,7 @@ async function run() {
     seed,
     rounds,
     runs,
+    ...(memorySwitches() && { memory: memorySwitches() }),
     ...(fromSaves && {
       continued: {
         from: relative(process.cwd(), fromSaves).replaceAll("\\", "/"),

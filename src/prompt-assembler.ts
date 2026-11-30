@@ -182,8 +182,8 @@ export function olderMessages(messages: Message[], sceneMemories: SceneMemory[],
   return messages.filter(({ id }) => id < stop);
 }
 
-const memoryRules = (words: number) =>
-  `in about ${words} words: what happened, who was there and what changed. Cover only what the PC experienced, with no Lore Entry or Plot Thread secrets and no dice, numbers or Checks, as the player reads it in the Journal. State them plainly as past events, not as story prose, and copy nothing of the style of those Messages.`;
+const memoryRules = (words: number, read = "as the player reads it in the Journal") =>
+  `in about ${words} words: what happened, who was there and what changed. Cover only what the PC experienced, with no Lore Entry or Plot Thread secrets and no dice, numbers or Checks, ${read}. State them plainly as past events, not as story prose, and copy nothing of the style of those Messages.`;
 const MEMORY_RULES = memoryRules(100);
 // A fold stands for ten memories of about 150 words each, so fewer words lost what a later Turn calls back to.
 export const FOLD_WORDS = 250;
@@ -214,7 +214,7 @@ export const memoryPrompt = (batch: Message[], previous?: string): Prompt => [
 export const foldPrompt = (memories: string[], previous?: string): Prompt => [
   {
     role: "system",
-    content: `Set folded_memory to one memory standing for the run of story memories the user sends, oldest first, each opening with when its scene began where the story had one, ${memoryRules(FOLD_WORDS)} Keep every person, place, promise and change a later scene could call back to, in order, saying when it happened where they do, and drop only what nothing later can turn on. Use fewer words if they hold less, and add nothing they don't hold.${previous ? ` For context only, this memory comes just before them, so carry on from it and repeat none of it: ${JSON.stringify(previous)}` : ""} Reply only with JSON: {"folded_memory": "the memory"}.`,
+    content: `Set folded_memory to one memory standing for the run of story memories the user sends, oldest first, each opening with when its scene began where the story had one, ${memoryRules(FOLD_WORDS, "as it stands for memories the player reads")} Keep every person, place, promise and change a later scene could call back to, in order, saying when it happened where they do, and drop only what nothing later can turn on. Use fewer words if they hold less, and add nothing they don't hold.${previous ? ` For context only, this memory comes just before them, so carry on from it and repeat none of it: ${JSON.stringify(previous)}` : ""} Reply only with JSON: {"folded_memory": "the memory"}.`,
   },
   { role: "user", content: JSON.stringify(memories) },
 ];
@@ -517,7 +517,7 @@ storyTime in the current state is the date and time of day the PC is living in, 
 ${imageInstruction(promptStyle, { artStyle, theme, worldBrief: currentBrief }, imageInstructions, scenePeople)}
 Plot Threads: ${JSON.stringify(plotThreads)}
 Model Instructions, which are the player's out-of-character guidance to follow: ${modelInstructions}
-Scene Memories of the story so far, oldest first, each opening with the date and time its scene began where the story had one: ${JSON.stringify(memoriesSent({ sceneMemories, foldedMemories }).map((memory) => datedMemory(memory, memoryTimes)))}`,
+Scene Memories of the story so far, oldest first, each opening with the date and time its scene began, or the first and last scenes' for one that stands for several, where the story had one: ${JSON.stringify(memoriesSent({ sceneMemories, foldedMemories }).map((memory) => datedMemory(memory, memoryTimes)))}`,
     },
     ...recent.map(toPrompt(pc.name, currentState.npcs, recent.filter(({ role }) => role === "narrator").at(-REPLIES_SHOWING_PEOPLE)?.id ?? 0)),
     {

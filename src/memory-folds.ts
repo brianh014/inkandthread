@@ -24,8 +24,9 @@ const FOLD_TOKENS = Math.round(FOLD_WORDS * 1.3);
 const tokensOf = (memories: { text: string }[]) => memories.reduce((sum, { text }) => sum + estimateTokens(text), 0);
 
 /**
- * The runs of Scene Memories to fold, oldest first: any an edit took out of their fold, which go as they are until folded again,
- * then batches of FOLD_SIZE after the last fold while the memories sent are over `ceiling`.
+ * The runs of Scene Memories to fold, oldest first: any an edit took out of a fold older than the newest, which go as they are until
+ * folded again, then batches of FOLD_SIZE after the last fold while the memories sent are over `ceiling`, which takes in the newest
+ * fold's memories once an edit has dropped it.
  */
 export function foldsDue({ sceneMemories, foldedMemories = [] }: Pick<State, "sceneMemories" | "foldedMemories">, ceiling = MEMORY_CEILING) {
   const lastFolded = foldedMemories.at(-1)?.lastMessage ?? Number.NEGATIVE_INFINITY;
@@ -57,60 +58,58 @@ const FoldReply = (sourceWords: number) =>
       .trim()
       .min(1)
       .refine((text) => withinLimit(text, FOLD_WORDS), `folded_memory is over ${FOLD_WORDS} words`)
-      // Cut short, as a summary that started the story again was cut to a third: a fold under a twentieth of what it stands for lost most of it.
-      .refine((text) => countWords(text) * 20 >= sourceWords, "folded_memory leaves out most of the memories"),
+      // Cut short, as a summary that started the story again was cut to a third: a fold under a twentieth of what it stands for lost most
+      // of it. Never more than half its own words, so memories the player lengthened can still fold.
+      .refine((text) => countWords(text) >= Math.min(sourceWords / 20, FOLD_WORDS / 2), "folded_memory leaves out most of the memories"),
   });
 
 /**
- * The Folded Memories due, each written from its memories alone, in parallel beside the Turn so the player waits no longer. A fold
- * that fails is left out, and its memories go as they are until the next Turn asks again. `times` dates each memory by its first Message.
+ * The next Folded Memory due, or null, written from its memories alone beside the Turn. One a Turn and one try, as the Turn waits
+ * for it: one runs beside the Narrator at no cost in time, while many at once queued on a rate-limited key or a one-slot local
+ * server, so a Save far past the ceiling catches up a batch a Turn. A fold that fails is left out, and its memories go as they are
+ * until the next Turn asks again. `times` dates each memory by its first Message.
  */
-export async function nextFolds(
+export async function nextFold(
   textProvider: TextProvider,
   state: Pick<State, "sceneMemories" | "foldedMemories">,
   times: Record<number, string>,
   signal: AbortSignal,
   ceiling = benchCeiling(),
-): Promise<SceneMemory[]> {
-  const folded = state.foldedMemories ?? [];
-  const folds = await Promise.all(
-    foldsDue(state, ceiling).map(async (batch) => {
-      const first = batch[0]!.firstMessage;
-      if (benchDrops()) return { firstMessage: first, lastMessage: batch.at(-1)!.lastMessage, text: "" };
-      const previous = folded.findLast(({ lastMessage }) => lastMessage < first)?.text;
-      const memories = batch.map((memory) => datedMemory(memory, times));
-      try {
-        const { folded_memory } = await askForJson(
-          textProvider,
-          foldPrompt(memories, previous),
-          FoldReply(countWords(batch.map(({ text }) => text).join(" "))),
-          "The model refused to fold memories.",
-          signal,
-          {
-            call: "memoryFold",
-          },
-        );
-        const fold = { firstMessage: first, lastMessage: batch.at(-1)!.lastMessage, text: folded_memory };
-        log.info("turn", "Scene Memories folded", {
-          firstMessage: fold.firstMessage,
-          lastMessage: fold.lastMessage,
-          memories: batch.length,
-          tokensIn: tokensOf(batch),
-          tokensOut: estimateTokens(fold.text),
-          words: countWords(fold.text),
-        });
-        return fold;
-      } catch (cause) {
-        log.warning("turn", "Scene Memories not folded", { firstMessage: first, reason: cause instanceof Error ? cause.message : "unknown" });
-        return null;
-      }
-    }),
-  );
-  return folds.filter((fold) => fold !== null);
+): Promise<SceneMemory | null> {
+  const [batch] = foldsDue(state, ceiling);
+  if (!batch) return null;
+  const range = { firstMessage: batch[0]!.firstMessage, lastMessage: batch.at(-1)!.lastMessage };
+  if (benchDrops()) {
+    log.info("turn", "Scene Memories dropped", { ...range, memories: batch.length });
+    return { ...range, text: "" };
+  }
+  const previous = (state.foldedMemories ?? []).findLast(({ lastMessage }) => lastMessage < range.firstMessage)?.text;
+  try {
+    const { folded_memory } = await askForJson(
+      textProvider,
+      foldPrompt(
+        batch.map((memory) => datedMemory(memory, times)),
+        previous,
+      ),
+      FoldReply(countWords(batch.map(({ text }) => text).join(" "))),
+      "The model refused to fold memories.",
+      signal,
+      { call: "memoryFold", once: true },
+    );
+    log.info("turn", "Scene Memories folded", {
+      ...range,
+      memories: batch.length,
+      tokensIn: tokensOf(batch),
+      tokensOut: estimateTokens(folded_memory),
+      words: countWords(folded_memory),
+    });
+    return { ...range, text: folded_memory };
+  } catch (cause) {
+    log.warning("turn", "Scene Memories not folded", { firstMessage: range.firstMessage, reason: cause instanceof Error ? cause.message : "unknown" });
+    return null;
+  }
 }
 
-/** `folds` in place of any fold over the same Messages, oldest first. */
-export const withFolds = (foldedMemories: SceneMemory[] = [], folds: SceneMemory[]) =>
-  [...foldedMemories.filter(({ firstMessage }) => !folds.some((fold) => fold.firstMessage === firstMessage)), ...folds].toSorted(
-    (a, b) => a.firstMessage - b.firstMessage,
-  );
+/** `fold` in place of any fold over the same Messages, oldest first. */
+export const withFold = (foldedMemories: SceneMemory[] = [], fold: SceneMemory) =>
+  [...foldedMemories.filter(({ firstMessage }) => firstMessage !== fold.firstMessage), fold].toSorted((a, b) => a.firstMessage - b.firstMessage);

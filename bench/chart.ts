@@ -22,6 +22,8 @@ export type ChartResult = {
   rubric?: number;
   /** Set on a run played on from a kept story, which charts never set beside one from a story's start. */
   continued?: { from: string };
+  /** Set on a run with the bench's memory switches, which change what the Narrator is sent, so charts leave it out. */
+  memory?: object;
 };
 
 export type Point = {
@@ -66,6 +68,7 @@ export function points(results: ChartResult[], version: string, rounds: number, 
       (result.rubric ?? 1) === rubric &&
       result.rounds === rounds &&
       !result.continued &&
+      !result.memory &&
       (result.mode ?? "choices") === "choices" &&
       (world === ALL_STORIES || (result.world ?? "adventure.json") === world);
     if (!like || !result.drawn || !result.setup || !result.judge) continue;
@@ -258,7 +261,7 @@ export function chartPage(
   { date = new Date().toISOString().slice(0, 10), titles = {} as Record<string, string>, scores: known = [] as string[] } = {},
 ) {
   const charted = results.filter(
-    (result) => result.judge && result.drawn && result.setup && result.version !== undefined && result.rounds === rounds && !result.continued,
+    (result) => result.judge && result.drawn && result.setup && result.version !== undefined && result.rounds === rounds && !result.continued && !result.memory,
   );
   const versions = [...new Set(charted.map((result) => String(result.version)))].toSorted(byVersion);
   const worlds = [ALL_STORIES, ...new Set(charted.map((result) => result.world ?? "adventure.json"))].toSorted((a, b) =>

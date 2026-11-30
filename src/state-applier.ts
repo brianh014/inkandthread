@@ -52,7 +52,8 @@ export type State = {
   sceneMemories: SceneMemory[];
   /**
    * Oldest first, each written once from FOLD_SIZE Scene Memories and sent in their place, so a long story's prompt grows slowly.
-   * The Scene Memories stay, for the Journal and Chapters. An edit to one it covers drops it, and the next Turn folds them again.
+   * The Scene Memories stay, for the Journal and Chapters. An edit to one it covers drops it, and its memories go as they are until a
+   * later Turn folds them again: at once for one older than the newest fold, and otherwise once the story is past the ceiling again.
    * A Save from before it has none.
    */
   foldedMemories?: SceneMemory[];

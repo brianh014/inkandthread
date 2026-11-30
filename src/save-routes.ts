@@ -256,7 +256,10 @@ export function saveRoutes({ options, saves, turns, images }: ServerContext) {
         // As a change made again after a Revert is written from the state before the edit, and would undo it.
         if (turns.isRemaking(id)) throw new WorldChanging();
         const before = edit.edit === "tone" ? saves.read(id).tone : "";
+        const folds = (saves.latestState(id).foldedMemories ?? []).length;
         saves.addEdit(id, edit);
+        if (edit.edit === "sceneMemory" && (saves.latestState(id).foldedMemories ?? []).length < folds)
+          log.info("saves", "Folded Memory dropped by an edit", { save: id, firstMessage: edit.firstMessage });
         if (edit.edit === "tone") log.info("saves", "Tone changed", { save: id, from: toneName(before), to: toneName(edit.text) });
         return Response.json({});
       },

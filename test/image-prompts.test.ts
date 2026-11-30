@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { promptStyle } from "../src/graph-builder";
-import { chestUp, expandMarks, flashlights, markNames, portraitsDue, restyledBy } from "../src/image-pipeline";
+import { chestUp, expandMarks, flashlights, markNames, pcLooks, portraitsDue, restyledBy, unnamed } from "../src/image-pipeline";
 import { assemblePrompt, IN_ITS_WORLD_AND_STYLE, requestedImagePrompt } from "../src/prompt-assembler";
 import { applyOperations, openingState } from "../src/state-applier";
 
@@ -456,4 +456,9 @@ test("an NPC's looks given the PC whole are refused, though theirs were kept wit
   const hurt =
     "a slight woman with a broken nose, scarred cheek, cropped temples and weathered forehead, left shoulder caked in dried blood, knuckles split from gripping rope";
   expect(applyOperations({ ...raw, npcs: [sailor] }, [{ op: "set_pc_appearance", appearance: hurt }], own).next.pcAppearance).toBe(hurt);
+});
+
+test("a name is taken out of picture words only where it stands as a word", () => {
+  expect(unnamed(["Al"], "Al wears an Albanian coat")).toBe("someone wears an Albanian coat");
+  expect(pcLooks({ name: "Ed", physicalTraits: "Ed is an Edwardian gent" }, ["a coat"])).toContain("this person is an Edwardian gent");
 });

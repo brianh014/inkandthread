@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { assemblePrompt, withClock } from "../src/prompt-assembler";
 import { saveStore } from "../src/save-store";
 import { tempFolder } from "./support";
-import { applyEdit, applyOperations, hourOf, openingState, type State, type StateOperation } from "../src/state-applier";
+import { applyEdit, applyOperations, clockOf, hourOf, openingState, type State, type StateOperation } from "../src/state-applier";
 
 const at = (storyTime: State["storyTime"]) => ({ ...structuredClone(openingState), storyTime });
 const set = (days_passed: number, date: string | null, time_of_day: string, hours_passed: number | null = null): StateOperation => ({
@@ -90,6 +90,12 @@ test("the player's edit changes the date and time of day, never the day count", 
     date: "9th of Lowtide",
     timeOfDay: "noon",
   });
+});
+
+test("the player's edit of the time of day moves the clock to it, and an edit of the date alone keeps the clock", () => {
+  const clocked = { ...DUSK, hours: 66 };
+  expect(clockOf(applyEdit(at(clocked), { edit: "storyTime", date: DUSK.date, timeOfDay: "noon" }).storyTime)).toBe(60);
+  expect(applyEdit(at(clocked), { edit: "storyTime", date: "4th of Lowtide", timeOfDay: "dusk" }).storyTime?.hours).toBe(66);
 });
 
 const prompt = (storyTime: State["storyTime"], played: boolean) =>

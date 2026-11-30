@@ -4,6 +4,7 @@ import {
   beginStory,
   deleteSave,
   duplicateSave,
+  editResponse,
   generateWorld,
   getSave,
   importSave,
@@ -36,7 +37,7 @@ function start(textProvider: TextProvider, tamper = (send: () => Promise<Respons
   const realFetch = fetch;
   spyOn(globalThis, "fetch").mockImplementation((async (path: string, init?: RequestInit) => {
     const send = () => realFetch(app.url(path), init);
-    return /\/(turns|regenerate|rewrite)$/.test(String(path)) ? tamper(send) : send();
+    return /\/(turns|regenerate|rewrite|edit)$/.test(String(path)) ? tamper(send) : send();
   }) as typeof fetch);
 }
 
@@ -483,6 +484,26 @@ test("a dropped stream waits for the Turn that is still running, then shows it",
     const { result } = await play(id, "I wade forward.");
 
     expect(result).toMatchObject({ messages: [{ id: 1 }, { id: 2, text: "The tide rises." }] });
+  } finally {
+    turnPolling.everyMs = realEvery;
+  }
+});
+
+test("an Edit whose stream drops is found saved, though it keeps its Message's id", async () => {
+  const realEvery = turnPolling.everyMs;
+  turnPolling.everyMs = 20;
+  try {
+    start(slowly("The tide rises.", 60), async (send) => {
+      void send();
+      await Bun.sleep(10);
+      return new Response("");
+    });
+    const id = await app.createSave();
+    await play(id, "I wade forward.");
+
+    const result = await editResponse(id, 2, "The tide falls.", new AbortController().signal);
+
+    expect(result).toMatchObject({ messages: [{ id: 2, text: "The tide falls." }] });
   } finally {
     turnPolling.everyMs = realEvery;
   }

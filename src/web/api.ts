@@ -506,7 +506,8 @@ async function awaitTurn(id: string, input: string, after: number, retryHint: st
       const { running, failed } = await getTurn(id);
       if (failed) return { error: withHint(failed.error, failed.status, retryHint), input: failed.input };
       if (!running) {
-        const messages = (await getMessages(id)).filter((message) => message.id > after);
+        // An Edit keeps its Message's id, so it shows as done by its words standing at `after`.
+        const messages = (await getMessages(id)).filter((message) => message.id > after || (message.id === after && message.text === input.trim()));
         if (messages.length > 0) return { messages };
         return { error: `The connection dropped and this wasn't saved. ${retryHint}`, input };
       }

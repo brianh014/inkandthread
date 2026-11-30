@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { errorResponse, NoFields, parseBody, routes, type ServerContext } from "./http";
+import { errorResponse, IdParam, NoFields, parseBody, routes, type ServerContext } from "./http";
 import { type BegunTurn, STOPPED_STATUS } from "./live-turns";
 import { errorFields, log } from "./logger";
 import { isContinueInput } from "./prompt-assembler";
@@ -57,16 +57,20 @@ async function turnResponse(req: Request, turn: BegunTurn, run: (emit: TurnEvent
     return "messages" in result ? Response.json(result, { status: 201 }) : Response.json(result.body, { status: result.status });
   }
   let gone = false;
+  const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
       // A client that leaves stops hearing the Turn. A write to a closed stream throws, and that must never reach the Turn.
       const there = () => !gone && !req.signal.aborted;
       const send = (event: string, data: object) => {
         if (there())
-          controller.enqueue(`event: ${event}
+          // Bytes, not a string: a browser's Response, as the phone app's server worker makes, refuses string chunks.
+          controller.enqueue(
+            encoder.encode(`event: ${event}
 data: ${JSON.stringify(data)}
 
-`);
+`),
+          );
       };
       client = send;
       const result = await played;
@@ -139,27 +143,30 @@ export function turnRoutes({ options, saves, turns, images }: ServerContext) {
     "/saves/:id/messages/:messageId/rewrite": {
       POST: async (req) => {
         const { feedback } = await parseBody(req, RewriteRequest);
-        const { id, messageId } = req.params;
-        return turnResponse(req, turns.begin(id, saves.latestMessageId(id), feedback, Number(messageId)), (emit, signal) =>
-          replaceResponse(saves, engine, id, Number(messageId), feedback, signal, emit).then(offered(id)),
+        const { id } = req.params;
+        const messageId = IdParam.parse(req.params.messageId);
+        return turnResponse(req, turns.begin(id, saves.latestMessageId(id), feedback, messageId), (emit, signal) =>
+          replaceResponse(saves, engine, id, messageId, feedback, signal, emit).then(offered(id)),
         );
       },
     },
     "/saves/:id/messages/:messageId/edit": {
       POST: async (req) => {
         const { text } = await parseBody(req, EditRequest);
-        const { id, messageId } = req.params;
-        return turnResponse(req, turns.begin(id, saves.latestMessageId(id), text, Number(messageId)), (emit, signal) =>
-          editResponse(saves, engine, id, Number(messageId), text, signal, emit).then(offered(id)),
+        const { id } = req.params;
+        const messageId = IdParam.parse(req.params.messageId);
+        return turnResponse(req, turns.begin(id, saves.latestMessageId(id), text, messageId), (emit, signal) =>
+          editResponse(saves, engine, id, messageId, text, signal, emit).then(offered(id)),
         );
       },
     },
     "/saves/:id/messages/:messageId/regenerate": {
       POST: async (req) => {
         await parseBody(req, NoFields);
-        const { id, messageId } = req.params;
-        return turnResponse(req, turns.begin(id, saves.latestMessageId(id), "", Number(messageId)), (emit, signal) =>
-          replaceResponse(saves, engine, id, Number(messageId), undefined, signal, emit).then(offered(id)),
+        const { id } = req.params;
+        const messageId = IdParam.parse(req.params.messageId);
+        return turnResponse(req, turns.begin(id, saves.latestMessageId(id), "", messageId), (emit, signal) =>
+          replaceResponse(saves, engine, id, messageId, undefined, signal, emit).then(offered(id)),
         );
       },
     },

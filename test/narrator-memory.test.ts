@@ -220,6 +220,13 @@ test("merging into a name the state doesn't have renames the NPC", () => {
   expect(next.pcKnown.npcs).toEqual(["Nadia Bell", "Nadia"]);
 });
 
+test("a merge that names someone by part of their name merges the person the state has", () => {
+  const next = run(twoPeople(), { op: "merge_npc", name: "Woman", into: "Nadia" });
+
+  expect(next.npcs).toEqual([{ name: "Nadia", appearance: "kept looks" }]);
+  expect(next.scene.visibleCast).toEqual(["Nadia"]);
+});
+
 test("a merge of someone not in the state, or of someone into themselves, changes nothing and doesn't cost the Turn", () => {
   expect(run(twoPeople(), { op: "merge_npc", name: "Nobody", into: "Nadia" })).toEqual(twoPeople());
   expect(run(twoPeople(), { op: "merge_npc", name: "Nadia", into: "Nadia" })).toEqual(twoPeople());

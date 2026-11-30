@@ -2,7 +2,8 @@ import { useEffect, useRef } from "react";
 import { Quilling } from "./icons";
 
 /** Stands in for the page's controls while the Narrator works, so nothing can change under it. */
-export function Working({ message, onCancel }: { message: string; onCancel: () => void }) {
+/** With no `onCancel` for work that can't be taken back once sent, as a Cancel would only stop the page hearing it end. */
+export function Working({ message, onCancel }: { message: string; onCancel?: () => void }) {
   return (
     <div className="working">
       <p role="status" className="waiting drawing">
@@ -10,9 +11,11 @@ export function Working({ message, onCancel }: { message: string; onCancel: () =
         {message}
       </p>
       <div className="progress" />
-      <button type="button" className="quiet" autoFocus onClick={onCancel}>
-        Cancel
-      </button>
+      {onCancel && (
+        <button type="button" className="quiet" autoFocus onClick={onCancel}>
+          Cancel
+        </button>
+      )}
     </div>
   );
 }

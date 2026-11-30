@@ -144,6 +144,33 @@ test("a share is refused, saying why, when it is from a newer version, names a m
   expect(saves.list()).toHaveLength(1);
 });
 
+test("a share is refused when a Chapter or Scene Memory names a Message past the story's end", async () => {
+  const chapter = (lastMessage: number) => ({ ...minimal, state: { chapters: [{ lastMessage, title: "One" }] } });
+  const memory = (firstMessage: number, lastMessage: number) => ({ ...minimal, state: { sceneMemories: [{ firstMessage, lastMessage, text: "Then." }] } });
+  expect(await refusal(chapter(2))).toBe("imported");
+  expect(await refusal(chapter(999))).toContain("Chapter");
+  expect(await refusal(memory(1, 2))).toBe("imported");
+  expect(await refusal(memory(1, 999))).toContain("Scene Memory");
+  expect(await refusal(memory(0, 1))).toContain("Scene Memory");
+});
+
+test("a scene picture whose cast was never kept stays drawn from the cast, through a share and back", async () => {
+  const story = { ...minimal, pictures: { scenes: [{ message: 2, file: "pictures/a.png" }] } };
+  const id = await importOf(
+    zipFiles([
+      { name: STORY_FILE, data: new TextEncoder().encode(JSON.stringify(story)) },
+      { name: "pictures/a.png", data: png(7) },
+    ]),
+  );
+  const ref = saves.sceneImages(id)[0]!.messageId;
+  expect(ref).toBe(2);
+  expect(saves.pictured(id, { kind: "scene", ref })).toBeNull();
+
+  const again = await importOf(shareOf(id));
+
+  expect(saves.pictured(again, { kind: "scene", ref: saves.sceneImages(again)[0]!.messageId })).toBeNull();
+});
+
 test("a zip that is damaged, or unpacks larger than it claims, is refused", async () => {
   const good = zip(STORY_FILE, new TextEncoder().encode(JSON.stringify(minimal)));
   const damaged = Uint8Array.from(good);

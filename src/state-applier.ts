@@ -421,9 +421,11 @@ export function closestThread(threads: string[], text: string) {
  * Makes `name` and `into` one person, or renames `name` if `into` isn't in the state. Someone already gone is no reason to
  * lose a response. Portraits stay as they are, so a Revert needs nothing undone: the known list hides the merged one's.
  */
-function mergeNpc(state: State, name: string, into: string) {
-  const npc = findNpc(state, name);
-  if (!npc || name === into) return;
+function mergeNpc(state: State, mark: string, into: string) {
+  // By the name in the state, as a reply may shorten it, and the portrait follows that name.
+  const npc = findPerson(state.npcs, mark);
+  if (!npc || npc.name === into) return;
+  const { name } = npc;
   const { pcKnown, scene } = state;
   if (findNpc(state, into)) state.npcs = state.npcs.filter((other) => other !== npc);
   else npc.name = into;
@@ -1221,15 +1223,20 @@ export function applyEdit(state: State, edit: WorldEdit): State {
       return { ...state, ...merged, threadsNow, threadsPlan, threadsQuestion, threadsDue, npcKnows, npcParts, threadParts, looseEnds, pcKnown, ...told };
     }
     case "inventory":
-      return { ...state, inventory: { wearing: edit.wearing, carrying: edit.carrying } };
+      // What's set aside stays, so it's found again when it's taken back.
+      return { ...state, inventory: { ...state.inventory, wearing: edit.wearing, carrying: edit.carrying } };
     case "pcLooks":
       return { ...state, pcAppearance: edit.appearance };
     case "npcLooks":
       return { ...state, npcs: state.npcs.map((npc) => (npc.name === edit.name ? { name: npc.name, appearance: edit.appearance } : npc)) };
     case "status":
       return { ...state, status: { health: edit.health, injuries: edit.injuries.slice(-MAX_STATUS), conditions: edit.conditions.slice(-MAX_STATUS) } };
-    case "storyTime":
-      return { ...state, storyTime: { ...state.storyTime, day: state.storyTime?.day ?? 1, date: edit.date, timeOfDay: edit.timeOfDay, dateDue: undefined } };
+    case "storyTime": {
+      // A new time of day takes the clock with it, read from the day and those words, so plans fall due by the time the player set.
+      const { hours, ...time } = state.storyTime ?? { day: 1 };
+      const kept = edit.timeOfDay === state.storyTime?.timeOfDay && hours !== undefined ? { hours } : {};
+      return { ...state, storyTime: { ...time, ...kept, day: time.day ?? 1, date: edit.date, timeOfDay: edit.timeOfDay, dateDue: undefined } };
+    }
     case "chapterTitle":
       return { ...state, chapters: state.chapters.map((chapter, index) => (index === edit.index ? { ...chapter, title: edit.title } : chapter)) };
     // A second close before any new Message would make an empty Chapter.

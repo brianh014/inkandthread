@@ -807,7 +807,7 @@ export function stopMoves(id: string) {
 export function afterMoves(id: string, work: () => Promise<void>) {
   const move: Promise<void> = (moving.get(id) ?? Promise.resolve())
     .then(work)
-    .catch(() => undefined)
+    .catch((error) => log.error("world", "Work after World Moves On failed", { save: id, ...errorType(error) }))
     .finally(() => moving.get(id) === move && moving.delete(id));
   moving.set(id, move);
   return move;

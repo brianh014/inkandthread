@@ -94,6 +94,8 @@ export const someWords = z.string().trim().min(1);
 export const Nudge = z.string().trim().max(200).default("");
 
 export const NoFields = z.object({});
+/** A Message, picture or portrait id from a route's path. One that isn't an id finds nothing, so the route says 404. */
+export const IdParam = z.coerce.number().int().nonnegative().catch(-1);
 
 export const PromptRequest = z.object({ prompt: z.string().trim().min(1) });
 

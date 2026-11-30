@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { knownPortraits } from "./gallery-routes";
-import { ArtStyleRequest, imageResponse, NoFields, parseBody, routes, type ServerContext, someWords } from "./http";
+import { ArtStyleRequest, imageResponse, IdParam, NoFields, parseBody, routes, type ServerContext, someWords } from "./http";
 import { errorType, log } from "./logger";
 import { WorldChanging } from "./live-turns";
 import { InvalidSave, MAX_IMPORT_BYTES, NoteNotFound, StaleTurn } from "./save-store";
@@ -334,7 +334,7 @@ export function saveRoutes({ options, saves, turns, images }: ServerContext) {
     "/saves/:id/messages/:messageId/snapshot": {
       GET: (req) => {
         // An allowlist, so a new secret section can never reach the player by default.
-        const { inventory, status, pcKnown } = saves.snapshot(req.params.id, Number(req.params.messageId));
+        const { inventory, status, pcKnown } = saves.snapshot(req.params.id, IdParam.parse(req.params.messageId));
         return Response.json({ inventory, status, pcKnown });
       },
     },
@@ -343,11 +343,11 @@ export function saveRoutes({ options, saves, turns, images }: ServerContext) {
       GET: (req) => Response.json(turns.remakes(req.params.id)),
     },
     "/saves/:id/messages/:messageId/revert": {
-      GET: (req) => Response.json(saves.revertPreview(req.params.id, Number(req.params.messageId))),
+      GET: (req) => Response.json(saves.revertPreview(req.params.id, IdParam.parse(req.params.messageId))),
       POST: async (req) => {
         await parseBody(req, NoFields);
         const { id } = req.params;
-        const messageId = Number(req.params.messageId);
+        const messageId = IdParam.parse(req.params.messageId);
         // Refused before anything is deleted while a Turn or change runs, as the World Changes it would make again would be lost,
         // and while the last Revert's are made, as this one would leave them to fail after their call was paid for.
         if (turns.isRemaking(id)) throw new WorldChanging();

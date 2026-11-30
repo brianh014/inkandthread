@@ -457,7 +457,11 @@ export function TestBox<T>({
         {busy ? working : "Test"}
       </button>
       <p className="muted">{hint}</p>
-      {error && <p className="notice">{error}</p>}
+      {error && (
+        <p className="notice" role="alert">
+          {error}
+        </p>
+      )}
       {result && children(result.value, prompt)}
     </fieldset>
   );
@@ -971,7 +975,10 @@ export function ReviewSettings({
                 label="Scribe provider"
                 value={choice}
                 choices={textChoices(saved)}
-                onChange={(provider) => set({ reviewBaseUrl: provider === "local" ? "http://localhost:1234/v1" : TEXT_PROVIDERS[provider], reviewModel: "" })}
+                onChange={(provider) => {
+                  setReviewKey("");
+                  set({ reviewBaseUrl: provider === "local" ? "http://localhost:1234/v1" : TEXT_PROVIDERS[provider], reviewModel: "" });
+                }}
               />
               {choice === "local" && (
                 <label>
@@ -1105,6 +1112,8 @@ function InstallSettings({
     // Local brings back the last local server used, if any.
     const local = Object.keys(saved.textProfiles).findLast((at) => !Object.values(TEXT_PROVIDERS).includes(at)) ?? "";
     const textBaseUrl = provider === "local" ? local : TEXT_PROVIDERS[provider];
+    // A key typed for the old provider must never be saved for the new one.
+    setTextKey("");
     // A reviewer on the Narrator's provider names its model the old provider's way, so it is chosen again.
     set({
       textBaseUrl,
@@ -1130,8 +1139,12 @@ function InstallSettings({
       tipsSeen,
       ...change
     } = draft;
+    // Only what changed here, so a setting changed elsewhere since this screen opened, such as Choices in play, isn't put back.
+    const changed = Object.fromEntries(
+      Object.entries(change).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(saved[key as keyof typeof saved])),
+    );
     const next = await saveSettings({
-      ...change,
+      ...changed,
       ...(textKey.trim() && { textApiKey: textKey.trim() }),
       // Likewise hidden unless the reviewer has its own provider.
       ...(draft.reviewOtherModel && !draft.reviewSameProvider && reviewKey.trim() && { reviewApiKey: reviewKey.trim() }),
@@ -1439,7 +1452,10 @@ function InstallSettings({
             { value: "nanogpt", label: "NanoGPT" },
             { value: "local", label: "Local (ComfyUI)" },
           ] as const)}
-          onChange={(imageProvider) => set({ imageProvider, ...(saved.imageProfiles[imageProvider] ?? { imageModel: "" }) })}
+          onChange={(imageProvider) => {
+            setImageKey("");
+            set({ imageProvider, ...(saved.imageProfiles[imageProvider] ?? { imageModel: "" }) });
+          }}
         />
         {draft.imageProvider !== "local" && (
           <label>

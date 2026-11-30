@@ -471,6 +471,10 @@ export const playOpening = (id: string, show: Show, signal: AbortSignal) => stre
 export const replaceResponse = (id: string, messageId: number, feedback: string, show: Show, signal: AbortSignal) =>
   streamTurn(id, `messages/${messageId}/${feedback ? "rewrite" : "regenerate"}`, feedback ? { feedback } : {}, feedback, messageId, "Try again.", show, signal);
 
+/** New Choices for the latest response: null when no three new ones came, and the ones there stay. */
+export const newChoices = (id: string, messageId: number, signal?: AbortSignal) =>
+  request<{ choices: string[] | null }>(`/saves/${id}/messages/${messageId}/choices`, { ...jsonBody({}), signal }).then(({ choices }) => choices);
+
 /** An Edit: the player's own words for the latest response, which keeps its id. Nothing streams, as the words are the player's. */
 export const editResponse = (id: string, messageId: number, text: string, signal: AbortSignal) =>
   streamTurn(id, `messages/${messageId}/edit`, { text }, text, messageId, "Try again.", () => {}, signal);

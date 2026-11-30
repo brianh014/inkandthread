@@ -180,6 +180,10 @@ _Avoid_: Author's Note, edit
 One of three things the Narrator offers the PC to say or do next, written with every Narrator response. Picking it sends it at once as the player's input, and the player can type their own move in the box under them instead. Whether they show is one Setting for every Story, Show Choices, on by default, which the Choices button by the text box also turns on and off. The latest response's Choices stay ready until the next Turn, shown or not.
 _Avoid_: Option, suggestion, Play Mode, Free Text (Choices hidden is just Show Choices off)
 
+**New Choices**:
+The player asks for three other Choices for the latest response, unlike any offered for it before. They take the place of the ones there, and the response's text stays as it is.
+_Avoid_: Refresh, Reroll, Regenerate (which writes the whole response again)
+
 **Chat style**:
 How the Story shows Messages: Script, Prose or Bubbles. A fourth, the Stage box, is no longer offered; its code is kept, and a stored pick of it reads as Prose. It never changes how Chapters read in the Journal.
 

@@ -1592,6 +1592,15 @@ export function saveStore(savesDir: string) {
       })();
     },
 
+    /** New Choices for the latest response, in place, as its text and state stand. Stale once another Message follows it. */
+    setChoices(id: string, messageId: number, choices: string[]) {
+      using db = open(id);
+      db.transaction(() => {
+        latestTurn(db, messageId);
+        db.run("UPDATE messages SET choices = ? WHERE id = ?", [choicesText(choices), messageId]);
+      })();
+    },
+
     /** A Rewrite's `direction` replaces the old response's, and a Regenerate keeps it. The replacement's Check is its own, rated afresh. */
     replaceTurn(
       id: string,

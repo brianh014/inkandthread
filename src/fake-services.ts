@@ -204,6 +204,12 @@ export const fakeTextProvider: TextProvider = async (prompt, { schema, onText, o
     sampled.text = `A book cover with large bold title text reading "${title}" across the top. Rain on a harbour at dusk.`;
   // A picture's review hands its prompt back as it was, as a sampled one would replace the scene with filler words.
   const reviewed = parsed(prompt.at(-1)?.content ?? "")?.prompt;
+  // New Choices unlike those offered, numbered by how many came before, as the same three again would be refused.
+  const offered = parsed(prompt.at(-1)?.content ?? "")?.offered_choices;
+  if (sampled && Array.isArray(offered) && Array.isArray(sampled.choices))
+    sampled.choices = ["I search the boats", "I follow the gulls", "I knock at the inn"].map(
+      (choice) => `${choice} ${"again ".repeat(offered.length / 3)}now.`,
+    );
   if (sampled && typeof reviewed === "string" && typeof sampled.prompt === "string") sampled.prompt = reviewed;
   // A World or World Change review, State Upkeep or the Loose Ends check finds nothing, as sampled edits would name parts the world doesn't have.
   if (sampled && /^You (review|keep a story's state|keep the Loose Ends)/.test(prompt[0]?.content ?? ""))

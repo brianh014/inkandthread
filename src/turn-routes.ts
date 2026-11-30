@@ -4,7 +4,7 @@ import { type BegunTurn, STOPPED_STATUS } from "./live-turns";
 import { errorFields, log } from "./logger";
 import { isContinueInput } from "./prompt-assembler";
 import type { Message } from "./save-store";
-import { editResponse, playOpening, playTurn, replaceResponse, TurnFailed, type TurnEvents } from "./turn-engine";
+import { editResponse, newChoices, playOpening, playTurn, replaceResponse, TurnFailed, type TurnEvents } from "./turn-engine";
 import { answerQuestion, decideForPc } from "./world-creation";
 
 // A `draft` is the player's own move to Enhance. Without one, the PC's next move is written from scratch.
@@ -158,6 +158,15 @@ export function turnRoutes({ options, saves, turns, images }: ServerContext) {
         return turnResponse(req, turns.begin(id, saves.latestMessageId(id), text, messageId), (emit, signal) =>
           editResponse(saves, engine, id, messageId, text, signal, emit).then(offered(id)),
         );
+      },
+    },
+    // Not a Turn, as the response stays: null when no three new ones came, and the ones there stay.
+    "/saves/:id/messages/:messageId/choices": {
+      POST: async (req) => {
+        await parseBody(req, NoFields);
+        const messageId = IdParam.parse(req.params.messageId);
+        const choices = await newChoices(saves, options, req.params.id, messageId, req.signal);
+        return Response.json({ choices: choices ?? null });
       },
     },
     "/saves/:id/messages/:messageId/regenerate": {

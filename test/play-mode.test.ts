@@ -197,6 +197,24 @@ test("Regenerate, Rewrite and Edit each write new Choices", async () => {
   expect(await latestChoices(id)).toEqual(fresh(3));
 });
 
+test("New Choices replace the response's, each set told every one offered before, and a set repeating one is refused", async () => {
+  const others = ["I dive under.", "I signal the boat.", "I swim for the rocks."];
+  const more = ["I float and wait.", "I shed my coat.", "I shout for Ana."];
+  const { id, prompts } = await choosing(chosen(others), chosen(more), chosen(CHOICES));
+  const ask = () => app!.post(`/saves/${id}/messages/2/choices`, {}).then((r) => r.json());
+
+  expect(await ask()).toEqual({ choices: others });
+  expect(await latestChoices(id)).toEqual(others);
+  expect(await ask()).toEqual({ choices: more });
+  const offered = JSON.parse(prompts.at(-1)!.at(-1)!.content).offered_choices;
+  expect(offered).toEqual([...CHOICES, ...others]);
+  // The first set again: none new, so the ones there stay.
+  expect(await ask()).toEqual({ choices: null });
+  expect(await latestChoices(id)).toEqual(more);
+  // Only for the latest response.
+  expect((await app!.post(`/saves/${id}/messages/1/choices`, {})).status).toBe(409);
+});
+
 test("Choices go with a Save through export and import", async () => {
   const { id } = await choosing();
   const saves = saveStore(savesDir);

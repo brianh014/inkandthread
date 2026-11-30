@@ -76,7 +76,7 @@ export function sample(schema: Schema, key = "", root: Schema = schema): unknown
       return Object.fromEntries(
         Object.entries(schema.properties ?? {}).map(([name, value]) => [
           name,
-          name === "check" ? null : key === "people" && name === "name" ? newcomer() : sample(value, name, root),
+          name === "check" ? null : (key === "people" || key === "new_npcs") && name === "name" ? newcomer() : sample(value, name, root),
         ]),
       );
     case "array":

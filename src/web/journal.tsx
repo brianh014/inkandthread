@@ -261,10 +261,17 @@ export function TellTheNarrator({ id, onDone, onClose }: { id: string; onDone: (
         <h2 id="tell-title">Tell Narrator what to change</h2>
         <label>
           <span className="muted">
-            Nudge the story or correct a mistake, such as “the mayor is secretly a smuggler”. This can change anything in the world, and secrets stay hidden
-            from you.
+            Nudge the story or correct a mistake, such as “the mayor is secretly a smuggler”, or bring in someone new and say when they turn up. This can change
+            anything in the world, and secrets stay hidden from you.
           </span>
-          <textarea rows={4} value={text} autoFocus disabled={busy} onChange={(event) => setText(event.target.value)} />
+          <textarea
+            rows={4}
+            placeholder="A scarred smuggler named Vey turns up at the tavern tonight"
+            value={text}
+            autoFocus
+            disabled={busy}
+            onChange={(event) => setText(event.target.value)}
+          />
         </label>
         {busy && (
           <p role="status" className="waiting drawing">

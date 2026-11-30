@@ -49,6 +49,9 @@ const buildingText = (picturesOn: boolean | undefined) =>
   `The Narrator is building the world.${picturesOn === false ? "" : " Missing pictures are drawn as well."} This can take a few minutes.`;
 
 /** Steps live in the hash like screens, so the browser's back button walks them. `step` is the part after `#/new/`: none, "art" or "overview". */
+// Begin makes the Save and lets go of the world at once, so a Cancel would leave a story the player never reached.
+const OPENING = "Opening the book…";
+
 export function NewStory({ step }: { step?: string }) {
   const [draft, setDraft] = useState(stored);
   const [busy, setBusy] = useState("");
@@ -300,7 +303,11 @@ export function NewStory({ step }: { step?: string }) {
         )
       }
     >
-      {busy ? <Working message={busy === BUILDING ? buildingText(picturesOn) : busy} onCancel={() => running.current?.abort()} /> : content}
+      {busy ? (
+        <Working message={busy === BUILDING ? buildingText(picturesOn) : busy} onCancel={busy === OPENING ? undefined : () => running.current?.abort()} />
+      ) : (
+        content
+      )}
       {leaving && <LeaveWorld to={leaving} picturesOn={picturesOn} onClose={() => setLeaving(undefined)} />}
       {picking && <PickForMe onPick={fillForm} onClose={() => setPicking(false)} />}
     </Sheet>
@@ -434,7 +441,7 @@ export function NewStory({ step }: { step?: string }) {
         regenerateWorld(worldId, { ...worldChoices, artStyle }, id, signal),
       );
     const begin = () =>
-      run("Opening the book…", async (signal) => {
+      run(OPENING, async (signal) => {
         const { id } = await beginStory(worldId, artStyle, signal);
         // The story is made, so a browser that blocks storage must still open it.
         try {

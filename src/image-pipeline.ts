@@ -598,6 +598,8 @@ export function imagePipeline(
     const prompt = await writer({ kind: "portrait", looks, theme, world: worldBrief, artStyle, era: state.era })(signal);
     const bytes = await adapter(portraitPayload(prompt), signal);
     session++;
+    // The New Story form's portrait may have come in while this one drew, and a person has only one.
+    if (saves.portraitOf(id, name)) return log.info("images", "Portrait not kept, as one came in while it drew", about(id, { kind: "portrait", messageId }));
     saves.addPortrait(id, messageId, name, bytes, prompt);
     log.info("images", "Image drawn", about(id, { kind: "portrait", messageId }));
   }

@@ -133,7 +133,7 @@ const COMMON = new Set(
   begun being believe belong below better big bother bottom break breath breathe bright broke broken build built busy bypass call careful catch
   caught cause certain certainly chance change check choose chose chosen clean clear clearly close closed coincidence cold come comfort common
   compare complete completely connect control corner correct count couple course cover cross current cut daily damage danger dark date decision
-  deep different difficult direct direction distance doubt down downstairs drink drive drove during each early easily easy eat edge effect
+  deep determine different difficult direct direction distance doubt down downstairs drink drive drove during each early easily easy eat edge effect
   effort else empty end entire entirely even ever every exact exactly example except excuse exist expect experience extra face fact fair fall
   familiar far fast favor favour feel fell felt few figure fill final finally fine finger finish first fix focus fold food force forward found
   free fresh front full gave general gentle get give given goes going gone good got grab great ground grow guard guess half hand handle happen
@@ -230,11 +230,14 @@ export async function writeChoices(
     /** The PC as the player made them, and the story's theme. */
     about?: { pc: string; theme: string };
   } = { facts: [], looseEnds: [] },
-  /** Whether a failure throws, for New Choices, whose player should hear why, rather than meaning no Choices. */
-  throws = false,
+  /**
+   * For New Choices: a failure throws, as their player should hear why, and `count` are asked for, so one dropped as a repeat of
+   * those offered or for a secret's word still leaves three, as two asks in a row lost one each and gave the player none.
+   */
+  { throws = false, count = 3 } = {},
 ) {
   const Reply = z
-    .object({ choices: z.array(z.string()).describe(CHOICES_RULE) })
+    .object({ choices: z.array(z.string()).describe(CHOICES_RULE.replace("exactly three things", `exactly ${count} things`)) })
     .refine(({ choices }) => usableChoices(choices) !== undefined, "fewer than three different Choices, each one sentence of 25 words or fewer");
   const prompt: Prompt = [
     {
@@ -280,7 +283,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       { call: "choices", lessThinking: 1, thinkingBudget: CHOICES_THINKING, thinkingMs: CHOICES_THINKING_MS, firstByteMs: CHOICES_FIRST_BYTE_MS },
     );
     log.info("turn", "Choices written alone", { sent: choices.length, usable: usableChoices(choices)?.length ?? 0 });
-    return usableChoices(choices);
+    return usableChoices(choices, count);
   } catch (error) {
     if (signal.aborted || throws) throw error;
     log.warning("turn", "Turn kept without Choices", errorType(error));

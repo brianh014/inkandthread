@@ -487,7 +487,8 @@ function forThePc(choices: string[] | undefined, pcName: string) {
   return kept.length > 0 ? kept : undefined;
 }
 
-export function usableChoices(choices: unknown) {
+/** Up to `most`, for New Choices, which ask for more than three so one dropped still leaves three. */
+export function usableChoices(choices: unknown, most = 3) {
   const parsed = z.array(z.string()).safeParse(choices);
   const sameAs = (choice: string) => (/\s/.test(choice) ? choice : choice.replace(/\d+$/, ""));
   const byKind = new Map<string, string>();
@@ -495,7 +496,7 @@ export function usableChoices(choices: unknown) {
   const fits = (choice: string) => /\p{L}/u.test(choice) && withinLimit(choice, 25);
   for (const choice of (parsed.data ?? []).map(withoutJsonTail)) if (fits(choice) && !byKind.has(sameAs(choice))) byKind.set(sameAs(choice), choice);
   const distinct = [...byKind.values()];
-  return distinct.length >= 3 ? distinct.slice(0, 3) : undefined;
+  return distinct.length >= 3 ? distinct.slice(0, most) : undefined;
 }
 // A model that won't write a Check's result can't refuse in words when the provider holds it to the schema, so it sends
 // something that isn't a story: replies came back as a lone comma, a single name and the rating written out.
@@ -1113,6 +1114,9 @@ export async function editResponse(
 // The Choices each Save's latest response offered before New Choices took their place, so none comes back, by its text too, as
 // an Edit keeps the id. shortcut: in memory, one entry a Save never cleared, so a restart lets an old set return and a deleted
 // Save's entry stays; keep them on the Message if players notice.
+// Asked for, of which the first three left are kept: a set of three lost one in each of two asks in a row, to a reworded repeat
+// and an ordinary word taken for a secret's.
+const NEW_CHOICES_ASKED = 5;
 const offeredBefore = new Map<string, { message: number; text: string; choices: string[]; asked: number }>();
 
 /**
@@ -1172,13 +1176,14 @@ export async function newChoices(
       },
       offered,
     },
-    true,
+    { throws: true, count: NEW_CHOICES_ASKED },
   );
   const alive = written && withoutTheDead(written, state, storyInLog);
   const seen = [save.startingHook ?? "", ...earlier.map(({ text }) => text), about.pc, about.theme].join("\n");
-  const fresh = forThePc(alive && knownChoices(alive, state, seen, reply.text, storyInLog), save.pc.name)?.filter(
+  const unlike = forThePc(alive && knownChoices(alive, state, seen, reply.text, storyInLog), save.pc.name)?.filter(
     (choice) => !offered.some((other) => sameApproach(choice, other)),
   );
+  const fresh = unlike?.slice(0, 3);
   const asked = before.asked + 1;
   log.info("turn", "New Choices written", {
     save: id,
@@ -1186,7 +1191,7 @@ export async function newChoices(
     asked,
     offered: offered.length,
     sent: written?.length ?? 0,
-    kept: fresh?.length ?? 0,
+    kept: unlike?.length ?? 0,
   });
   const usable = fresh && fresh.length >= 3;
   if (usable) saves.setChoices(id, messageId, reply.text, fresh);

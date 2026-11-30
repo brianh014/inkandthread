@@ -215,6 +215,16 @@ test("New Choices replace the response's, each set told every one offered before
   expect((await app!.post(`/saves/${id}/messages/1/choices`, {})).status).toBe(409);
 });
 
+test("New Choices ask for five, so one repeating those offered still leaves three", async () => {
+  const five = ["I wade on.", "I dive under.", "I signal the boat.", "I swim for the rocks.", "I float and wait."];
+  const { id, schemas } = await choosing(chosen(five));
+
+  const { choices } = await app!.post(`/saves/${id}/messages/2/choices`, {}).then((r) => r.json());
+  // The first was offered already, and goes.
+  expect(choices).toEqual(["I dive under.", "I signal the boat.", "I swim for the rocks."]);
+  expect(JSON.stringify(schemas.at(-1))).toContain("exactly 5 things");
+});
+
 test("New Choices written for a response an Edit has since changed aren't kept, and a failed call says why", async () => {
   const { id } = await choosing(new Error("out of credit"));
   // An Edit keeps the id, so the text is what tells them apart.

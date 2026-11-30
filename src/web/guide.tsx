@@ -360,6 +360,10 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
           By the box, or in the Journal, {tool(RewriteIcon, "Tell Narrator what to change")} takes a change in your own words, such as "The king has a twin" or
           "My PC lost the sword in the river". The Narrator updates the world's secrets and the Journal to match, and the story carries on from there.
         </p>
+        <p>
+          It can bring in someone new, such as "A scarred smuggler named Vey, who owes me money, turns up at the tavern tonight". Say how they look, and when
+          and where they turn up, or leave that to the Narrator. They stay out of the Journal until your PC meets them.
+        </p>
       </>
     ),
   },

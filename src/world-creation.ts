@@ -20,6 +20,8 @@ import {
   applyOperations,
   changeList,
   clockOf,
+  findPerson,
+  givenName,
   hasNumber,
   MAX_PLOT_THREADS,
   ListChange,
@@ -1274,6 +1276,7 @@ const WorldChange = WorldUpdate.extend({
   facts: z.array(ListChange).default([]),
   npc_summaries: z.array(z.object({ name: words, summary: words })).default([]),
   npc_looks: z.array(z.object({ name: words, appearance: words })).default([]),
+  new_npcs: z.array(z.object({ name: words, appearance: words })).default([]),
   pc_looks: words.nullable().default(null),
   inventory: z
     .object({ wearing: z.array(words), carrying: z.array(words) })
@@ -1296,11 +1299,12 @@ const changesSomething = ({
   facts,
   npc_summaries,
   npc_looks,
+  new_npcs,
   pc_looks,
   inventory,
   status,
 }: z.infer<typeof WorldChange>) =>
-  [lore_entries, removed_lore, world_rules, plot_threads, facts, npc_summaries, npc_looks].some((list) => list.length > 0) ||
+  [lore_entries, removed_lore, world_rules, plot_threads, facts, npc_summaries, npc_looks, new_npcs].some((list) => list.length > 0) ||
   [world_brief, summary, pc_looks, inventory, status].some((part) => part !== null);
 
 /** Whether each edit's `old` is copied exactly from `list`, or adds. */
@@ -1329,17 +1333,30 @@ const fitsWorld = (state: State, mayKeep: boolean, sign = false) => {
   );
 };
 
-/** The change without looks and Journal summaries for anyone not yet in the story, which have nowhere to go. */
-const known = <T extends z.infer<typeof WorldChange>>({ pcKnown, npcs }: State, change: T): T => ({
-  ...change,
-  npc_summaries: change.npc_summaries.filter(({ name }) => pcKnown.npcs.includes(name)),
-  npc_looks: change.npc_looks.filter(({ name }) => npcs.some((npc) => npc.name === name)),
-});
+/**
+ * The change without looks and Journal summaries for anyone not yet in the story, which have nowhere to go, and without a new
+ * person whose name, or given name, someone already has, as two people with one can't be told apart.
+ */
+const known = <T extends z.infer<typeof WorldChange>>({ pcKnown, npcs }: State, change: T): T => {
+  const taken = new Set(npcs.map(({ name }) => givenName(name)).filter(Boolean));
+  return {
+    ...change,
+    npc_summaries: change.npc_summaries.filter(({ name }) => pcKnown.npcs.includes(name)),
+    npc_looks: change.npc_looks.filter(({ name }) => npcs.some((npc) => npc.name === name)),
+    new_npcs: change.new_npcs.filter(({ name }) => {
+      const given = givenName(name);
+      if (findPerson(npcs, name) || (given && taken.has(given))) return false;
+      if (given) taken.add(given);
+      return true;
+    }),
+  };
+};
 
 // Left out rather than refused, as refusing the whole change for them cost players changes that were otherwise right. Logs the count only.
 function withoutStrangers<T extends z.infer<typeof WorldChange>>(state: State, change: T): T {
   const kept = known(state, change);
-  const dropped = change.npc_summaries.length + change.npc_looks.length - kept.npc_summaries.length - kept.npc_looks.length;
+  const count = ({ npc_summaries, npc_looks, new_npcs }: T) => npc_summaries.length + npc_looks.length + new_npcs.length;
+  const dropped = count(change) - count(kept);
   if (dropped > 0) log.info("world", "World Change left out people not in the story", { dropped });
   return kept;
 }
@@ -1351,6 +1368,7 @@ world_rules are strict and read on every Turn, so put in one only what the instr
 world_brief, summary, facts and npc_summaries are the Journal, which the player reads. Change them only where they no longer hold, and give null or an empty list otherwise. Write them as the PC knows the world: a secret, and news of anything the PC hasn't seen or been told, stays out of them, even when the player's instruction names it, and goes in the hidden parts, such as a thread's now, for the story to bring to the PC. Each of npc_summaries holds a new summary with the exact name of an NPC already in the Journal.
 inventory and status are what the PC wears and carries, and their health, injuries and conditions, which the player also reads. Give the whole new inventory or status only when the instruction changes it, keeping everything it doesn't change, and null otherwise. Write status in words with no digits: health in at most five words, and at most three injuries and three conditions of at most eight words each.
 npc_looks holds new looks only for each NPC whose looks or clothing the instruction changes, with their exact name from npcs, ${LOOKS}. These are hidden, and they are what pictures of that NPC are drawn from.
+new_npcs holds each person the instruction brings in who isn't in npcs, with a name no one there has and their looks, ${LOOKS}. They stay hidden until the PC meets them, so they get no npc_summaries. When and where they turn up goes in a thread's plan, with its plan_in_hours, or is left to the story when the instruction doesn't say. A time already past is due at once, as someone who was around all along.
 pc_looks is the PC's new looks, only when the instruction changes how their body or face looks, such as their hair, a scar, a tattoo or makeup, and null otherwise: start from pc_looks in the world, keep all it doesn't change, and write only how their body and face look in at most 40 words, never clothing, gear, temperament or history. Pictures of the PC are drawn from it.
 first_sign is the first sign of the change that reaches the PC in the next scene, where scene shows them: what they would see or hear there, or someone who brings word, knowing only what they could, in a sentence that follows from where each thread's now leaves its people and never says what the PC does. Give null when there is no scene, or when nothing of it could reach them yet or only a plan would bring it, so it comes when its time does.`;
 
@@ -1522,7 +1540,7 @@ export async function applyWorldChange(
         .filter(({ role }) => role === "narrator")
         .slice(-2)
         .map(({ text }) => text);
-  const { world_brief, summary, facts, npc_summaries, npc_looks, pc_looks, inventory, status, plot_threads, first_sign, ...rest } = await changeWorld(
+  const { world_brief, summary, facts, npc_summaries, npc_looks, new_npcs, pc_looks, inventory, status, plot_threads, first_sign, ...rest } = await changeWorld(
     context,
     { ...before, pcAppearance: looksNow },
     change,
@@ -1540,7 +1558,8 @@ export async function applyWorldChange(
     ...(status === null ? [] : [{ edit: "status" as const, ...status }]),
   ];
   const looks = [
-    ...npc_looks.map(({ name, appearance }) => ({ edit: "npcLooks" as const, name, appearance })),
+    // A new person's looks add them, as npcLooks adds whoever isn't there.
+    ...[...new_npcs, ...npc_looks].map(({ name, appearance }) => ({ edit: "npcLooks" as const, name, appearance })),
     ...(pc_looks === null ? [] : [{ edit: "pcLooks" as const, appearance: pc_looks }]),
   ];
   const made = [...looks, ...journal];
@@ -1569,6 +1588,7 @@ export async function applyWorldChange(
     threads: update.plot_threads.length,
     journal: journal.length,
     looks: looks.length,
+    people: new_npcs.length,
     due: Object.keys(due).length,
     sign: sign !== null,
   }));

@@ -687,6 +687,32 @@ test("a World Change can rewrite an NPC's looks, which stay hidden, and one for 
   expect(JSON.stringify(await journal(id))).not.toContain("hooded wool cloak");
 });
 
+test("a World Change can bring in someone new, hidden until a Turn meets them, but not under a name someone has", async () => {
+  play(
+    update({
+      new_npcs: [
+        { name: "Vey Morrow", appearance: "a scarred woman in a tarred coat" },
+        { name: "Hesper Lane", appearance: "a second Hesper" },
+      ],
+      plot_threads: [{ old: null, new: "Vey is owed money by Ash.", plan: "Vey turns up at the tavern tonight.", plan_in_hours: 3 }],
+    }),
+    narration("A scarred woman shoulders in.", { people: [{ name: "Vey", appearance: "" }] }),
+  );
+  const id = createSave();
+
+  const log = await logged(async () => expect((await change(id, "a smuggler named Vey turns up at the tavern tonight")).status).toBe(200));
+
+  expect(log).toContain('"people":1');
+  expect(prompts[0]![0]!.content).toContain("new_npcs holds each person");
+  const { npcs, pcKnown } = store().latestState(id);
+  expect(npcs).toEqual([...NPCS, { name: "Vey Morrow", appearance: "a scarred woman in a tarred coat" }]);
+  expect(pcKnown.npcs).not.toContain("Vey Morrow");
+  expect(JSON.stringify(await journal(id))).not.toContain("Vey");
+
+  expect((await turn(id)).status).toBe(201);
+  expect(store().latestState(id).pcKnown.npcs).toContain("Vey Morrow");
+});
+
 test("a misquoted change is asked again with the check that refused it", async () => {
   play(update({ plot_threads: [{ old: "a thread that isn't there", new: "x" }] }), update({ removed_lore: ["The Tide"] }));
   const id = createSave();

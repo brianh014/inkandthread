@@ -282,7 +282,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       // time still thinking and had no Choices. Upkeep cut at 9 s left its second try too little.
       { call: "choices", lessThinking: 1, thinkingBudget: CHOICES_THINKING, thinkingMs: CHOICES_THINKING_MS, firstByteMs: CHOICES_FIRST_BYTE_MS },
     );
-    log.info("turn", "Choices written alone", { sent: choices.length, usable: usableChoices(choices)?.length ?? 0 });
+    log.info("turn", "Choices written alone", { sent: choices.length, usable: usableChoices(choices, count)?.length ?? 0 });
     return usableChoices(choices, count);
   } catch (error) {
     if (signal.aborted || throws) throw error;

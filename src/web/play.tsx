@@ -426,13 +426,14 @@ export function Play({ id }: { id: string }) {
   function send(event: FormEvent) {
     event.preventDefault();
     const draft = draftNow();
-    if (turn || deciding || !draft.trim()) return;
+    // Not while New Choices come, as the Turn would replace the response they are written for.
+    if (turn || deciding || shuffling || !draft.trim()) return;
     setDraft("");
     playInput(draft, messages);
   }
 
   function continueStory() {
-    if (turn || deciding || hasWords) return;
+    if (turn || deciding || shuffling || hasWords) return;
     playInput(CONTINUE, messages);
   }
 
@@ -657,7 +658,8 @@ export function Play({ id }: { id: string }) {
   const portraitOf = (name?: string | null) => portraits.find(({ npc }) => npc === name);
   const latest = messages.at(-1);
   // Not a Message a shared story brought, which nothing replaces.
-  const replaceable = !turn && !shuffling && latest?.role === "narrator" && latest.id > save.sharedUntil ? latest : undefined;
+  const lastResponse = !turn && latest?.role === "narrator" && latest.id > save.sharedUntil ? latest : undefined;
+  const replaceable = shuffling ? undefined : lastResponse;
   const scene = images.images.at(-1);
   const told = readable(turn?.replaces ? messages.slice(0, -1) : messages);
   const staged = chatStyle === "stage" && (told.length > 0 || !!turn);
@@ -993,14 +995,15 @@ export function Play({ id }: { id: string }) {
           >
             {ChoicesIcon}
           </button>
-          {choosing && replaceable?.choices && (
+          {/* Kept while New Choices come, as one that vanished shifted the toolbar and lost focus. */}
+          {choosing && lastResponse?.choices && (
             <button
               type="button"
               className="icon"
               title="New Choices: three others for this response"
               aria-label="New Choices"
               aria-disabled={shuffling}
-              onClick={() => shuffleChoices(replaceable)}
+              onClick={() => shuffleChoices(lastResponse)}
             >
               {ShuffleIcon}
             </button>
@@ -1042,7 +1045,7 @@ export function Play({ id }: { id: string }) {
               className="icon continue"
               title="Continue: the Narrator moves the story on"
               aria-label="Continue"
-              aria-disabled={!!turn || deciding}
+              aria-disabled={!!turn || deciding || shuffling}
               onClick={continueStory}
             >
               {ContinueIcon}
@@ -1062,7 +1065,7 @@ export function Play({ id }: { id: string }) {
           ) : (
             (!choosing || hasWords) && (
               // aria-disabled, because a disabled button would drop keyboard focus at every Send.
-              <button type="submit" className="icon send" title="Send" aria-label="Send" aria-disabled={!!turn || deciding || !hasWords}>
+              <button type="submit" className="icon send" title="Send" aria-label="Send" aria-disabled={!!turn || deciding || shuffling || !hasWords}>
                 {SendIcon}
               </button>
             )

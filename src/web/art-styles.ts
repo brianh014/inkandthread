@@ -43,6 +43,8 @@ export const ART_STYLES: Record<string, string> = {
     "Deconstructed perspective breaking subjects into sharp faceted geometric planes, overlapping angular shapes, and muted monochromatic tone palettes.",
   "Art Deco & Streamline Moderne":
     "Symmetrical luxury aesthetic featuring sharp geometric line work, metallic gold/bronze accents, sleek aerodynamic curves, high-contrast black-and-gold tones, and sunburst motifs.",
+  "Low-Res Pixel Art":
+    "Low-resolution pixel art like a 16-bit era game scene, scaled up with crisp square pixels: a small limited palette of flat colours, hard stair-stepped edges, dithered shading in place of smooth gradients, chunky dark one-pixel outlines, simple blocky shapes, faces of only a few pixels, and every surface plainly built from a coarse pixel grid.",
 };
 
 type Family = NonNullable<ReturnType<typeof drawingFamily>>;

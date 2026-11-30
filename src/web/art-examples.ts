@@ -38,6 +38,8 @@ import qwenCubism from "./art-examples/qwen/19.webp";
 import qwenDeco from "./art-examples/qwen/20.webp";
 import phone from "./art-examples/08.webp";
 import qwenPhone from "./art-examples/qwen/08.webp";
+import pixel from "./art-examples/21.webp";
+import qwenPixel from "./art-examples/qwen/21.webp";
 
 /** The same subject in every named Art Style, drawn once by `scripts/draw-style-examples.ts`, so showing them costs the player nothing. */
 export const ART_EXAMPLES: Record<string, string> = {
@@ -61,6 +63,7 @@ export const ART_EXAMPLES: Record<string, string> = {
   "Cubism & Geometric Abstraction": cubism,
   "Art Deco & Streamline Moderne": deco,
   "Everyday Phone Photo": phone,
+  "Low-Res Pixel Art": pixel,
 };
 
 /** The same examples drawn on Qwen Image 2.1, in the wording it gets, shown when Qwen is the family in Settings. */
@@ -85,4 +88,5 @@ export const QWEN_ART_EXAMPLES: Record<string, string> = {
   "Cubism & Geometric Abstraction": qwenCubism,
   "Art Deco & Streamline Moderne": qwenDeco,
   "Everyday Phone Photo": qwenPhone,
+  "Low-Res Pixel Art": qwenPixel,
 };

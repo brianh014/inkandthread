@@ -7,6 +7,7 @@ import {
   failureMessage,
   getChecks,
   getMessages,
+  newChoices,
   getTurn,
   resumeTurn,
   type TurnStatus,
@@ -44,7 +45,21 @@ import {
   type TurnInProgress,
 } from "./chat-style";
 import { CONTINUE } from "../prompt-assembler";
-import { AskIcon, StopIcon, ChoicesIcon, ContinueIcon, DecideIcon, DownIcon, DrawIcon, UpIcon, Painting, Quilling, RewriteIcon, SendIcon } from "./icons";
+import {
+  AskIcon,
+  StopIcon,
+  ChoicesIcon,
+  ShuffleIcon,
+  ContinueIcon,
+  DecideIcon,
+  DownIcon,
+  DrawIcon,
+  UpIcon,
+  Painting,
+  Quilling,
+  RewriteIcon,
+  SendIcon,
+} from "./icons";
 import { TellTheNarrator } from "./journal";
 import { ChoiceButtons, useNarrow } from "./play-choices";
 import { CheckResult, type MessageActions, MessageControls } from "./message-controls";
@@ -277,8 +292,8 @@ export function Play({ id }: { id: string }) {
   const [regenerating, setRegenerating] = useState(false);
   // A Setting, for every story: the Choices are written every Turn, so this only shows or hides them.
   const [choosing, setChoosing] = useState(true);
-  // Offers to write the latest response again, as one without Choices leaves nothing to pick.
-  const [offeringChoices, setOfferingChoices] = useState(false);
+  // New Choices being written for the latest response.
+  const [shuffling, setShuffling] = useState(false);
   /** With a Revert to the Message before one of the player's: their words, to edit and send again from there. */
   const [replaying, setReplaying] = useState<string>();
   const [chapters, setChapters] = useState<Chapter[]>([]);
@@ -308,7 +323,6 @@ export function Play({ id }: { id: string }) {
       !regenerating &&
       !reverting &&
       !duplicatingFrom &&
-      !offeringChoices &&
       !playing,
     playing,
     box: inputBox,
@@ -423,7 +437,8 @@ export function Play({ id }: { id: string }) {
   }
 
   function choose(choice: string) {
-    if (turn) return;
+    // Not while New Choices may replace the one picked.
+    if (turn || shuffling) return;
     // The Choices go with the Turn, and focus must not fall back to the page.
     story.current!.focus();
     playInput(choice, messages);
@@ -431,10 +446,23 @@ export function Play({ id }: { id: string }) {
 
   function switchChoices() {
     if (turn) return;
-    if (choosing) return showChoices(false);
-    const latest = messages.at(-1);
-    if (latest?.role === "narrator" && !latest.choices) return setOfferingChoices(true);
-    showChoices(true);
+    showChoices(!choosing);
+  }
+
+  /** New Choices for the response, in place of those there, or for one that has none. The response's text stays. */
+  async function shuffleChoices(response: Message) {
+    if (turn || shuffling) return;
+    setShuffling(true);
+    try {
+      const choices = await newChoices(id, response.id, leaving.current.signal);
+      // Only onto the same response, as a Choice picked meanwhile has moved the story on.
+      if (choices) setMessages((now) => (now.at(-1)?.id === response.id ? now.with(-1, { ...now.at(-1)!, choices }) : now));
+      else setError("No new Choices this time, so the ones there stay.");
+    } catch (failure) {
+      if (!leaving.current.signal.aborted) setError((failure as Error).message);
+    } finally {
+      setShuffling(false);
+    }
   }
 
   async function showChoices(next: boolean) {
@@ -629,7 +657,7 @@ export function Play({ id }: { id: string }) {
   const portraitOf = (name?: string | null) => portraits.find(({ npc }) => npc === name);
   const latest = messages.at(-1);
   // Not a Message a shared story brought, which nothing replaces.
-  const replaceable = !turn && latest?.role === "narrator" && latest.id > save.sharedUntil ? latest : undefined;
+  const replaceable = !turn && !shuffling && latest?.role === "narrator" && latest.id > save.sharedUntil ? latest : undefined;
   const scene = images.images.at(-1);
   const told = readable(turn?.replaces ? messages.slice(0, -1) : messages);
   const staged = chatStyle === "stage" && (told.length > 0 || !!turn);
@@ -669,7 +697,7 @@ export function Play({ id }: { id: string }) {
     <ChoiceButtons
       choices={latest.role === "narrator" ? latest.choices : undefined}
       onChoose={choose}
-      onRegenerate={replaceable && (() => setOfferingChoices(true))}
+      onNewChoices={replaceable && (() => shuffleChoices(replaceable))}
     >
       {typing}
     </ChoiceButtons>
@@ -965,6 +993,24 @@ export function Play({ id }: { id: string }) {
           >
             {ChoicesIcon}
           </button>
+          {choosing && replaceable?.choices && (
+            <button
+              type="button"
+              className="icon"
+              title="New Choices: three others for this response"
+              aria-label="New Choices"
+              aria-disabled={shuffling}
+              onClick={() => shuffleChoices(replaceable)}
+            >
+              {ShuffleIcon}
+            </button>
+          )}
+          {shuffling && (
+            <span role="status" className="waiting drawing">
+              <Quilling />
+              New Choices…
+            </span>
+          )}
           {!choosing && (
             <>
               <button
@@ -1043,18 +1089,6 @@ export function Play({ id }: { id: string }) {
           <p className="muted">To keep it and change only part, use Rewrite or Edit instead.</p>
         </ConfirmDialog>
       )}
-      {offeringChoices && (
-        <ConfirmDialog
-          title="Write this response with Choices?"
-          confirm="Regenerate"
-          onConfirm={async () => {
-            if (await showChoices(true)) replace("");
-          }}
-          onClose={() => setOfferingChoices(false)}
-        >
-          <p>This response has no Choices to pick from, so the Narrator writes it again with three. The one there now is gone for good.</p>
-        </ConfirmDialog>
-      )}
       {reverting && (
         <RevertDialog
           id={id}
@@ -1078,14 +1112,7 @@ export function Play({ id }: { id: string }) {
             if (input) playInput(input, kept);
             else {
               // Only the latest response's Choices come with the Messages, so the one reverted to needs its own.
-              getMessages(id).then(
-                (latest) => {
-                  setMessages(latest);
-                  const last = latest.at(-1);
-                  if (choosing && last?.role === "narrator" && !last.choices) setOfferingChoices(true);
-                },
-                () => {},
-              );
+              getMessages(id).then(setMessages, () => {});
             }
           }}
         />

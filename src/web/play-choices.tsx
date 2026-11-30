@@ -1,5 +1,5 @@
 import { type ReactNode, useSyncExternalStore } from "react";
-import { RegenerateIcon } from "./icons";
+import { ShuffleIcon } from "./icons";
 
 /** Whether the screen is phone-width, where the Choices go in the story, as the bottom bar leaves the story little room. */
 const NARROW = "(max-width: 760px)";
@@ -16,9 +16,9 @@ export function useNarrow() {
 
 /**
  * The latest response's Choices, in place of the text box, with the text box under them for the player's own words.
- * Picking one sends it at once, word for word. A response without any says so, with a Regenerate when it can be replaced.
+ * Picking one sends it at once, word for word. A response without any says so, with New Choices when it can have them.
  */
-export function ChoiceButtons(props: { choices?: string[]; onChoose: (choice: string) => void; onRegenerate?: () => void; children: ReactNode }) {
+export function ChoiceButtons(props: { choices?: string[]; onChoose: (choice: string) => void; onNewChoices?: () => void; children: ReactNode }) {
   return (
     <fieldset className="choices">
       <legend className="visually-hidden">Choices</legend>
@@ -31,16 +31,9 @@ export function ChoiceButtons(props: { choices?: string[]; onChoose: (choice: st
       ) : (
         <div className="row no-choices">
           <p className="muted">The Narrator gave no choices this time.</p>
-          {props.onRegenerate && (
-            <button
-              type="button"
-              className="icon"
-              title="Regenerate with Choices"
-              aria-label="Regenerate with Choices"
-              aria-haspopup="dialog"
-              onClick={props.onRegenerate}
-            >
-              {RegenerateIcon}
+          {props.onNewChoices && (
+            <button type="button" className="icon" title="New Choices" aria-label="New Choices" onClick={props.onNewChoices}>
+              {ShuffleIcon}
             </button>
           )}
         </div>

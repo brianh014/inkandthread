@@ -20,7 +20,7 @@ const play = (...replies: (string | Error)[]) => {
 };
 
 /** A Save with one Turn played. */
-async function choosing(...replies: string[]) {
+async function choosing(...replies: (string | Error)[]) {
   const script = play(narration("The tide rises."), chosen(), ...replies);
   const id = await script.app.createSave();
   const turn = await script.app.post(`/saves/${id}/turns`, { input: "I wade forward." }).then((r) => r.json());
@@ -195,6 +195,43 @@ test("Regenerate, Rewrite and Edit each write new Choices", async () => {
   expect(await latestChoices(id)).toEqual(fresh(2));
   await app!.post(`/saves/${id}/messages/4/edit`, { text: "The storm breaks." });
   expect(await latestChoices(id)).toEqual(fresh(3));
+});
+
+test("New Choices replace the response's, each set told every one offered before, and a set repeating one is refused", async () => {
+  const others = ["I dive under.", "I signal the boat.", "I swim for the rocks."];
+  const more = ["I float and wait.", "I shed my coat.", "I shout for Ana."];
+  const { id, prompts } = await choosing(chosen(others), chosen(more), chosen(CHOICES));
+  const ask = () => app!.post(`/saves/${id}/messages/2/choices`, {}).then((r) => r.json());
+
+  expect(await ask()).toEqual({ choices: others });
+  expect(await latestChoices(id)).toEqual(others);
+  expect(await ask()).toEqual({ choices: more });
+  const offered = JSON.parse(prompts.at(-1)!.at(-1)!.content).offered_choices;
+  expect(offered).toEqual([...CHOICES, ...others]);
+  // The first set again: none new, so the ones there stay.
+  expect(await ask()).toEqual({ choices: null });
+  expect(await latestChoices(id)).toEqual(more);
+  // Only for the latest response.
+  expect((await app!.post(`/saves/${id}/messages/1/choices`, {})).status).toBe(409);
+});
+
+test("New Choices ask for five, so one repeating those offered still leaves three", async () => {
+  const five = ["I wade on.", "I dive under.", "I signal the boat.", "I swim for the rocks.", "I float and wait."];
+  const { id, schemas } = await choosing(chosen(five));
+
+  const { choices } = await app!.post(`/saves/${id}/messages/2/choices`, {}).then((r) => r.json());
+  // The first was offered already, and goes.
+  expect(choices).toEqual(["I dive under.", "I signal the boat.", "I swim for the rocks."]);
+  expect(JSON.stringify(schemas.at(-1))).toContain("exactly 5 things");
+});
+
+test("New Choices written for a response an Edit has since changed aren't kept, and a failed call says why", async () => {
+  const { id } = await choosing(new Error("out of credit"));
+  // An Edit keeps the id, so the text is what tells them apart.
+  expect(() => saveStore(savesDir).setChoices(id, 2, "The tide falls.", CHOICES)).toThrow();
+  const failed = await app!.post(`/saves/${id}/messages/2/choices`, {});
+  expect(failed.ok).toBe(false);
+  expect(await latestChoices(id)).toEqual(CHOICES);
 });
 
 test("Choices go with a Save through export and import", async () => {

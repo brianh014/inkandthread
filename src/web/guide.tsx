@@ -22,6 +22,7 @@ import {
   RewriteIcon,
   SendIcon,
   ShareIcon,
+  ShuffleIcon,
   StopIcon,
   UploadIcon,
 } from "./icons";
@@ -276,7 +277,9 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
         <h3>Choices</h3>
         <p>
           Every reply comes with three things your PC might do; pick one to send it, or type your own in the box under them. The {tool(ChoicesIcon, "Choices")}{" "}
-          button hides them, so you type every move, and shows them again, in every story. Decide for me and Enhance are there while the Choices are hidden.
+          button hides them, so you type every move, and shows them again, in every story. {tool(ShuffleIcon, "New Choices")} beside it asks for three others
+          when none of these appeal, unlike any offered for that reply before; the reply itself stays as it is. Decide for me and Enhance are there while the
+          Choices are hidden.
         </p>
         <h3>The tools by the box</h3>
         <ul>

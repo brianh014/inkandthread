@@ -25,7 +25,7 @@ import {
   threadLabel,
   worldSigns,
 } from "./prompt-assembler";
-import { type Message, type Reply, type SaveStore, StaleTurn } from "./save-store";
+import { type Message, type Reply, type SaveStore, SharedHistory, StaleTurn } from "./save-store";
 import { modelName, type SettingsStore } from "./settings-store";
 import type { NarratorTurn, UsageStore } from "./usage-store";
 import {
@@ -487,7 +487,8 @@ function forThePc(choices: string[] | undefined, pcName: string) {
   return kept.length > 0 ? kept : undefined;
 }
 
-export function usableChoices(choices: unknown) {
+/** Up to `most`, for New Choices, which ask for more than three so one dropped still leaves three. */
+export function usableChoices(choices: unknown, most = 3) {
   const parsed = z.array(z.string()).safeParse(choices);
   const sameAs = (choice: string) => (/\s/.test(choice) ? choice : choice.replace(/\d+$/, ""));
   const byKind = new Map<string, string>();
@@ -495,7 +496,7 @@ export function usableChoices(choices: unknown) {
   const fits = (choice: string) => /\p{L}/u.test(choice) && withinLimit(choice, 25);
   for (const choice of (parsed.data ?? []).map(withoutJsonTail)) if (fits(choice) && !byKind.has(sameAs(choice))) byKind.set(sameAs(choice), choice);
   const distinct = [...byKind.values()];
-  return distinct.length >= 3 ? distinct.slice(0, 3) : undefined;
+  return distinct.length >= 3 ? distinct.slice(0, most) : undefined;
 }
 // A model that won't write a Check's result can't refuse in words when the provider holds it to the schema, so it sends
 // something that isn't a story: replies came back as a lone comma, a single name and the rating written out.
@@ -1108,6 +1109,96 @@ export async function editResponse(
   });
   followedUp(id, "edit", images, times);
   return done;
+}
+
+// The Choices each Save's latest response offered before New Choices took their place, so none comes back, by its text too, as
+// an Edit keeps the id. shortcut: in memory, one entry a Save never cleared, so a restart lets an old set return and a deleted
+// Save's entry stays; keep them on the Message if players notice.
+// Asked for, of which the first three left are kept: a set of three lost one in each of two asks in a row, to a reworded repeat
+// and an ordinary word taken for a secret's.
+const NEW_CHOICES_ASKED = 5;
+const offeredBefore = new Map<string, { message: number; text: string; choices: string[]; asked: number }>();
+
+/**
+ * New Choices: three others for the latest response, asked of the Narrator alone and held to the checks a Turn's are, unlike any
+ * offered for it before. Undefined when fewer than three are left, which keeps the ones there, as asking again holds the player.
+ */
+export async function newChoices(
+  saves: SaveStore,
+  { textProvider, settings }: Pick<WorldContext, "textProvider" | "settings">,
+  id: string,
+  messageId: number,
+  signal: AbortSignal,
+) {
+  const messages = saves.messages(id);
+  const reply = messages.at(-1);
+  if (reply?.id !== messageId || reply.role !== "narrator") throw new StaleTurn();
+  const save = saves.read(id);
+  // Before the call, as one the Save can't keep is paid for all the same.
+  if (messageId <= save.sharedUntil) throw new SharedHistory();
+  const kept = offeredBefore.get(id);
+  const before = kept?.message === messageId && kept.text === reply.text ? kept : { choices: [], asked: 0 };
+  const offered = [...new Set([...before.choices, ...(saves.latestChoices(id) ?? [])])];
+  const state = saves.latestState(id);
+  const about = aboutPc(save);
+  const earlier = messages.slice(0, -1);
+  const move = earlier.findLast(({ role }) => role === "player");
+  const back = clockBack(saves, id, earlier);
+  const storyInLog = settings.read().storyInLog;
+  const written = await writeChoices(
+    textProvider,
+    reply.text,
+    signal,
+    lastNarration(earlier),
+    move ? plainMessage(move).text : "",
+    {
+      about,
+      facts: state.pcKnown.facts,
+      looseEnds: state.looseEnds,
+      summary: state.summary,
+      recentSummary: state.recentSummary,
+      storyTime: state.storyTime,
+      // Those before the move, as a Turn sends them.
+      moves: earlier
+        .filter(({ role }) => role === "player")
+        .slice(0, -1)
+        .filter(({ text }) => text !== OPENING_INPUT)
+        .slice(-RECENT_MOVES)
+        .map((message) => plainMessage(message).text),
+      still: back !== undefined && (state.storyTime?.hours ?? back) - back < STILL_HOURS,
+      pc: {
+        name: save.pc.name,
+        wearing: state.inventory.wearing,
+        carrying: state.inventory.carrying,
+        place: state.scene.location,
+        present: state.scene.visibleCast.filter((name) => state.pcKnown.npcs.includes(name)),
+        ...(state.dead.some((name) => state.pcKnown.npcs.includes(name)) && { dead: state.dead.filter((name) => state.pcKnown.npcs.includes(name)) }),
+      },
+      offered,
+    },
+    { throws: true, count: NEW_CHOICES_ASKED },
+  );
+  const alive = written && withoutTheDead(written, state, storyInLog);
+  const seen = [save.startingHook ?? "", ...earlier.map(({ text }) => text), about.pc, about.theme].join("\n");
+  const unlike = forThePc(alive && knownChoices(alive, state, seen, reply.text, storyInLog), save.pc.name)?.filter(
+    (choice) => !offered.some((other) => sameApproach(choice, other)),
+  );
+  const fresh = unlike?.slice(0, 3);
+  const asked = before.asked + 1;
+  log.info("turn", "New Choices written", {
+    save: id,
+    message: messageId,
+    asked,
+    offered: offered.length,
+    sent: written?.length ?? 0,
+    kept: unlike?.length ?? 0,
+  });
+  const usable = fresh && fresh.length >= 3;
+  if (usable) saves.setChoices(id, messageId, reply.text, fresh);
+  offeredBefore.set(id, { message: messageId, text: reply.text, choices: usable ? offered : before.choices, asked });
+  if (!usable) return undefined;
+  if (storyInLog) log.story("turn", "Choices offered", { choices: fresh });
+  return fresh;
 }
 
 async function narrate(

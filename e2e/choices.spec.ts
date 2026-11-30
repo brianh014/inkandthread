@@ -38,10 +38,27 @@ test("the Choices button hides the Choices for typing, in every story, and shows
 
   // Written with the reply all along, so they come back with no Regenerate.
   await modeButton(page).click();
-  await expect(page.getByRole("dialog", { name: "Write this response with Choices?" })).toHaveCount(0);
   await expect(choiceButtons(page)).toHaveCount(3);
   await expect(textbox).toHaveAttribute("placeholder", "Or write your own…");
   await expect(page.getByTestId("message-narrator")).toHaveCount(1);
+});
+
+test("New Choices replace the three there, and the response stays as it was", async ({ page }) => {
+  await newStory(page);
+  const reply = await page.getByTestId("message-narrator").textContent();
+  const first = await choiceButtons(page).allTextContents();
+
+  await page.getByRole("button", { name: "New Choices" }).click();
+
+  await expect(choiceButtons(page).first()).not.toHaveText(first[0]!);
+  const next = await choiceButtons(page).allTextContents();
+  expect(next).toHaveLength(3);
+  expect(next.filter((choice) => first.includes(choice))).toEqual([]);
+  await expect(page.getByTestId("message-narrator")).toHaveCount(1);
+  await expect(page.getByTestId("message-narrator")).toHaveText(reply!);
+  // Kept with the response.
+  await page.reload();
+  await expect(choiceButtons(page)).toHaveText(next);
 });
 
 test("the player can write their own move instead of a Choice, and on a phone the Choices sit in the story", async ({ page }) => {

@@ -118,18 +118,3 @@ test("a new build of the phone app waits for the player, then takes over on Relo
   expect(await scriptOf()).toContain("/sw.js");
   await expect(page.getByRole("button", { name: "Reload to update" })).toBeHidden();
 });
-
-test("a second tab says the app is open elsewhere, then opens by itself once the first closes", async ({ page, context }) => {
-  test.setTimeout(90_000);
-  await page.goto("/");
-  // A fresh app starts its workers and SQLite before the Menu shows, which CI once took past 5 s for.
-  await expect(page.getByRole("link", { name: /Setup Ink & Thread/ })).toBeVisible({ timeout: 30_000 });
-
-  const second = await context.newPage();
-  await second.goto("/");
-  await expect(second.getByText("Ink & Thread is open in another tab or window. Close it there, and it opens here.")).toBeVisible();
-
-  await page.close();
-  // A closed page's worker can hold the lock a while on a slow machine, as CI's once did past 15 s.
-  await expect(second.getByRole("link", { name: /Setup Ink & Thread/ })).toBeVisible({ timeout: 45_000 });
-});

@@ -185,8 +185,8 @@ export function olderMessages(messages: Message[], sceneMemories: SceneMemory[],
 const memoryRules = (words: number, read = "as the player reads it in the Journal") =>
   `in about ${words} words: what happened, who was there and what changed. Cover only what the PC experienced, with no Lore Entry or Plot Thread secrets and no dice, numbers or Checks, ${read}. State them plainly as past events, not as story prose, and copy nothing of the style of those Messages.`;
 const MEMORY_RULES = memoryRules(100);
-// A fold stands for ten memories of about 150 words each, so fewer words lost what a later Turn calls back to.
-export const FOLD_WORDS = 250;
+// A fold stands for ten memories of about 150 words each. Asked for 250, DeepSeek wrote 330 to 450 keeping what a later Turn calls back to.
+export const FOLD_WORDS = 300;
 
 /** Only text the player can already read, so a title can't give away a secret. */
 export const chapterTitlePrompt = (memories: string[], recent: Message[]): Prompt => [

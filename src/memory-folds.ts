@@ -94,7 +94,8 @@ export async function nextFold(
       FoldReply(countWords(batch.map(({ text }) => text).join(" "))),
       "The model refused to fold memories.",
       signal,
-      { call: "memoryFold", once: true },
+      // No thinking, as a fold only retells what it is sent, and DeepSeek thought past its limit on a third of them.
+      { call: "memoryFold", once: true, thinkingOff: true },
     );
     log.info("turn", "Scene Memories folded", {
       ...range,

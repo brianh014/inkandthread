@@ -2138,7 +2138,8 @@ export async function askForJson<T>(
       return parseReply(await askNarrator(textProvider, asked, request, "", refusal), schema);
     } catch (cause) {
       if (!hurried && cause instanceof InvalidResponse && cause.cause === OVER_BUDGET) throw new ThinkingBudgetReached(OVER_BUDGET);
-      if (once) throw cause;
+      // With why, as an unusable reply's own message is empty.
+      if (once) throw cause instanceof InvalidResponse ? new Error(whyInvalid(cause), { cause }) : cause;
       retryIfInvalid(cause, attempt, "", { id, generation }, reviewer ? "reviewer" : "Narrator");
       const reason = whyInvalid(cause as InvalidResponse);
       // The same level would most likely think past the limit again.

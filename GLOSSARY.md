@@ -139,7 +139,7 @@ About 100 words on what happened in a batch of 20 older Messages, written by the
 _Avoid_: Summary (that is the one rolling account of the whole story), Scene (that is a place and situation in the story)
 
 **Folded Memory**:
-About 250 words written once by the Narrator from ten consecutive Scene Memories, and sent in their place once a long story's Scene Memories grow too large, so the story keeps every one. It is never folded again. The player never sees one; changing a Scene Memory it covers sends those memories as they are until it is written again from them.
+About 300 words written once by the Narrator from ten consecutive Scene Memories, and sent in their place once a long story's Scene Memories grow too large, so the story keeps every one. It is never folded again. The player never sees one; changing a Scene Memory it covers sends those memories as they are until it is written again from them.
 _Avoid_: Earlier Memory, Old Memory (that is the player's name for a Scene Memory), Summary
 
 **Story Summary**:

@@ -314,6 +314,24 @@ test("Settings lists a model's hosts once each, without prices, and sends only a
   expect(paths).toEqual(["/v1/models/a/model/endpoints"]);
 });
 
+test("the Scribe's hosts come from its own server, with its own key", async () => {
+  const seen: { path: string; authorization: string | null }[] = [];
+  const server = Bun.serve({
+    port: 0,
+    fetch(req) {
+      seen.push({ path: new URL(req.url).pathname, authorization: req.headers.get("authorization") });
+      return Response.json({ data: { endpoints: [{ provider_name: "Own", tag: "own" }] } });
+    },
+  });
+  others.push(server);
+  startAt(await closedAddress());
+  settings.update({ textApiKey: "narrator-key" });
+  settings.update({ reviewOtherModel: true, reviewSameProvider: false, reviewBaseUrl: new URL("/review/v1", server.url).href, reviewApiKey: "scribe-key" });
+
+  expect(await app.get("/settings/text-hosts?model=a/model&for=review").then((r) => r.json())).toEqual({ hosts: [{ slug: "own", name: "Own" }] });
+  expect(seen).toEqual([{ path: "/review/v1/models/a/model/endpoints", authorization: "Bearer scribe-key" }]);
+});
+
 test("an unreachable server lists no models", async () => {
   startAt(await closedAddress());
 

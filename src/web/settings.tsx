@@ -955,14 +955,15 @@ export function ReviewSettings({
     setHosts([]);
     if (!hostsListed) return;
     let current = true;
-    getTextHosts(draft.reviewModel, "review").then(
+    // Its own server's hosts only once that server is saved, as the route reads the saved one.
+    getTextHosts(draft.reviewModel, own ? "review" : undefined).then(
       (list) => current && setHosts(list),
       () => {},
     );
     return () => {
       current = false;
     };
-  }, [hostsListed, draft.reviewModel]);
+  }, [hostsListed, own, draft.reviewModel]);
 
   return (
     <fieldset>
@@ -983,7 +984,7 @@ export function ReviewSettings({
       {draft.reviewOtherModel && (
         <>
           <label className="toggle">
-            <input type="checkbox" checked={draft.reviewSameProvider} onChange={(e) => set({ reviewSameProvider: e.target.checked })} />
+            <input type="checkbox" checked={draft.reviewSameProvider} onChange={(e) => set({ reviewSameProvider: e.target.checked, reviewHost: "" })} />
             Same provider as the Narrator
           </label>
           {own && (
@@ -1040,13 +1041,19 @@ export function ReviewSettings({
                   label="Scribe's OpenRouter provider"
                   value={draft.reviewHost}
                   choices={[
-                    { value: "", label: own ? "Any, using the Narrator's routing" : "The Narrator's" },
+                    { value: "", label: own ? "Any" : "The Narrator's" },
                     // A saved one stays as it is while its model's hosts load, or if they no longer include it.
                     ...(draft.reviewHost && !hosts.some(({ slug }) => slug === draft.reviewHost) ? [{ value: draft.reviewHost, label: draft.reviewHost }] : []),
                     ...hosts.map(({ slug, name }) => ({ value: slug, label: name })),
                   ]}
                   onChange={(reviewHost) => set({ reviewHost })}
                 />
+              )}
+              {onOpenRouter && draft.reviewHost && (
+                <label className="toggle">
+                  <input type="checkbox" checked={draft.reviewHostFallback} onChange={(e) => set({ reviewHostFallback: e.target.checked })} />
+                  If this provider is down, let OpenRouter use another
+                </label>
               )}
             </>
           )}

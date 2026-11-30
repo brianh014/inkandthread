@@ -11,6 +11,25 @@ export type SetAside = { item: string; slot: "wearing" | "carrying"; place: stri
 
 export type SceneMemory = { firstMessage: number; lastMessage: number; text: string };
 
+/** A Scene Memory or a Folded Memory as the Narrator is sent it. A fold's `until` is the first Message of the last memory it covers, for its dates. */
+export type SentMemory = SceneMemory & { until?: number };
+
+/** How many Scene Memories, in a row, a Folded Memory stands for. */
+export const FOLD_SIZE = 10;
+
+/** The Scene Memories with each Folded Memory in place of those it covers, which is what every prompt is sent. */
+export function memoriesSent({ sceneMemories, foldedMemories = [] }: Pick<State, "sceneMemories" | "foldedMemories">): SentMemory[] {
+  const sent: SentMemory[] = [];
+  for (const memory of sceneMemories) {
+    const fold = foldedMemories.find(({ firstMessage, lastMessage }) => memory.firstMessage >= firstMessage && memory.lastMessage <= lastMessage);
+    if (!fold) sent.push(memory);
+    else if (sent.at(-1)?.firstMessage === fold.firstMessage) sent.at(-1)!.until = memory.firstMessage;
+    else sent.push({ ...fold, until: memory.firstMessage });
+  }
+  // An empty fold, the bench's control, stands for nothing.
+  return sent.filter(({ text }) => text !== "");
+}
+
 export type State = {
   /**
    * `setAside`: what the PC took off or put down, newest last, with where, so what goes back on is what came off, as boots
@@ -31,6 +50,12 @@ export type State = {
   looseEnds: string[];
   /** The story's older Messages in about 100 words each, oldest first. The server sets each range, so a wrong memory can be traced to its source. */
   sceneMemories: SceneMemory[];
+  /**
+   * Oldest first, each written once from FOLD_SIZE Scene Memories and sent in their place, so a long story's prompt grows slowly.
+   * The Scene Memories stay, for the Journal and Chapters. An edit to one it covers drops it, and the next Turn folds them again.
+   * A Save from before it has none.
+   */
+  foldedMemories?: SceneMemory[];
   worldBible: LoreEntry[];
   worldRules: string[];
   /** Each Plot Thread's truth: what really happened, who is behind it, what they want and what is hidden. It changes only when play reveals it. */
@@ -100,6 +125,7 @@ export const openingState: State = {
   pcKnown: { facts: [], npcs: [] },
   looseEnds: [],
   sceneMemories: [],
+  foldedMemories: [],
   worldBible: [],
   worldRules: [],
   plotThreads: [],
@@ -139,6 +165,7 @@ export const StateSections = {
   pcKnown: z.object({ facts: stringList, npcs: stringList, summaries: z.record(z.string(), z.string()).optional() }),
   looseEnds: stringList,
   sceneMemories: z.array(z.object({ firstMessage: z.number().int(), lastMessage: z.number().int(), text: z.string() })),
+  foldedMemories: z.array(z.object({ firstMessage: z.number().int(), lastMessage: z.number().int(), text: z.string() })),
   worldBible: z.array(z.object({ title: z.string(), keywords: stringList, content: z.string(), hidden: z.string().optional(), alwaysOn: z.boolean() })),
   worldRules: stringList,
   plotThreads: stringList,
@@ -1170,6 +1197,10 @@ export function applyEdit(state: State, edit: WorldEdit): State {
       return {
         ...state,
         sceneMemories: state.sceneMemories.map((memory) => (memory.firstMessage === edit.firstMessage ? { ...memory, text: edit.text } : memory)),
+        // Its fold no longer says what the memory now does, so its memories go as they are until the next Turn folds them again.
+        foldedMemories: (state.foldedMemories ?? []).filter(
+          ({ firstMessage, lastMessage }) => edit.firstMessage < firstMessage || edit.firstMessage > lastMessage,
+        ),
       };
     case "world": {
       const merged = mergeWorldUpdate(state, edit.update);

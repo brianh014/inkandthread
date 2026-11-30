@@ -21,6 +21,7 @@ import {
   changeList,
   clockOf,
   findPerson,
+  memoriesSent,
   givenName,
   hasNumber,
   MAX_PLOT_THREADS,
@@ -861,7 +862,7 @@ export async function answerQuestion(
   question: string,
   signal: AbortSignal,
 ) {
-  const { inventory, status, pcKnown, looseEnds, sceneMemories, storyTime, worldBrief, worldBible } = state;
+  const { inventory, status, pcKnown, looseEnds, storyTime, worldBrief, worldBible } = state;
   const recent = messages.slice(-RECENT_STORY);
   const lore = activateLore(worldBible, [...recent.map(({ text }) => text), question].join("\n"), LORE_TOKEN_BUDGET);
   const prompt: Prompt = [
@@ -881,7 +882,7 @@ ${modelInstructions(context)}`,
       story_time: storyTime && { date: storyTime.date, time_of_day: storyTime.timeOfDay },
       known_facts: pcKnown.facts,
       loose_ends: looseEnds,
-      scene_memories: sceneMemories.map(({ text }) => text),
+      scene_memories: memoriesSent(state).map(({ text }) => text),
       recent_story: recent.map(plainMessage),
       lore: lore.map(({ title, content }) => ({ title, content })),
     }),

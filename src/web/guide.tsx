@@ -105,8 +105,9 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
       <>
         <h3>The story: an online AI is best</h3>
         <p>
-          The Narrator needs a capable AI. Each Turn sends it the newest Messages in full, plus the world, the Journal and the Old Memories, so a long story's
-          prompt grows past 30,000 tokens. A large online AI takes all of that, keeps the story straight and costs pennies a Turn.
+          The Narrator needs a capable AI. Each Turn sends it the newest Messages in full, plus the world, the Journal and the Old Memories (in a very long
+          story, the oldest go condensed), so a long story's prompt grows past 30,000 tokens. A large online AI takes all of that, keeps the story straight and
+          costs pennies a Turn.
         </p>
         <p>
           OpenRouter and NanoGPT each reach hundreds of AIs, the drawing ones too, with one key. Pick whichever suits you. With either, choose it in{" "}

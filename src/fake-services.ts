@@ -51,6 +51,8 @@ function words(key: string) {
   if (/title/.test(key)) return "The Salt Road";
   if (key === "choices") return next(CHOICES);
   if (/appearance|looks/.test(key)) return "Tall and weathered, in a salt-stained grey coat";
+  // A fold stands for ten memories, so it is refused under a twentieth of their words.
+  if (key === "folded_memory") return Array.from({ length: 12 }, () => next(LINES)).join(" ");
   if (/narration|opening|answer|text|memory|summary|brief|description|overview/.test(key)) return `${next(LINES)} ${next(LINES)}`;
   return next(["A quiet harbour town", "Salt and tar", "The old sea wall", "A lamp in the rain"]);
 }

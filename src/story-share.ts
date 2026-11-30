@@ -16,7 +16,7 @@ const picture = z.string().regex(/^pictures\/[\w.-]+$/);
 const messageNumber = z.number().int().nonnegative();
 
 /** What each Snapshot section may hold, each one optional, so a share from before a section existed takes its opening value. */
-const SharedState = z.object(StateSections).omit({ worldBrief: true }).partial();
+const SharedState = z.object(StateSections).omit({ worldBrief: true, foldedMemories: true }).partial();
 
 export const SharedStory = z.object({
   format: z.literal(SHARE_FORMAT),

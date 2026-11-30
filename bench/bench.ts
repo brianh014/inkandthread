@@ -40,6 +40,8 @@
 //   --reviewer-anywhere  leaves the Scribe unpinned, on the same server, for a Scribe the Narrator's host doesn't offer.
 //   --review-thinking <same|default|low|medium|high>   the Scribe's Thinking, on the copy only.
 // Each result and transcript header records the host.
+//   --memory-ceiling <tokens>   folds Scene Memories past this many tokens rather than the app's, so a story the bench can
+//                               afford folds (ticket 130); --memory-drop, its control, drops them rather than folding them.
 import { closeSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
@@ -241,6 +243,9 @@ const option = (name: string) => {
   const at = args.indexOf(name);
   return at === -1 ? undefined : args[at + 1];
 };
+// Read by the server; each play's process is handed the flags, as it did not see the variables set here.
+if (option("--memory-ceiling")) process.env.INKANDTHREAD_MEMORY_CEILING = option("--memory-ceiling");
+if (flag("--memory-drop")) process.env.INKANDTHREAD_MEMORY_DROP = "1";
 const count = (name: string) => {
   const value = Number(option(name));
   if (!Number.isInteger(value) || value < 1) fail(`${name} is required: a whole number of at least 1.`);
@@ -1035,6 +1040,8 @@ async function playApart(index: number, seed: number, rounds: number, movesFile:
       ...(fromSaves ? ["--from", fromSaves] : []),
       ...(replayAt !== undefined ? ["--at", String(replayAt)] : []),
       ...(toneArg !== undefined ? ["--tone", toneArg] : []),
+      ...(option("--memory-ceiling") ? ["--memory-ceiling", option("--memory-ceiling")!] : []),
+      ...(flag("--memory-drop") ? ["--memory-drop"] : []),
     ],
     { stdout: "inherit", stderr: "inherit" },
   );

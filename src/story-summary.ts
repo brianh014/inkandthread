@@ -4,7 +4,7 @@ import { errorType, log } from "./logger";
 import { narratorReplies, OPENING_INPUT, plainMessage, type Prompt, SUMMARY_EVERY } from "./prompt-assembler";
 import type { Message, SaveStore } from "./save-store";
 import { modelName, reviewerSettings, type TextSettings } from "./settings-store";
-import type { State } from "./state-applier";
+import { memoriesSent, type State } from "./state-applier";
 import { slowReviewer } from "./state-upkeep";
 import { askForJson, jsonSchemaOf, type TextProvider, TurnFailed } from "./turn-engine";
 import { readable } from "./web/chat-style";
@@ -40,7 +40,7 @@ const cutShort = (written: string, last: string) => countWords(written) * 5 < co
 export async function nextSummary(
   { provider, narrator, settings }: Scribe,
   pcName: string,
-  state: Pick<State, "summary" | "summaryReplies" | "sceneMemories" | "pcKnown">,
+  state: Pick<State, "summary" | "summaryReplies" | "sceneMemories" | "foldedMemories" | "pcKnown">,
   messages: Message[],
   signal: AbortSignal,
   /** Whether the player has written the summary, so what they left out isn't brought back from elsewhere. */
@@ -69,7 +69,11 @@ export async function nextSummary(
       // Messages sent, as a story being caught up would be told out of order.
       content: JSON.stringify({
         pc_name: pcName,
-        older_scenes: own ? [] : state.sceneMemories.filter(({ lastMessage }) => lastMessage <= last).map(({ text }) => text),
+        older_scenes: own
+          ? []
+          : memoriesSent(state)
+              .filter(({ lastMessage }) => lastMessage <= last)
+              .map(({ text }) => text),
         pc_knows: own || covered < replies ? [] : state.pcKnown.facts,
         summary: state.summary,
         messages: readable(batch.filter(({ text }) => text !== OPENING_INPUT)).map(plainMessage),

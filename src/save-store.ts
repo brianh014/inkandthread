@@ -393,6 +393,9 @@ const toVersion34 = (db: Database) => {
   if (!hasColumn(db, "save", "shared_until")) db.run("ALTER TABLE save ADD COLUMN shared_until INTEGER NOT NULL DEFAULT 0");
 };
 
+/** The Folded Memories, which start empty, so an older long story folds its oldest Scene Memories on its next Turn. */
+const toVersion35 = addMissingSections;
+
 /** One step per schema version, where step N takes a Save from version N to N + 1. New Saves take them too, so they can't drift from old ones. */
 const MIGRATIONS = [
   toVersion1,
@@ -429,6 +432,7 @@ const MIGRATIONS = [
   toVersion32,
   toVersion33,
   toVersion34,
+  toVersion35,
 ];
 
 function schemaVersion(db: Database) {
@@ -795,7 +799,8 @@ export function saveStore(savesDir: string) {
       const placeOf = (old: number) => ids.filter((kept) => kept <= old).length;
       const firstFrom = (old: number) => ids.filter((kept) => kept < old).length + 1;
       // The brief is the first step's. Now's state has any Director's Notes and edits since the latest Message.
-      const { worldBrief: _, ...state } = from === "now" && end === latestMessage(db) ? currentState(db) : toState(sectionsAt(db, end));
+      // Without the Folded Memories, as a shared story keeps only the Scene Memories, and the importer's next Turn folds them again.
+      const { worldBrief: _, foldedMemories: __, ...state } = from === "now" && end === latestMessage(db) ? currentState(db) : toState(sectionsAt(db, end));
       type Image = { bytes: Uint8Array; prompt: string | null };
       type Placed = Image & { message: number; caption: string; pictured: string | null };
       const placed = <T extends { message: number }>(images: T[]) => images.map((image) => ({ ...image, message: placeOf(image.message) }));

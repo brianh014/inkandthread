@@ -37,6 +37,7 @@ import {
   givenName,
   introduce,
   MAX_PLOT_THREADS,
+  memoriesSent,
   nameForms,
   Person,
   type SceneMemory,
@@ -53,6 +54,7 @@ import { keepSummary, summaryDue } from "./story-summary";
 import { readable, withoutStrayMarks } from "./web/chat-style";
 import { applyWorldChange } from "./world-creation";
 import { foldKnows } from "./knowledge-folds";
+import { nextFolds, withFolds } from "./memory-folds";
 import { closeLooseEnds } from "./loose-ends-check";
 import { growLore } from "./lore-growth";
 import { forgetUnread, MOVE_LIMIT, moveDue, moveSoon, moveWorldOn, planShown, sameDeed, storyPace, turnThreadChanges } from "./world-moves-on";
@@ -652,8 +654,8 @@ type Narrated = {
   mustMeet?: string[];
   /** The player's own words for an Edit, which stand in for whatever narration the reply holds. */
   narration?: string;
-  /** The Scene Memory this Turn adds, if one is due and came back. */
-  memory: Promise<SceneMemory | null>;
+  /** The Scene Memory this Turn adds, if one is due and came back, and the Folded Memories it writes. */
+  memory: Promise<Remembered>;
   /** The clock's hours a few replies back, to tell whether the story time has stood still. */
   clockBack?: number;
   /**
@@ -705,6 +707,10 @@ function turnPrompt(
   const due =
     input === OPENING_INPUT ? undefined : duePlan(id, state, save.pc.name, replyBefore(messages), storyPace(saves, id, messages, clockOf(state.storyTime)));
   if (due && !written) log.info("world", "Due plan offered", { save: id, thread: state.plotThreads.findIndex((truth) => state.threadsPlan[truth] === due) });
+  const memoryTimes = saves.storyTimesAt(
+    id,
+    state.sceneMemories.map(({ firstMessage }) => firstMessage),
+  );
   const prompt = assemblePrompt({
     save: withArtStyleFor(save, current),
     state,
@@ -716,10 +722,7 @@ function turnPrompt(
     directions,
     journalEdits,
     duePlan: written ? undefined : due,
-    memoryTimes: saves.storyTimesAt(
-      id,
-      state.sceneMemories.map(({ firstMessage }) => firstMessage),
-    ),
+    memoryTimes,
     input,
     responseSchema: JSON.stringify(SCHEMAS.any),
     promptStyle: picture ? promptStyle(current) : null,
@@ -738,7 +741,17 @@ function turnPrompt(
       voices: rest.some(({ role, content }) => role === "system" && content.includes('"how_they_speak"')),
       recent: tokens(rest.filter(({ role }) => role !== "system").map(({ content }) => content)),
       latest: tokens(rest.filter(({ role }) => role === "system").map(({ content }) => content)),
-      sceneMemories: tokens(state.sceneMemories.map(({ text }) => text)),
+      // What is sent: the Scene Memories no fold stands for, and the folds.
+      sceneMemories: tokens(
+        memoriesSent(state)
+          .filter(({ until }) => until === undefined)
+          .map(({ text }) => text),
+      ),
+      foldedMemories: tokens(
+        memoriesSent(state)
+          .filter(({ until }) => until !== undefined)
+          .map(({ text }) => text),
+      ),
       plotThreads: tokens([state.plotThreads, state.threadsNow, state.threadsPlan]),
       npcs: tokens(state.npcs),
       npcKnows: tokens(state.npcKnows),
@@ -750,7 +763,10 @@ function turnPrompt(
   return {
     prompt,
     due,
-    memory: nextMemory(textProvider, messages, state.sceneMemories, memoryStart, current.textRecentMessages, signal),
+    memory: Promise.all([
+      nextMemory(textProvider, messages, state.sceneMemories, memoryStart, current.textRecentMessages, signal),
+      nextFolds(textProvider, state, memoryTimes, signal),
+    ]).then(([scene, folds]) => ({ scene, folds })),
     clockBack: clockBack(saves, id, messages),
     // The player's moves before this one, so the Choices offer none again, as the same safe beat was offered three times in nine rounds.
     recentMoves: messages
@@ -1509,7 +1525,7 @@ async function narrate(
       if (dropped) log.warning("turn", "Picture dropped without set_scene", { attempt, generation });
       let upkeepRefused = 0;
       let upkeepDropped: Refusal[] = [];
-      const memory = await pendingMemory;
+      const { scene: memory, folds } = await pendingMemory;
       let moved = false;
       let location = "";
       let npcs: Scene["npcs"] = [];
@@ -1585,6 +1601,7 @@ async function narrate(
           ignored = harmless;
           if (recent_summary?.trim()) next.recentSummary = recent_summary.trim();
           if (memory) next.sceneMemories.push(memory);
+          if (folds.length > 0) next.foldedMemories = withFolds(next.foldedMemories, folds);
           next.chapterReady = !!chapter_ends;
           moved = movedScene(state, next);
           location = next.scene.location;
@@ -2002,6 +2019,8 @@ async function askNarrator(
     throw new TurnFailed(message, "retryable", input, { cause });
   }
 }
+
+type Remembered = { scene: SceneMemory | null; folds: SceneMemory[] };
 
 /** One reply matching `schema`, with the retries and failures of a Turn. Nothing streams, as a reply may hold secrets. */
 const SceneMemoryReply = z.object({ scene_memory: z.string().refine((text) => text.trim() !== "") });

@@ -182,11 +182,13 @@ export function olderMessages(messages: Message[], sceneMemories: SceneMemory[],
   return messages.filter(({ id }) => id < stop);
 }
 
-const memoryRules = (words: number, read = "as the player reads it in the Journal") =>
-  `in about ${words} words: what happened, who was there and what changed. Cover only what the PC experienced, with no Lore Entry or Plot Thread secrets and no dice, numbers or Checks, ${read}. State them plainly as past events, not as story prose, and copy nothing of the style of those Messages.`;
-const MEMORY_RULES = memoryRules(100);
-// A fold stands for ten memories of about 150 words each. Asked for 250, DeepSeek wrote 330 to 450 keeping what a later Turn calls back to.
-export const FOLD_WORDS = 300;
+const MEMORY_RULES =
+  "in about 100 words: what happened, who was there and what changed. Cover only what the PC experienced, with no Lore Entry or Plot Thread secrets and no dice, numbers or Checks, as the player reads it in the Journal. State them plainly as past events, not as story prose, and copy nothing of the style of those Messages.";
+/**
+ * The most words of a fold's sentence for each memory it stands for. One sentence each, as a fold asked for a whole of 250 words came
+ * back at 330 to 450 from DeepSeek thinking and 1,200 to 1,600 not thinking, while a list's count is the schema's and short items keep to their limit.
+ */
+export const FOLD_SENTENCE_WORDS = 30;
 
 /** Only text the player can already read, so a title can't give away a secret. */
 export const chapterTitlePrompt = (memories: string[], recent: Message[]): Prompt => [
@@ -214,7 +216,7 @@ export const memoryPrompt = (batch: Message[], previous?: string): Prompt => [
 export const foldPrompt = (memories: string[], previous?: string): Prompt => [
   {
     role: "system",
-    content: `Set folded_memory to one memory standing for the run of story memories the user sends, oldest first, each opening with when its scene began where the story had one, ${memoryRules(FOLD_WORDS, "as it stands for memories the player reads")} Keep every person, place, promise and change a later scene could call back to, in order, saying when it happened where they do, and drop only what nothing later can turn on. Use fewer words if they hold less, and add nothing they don't hold.${previous ? ` For context only, this memory comes just before them, so carry on from it and repeat none of it: ${JSON.stringify(previous)}` : ""} Reply only with JSON: {"folded_memory": "the memory"}.`,
+    content: `Set scenes to one sentence for each story memory the user sends, in the same order, each of at most ${FOLD_SENTENCE_WORDS} words, which together stand in for those memories. Each memory opens with when its scene began where the story had one: say when in its sentence. Keep the people, places, promises and changes a later scene could call back to, and drop only what nothing later can turn on. Cover only what the PC experienced, with no secrets and no dice, numbers or Checks, as it stands for memories the player reads. State them plainly as past events, and add nothing the memories don't hold.${previous ? ` For context only, these come just after this earlier stretch, so repeat none of it: ${JSON.stringify(previous)}` : ""} Reply only with JSON: {"scenes": ["one sentence for each memory"]}.`,
   },
   { role: "user", content: JSON.stringify(memories) },
 ];

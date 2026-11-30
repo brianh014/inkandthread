@@ -2,7 +2,7 @@ import { z } from "zod";
 import { countWords, withinLimit } from "./limits";
 import { log } from "./logger";
 import { estimateTokens } from "./lore-activation";
-import { datedMemory, FOLD_WORDS, foldPrompt } from "./prompt-assembler";
+import { datedMemory, FOLD_SENTENCE_WORDS, foldPrompt } from "./prompt-assembler";
 import { FOLD_SIZE, memoriesSent, type SceneMemory, type State } from "./state-applier";
 import { askForJson, type TextProvider } from "./turn-engine";
 
@@ -19,7 +19,7 @@ export const MEMORY_CEILING = 11_000;
 const benchCeiling = () => Number(process.env.INKANDTHREAD_MEMORY_CEILING) || MEMORY_CEILING;
 const benchDrops = () => process.env.INKANDTHREAD_MEMORY_DROP === "1";
 // What a fold is expected to come to, so a story far past the ceiling folds as many batches as it needs at once.
-const FOLD_TOKENS = Math.round(FOLD_WORDS * 1.3);
+const FOLD_TOKENS = Math.round(FOLD_SIZE * FOLD_SENTENCE_WORDS * 1.3);
 
 const tokensOf = (memories: { text: string }[]) => memories.reduce((sum, { text }) => sum + estimateTokens(text), 0);
 
@@ -51,16 +51,18 @@ export function foldsDue({ sceneMemories, foldedMemories = [] }: Pick<State, "sc
   return batches;
 }
 
-const FoldReply = (sourceWords: number) =>
+// One sentence for each memory, so none is left out, each within its limit.
+const FoldReply = (memories: number) =>
   z.object({
-    folded_memory: z
-      .string()
-      .trim()
-      .min(1)
-      .refine((text) => withinLimit(text, FOLD_WORDS), `folded_memory is over ${FOLD_WORDS} words`)
-      // Cut short, as a summary that started the story again was cut to a third: a fold under a twentieth of what it stands for lost most
-      // of it. Never more than half its own words, so memories the player lengthened can still fold.
-      .refine((text) => countWords(text) >= Math.min(sourceWords / 20, FOLD_WORDS / 2), "folded_memory leaves out most of the memories"),
+    scenes: z
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1)
+          .refine((text) => withinLimit(text, FOLD_SENTENCE_WORDS), `a scene is over ${FOLD_SENTENCE_WORDS} words`),
+      )
+      .length(memories),
   });
 
 /**
@@ -85,26 +87,27 @@ export async function nextFold(
   }
   const previous = (state.foldedMemories ?? []).findLast(({ lastMessage }) => lastMessage < range.firstMessage)?.text;
   try {
-    const { folded_memory } = await askForJson(
+    const { scenes } = await askForJson(
       textProvider,
       foldPrompt(
         batch.map((memory) => datedMemory(memory, times)),
         previous,
       ),
-      FoldReply(countWords(batch.map(({ text }) => text).join(" "))),
+      FoldReply(batch.length),
       "The model refused to fold memories.",
       signal,
-      // No thinking, as a fold only retells what it is sent, and DeepSeek thought past its limit on a third of them.
+      // No thinking, as a fold only retells what it is sent, and DeepSeek thought past its limit on a third of them asked for a whole.
       { call: "memoryFold", once: true, thinkingOff: true },
     );
+    const folded = scenes.join(" ");
     log.info("turn", "Scene Memories folded", {
       ...range,
       memories: batch.length,
       tokensIn: tokensOf(batch),
-      tokensOut: estimateTokens(folded_memory),
-      words: countWords(folded_memory),
+      tokensOut: estimateTokens(folded),
+      words: countWords(folded),
     });
-    return { ...range, text: folded_memory };
+    return { ...range, text: folded };
   } catch (cause) {
     log.warning("turn", "Scene Memories not folded", { firstMessage: range.firstMessage, reason: cause instanceof Error ? cause.message : "unknown" });
     return null;

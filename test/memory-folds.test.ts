@@ -14,9 +14,10 @@ let app: ReturnType<typeof startApp>;
 let prompts: Prompt[];
 let foldsFail: boolean;
 
-const FOLD_ASK = "Set folded_memory to";
-const FOLD =
-  `Ash and Mara crossed the drowned quarter over many days. ${"They traded with the ferrymen, lost a boat and found the old archive. ".repeat(6)}`.trim();
+const FOLD_ASK = "Set scenes to";
+const FOLD = "Ash and Mara crossed the drowned quarter and lost a boat.";
+/** The fold the stand-in writes for ten memories. */
+const FOLDED = [FOLD, ...Array(9).fill("Rain fell.")].join(" ");
 
 beforeEach(() => {
   folder = tempFolder();
@@ -28,7 +29,9 @@ beforeEach(() => {
     prompts.push(prompt);
     if (!prompt[0]!.content.startsWith(FOLD_ASK)) return narration("Rain falls.");
     if (foldsFail) throw new ContentRefused();
-    return JSON.stringify({ folded_memory: FOLD });
+    // One sentence for each memory sent.
+    const sent = JSON.parse(prompt.at(-1)!.content) as string[];
+    return JSON.stringify({ scenes: sent.map((_, at) => (at === 0 ? FOLD : "Rain fell.")) });
   };
   app = startApp(savesDir, textProvider, scriptedDice(20));
 });
@@ -74,7 +77,7 @@ test("past the ceiling each Turn folds the oldest batch, until the folds and the
   const log = await logOf(() => turn(id));
 
   expect(foldCalls()).toHaveLength(1);
-  expect(store().latestState(id).foldedMemories).toEqual([{ firstMessage: 1, lastMessage: FOLD_SIZE * 2, text: FOLD }]);
+  expect(store().latestState(id).foldedMemories).toEqual([{ firstMessage: 1, lastMessage: FOLD_SIZE * 2, text: FOLDED }]);
   expect(log).toContain("Scene Memories folded");
   expect(log).not.toContain("flooded street");
   // Each fold is sent its memories alone, oldest first.

@@ -51,8 +51,6 @@ function words(key: string) {
   if (/title/.test(key)) return "The Salt Road";
   if (key === "choices") return next(CHOICES);
   if (/appearance|looks/.test(key)) return "Tall and weathered, in a salt-stained grey coat";
-  // A fold stands for ten memories, so it is refused under a twentieth of their words.
-  if (key === "folded_memory") return Array.from({ length: 12 }, () => next(LINES)).join(" ");
   if (/narration|opening|answer|text|memory|summary|brief|description|overview/.test(key)) return `${next(LINES)} ${next(LINES)}`;
   return next(["A quiet harbour town", "Salt and tar", "The old sea wall", "A lamp in the rain"]);
 }
@@ -241,6 +239,9 @@ export const fakeTextProvider: TextProvider = async (prompt, { schema, onText, o
       knows: knows(without_part),
     }));
   }
+  // A fold gives one sentence for each memory it is sent, as the schema can't say how many.
+  if (sampled && /^Set scenes to/.test(prompt[0]?.content ?? ""))
+    sampled.scenes = (JSON.parse(prompt.at(-1)?.content ?? "[]") as string[]).map(() => next(LINES));
   if (sampled) meetImportant(prompt, Array.isArray(sampled.people) ? sampled.people : []);
   // A fold of what people know names those it was given, as sampled names would fold no one.
   if (sampled && /^You keep what the people/.test(prompt[0]?.content ?? ""))

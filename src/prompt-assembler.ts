@@ -1,17 +1,7 @@
 import type { Check } from "./check-resolver";
 import { activateLore, estimateTokens, wholeWord } from "./lore-activation";
 import type { Message, Save } from "./save-store";
-import {
-  findPerson,
-  MAX_PLOT_THREADS,
-  memoriesSent,
-  nameForms,
-  playersOwn,
-  type SceneMemory,
-  type SentMemory,
-  type State,
-  type WorldEdit,
-} from "./state-applier";
+import { findPerson, MAX_PLOT_THREADS, memoriesSent, nameForms, playersOwn, type SceneMemory, type State, type WorldEdit } from "./state-applier";
 import type { PromptStyle } from "./graph-builder";
 import { SCENE_PEOPLE } from "./limits";
 
@@ -184,11 +174,6 @@ export function olderMessages(messages: Message[], sceneMemories: SceneMemory[],
 
 const MEMORY_RULES =
   "in about 100 words: what happened, who was there and what changed. Cover only what the PC experienced, with no Lore Entry or Plot Thread secrets and no dice, numbers or Checks, as the player reads it in the Journal. State them plainly as past events, not as story prose, and copy nothing of the style of those Messages.";
-/**
- * The most words of a fold's sentence for each memory it stands for. One sentence each, as a fold asked for a whole of 250 words came
- * back at 330 to 450 from DeepSeek thinking and 1,200 to 1,600 not thinking, while a list's count is the schema's and short items keep to their limit.
- */
-export const FOLD_SENTENCE_WORDS = 30;
 
 /** Only text the player can already read, so a title can't give away a secret. */
 export const chapterTitlePrompt = (memories: string[], recent: Message[]): Prompt => [
@@ -199,33 +184,20 @@ export const chapterTitlePrompt = (memories: string[], recent: Message[]): Promp
   { role: "user", content: JSON.stringify({ memories, messages: recent.map(plainMessage) }) },
 ];
 
+/** The most words of a Scene Memory's gist, which stands in for it once a long story's memories pass the ceiling. */
+export const GIST_WORDS = 30;
+
 /**
- * The batch, the memory before it and the rules alone, so no hidden text can reach a memory.
+ * The batch, the memory before it and the rules alone, so no hidden text can reach a memory. With its gist, written from the
+ * same Messages, as one drawn from the memory alone spliced its facts together.
  */
 export const memoryPrompt = (batch: Message[], previous?: string): Prompt => [
   {
     role: "system",
-    content: `Set scene_memory to a memory of the story Messages the user sends, ${MEMORY_RULES} Cover only what happens in these Messages and where, saying whose place it is, and never recap the story before them. Use fewer words if they hold less, and add nothing they don't show.${previous ? ` For context only, this memory comes just before them, so carry on from it and repeat none of it: ${JSON.stringify(previous)}` : ""} Reply only with JSON: {"scene_memory": "the memory"}.`,
+    content: `Set scene_memory to a memory of the story Messages the user sends, ${MEMORY_RULES} Cover only what happens in these Messages and where, saying whose place it is, and never recap the story before them. Use fewer words if they hold less, and add nothing they don't show. Set gist to the same memory in one sentence of at most ${GIST_WORDS} words, keeping who, where and what changed that a later scene could call back to.${previous ? ` For context only, this memory comes just before them, so carry on from it and repeat none of it: ${JSON.stringify(previous)}` : ""} Reply only with JSON: {"scene_memory": "the memory", "gist": "the sentence"}.`,
   },
   { role: "user", content: JSON.stringify(batch.map(plainMessage)) },
 ];
-
-/**
- * The memories alone, each with when its scene began, and the fold before them for context, so no hidden text can reach a fold.
- */
-export const foldPrompt = (memories: string[], previous?: string): Prompt => [
-  {
-    role: "system",
-    content: `Set scenes to one sentence for each story memory the user sends, in the same order, each of at most ${FOLD_SENTENCE_WORDS} words, which together stand in for those memories. Each memory opens with when its scene began where the story had one: say when in its sentence. Keep the people, places, promises and changes a later scene could call back to, and drop only what nothing later can turn on. Cover only what the PC experienced, with no secrets and no dice, numbers or Checks, as it stands for memories the player reads. State them plainly as past events, and add nothing the memories don't hold.${previous ? ` For context only, these come just after this earlier stretch, so repeat none of it: ${JSON.stringify(previous)}` : ""} Reply only with JSON: {"scenes": ["one sentence for each memory"]}.`,
-  },
-  { role: "user", content: JSON.stringify(memories) },
-];
-
-/** A memory as the Narrator is sent it: a Scene Memory with when its scene began, a fold with when its first and last did. */
-export const datedMemory = ({ firstMessage, until, text }: SentMemory, times: Record<number, string>) => {
-  const span = [times[firstMessage], until === undefined ? undefined : times[until]].filter(Boolean);
-  return span.length > 0 ? `${[...new Set(span)].join(" to ")}: ${text}` : text;
-};
 
 /**
  * The player's Journal changes since the last reply, each for what it changes. They tidy the state, never the story,
@@ -424,7 +396,6 @@ export function assemblePrompt({
     summaryReplies: _covered,
     recentSummary: _recent,
     sceneMemories,
-    foldedMemories,
     directorsNotes: _retired,
     worldBrief: currentBrief,
     tone,
@@ -519,7 +490,7 @@ storyTime in the current state is the date and time of day the PC is living in, 
 ${imageInstruction(promptStyle, { artStyle, theme, worldBrief: currentBrief }, imageInstructions, scenePeople)}
 Plot Threads: ${JSON.stringify(plotThreads)}
 Model Instructions, which are the player's out-of-character guidance to follow: ${modelInstructions}
-Scene Memories of the story so far, oldest first, each opening with the date and time its scene began, or the first and last scenes' for one that stands for several, where the story had one: ${JSON.stringify(memoriesSent({ sceneMemories, foldedMemories }).map((memory) => datedMemory(memory, memoryTimes)))}`,
+Scene Memories of the story so far, oldest first, each opening with the date and time its scene began where the story had one: ${JSON.stringify(memoriesSent(sceneMemories).map(({ firstMessage, text }) => (memoryTimes[firstMessage] ? `${memoryTimes[firstMessage]}: ${text}` : text)))}`,
     },
     ...recent.map(toPrompt(pc.name, currentState.npcs, recent.filter(({ role }) => role === "narrator").at(-REPLIES_SHOWING_PEOPLE)?.id ?? 0)),
     {

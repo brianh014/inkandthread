@@ -135,12 +135,9 @@ Something the PC knows is still unresolved, such as an unanswered question, a pr
 _Avoid_: Open thread, Plot Thread (that is secret, and says where the story could go)
 
 **Scene Memory**:
-About 100 words on what happened in a batch of 20 older Messages, written by the Narrator before they leave the prompt and sent on every Turn after. The server records which Messages it covers. Only the player can change it, in the Journal. The player sees it as an **Old Memory**; code and prompts keep the name Scene Memory.
+About 100 words on what happened in a batch of 20 older Messages, written by the Narrator before they leave the prompt and sent on every Turn after. The server records which Messages it covers. Only the player can change it, in the Journal. The player sees it as an **Old Memory**; code and prompts keep the name Scene Memory. Each also has a one-sentence **gist**, written with it from the same Messages and never shown, which the Narrator is sent in its place once a long story's memories grow too large; one the player changed always goes whole.
 _Avoid_: Summary (that is the one rolling account of the whole story), Scene (that is a place and situation in the story)
 
-**Folded Memory**:
-About 300 words written once by the Narrator from ten consecutive Scene Memories, and sent in their place once a long story's Scene Memories grow too large, so the story keeps every one. It is never folded again. The player never sees one; changing a Scene Memory it covers sends those memories as they are until it is written again from them.
-_Avoid_: Earlier Memory, Old Memory (that is the player's name for a Scene Memory), Summary
 
 **Story Summary**:
 The one rolling account of the whole story so far, under 500 words, which the Scribe rewrites every fifth reply, after the Turn, from the story's own text up to the reply before the newest, leaning on the latest scenes, and the Narrator reads on every Turn. The player reads and edits it in the Journal, beside the **Recent summary** of the last few scenes, which the Narrator writes every Turn. Code and prompts call it the summary.

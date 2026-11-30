@@ -40,7 +40,7 @@ const cutShort = (written: string, last: string) => countWords(written) * 5 < co
 export async function nextSummary(
   { provider, narrator, settings }: Scribe,
   pcName: string,
-  state: Pick<State, "summary" | "summaryReplies" | "sceneMemories" | "foldedMemories" | "pcKnown">,
+  state: Pick<State, "summary" | "summaryReplies" | "sceneMemories" | "pcKnown">,
   messages: Message[],
   signal: AbortSignal,
   /** Whether the player has written the summary, so what they left out isn't brought back from elsewhere. */
@@ -71,7 +71,7 @@ export async function nextSummary(
         pc_name: pcName,
         older_scenes: own
           ? []
-          : memoriesSent(state)
+          : memoriesSent(state.sceneMemories)
               .filter(({ lastMessage }) => lastMessage <= last)
               .map(({ text }) => text),
         pc_knows: own || covered < replies ? [] : state.pcKnown.facts,

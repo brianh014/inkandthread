@@ -239,9 +239,6 @@ export const fakeTextProvider: TextProvider = async (prompt, { schema, onText, o
       knows: knows(without_part),
     }));
   }
-  // A fold gives one sentence for each memory it is sent, as the schema can't say how many.
-  if (sampled && /^Set scenes to/.test(prompt[0]?.content ?? ""))
-    sampled.scenes = (JSON.parse(prompt.at(-1)?.content ?? "[]") as string[]).map(() => next(LINES));
   if (sampled) meetImportant(prompt, Array.isArray(sampled.people) ? sampled.people : []);
   // A fold of what people know names those it was given, as sampled names would fold no one.
   if (sampled && /^You keep what the people/.test(prompt[0]?.content ?? ""))

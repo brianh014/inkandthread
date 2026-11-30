@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { estimateTokens } from "./lore-activation";
 import { TONE_MAX } from "./tones";
 
 /** `content` is common knowledge, what a stranger would see or be told for the asking; `hidden`, whatever some keep from others, never reaches a narrating call unearned. */
@@ -9,25 +10,47 @@ export const loreText = ({ content, hidden }: Pick<LoreEntry, "content" | "hidde
 
 export type SetAside = { item: string; slot: "wearing" | "carrying"; place: string };
 
-export type SceneMemory = { firstMessage: number; lastMessage: number; text: string };
+/**
+ * `gist`: one line of the same scene, written with it from its Messages, sent in its place once a long story's memories pass the
+ * ceiling (memory-gists.ts). Empty once the player edits the memory, whose own words then always go; none in a memory from before it.
+ */
+export type SceneMemory = { firstMessage: number; lastMessage: number; text: string; gist?: string };
 
-/** A Scene Memory or a Folded Memory as the Narrator is sent it. A fold's `until` is the first Message of the last memory it covers, for its dates. */
-export type SentMemory = SceneMemory & { until?: number };
+/**
+ * The tokens of Scene Memories past which the oldest go as their gists, about 1,200 Messages in, counted as estimateTokens counts. A
+ * soft ceiling: a memory with no gist yet goes whole until one is written (memory-gists.ts).
+ * shortcut: one number for every model, set from the bench; size it by the model's context if small local models need less.
+ */
+export const MEMORY_CEILING = 11_000;
+/**
+ * The bench's switches, set by its --memory-ceiling and --memory-drop: a lower ceiling, so a story it can afford to play is past it,
+ * and its control, which drops the oldest memories rather than sending their gists.
+ */
+export const memoryCeiling = () => Number(process.env.INKANDTHREAD_MEMORY_CEILING) || MEMORY_CEILING;
+const memoriesDrop = () => process.env.INKANDTHREAD_MEMORY_DROP === "1";
 
-/** How many Scene Memories, in a row, a Folded Memory stands for. */
-export const FOLD_SIZE = 10;
+/** A Scene Memory as every prompt is sent it, `gisted` when its gist stands in for it. */
+export type SentMemory = SceneMemory & { gisted?: true };
 
-/** The Scene Memories with each Folded Memory in place of those it covers, which is what every prompt is sent. */
-export function memoriesSent({ sceneMemories, foldedMemories = [] }: Pick<State, "sceneMemories" | "foldedMemories">): SentMemory[] {
+/**
+ * The Scene Memories every prompt is sent: oldest first, each with a gist goes as its gist while the memories are over `ceiling`, so
+ * a long story's prompt grows slowly. One the player edited goes whole. While one that would go as a gist has none yet, as in a Save
+ * from before them catching up a gist a Turn, every memory goes whole, so the cached front changes once, not every Turn.
+ */
+export function memoriesSent(sceneMemories: SceneMemory[], ceiling = memoryCeiling()): SentMemory[] {
+  const drop = memoriesDrop();
+  let size = sceneMemories.reduce((sum, { text }) => sum + estimateTokens(text), 0);
   const sent: SentMemory[] = [];
   for (const memory of sceneMemories) {
-    const fold = foldedMemories.find(({ firstMessage, lastMessage }) => memory.firstMessage >= firstMessage && memory.lastMessage <= lastMessage);
-    if (!fold) sent.push(memory);
-    else if (sent.at(-1)?.firstMessage === fold.firstMessage) sent.at(-1)!.until = memory.firstMessage;
-    else sent.push({ ...fold, until: memory.firstMessage });
+    if (size <= ceiling || memory.gist === "") sent.push(memory);
+    else if (drop) size -= estimateTokens(memory.text);
+    else if (memory.gist === undefined) return sceneMemories;
+    else {
+      size -= estimateTokens(memory.text) - estimateTokens(memory.gist);
+      sent.push({ ...memory, text: memory.gist, gisted: true });
+    }
   }
-  // An empty fold, the bench's control, stands for nothing.
-  return sent.filter(({ text }) => text !== "");
+  return sent;
 }
 
 export type State = {
@@ -50,13 +73,6 @@ export type State = {
   looseEnds: string[];
   /** The story's older Messages in about 100 words each, oldest first. The server sets each range, so a wrong memory can be traced to its source. */
   sceneMemories: SceneMemory[];
-  /**
-   * Oldest first, each written once from FOLD_SIZE Scene Memories and sent in their place, so a long story's prompt grows slowly.
-   * The Scene Memories stay, for the Journal and Chapters. An edit to one it covers drops it, and its memories go as they are until a
-   * later Turn folds them again: at once for one older than the newest fold, and otherwise once the story is past the ceiling again.
-   * A Save from before it has none.
-   */
-  foldedMemories?: SceneMemory[];
   worldBible: LoreEntry[];
   worldRules: string[];
   /** Each Plot Thread's truth: what really happened, who is behind it, what they want and what is hidden. It changes only when play reveals it. */
@@ -126,7 +142,6 @@ export const openingState: State = {
   pcKnown: { facts: [], npcs: [] },
   looseEnds: [],
   sceneMemories: [],
-  foldedMemories: [],
   worldBible: [],
   worldRules: [],
   plotThreads: [],
@@ -165,8 +180,7 @@ export const StateSections = {
   dead: stringList,
   pcKnown: z.object({ facts: stringList, npcs: stringList, summaries: z.record(z.string(), z.string()).optional() }),
   looseEnds: stringList,
-  sceneMemories: z.array(z.object({ firstMessage: z.number().int(), lastMessage: z.number().int(), text: z.string() })),
-  foldedMemories: z.array(z.object({ firstMessage: z.number().int(), lastMessage: z.number().int(), text: z.string() })),
+  sceneMemories: z.array(z.object({ firstMessage: z.number().int(), lastMessage: z.number().int(), text: z.string(), gist: z.string().optional() })),
   worldBible: z.array(z.object({ title: z.string(), keywords: stringList, content: z.string(), hidden: z.string().optional(), alwaysOn: z.boolean() })),
   worldRules: stringList,
   plotThreads: stringList,
@@ -1197,11 +1211,8 @@ export function applyEdit(state: State, edit: WorldEdit): State {
     case "sceneMemory":
       return {
         ...state,
-        sceneMemories: state.sceneMemories.map((memory) => (memory.firstMessage === edit.firstMessage ? { ...memory, text: edit.text } : memory)),
-        // Its fold no longer says what the memory now does, so its memories go as they are until the next Turn folds them again.
-        foldedMemories: (state.foldedMemories ?? []).filter(
-          ({ firstMessage, lastMessage }) => edit.firstMessage < firstMessage || edit.firstMessage > lastMessage,
-        ),
+        // Its gist no longer says what the memory now does, and the player's own words always go whole.
+        sceneMemories: state.sceneMemories.map((memory) => (memory.firstMessage === edit.firstMessage ? { ...memory, text: edit.text, gist: "" } : memory)),
       };
     case "world": {
       const merged = mergeWorldUpdate(state, edit.update);

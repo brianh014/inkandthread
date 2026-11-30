@@ -54,7 +54,7 @@ import { keepSummary, summaryDue } from "./story-summary";
 import { readable, withoutStrayMarks } from "./web/chat-style";
 import { applyWorldChange } from "./world-creation";
 import { foldKnows } from "./knowledge-folds";
-import { nextFold, withFold } from "./memory-folds";
+import { Gist, nextGist } from "./memory-gists";
 import { closeLooseEnds } from "./loose-ends-check";
 import { growLore } from "./lore-growth";
 import { forgetUnread, MOVE_LIMIT, moveDue, moveSoon, moveWorldOn, planShown, sameDeed, storyPace, turnThreadChanges } from "./world-moves-on";
@@ -654,7 +654,7 @@ type Narrated = {
   mustMeet?: string[];
   /** The player's own words for an Edit, which stand in for whatever narration the reply holds. */
   narration?: string;
-  /** The Scene Memory this Turn adds, if one is due and came back, and the Folded Memories it writes. */
+  /** The Scene Memory this Turn adds, if one is due and came back, and an older memory's gist, if one is due and came back. */
   memory: Promise<Remembered>;
   /** The clock's hours a few replies back, to tell whether the story time has stood still. */
   clockBack?: number;
@@ -707,10 +707,6 @@ function turnPrompt(
   const due =
     input === OPENING_INPUT ? undefined : duePlan(id, state, save.pc.name, replyBefore(messages), storyPace(saves, id, messages, clockOf(state.storyTime)));
   if (due && !written) log.info("world", "Due plan offered", { save: id, thread: state.plotThreads.findIndex((truth) => state.threadsPlan[truth] === due) });
-  const memoryTimes = saves.storyTimesAt(
-    id,
-    state.sceneMemories.map(({ firstMessage }) => firstMessage),
-  );
   const prompt = assemblePrompt({
     save: withArtStyleFor(save, current),
     state,
@@ -722,7 +718,10 @@ function turnPrompt(
     directions,
     journalEdits,
     duePlan: written ? undefined : due,
-    memoryTimes,
+    memoryTimes: saves.storyTimesAt(
+      id,
+      state.sceneMemories.map(({ firstMessage }) => firstMessage),
+    ),
     input,
     responseSchema: JSON.stringify(SCHEMAS.any),
     promptStyle: picture ? promptStyle(current) : null,
@@ -741,15 +740,15 @@ function turnPrompt(
       voices: rest.some(({ role, content }) => role === "system" && content.includes('"how_they_speak"')),
       recent: tokens(rest.filter(({ role }) => role !== "system").map(({ content }) => content)),
       latest: tokens(rest.filter(({ role }) => role === "system").map(({ content }) => content)),
-      // What is sent: the Scene Memories no fold stands for, and the folds.
+      // What is sent: the Scene Memories that go whole, and the gists that stand in for the oldest.
       sceneMemories: tokens(
-        memoriesSent(state)
-          .filter(({ until }) => until === undefined)
+        memoriesSent(state.sceneMemories)
+          .filter(({ gisted }) => !gisted)
           .map(({ text }) => text),
       ),
-      foldedMemories: tokens(
-        memoriesSent(state)
-          .filter(({ until }) => until !== undefined)
+      gists: tokens(
+        memoriesSent(state.sceneMemories)
+          .filter(({ gisted }) => gisted)
           .map(({ text }) => text),
       ),
       plotThreads: tokens([state.plotThreads, state.threadsNow, state.threadsPlan]),
@@ -765,8 +764,8 @@ function turnPrompt(
     due,
     memory: Promise.all([
       nextMemory(textProvider, messages, state.sceneMemories, memoryStart, current.textRecentMessages, signal),
-      nextFold(textProvider, state, memoryTimes, signal),
-    ]).then(([scene, fold]) => ({ scene, fold })),
+      nextGist(textProvider, messages, state.sceneMemories, signal),
+    ]).then(([scene, gist]) => ({ scene, gist })),
     clockBack: clockBack(saves, id, messages),
     // The player's moves before this one, so the Choices offer none again, as the same safe beat was offered three times in nine rounds.
     recentMoves: messages
@@ -1525,7 +1524,7 @@ async function narrate(
       if (dropped) log.warning("turn", "Picture dropped without set_scene", { attempt, generation });
       let upkeepRefused = 0;
       let upkeepDropped: Refusal[] = [];
-      const { scene: memory, fold } = await pendingMemory;
+      const { scene: memory, gist } = await pendingMemory;
       let moved = false;
       let location = "";
       let npcs: Scene["npcs"] = [];
@@ -1601,7 +1600,11 @@ async function narrate(
           ignored = harmless;
           if (recent_summary?.trim()) next.recentSummary = recent_summary.trim();
           if (memory) next.sceneMemories.push(memory);
-          if (fold) next.foldedMemories = withFold(next.foldedMemories, fold);
+          // Never over one the player edited meanwhile, whose gist is empty.
+          if (gist)
+            next.sceneMemories = next.sceneMemories.map((each) =>
+              each.firstMessage === gist.firstMessage && each.gist === undefined ? { ...each, gist: gist.gist } : each,
+            );
           next.chapterReady = !!chapter_ends;
           moved = movedScene(state, next);
           location = next.scene.location;
@@ -1658,7 +1661,12 @@ async function narrate(
         check: check ? { difficulty: check.difficulty, roll: check.roll, outcome: check.outcome, degree: check.degree } : false,
         narration: narration.length,
         recentSummary: !!recent_summary?.trim(),
-        ...(memory && { memoryFirst: memory.firstMessage, memoryLast: memory.lastMessage, memoryLength: memory.text.length }),
+        ...(memory && {
+          memoryFirst: memory.firstMessage,
+          memoryLast: memory.lastMessage,
+          memoryLength: memory.text.length,
+          gistLength: memory.gist?.length ?? 0,
+        }),
         people: people.length,
         wants: wants.length,
         operations,
@@ -2020,17 +2028,28 @@ async function askNarrator(
   }
 }
 
-type Remembered = { scene: SceneMemory | null; fold: SceneMemory | null };
+type Remembered = { scene: SceneMemory | null; gist: { firstMessage: number; gist: string } | null };
 
 /** One reply matching `schema`, with the retries and failures of a Turn. Nothing streams, as a reply may hold secrets. */
-const SceneMemoryReply = z.object({ scene_memory: z.string().refine((text) => text.trim() !== "") });
+const SceneMemoryReply = z.object({ scene_memory: z.string().refine((text) => text.trim() !== ""), gist: z.string().optional() });
 
-/** Throws as askForJson does. */
-export async function askForMemory(textProvider: TextProvider, batch: Message[], previous: string | undefined, signal: AbortSignal) {
-  const { scene_memory } = await askForJson(textProvider, memoryPrompt(batch, previous), SceneMemoryReply, "The model refused a batch of Messages.", signal, {
-    call: "memory",
-  });
-  return scene_memory.trim();
+/**
+ * The memory and its gist, which is left out when it breaks its limit, so the memory still comes and the next Turn writes the gist
+ * when it is needed. Throws as askForJson does.
+ */
+async function askForMemory(textProvider: TextProvider, batch: Message[], previous: string | undefined, signal: AbortSignal) {
+  const { scene_memory, gist } = await askForJson(
+    textProvider,
+    memoryPrompt(batch, previous),
+    SceneMemoryReply,
+    "The model refused a batch of Messages.",
+    signal,
+    {
+      call: "memory",
+    },
+  );
+  const kept = Gist.safeParse(gist);
+  return { text: scene_memory.trim(), ...(kept.success && { gist: kept.data }) };
 }
 
 const ChapterTitleReply = z.object({ title: z.string().trim().min(1).max(80) });
@@ -2056,7 +2075,7 @@ async function nextMemory(
   if (!range) return null;
   const batch = readable(messages.filter(({ id }) => id >= range.firstMessage && id <= range.lastMessage));
   try {
-    return { ...range, text: await askForMemory(textProvider, batch, sceneMemories.at(-1)?.text, signal) };
+    return { ...range, ...(await askForMemory(textProvider, batch, sceneMemories.at(-1)?.text, signal)) };
   } catch (cause) {
     log.warning("turn", "Scene Memory missed", { reason: cause instanceof Error ? cause.message : "unknown" });
     return null;

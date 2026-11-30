@@ -449,15 +449,16 @@ function hiddenChanges(before: State, after: State) {
   if (time(after.storyTime) !== time(before.storyTime)) lines.push(`Story time now: ${time(after.storyTime)}`);
   if (after.scene.location !== before.scene.location) lines.push(`Scene now: ${after.scene.location}`);
   // What the Narrator reads in place of the Messages it covers, once a long story outgrows the window.
-  for (const { firstMessage, lastMessage, text } of after.sceneMemories.filter(
+  // With its gist, which the Narrator reads in its place once the memories pass the ceiling.
+  for (const { firstMessage, lastMessage, text, gist } of after.sceneMemories.filter(
     ({ firstMessage }) => !before.sceneMemories.some((memory) => memory.firstMessage === firstMessage),
   ))
-    lines.push(`Scene Memory of Messages ${firstMessage} to ${lastMessage}: ${text}`);
-  // What the Narrator reads in place of ten Scene Memories, once they pass the ceiling; empty under --memory-drop.
-  for (const { firstMessage, lastMessage, text } of (after.foldedMemories ?? []).filter(
-    (fold) => !(before.foldedMemories ?? []).some(({ firstMessage, text }) => firstMessage === fold.firstMessage && text === fold.text),
+    lines.push(`Scene Memory of Messages ${firstMessage} to ${lastMessage}: ${text}${gist ? ` Gist: ${gist}` : ""}`);
+  // A gist written for an older memory.
+  for (const { firstMessage, lastMessage, gist } of after.sceneMemories.filter(
+    (memory) => memory.gist && before.sceneMemories.some((was) => was.firstMessage === memory.firstMessage && was.gist === undefined),
   ))
-    lines.push(`${text ? "Folded Memory" : "Dropped Scene Memories"} of Messages ${firstMessage} to ${lastMessage}${text ? `: ${text}` : ""}`);
+    lines.push(`Gist of the Scene Memory of Messages ${firstMessage} to ${lastMessage}: ${gist}`);
   for (const { title } of after.chapters.slice(before.chapters.length)) lines.push(`Chapter closed: ${title}`);
   return lines;
 }
@@ -761,7 +762,7 @@ async function openPlay(
 
     const { textHost, textHostFallback } = settings.read();
     const switches = memorySwitches();
-    const memory = switches ? ` Scene Memories ${switches.drop ? "dropped" : "folded"} past ${switches.ceiling ?? "the app's"} tokens.` : "";
+    const memory = switches ? ` The oldest Scene Memories ${switches.drop ? "dropped" : "sent as gists"} past ${switches.ceiling ?? "the app's"} tokens.` : "";
     const setup = `Narrator host: ${textHost ? `${textHost}${textHostFallback ? ", falling back" : ", no fallback"}` : "any"}.${memory}`;
     writeFileSync(join(folder, "transcript.md"), transcript(world, saves, id, steps, setup, resumed));
     if (draw) keepPictures(saves, id, join(folder, "pictures"));

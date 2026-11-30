@@ -282,11 +282,7 @@ test("Scene Memories end the first system message, as text only, and the summary
     promptStyle: null,
   });
 
-  expect(
-    prompt[0]!.content.endsWith(
-      `each opening with the date and time its scene began, or the first and last scenes' for one that stands for several, where the story had one: ["Older.","Newer."]`,
-    ),
-  ).toBe(true);
+  expect(prompt[0]!.content.endsWith('each opening with the date and time its scene began where the story had one: ["Older.","Newer."]')).toBe(true);
   expect(prompt[0]!.content).not.toContain("firstMessage");
   expect(prompt.at(-2)!.content).toContain("Summary of the story up to a recent reply, which the Messages above may carry on past: So far.");
 });
@@ -345,7 +341,7 @@ test("the Journal lists memories and no hidden text, and a player's edit is what
 
   expect(lastPrompt()).toContain('where the story had one: ["Corrected."]');
   expect(lastPrompt()).not.toContain(MEMORY);
-  expect(memories(id)[0]).toEqual({ ...written!, text: "Corrected." });
+  expect(memories(id)[0]).toEqual({ ...written!, text: "Corrected.", gist: "" });
 });
 
 test("an edit can't reach a memory the Journal doesn't show", async () => {
@@ -366,7 +362,7 @@ test("an edit can't move a memory's range", async () => {
 
   await app.post(`/saves/${id}/edits`, { edit: "sceneMemory", firstMessage: written!.firstMessage, lastMessage: 9999, text: "Corrected." });
 
-  expect(memories(id)).toEqual([{ ...written!, text: "Corrected." }]);
+  expect(memories(id)).toEqual([{ ...written!, text: "Corrected.", gist: "" }]);
 });
 
 test("a World Change leaves memories and the window alone, whatever its reply holds", async () => {

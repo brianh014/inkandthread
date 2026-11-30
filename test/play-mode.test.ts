@@ -20,7 +20,7 @@ const play = (...replies: (string | Error)[]) => {
 };
 
 /** A Save with one Turn played. */
-async function choosing(...replies: string[]) {
+async function choosing(...replies: (string | Error)[]) {
   const script = play(narration("The tide rises."), chosen(), ...replies);
   const id = await script.app.createSave();
   const turn = await script.app.post(`/saves/${id}/turns`, { input: "I wade forward." }).then((r) => r.json());
@@ -213,6 +213,15 @@ test("New Choices replace the response's, each set told every one offered before
   expect(await latestChoices(id)).toEqual(more);
   // Only for the latest response.
   expect((await app!.post(`/saves/${id}/messages/1/choices`, {})).status).toBe(409);
+});
+
+test("New Choices written for a response an Edit has since changed aren't kept, and a failed call says why", async () => {
+  const { id } = await choosing(new Error("out of credit"));
+  // An Edit keeps the id, so the text is what tells them apart.
+  expect(() => saveStore(savesDir).setChoices(id, 2, "The tide falls.", CHOICES)).toThrow();
+  const failed = await app!.post(`/saves/${id}/messages/2/choices`, {});
+  expect(failed.ok).toBe(false);
+  expect(await latestChoices(id)).toEqual(CHOICES);
 });
 
 test("Choices go with a Save through export and import", async () => {

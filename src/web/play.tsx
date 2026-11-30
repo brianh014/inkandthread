@@ -437,7 +437,8 @@ export function Play({ id }: { id: string }) {
   }
 
   function choose(choice: string) {
-    if (turn) return;
+    // Not while New Choices may replace the one picked.
+    if (turn || shuffling) return;
     // The Choices go with the Turn, and focus must not fall back to the page.
     story.current!.focus();
     playInput(choice, messages);
@@ -656,7 +657,7 @@ export function Play({ id }: { id: string }) {
   const portraitOf = (name?: string | null) => portraits.find(({ npc }) => npc === name);
   const latest = messages.at(-1);
   // Not a Message a shared story brought, which nothing replaces.
-  const replaceable = !turn && latest?.role === "narrator" && latest.id > save.sharedUntil ? latest : undefined;
+  const replaceable = !turn && !shuffling && latest?.role === "narrator" && latest.id > save.sharedUntil ? latest : undefined;
   const scene = images.images.at(-1);
   const told = readable(turn?.replaces ? messages.slice(0, -1) : messages);
   const staged = chatStyle === "stage" && (told.length > 0 || !!turn);
@@ -696,7 +697,7 @@ export function Play({ id }: { id: string }) {
     <ChoiceButtons
       choices={latest.role === "narrator" ? latest.choices : undefined}
       onChoose={choose}
-      onNewChoices={replaceable && !shuffling ? () => shuffleChoices(replaceable) : undefined}
+      onNewChoices={replaceable && (() => shuffleChoices(replaceable))}
     >
       {typing}
     </ChoiceButtons>

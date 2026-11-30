@@ -230,6 +230,8 @@ export async function writeChoices(
     /** The PC as the player made them, and the story's theme. */
     about?: { pc: string; theme: string };
   } = { facts: [], looseEnds: [] },
+  /** Whether a failure throws, for New Choices, whose player should hear why, rather than meaning no Choices. */
+  throws = false,
 ) {
   const Reply = z
     .object({ choices: z.array(z.string()).describe(CHOICES_RULE) })
@@ -280,7 +282,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     log.info("turn", "Choices written alone", { sent: choices.length, usable: usableChoices(choices)?.length ?? 0 });
     return usableChoices(choices);
   } catch (error) {
-    if (signal.aborted) throw error;
+    if (signal.aborted || throws) throw error;
     log.warning("turn", "Turn kept without Choices", errorType(error));
     return undefined;
   }

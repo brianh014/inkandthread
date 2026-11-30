@@ -165,6 +165,8 @@ export function turnRoutes({ options, saves, turns, images }: ServerContext) {
       POST: async (req) => {
         await parseBody(req, NoFields);
         const messageId = IdParam.parse(req.params.messageId);
+        // Not beside a Turn, which may replace the response they are for.
+        turns.assertIdle(req.params.id);
         const choices = await newChoices(saves, options, req.params.id, messageId, req.signal);
         return Response.json({ choices: choices ?? null });
       },

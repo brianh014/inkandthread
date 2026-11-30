@@ -1592,11 +1592,16 @@ export function saveStore(savesDir: string) {
       })();
     },
 
-    /** New Choices for the latest response, in place, as its text and state stand. Stale once another Message follows it. */
-    setChoices(id: string, messageId: number, choices: string[]) {
+    /**
+     * New Choices for the latest response, in place, as its text and state stand. Stale once another Message follows it, or once
+     * an Edit changed the `text` they were written for, as an Edit keeps the id.
+     */
+    setChoices(id: string, messageId: number, text: string, choices: string[]) {
       using db = open(id);
       db.transaction(() => {
         latestTurn(db, messageId);
+        const now = db.query<{ text: string }, [number]>("SELECT text FROM messages WHERE id = ?").get(messageId);
+        if (now?.text !== text) throw new StaleTurn();
         db.run("UPDATE messages SET choices = ? WHERE id = ?", [choicesText(choices), messageId]);
       })();
     },

@@ -25,7 +25,7 @@ import {
   threadLabel,
   worldSigns,
 } from "./prompt-assembler";
-import { type Message, type Reply, type SaveStore, StaleTurn } from "./save-store";
+import { type Message, type Reply, type SaveStore, SharedHistory, StaleTurn } from "./save-store";
 import { modelName, type SettingsStore } from "./settings-store";
 import type { NarratorTurn, UsageStore } from "./usage-store";
 import {
@@ -1110,9 +1110,10 @@ export async function editResponse(
   return done;
 }
 
-// The Choices each Save's latest response offered before New Choices took their place, so none comes back. In memory, as a
-// restart only lets an old set return.
-const offeredBefore = new Map<string, { message: number; choices: string[]; asked: number }>();
+// The Choices each Save's latest response offered before New Choices took their place, so none comes back, by its text too, as
+// an Edit keeps the id. shortcut: in memory, one entry a Save never cleared, so a restart lets an old set return and a deleted
+// Save's entry stays; keep them on the Message if players notice.
+const offeredBefore = new Map<string, { message: number; text: string; choices: string[]; asked: number }>();
 
 /**
  * New Choices: three others for the latest response, asked of the Narrator alone and held to the checks a Turn's are, unlike any
@@ -1128,41 +1129,51 @@ export async function newChoices(
   const messages = saves.messages(id);
   const reply = messages.at(-1);
   if (reply?.id !== messageId || reply.role !== "narrator") throw new StaleTurn();
+  const save = saves.read(id);
+  // Before the call, as one the Save can't keep is paid for all the same.
+  if (messageId <= save.sharedUntil) throw new SharedHistory();
   const kept = offeredBefore.get(id);
-  const before = kept?.message === messageId ? kept : { choices: [], asked: 0 };
+  const before = kept?.message === messageId && kept.text === reply.text ? kept : { choices: [], asked: 0 };
   const offered = [...new Set([...before.choices, ...(saves.latestChoices(id) ?? [])])];
   const state = saves.latestState(id);
-  const save = saves.read(id);
   const about = aboutPc(save);
   const earlier = messages.slice(0, -1);
   const move = earlier.findLast(({ role }) => role === "player");
   const back = clockBack(saves, id, earlier);
   const storyInLog = settings.read().storyInLog;
-  const written = await writeChoices(textProvider, reply.text, signal, lastNarration(earlier), move ? plainMessage(move).text : "", {
-    about,
-    facts: state.pcKnown.facts,
-    looseEnds: state.looseEnds,
-    summary: state.summary,
-    recentSummary: state.recentSummary,
-    storyTime: state.storyTime,
-    // Those before the move, as a Turn sends them.
-    moves: earlier
-      .filter(({ role }) => role === "player")
-      .slice(0, -1)
-      .filter(({ text }) => text !== OPENING_INPUT)
-      .slice(-RECENT_MOVES)
-      .map((message) => plainMessage(message).text),
-    still: back !== undefined && (state.storyTime?.hours ?? back) - back < STILL_HOURS,
-    pc: {
-      name: save.pc.name,
-      wearing: state.inventory.wearing,
-      carrying: state.inventory.carrying,
-      place: state.scene.location,
-      present: state.scene.visibleCast.filter((name) => state.pcKnown.npcs.includes(name)),
-      ...(state.dead.some((name) => state.pcKnown.npcs.includes(name)) && { dead: state.dead.filter((name) => state.pcKnown.npcs.includes(name)) }),
+  const written = await writeChoices(
+    textProvider,
+    reply.text,
+    signal,
+    lastNarration(earlier),
+    move ? plainMessage(move).text : "",
+    {
+      about,
+      facts: state.pcKnown.facts,
+      looseEnds: state.looseEnds,
+      summary: state.summary,
+      recentSummary: state.recentSummary,
+      storyTime: state.storyTime,
+      // Those before the move, as a Turn sends them.
+      moves: earlier
+        .filter(({ role }) => role === "player")
+        .slice(0, -1)
+        .filter(({ text }) => text !== OPENING_INPUT)
+        .slice(-RECENT_MOVES)
+        .map((message) => plainMessage(message).text),
+      still: back !== undefined && (state.storyTime?.hours ?? back) - back < STILL_HOURS,
+      pc: {
+        name: save.pc.name,
+        wearing: state.inventory.wearing,
+        carrying: state.inventory.carrying,
+        place: state.scene.location,
+        present: state.scene.visibleCast.filter((name) => state.pcKnown.npcs.includes(name)),
+        ...(state.dead.some((name) => state.pcKnown.npcs.includes(name)) && { dead: state.dead.filter((name) => state.pcKnown.npcs.includes(name)) }),
+      },
+      offered,
     },
-    offered,
-  });
+    true,
+  );
   const alive = written && withoutTheDead(written, state, storyInLog);
   const seen = [save.startingHook ?? "", ...earlier.map(({ text }) => text), about.pc, about.theme].join("\n");
   const fresh = forThePc(alive && knownChoices(alive, state, seen, reply.text, storyInLog), save.pc.name)?.filter(
@@ -1177,9 +1188,10 @@ export async function newChoices(
     sent: written?.length ?? 0,
     kept: fresh?.length ?? 0,
   });
-  if (!fresh || fresh.length < 3) return undefined;
-  saves.setChoices(id, messageId, fresh);
-  offeredBefore.set(id, { message: messageId, choices: offered, asked });
+  const usable = fresh && fresh.length >= 3;
+  if (usable) saves.setChoices(id, messageId, reply.text, fresh);
+  offeredBefore.set(id, { message: messageId, text: reply.text, choices: usable ? offered : before.choices, asked });
+  if (!usable) return undefined;
   if (storyInLog) log.story("turn", "Choices offered", { choices: fresh });
   return fresh;
 }

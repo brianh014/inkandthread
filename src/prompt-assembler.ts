@@ -200,6 +200,17 @@ export const memoryPrompt = (batch: Message[], previous?: string): Prompt => [
 ];
 
 /**
+ * A gist alone, for a memory from before them, from its own Messages and the memory before it, so no hidden text can reach it.
+ */
+export const gistPrompt = (batch: Message[], previous?: string): Prompt => [
+  {
+    role: "system",
+    content: `Set gist to one sentence of at most ${GIST_WORDS} words on what happened in the story Messages the user sends: who was there, where, and what changed that a later scene could call back to. Cover only what the PC experienced, with no Lore Entry or Plot Thread secrets and no dice, numbers or Checks. State it plainly as past events.${previous ? ` For context only, this memory comes just before them, so repeat none of it: ${JSON.stringify(previous)}` : ""} Reply only with JSON: {"gist": "the sentence"}.`,
+  },
+  { role: "user", content: JSON.stringify(batch.map(plainMessage)) },
+];
+
+/**
  * The player's Journal changes since the last reply, each for what it changes. They tidy the state, never the story,
  * so a removed item still happened. Other edits need no word: their text is the state the Narrator reads.
  */

@@ -15,6 +15,7 @@ let prompts: Prompt[];
 let gistsFail: boolean;
 
 const MEMORY_ASK = "Set scene_memory to";
+const GIST_ASK = "Set gist to";
 const GIST = "Ash met Mara at the drowned ferry and lost the boat.";
 
 beforeEach(() => {
@@ -25,9 +26,10 @@ beforeEach(() => {
   // Answers by what is asked, as a gist is written beside the Turn and may come in any order.
   const textProvider: TextProvider = async (prompt) => {
     prompts.push(prompt);
-    if (!prompt[0]!.content.startsWith(MEMORY_ASK)) return narration("Rain falls.");
+    if (prompt[0]!.content.startsWith(MEMORY_ASK)) return JSON.stringify({ scene_memory: "A new memory.", gist: GIST });
+    if (!prompt[0]!.content.startsWith(GIST_ASK)) return narration("Rain falls.");
     if (gistsFail) throw new ContentRefused();
-    return JSON.stringify({ scene_memory: "A new memory.", gist: GIST });
+    return JSON.stringify({ gist: GIST });
   };
   app = startApp(savesDir, textProvider, scriptedDice(20));
 });
@@ -65,9 +67,9 @@ const longStory = (missing = 0) =>
   });
 
 const turn = async (id: string) => (await app.post(`/saves/${id}/turns`, { input: "I wait." })).text();
-const turnPrompts = () => prompts.filter((prompt) => !prompt[0]!.content.startsWith(MEMORY_ASK));
+const turnPrompts = () => prompts.filter((prompt) => !/^Set (scene_memory|gist) to/.test(prompt[0]!.content));
 const lastFront = () => turnPrompts().at(-1)![0]!.content;
-const gistCalls = () => prompts.filter((prompt) => prompt[0]!.content.startsWith(MEMORY_ASK));
+const gistCalls = () => prompts.filter((prompt) => prompt[0]!.content.startsWith(GIST_ASK));
 const sentTokens = (memories: SceneMemory[]) => memoriesSent(memories).reduce((sum, { text }) => sum + estimateTokens(text), 0);
 
 test("past the ceiling the oldest memories go as their gists and the newest whole, while the Save and the Journal keep every memory", async () => {
@@ -136,6 +138,31 @@ test("a missed gist leaves the memory whole, and the next Turn asks again", asyn
   expect(store().latestState(id).sceneMemories[0]!.gist).toBeUndefined();
   expect(lastFront()).toContain("Memory 0.");
   expect(gistCalls()).toHaveLength(2);
+});
+
+test("a memory whose gist fails three times goes whole for good, and the others go on", async () => {
+  const id = longStory(2);
+  gistsFail = true;
+
+  for (let tries = 0; tries < 4; tries++) await turn(id);
+
+  expect(store().latestState(id).sceneMemories[0]!.gist).toBe("");
+  expect(gistCalls()).toHaveLength(3);
+  gistsFail = false;
+  await turn(id);
+  await turn(id);
+
+  expect(store().latestState(id).sceneMemories[1]!.gist).toBe(GIST);
+  expect(lastFront()).toContain("Memory 0.");
+  expect(lastFront()).toContain(GIST);
+});
+
+test("a memory saved unchanged in the Journal keeps its gist", async () => {
+  const id = longStory();
+
+  expect((await app.post(`/saves/${id}/edits`, { edit: "sceneMemory", firstMessage: 1, text: memoryText(0) })).status).toBe(200);
+
+  expect(store().latestState(id).sceneMemories[0]!.gist).toBe("Gist 0.");
 });
 
 test("a Revert to before the Turn that wrote a gist takes it away", async () => {

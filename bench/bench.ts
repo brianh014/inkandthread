@@ -246,7 +246,14 @@ const option = (name: string) => {
   return at === -1 ? undefined : args[at + 1];
 };
 // Read by the server; each play's process is handed the flags, as it did not see the variables set here.
-if (option("--memory-ceiling")) process.env.INKANDTHREAD_MEMORY_CEILING = option("--memory-ceiling");
+if (option("--memory-ceiling")) {
+  const ceiling = Number(option("--memory-ceiling"));
+  if (!Number.isInteger(ceiling) || ceiling < 0) {
+    console.error("--memory-ceiling takes a whole number of tokens, 0 or more.");
+    process.exit(1);
+  }
+  process.env.INKANDTHREAD_MEMORY_CEILING = String(ceiling);
+}
 if (flag("--memory-drop")) process.env.INKANDTHREAD_MEMORY_DROP = "1";
 /** The run's --memory-ceiling and --memory-drop, if either was given. */
 const memorySwitches = () =>

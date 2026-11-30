@@ -26,8 +26,12 @@ export const MEMORY_CEILING = 11_000;
  * The bench's switches, set by its --memory-ceiling and --memory-drop: a lower ceiling, so a story it can afford to play is past it,
  * and its control, which drops the oldest memories rather than sending their gists.
  */
-export const memoryCeiling = () => Number(process.env.INKANDTHREAD_MEMORY_CEILING) || MEMORY_CEILING;
-const memoriesDrop = () => process.env.INKANDTHREAD_MEMORY_DROP === "1";
+export const memoryCeiling = () => {
+  const set = process.env.INKANDTHREAD_MEMORY_CEILING;
+  const tokens = set === undefined || set === "" ? Number.NaN : Number(set);
+  return Number.isFinite(tokens) && tokens >= 0 ? tokens : MEMORY_CEILING;
+};
+export const memoriesDrop = () => process.env.INKANDTHREAD_MEMORY_DROP === "1";
 
 /** A Scene Memory as every prompt is sent it, `gisted` when its gist stands in for it. */
 export type SentMemory = SceneMemory & { gisted?: true };
@@ -1211,8 +1215,10 @@ export function applyEdit(state: State, edit: WorldEdit): State {
     case "sceneMemory":
       return {
         ...state,
-        // Its gist no longer says what the memory now does, and the player's own words always go whole.
-        sceneMemories: state.sceneMemories.map((memory) => (memory.firstMessage === edit.firstMessage ? { ...memory, text: edit.text, gist: "" } : memory)),
+        // Its gist no longer says what the memory now does, and the player's own words always go whole. Not one saved unchanged.
+        sceneMemories: state.sceneMemories.map((memory) =>
+          memory.firstMessage === edit.firstMessage && memory.text !== edit.text ? { ...memory, text: edit.text, gist: "" } : memory,
+        ),
       };
     case "world": {
       const merged = mergeWorldUpdate(state, edit.update);

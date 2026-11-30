@@ -1078,8 +1078,8 @@ function setUp(world?: Pick<z.infer<typeof World>, "modelInstructions" | "imageI
   if (chosen.narrator) settings.update({ textModel: chosen.narrator });
   if (flag("--narrator-only")) settings.update({ reviewOtherModel: false });
   if (chosen.reviewer) settings.update({ reviewOtherModel: true, reviewModel: chosen.reviewer });
-  // The Scribe follows the Narrator's host, as --host and the result record only that one, and a host saved for another model may not serve it.
-  settings.update({ reviewHost: "" });
+  // The Scribe follows the Narrator's host and routing, as --host and the result record only that one, and a host saved for another model may not serve it.
+  settings.update({ reviewHost: "", reviewRouting: "same" });
   if (fake) settings.update({ textBaseUrl: "http://127.0.0.1:9/v1", textModel: "fake-narrator" });
   // Last, as the host is kept per server address and a change of address above loads that server's own.
   const host = option("--host");

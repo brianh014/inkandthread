@@ -1123,6 +1123,9 @@ const offeredBefore = new Map<string, { message: number; text: string; choices: 
  * New Choices: three others for the latest response, asked of the Narrator alone and held to the checks a Turn's are, unlike any
  * offered for it before. Undefined when fewer than three are left, which keeps the ones there, as asking again holds the player.
  */
+/** The most offered Choices a New Choices call is sent: three presses' worth. */
+const OFFERED_SENT = 9;
+
 export async function newChoices(
   saves: SaveStore,
   { textProvider, settings }: Pick<WorldContext, "textProvider" | "settings">,
@@ -1174,15 +1177,21 @@ export async function newChoices(
         present: state.scene.visibleCast.filter((name) => state.pcKnown.npcs.includes(name)),
         ...(state.dead.some((name) => state.pcKnown.npcs.includes(name)) && { dead: state.dead.filter((name) => state.pcKnown.npcs.includes(name)) }),
       },
-      offered,
+      // The latest only, as every press adds three and the prompt must stay lean; code checks against them all below.
+      offered: offered.slice(-OFFERED_SENT),
     },
     { throws: true, count: NEW_CHOICES_ASKED },
-  );
+  ).catch((error) => {
+    // Its own line, as the route's failure log alone read as a Turn that failed.
+    if (!signal.aborted) log.warning("turn", "New Choices failed", { save: id, message: messageId, asked: before.asked + 1, ...errorType(error) });
+    throw error;
+  });
   const alive = written && withoutTheDead(written, state, storyInLog);
   const seen = [save.startingHook ?? "", ...earlier.map(({ text }) => text), about.pc, about.theme].join("\n");
-  const unlike = forThePc(alive && knownChoices(alive, state, seen, reply.text, storyInLog), save.pc.name)?.filter(
-    (choice) => !offered.some((other) => sameApproach(choice, other)),
-  );
+  // Unlike each other too, as five asked for can hold the same approach in other words.
+  const unlike = forThePc(alive && knownChoices(alive, state, seen, reply.text, storyInLog), save.pc.name)
+    ?.filter((choice) => !offered.some((other) => sameApproach(choice, other)))
+    .filter((choice, at, all) => !all.slice(0, at).some((other) => sameApproach(choice, other)));
   const fresh = unlike?.slice(0, 3);
   const asked = before.asked + 1;
   log.info("turn", "New Choices written", {

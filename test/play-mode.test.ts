@@ -225,12 +225,42 @@ test("New Choices ask for five, so one repeating those offered still leaves thre
   expect(JSON.stringify(schemas.at(-1))).toContain("exactly 5 things");
 });
 
+test("New Choices that take the same approach as each other keep only the first", async () => {
+  const five = [
+    "I pull back the sheet and examine the body.",
+    "I turn back the sheet and examine the body.",
+    "I dive under.",
+    "I signal the boat.",
+    "I float.",
+  ];
+  const { id } = await choosing(chosen(five));
+
+  const { choices } = await app!.post(`/saves/${id}/messages/2/choices`, {}).then((r) => r.json());
+
+  expect(choices).toEqual(["I pull back the sheet and examine the body.", "I dive under.", "I signal the boat."]);
+});
+
+test("New Choices send only the latest nine offered, and still refuse any of the older", async () => {
+  const sets = [
+    ["I dive under.", "I signal the boat.", "I swim for the rocks."],
+    ["I float and wait.", "I shed my coat.", "I shout for Ana."],
+    ["I grab the rope.", "I kick off my boots.", "I count the waves."],
+  ];
+  const { id, prompts } = await choosing(...sets.map((set) => chosen(set)), chosen(CHOICES));
+  for (const _ of sets) await app!.post(`/saves/${id}/messages/2/choices`, {});
+
+  const log = await logOf(async () => expect(await app!.post(`/saves/${id}/messages/2/choices`, {}).then((r) => r.json())).toEqual({ choices: null }));
+
+  expect(JSON.parse(prompts.at(-1)!.at(-1)!.content).offered_choices).toEqual(sets.flat());
+  expect(log).toContain('"offered":12');
+});
+
 test("New Choices written for a response an Edit has since changed aren't kept, and a failed call says why", async () => {
   const { id } = await choosing(new Error("out of credit"));
   // An Edit keeps the id, so the text is what tells them apart.
   expect(() => saveStore(savesDir).setChoices(id, 2, "The tide falls.", CHOICES)).toThrow();
-  const failed = await app!.post(`/saves/${id}/messages/2/choices`, {});
-  expect(failed.ok).toBe(false);
+  const log = await logOf(async () => expect((await app!.post(`/saves/${id}/messages/2/choices`, {})).ok).toBe(false));
+  expect(log).toContain("New Choices failed");
   expect(await latestChoices(id)).toEqual(CHOICES);
 });
 

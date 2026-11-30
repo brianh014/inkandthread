@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { applyOperations, openingState, type State } from "../src/state-applier";
+import { applyEdit, applyOperations, openingState, type State } from "../src/state-applier";
 
 const dressed: State = {
   ...openingState,
@@ -17,6 +17,12 @@ test("what the PC takes off is set aside with where, and comes back in its own w
   expect(on.inventory.wearing).toEqual(["science-blue tunic", "black uniform boots"]);
   expect(on.inventory.carrying).toEqual(["a notebook"]);
   expect(on.inventory.setAside).toEqual([]);
+});
+
+test("a Journal edit of the inventory keeps what was set aside", () => {
+  const off = applyOperations(dressed, [{ op: "remove_item", item: "black uniform boots" }]).next;
+  const edited = applyEdit(off, { edit: "inventory", wearing: ["science-blue tunic"], carrying: ["a pen"] });
+  expect(edited.inventory.setAside).toEqual(off.inventory.setAside);
 });
 
 test("a thing that isn't the one set aside is added as it is, and the set-aside list keeps only the newest", () => {

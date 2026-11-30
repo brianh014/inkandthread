@@ -436,7 +436,10 @@ export function NewStory({ step }: { step?: string }) {
     const begin = () =>
       run("Opening the book…", async (signal) => {
         const { id } = await beginStory(worldId, artStyle, signal);
-        sessionStorage.removeItem(STORAGE_KEY);
+        // The story is made, so a browser that blocks storage must still open it.
+        try {
+          sessionStorage.removeItem(STORAGE_KEY);
+        } catch {}
         location.hash = `/play/${id}`;
       });
     const edit = (to: string, label: string) => (

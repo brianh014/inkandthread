@@ -915,7 +915,7 @@ export function saveStore(savesDir: string) {
               caption,
               bytes,
               prompt,
-              JSON.stringify(pictured),
+              pictured && JSON.stringify(pictured),
             ]);
           }
           for (const { message, caption, bytes, prompt, pictured } of requested) {

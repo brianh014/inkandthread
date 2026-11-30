@@ -421,9 +421,11 @@ export function closestThread(threads: string[], text: string) {
  * Makes `name` and `into` one person, or renames `name` if `into` isn't in the state. Someone already gone is no reason to
  * lose a response. Portraits stay as they are, so a Revert needs nothing undone: the known list hides the merged one's.
  */
-function mergeNpc(state: State, name: string, into: string) {
-  const npc = findNpc(state, name);
-  if (!npc || name === into) return;
+function mergeNpc(state: State, mark: string, into: string) {
+  // By the name in the state, as a reply may shorten it, and the portrait follows that name.
+  const npc = findPerson(state.npcs, mark);
+  if (!npc || npc.name === into) return;
+  const { name } = npc;
   const { pcKnown, scene } = state;
   if (findNpc(state, into)) state.npcs = state.npcs.filter((other) => other !== npc);
   else npc.name = into;
@@ -1221,7 +1223,8 @@ export function applyEdit(state: State, edit: WorldEdit): State {
       return { ...state, ...merged, threadsNow, threadsPlan, threadsQuestion, threadsDue, npcKnows, npcParts, threadParts, looseEnds, pcKnown, ...told };
     }
     case "inventory":
-      return { ...state, inventory: { wearing: edit.wearing, carrying: edit.carrying } };
+      // What's set aside stays, so it's found again when it's taken back.
+      return { ...state, inventory: { ...state.inventory, wearing: edit.wearing, carrying: edit.carrying } };
     case "pcLooks":
       return { ...state, pcAppearance: edit.appearance };
     case "npcLooks":

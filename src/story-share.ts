@@ -60,7 +60,8 @@ export const SharedStory = z.object({
             file: picture,
             caption: z.string().default(""),
             prompt: z.string().nullable().default(null),
-            pictured: z.array(z.string().nullable()).default([]),
+            // null: the cast and the PC, as a Save from before a picture kept who was in it.
+            pictured: z.array(z.string().nullable()).nullable().default(null),
           }),
         )
         .max(20_000)
@@ -219,7 +220,7 @@ export async function unzipFiles(bytes: Uint8Array, maxBytes: number) {
 
 const extension = (bytes: Uint8Array) => ({ "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" })[imageType(bytes) ?? "image/png"];
 
-const pictured = (text: string | null) => (text === null ? [] : (JSON.parse(text) as (string | null)[]));
+const pictured = (text: string | null) => (text === null ? null : (JSON.parse(text) as (string | null)[]));
 
 /** A share's zip of a Save, as `saves.shareOf` reads it. */
 export function writeShare({ cover, portraits, scenes, requested, ...story }: ReturnType<SaveStore["shareOf"]>) {
@@ -253,7 +254,7 @@ export function writeShare({ cover, portraits, scenes, requested, ...story }: Re
         file: add(`requested-${index + 1}`, image.bytes),
         caption: image.caption,
         prompt: image.prompt,
-        pictured: pictured(image.pictured),
+        pictured: pictured(image.pictured) ?? [],
       })),
     },
   };
@@ -286,6 +287,14 @@ export async function readShare(bytes: Uint8Array, maxBytes: number) {
     if (!data || !imageType(data)) throw new InvalidSave(`${file} is missing, or isn't a PNG, JPEG or WebP.`);
     return data;
   };
+  // Chapters and Scene Memories name Messages by place, and one past the story would stop either from working.
+  const count = story.messages.length;
+  if (story.state.chapters?.some(({ lastMessage }) => lastMessage !== null && lastMessage > count)) {
+    throw new InvalidSave(`A Chapter in ${STORY_FILE} ends past the story's last Message.`);
+  }
+  if (story.state.sceneMemories?.some(({ firstMessage, lastMessage }) => firstMessage < 1 || lastMessage > count || firstMessage > lastMessage + 1)) {
+    throw new InvalidSave(`A Scene Memory in ${STORY_FILE} covers Messages the story doesn't have.`);
+  }
   const { cover, portraits, scenes, requested } = story.pictures;
   if (new Set(portraits.map(({ name }) => name)).size !== portraits.length) throw new InvalidSave("Two portraits in story.json are of the same person.");
   if (new Set(scenes.map(({ message }) => message)).size !== scenes.length) throw new InvalidSave("Two scene pictures in story.json are of the same Message.");

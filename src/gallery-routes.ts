@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IMAGES_OFF, imageResponse, Nudge, parseBody, PromptRequest, routes, type ServerContext, uploaded } from "./http";
+import { IdParam, IMAGES_OFF, imageResponse, Nudge, parseBody, PromptRequest, routes, type ServerContext, uploaded } from "./http";
 import { coverPeople, pcLooks, pcNow, visibleNpcs } from "./image-pipeline";
 import { log } from "./logger";
 import { PortraitNotFound, type SaveStore } from "./save-store";
@@ -65,7 +65,7 @@ export function galleryRoutes({ options, saves, turns, images }: ServerContext) 
       GET: (req) => Response.json({ failure: images.takeRequestFailure(req.params.id) }),
     },
     "/saves/:id/requested-images/:ref/image": {
-      GET: (req) => imageResponse(saves.requestedImage(req.params.id, Number(req.params.ref))),
+      GET: (req) => imageResponse(saves.requestedImage(req.params.id, IdParam.parse(req.params.ref))),
     },
     "/saves/:id/gallery": {
       // An allowlist of fields too, so nothing added to an image reaches the player by default.
@@ -136,7 +136,7 @@ export function galleryRoutes({ options, saves, turns, images }: ServerContext) 
     "/saves/:id/gallery/:kind/:ref": {
       PUT: async (req) => {
         const { id, kind } = req.params;
-        const ref = Number(req.params.ref);
+        const ref = IdParam.parse(req.params.ref);
         const image = visibleImages(id).find((candidate) => candidate.kind === kind && candidate.ref === ref);
         if (!image || (kind !== "cover" && kind !== "portrait" && kind !== "original")) return Response.json({ error: "Image not found" }, { status: 404 });
         // Read first, as a Redraw could start while the body arrives.
@@ -164,12 +164,12 @@ export function galleryRoutes({ options, saves, turns, images }: ServerContext) 
       },
     },
     "/saves/:id/messages/:messageId/image": {
-      GET: (req) => imageResponse(saves.sceneImage(req.params.id, Number(req.params.messageId))),
+      GET: (req) => imageResponse(saves.sceneImage(req.params.id, IdParam.parse(req.params.messageId))),
     },
     "/saves/:id/portraits/:portraitId": {
       GET: (req) => {
         const { id } = req.params;
-        const portraitId = Number(req.params.portraitId);
+        const portraitId = IdParam.parse(req.params.portraitId);
         if (!knownPortraits(saves, id).some((portrait) => portrait.id === portraitId)) throw new PortraitNotFound();
         return imageResponse(saves.portrait(id, portraitId));
       },
@@ -177,7 +177,7 @@ export function galleryRoutes({ options, saves, turns, images }: ServerContext) 
     "/saves/:id/portraits/:portraitId/original": {
       GET: (req) => {
         const { id } = req.params;
-        const portraitId = Number(req.params.portraitId);
+        const portraitId = IdParam.parse(req.params.portraitId);
         const bytes = knownPortraits(saves, id).some((portrait) => portrait.id === portraitId) && saves.original(id, portraitId);
         if (!bytes) throw new PortraitNotFound();
         return imageResponse(bytes);

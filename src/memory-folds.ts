@@ -96,8 +96,9 @@ export async function nextFold(
       FoldReply(batch.length),
       "The model refused to fold memories.",
       signal,
-      // No thinking, as a fold only retells what it is sent, and DeepSeek thought past its limit on a third of them asked for a whole.
-      { call: "memoryFold", once: true, thinkingOff: true },
+      // A level less thinking than the player's, as DeepSeek thought past its limit on a third of folds at theirs and, not thinking,
+      // wrote 54 to 206 words for a sentence of 30.
+      { call: "memoryFold", once: true, lessThinking: 1 },
     );
     const folded = scenes.join(" ");
     log.info("turn", "Scene Memories folded", {

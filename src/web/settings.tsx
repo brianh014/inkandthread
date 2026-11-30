@@ -947,6 +947,23 @@ export function ReviewSettings({
   }, [ownSaved, saved]);
 
   const models = own ? (ownSaved ? ownModels : undefined) : draft.textBaseUrl === saved.textBaseUrl ? narratorModels : undefined;
+  const onOpenRouter = (own ? choice : textChoiceOf(draft.textBaseUrl)) === "openrouter" && (own || saved.textCommand.length === 0);
+  const [hosts, setHosts] = useState<TextHost[]>([]);
+  const hostsListed = draft.reviewOtherModel && onOpenRouter && !!models?.includes(draft.reviewModel);
+
+  useEffect(() => {
+    setHosts([]);
+    if (!hostsListed) return;
+    let current = true;
+    getTextHosts(draft.reviewModel, "review").then(
+      (list) => current && setHosts(list),
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [hostsListed, draft.reviewModel]);
+
   return (
     <fieldset>
       <legend>Scribe</legend>
@@ -977,7 +994,7 @@ export function ReviewSettings({
                 choices={textChoices(saved)}
                 onChange={(provider) => {
                   setReviewKey("");
-                  set({ reviewBaseUrl: provider === "local" ? "http://localhost:1234/v1" : TEXT_PROVIDERS[provider], reviewModel: "" });
+                  set({ reviewBaseUrl: provider === "local" ? "http://localhost:1234/v1" : TEXT_PROVIDERS[provider], reviewModel: "", reviewHost: "" });
                 }}
               />
               {choice === "local" && (
@@ -1013,10 +1030,24 @@ export function ReviewSettings({
                 label="Scribe model"
                 value={draft.reviewModel}
                 list={models}
-                onChange={(reviewModel) => set({ reviewModel })}
+                // Hosts differ by model, so the old one may not offer a new one.
+                onChange={(reviewModel) => set({ reviewModel, reviewHost: reviewModel === draft.reviewModel ? draft.reviewHost : "" })}
               />
               {own && !ownSaved && <p className="muted">Save to choose from this provider's models.</p>}
               {!draft.reviewModel.trim() && <p className="notice">Choose a model for the Scribe.</p>}
+              {onOpenRouter && (
+                <Picker
+                  label="Scribe's OpenRouter provider"
+                  value={draft.reviewHost}
+                  choices={[
+                    { value: "", label: own ? "Any, using the Narrator's routing" : "The Narrator's" },
+                    // A saved one stays as it is while its model's hosts load, or if they no longer include it.
+                    ...(draft.reviewHost && !hosts.some(({ slug }) => slug === draft.reviewHost) ? [{ value: draft.reviewHost, label: draft.reviewHost }] : []),
+                    ...hosts.map(({ slug, name }) => ({ value: slug, label: name })),
+                  ]}
+                  onChange={(reviewHost) => set({ reviewHost })}
+                />
+              )}
             </>
           )}
         </>
@@ -1119,7 +1150,7 @@ function InstallSettings({
       textBaseUrl,
       textCommand: [],
       ...(saved.textProfiles[textBaseUrl] ?? { textModel: "", textHost: "" }),
-      ...(draft.reviewSameProvider && { reviewModel: "" }),
+      ...(draft.reviewSameProvider && { reviewModel: "", reviewHost: "" }),
     });
   };
   const needsKey = saved.hasTextApiKey && draft.textBaseUrl !== saved.textBaseUrl && !saved.textKeysFor.includes(draft.textBaseUrl) && !textKey.trim();

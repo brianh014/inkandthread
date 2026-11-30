@@ -29,7 +29,7 @@ const [PROVIDER, MODEL, REVIEW, PICTURES, READING, READY] = [1, 2, 3, 4, 5, 6];
 const SKIPPABLE = [REVIEW, PICTURES, READING];
 // What each step's Next saves, by setting name, and nothing else, so leaving halfway loses nothing done.
 const STEP_FIELDS: Record<number, RegExp> = {
-  [PROVIDER]: /^(textBaseUrl|textCommand|textModel|textHost|reviewModel)$/,
+  [PROVIDER]: /^(textBaseUrl|textCommand|textModel|textHost|reviewModel|reviewHost)$/,
   [MODEL]: /^text(Model|Host|Thinking)$/,
   [REVIEW]: /^review/,
   [PICTURES]: /^(image|comfy)/,
@@ -266,7 +266,7 @@ function Steps({ initial }: { initial: Settings }) {
                   textBaseUrl,
                   textCommand: [],
                   ...(saved.textProfiles[textBaseUrl] ?? { textModel: "", textHost: "" }),
-                  ...(draft.reviewSameProvider && { reviewModel: "" }),
+                  ...(draft.reviewSameProvider && { reviewModel: "", reviewHost: "" }),
                 });
               }}
             />

@@ -183,8 +183,13 @@ test("the reviewer uses its own model, Thinking, and its own server and key only
     textHost: "deepinfra",
     textHostFallback: false,
   });
-  store.update({ reviewSameProvider: false, reviewBaseUrl: "https://nano-gpt.com/api/v1", reviewApiKey: "review-key" });
+  // Its own host, when chosen, wins over the Narrator's.
+  store.update({ reviewHost: "z-ai" });
+  expect(reviewerSettings(store).read()).toMatchObject({ textHost: "z-ai" });
+  store.update({ reviewHost: "", reviewSameProvider: false, reviewBaseUrl: "https://nano-gpt.com/api/v1", reviewApiKey: "review-key" });
   expect(reviewerSettings(store).read()).toMatchObject({ textBaseUrl: "https://nano-gpt.com/api/v1", textApiKey: "review-key", textHost: "" });
+  store.update({ reviewBaseUrl: "https://openrouter.ai/api/v1", reviewHost: "z-ai" });
+  expect(reviewerSettings(store).read()).toMatchObject({ textHost: "z-ai" });
   // A key only ever goes to the server it was entered for.
   store.update({ reviewBaseUrl: "http://localhost:1234/v1" });
   expect(store.read().reviewApiKey).toBe("");

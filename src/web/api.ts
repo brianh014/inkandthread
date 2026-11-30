@@ -218,8 +218,9 @@ export const getImageModels = (provider: "openrouter" | "wiro" | "google" | "nan
 /** The saved text server's models, or with `review`, the saved Scribe server's. */
 export const getTextModels = (whose?: "review") =>
   request<{ models: string[] }>(`/settings/text-models${whose ? `?for=${whose}` : ""}`).then(({ models }) => models);
-export const getTextHosts = (model: string) =>
-  request<{ hosts: TextHost[] }>(`/settings/text-hosts?model=${encodeURIComponent(model)}`).then(({ hosts }) => hosts);
+/** Who hosts `model` on the saved text server, or with `review`, on the saved Scribe server. */
+export const getTextHosts = (model: string, whose?: "review") =>
+  request<{ hosts: TextHost[] }>(`/settings/text-hosts?model=${encodeURIComponent(model)}${whose ? `&for=${whose}` : ""}`).then(({ hosts }) => hosts);
 
 /** A command line as words, split at spaces, with double quotes keeping an argument's spaces. shortcut: no escaped quotes, add them if a player needs one. */
 export const commandWords = (line: string) => [...line.matchAll(/"([^"]*)"|(\S+)/g)].map(([, quoted, bare]) => quoted ?? bare!).filter(Boolean);

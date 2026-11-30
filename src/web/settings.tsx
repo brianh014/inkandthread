@@ -1041,7 +1041,7 @@ export function ReviewSettings({
                   label="Scribe's OpenRouter provider"
                   value={draft.reviewHost}
                   choices={[
-                    { value: "", label: own ? "Any" : "The Narrator's" },
+                    { value: "", label: own || !draft.textHost ? "Any, using the routing below" : "The Narrator's" },
                     // A saved one stays as it is while its model's hosts load, or if they no longer include it.
                     ...(draft.reviewHost && !hosts.some(({ slug }) => slug === draft.reviewHost) ? [{ value: draft.reviewHost, label: draft.reviewHost }] : []),
                     ...hosts.map(({ slug, name }) => ({ value: slug, label: name })),
@@ -1054,6 +1054,21 @@ export function ReviewSettings({
                   <input type="checkbox" checked={draft.reviewHostFallback} onChange={(e) => set({ reviewHostFallback: e.target.checked })} />
                   If this provider is down, let OpenRouter use another
                 </label>
+              )}
+              {/* On the Narrator's server a pinned Narrator provider holds for the Scribe too, leaving nothing to route. */}
+              {onOpenRouter && !draft.reviewHost && (own || !draft.textHost) && (
+                <Picker
+                  label="Scribe's routing"
+                  value={draft.reviewRouting}
+                  choices={[
+                    { value: "same", label: "The Narrator's" },
+                    { value: "default", label: "Balanced, OpenRouter's choice" },
+                    { value: "price", label: "Cheapest" },
+                    { value: "throughput", label: "Fastest writing" },
+                    { value: "latency", label: "Quickest to start" },
+                  ]}
+                  onChange={(reviewRouting) => set({ reviewRouting })}
+                />
               )}
             </>
           )}

@@ -186,6 +186,11 @@ test("the reviewer uses its own model, Thinking, and its own server and key only
   // Its own host, when chosen, wins over the Narrator's.
   store.update({ reviewHost: "z-ai", reviewHostFallback: true });
   expect(reviewerSettings(store).read()).toMatchObject({ textHost: "z-ai", textHostFallback: true });
+  // With no host of its own, it follows the Narrator's routing unless it has its own.
+  store.update({ reviewHost: "", textRouting: "latency" });
+  expect(reviewerSettings(store).read()).toMatchObject({ textRouting: "latency" });
+  store.update({ reviewRouting: "price" });
+  expect(reviewerSettings(store).read()).toMatchObject({ textRouting: "price" });
   store.update({ reviewHost: "", reviewSameProvider: false, reviewBaseUrl: "https://nano-gpt.com/api/v1", reviewApiKey: "review-key" });
   expect(reviewerSettings(store).read()).toMatchObject({ textBaseUrl: "https://nano-gpt.com/api/v1", textApiKey: "review-key", textHost: "" });
   store.update({ reviewBaseUrl: "https://openrouter.ai/api/v1", reviewHost: "z-ai", reviewHostFallback: false });

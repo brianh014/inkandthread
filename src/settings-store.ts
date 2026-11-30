@@ -57,6 +57,8 @@ export const SettingsUpdate = z
     // The Scribe's OpenRouter provider. Blank follows the Narrator's on its server, and lets OpenRouter route on its own.
     reviewHost: z.string(),
     reviewHostFallback: z.boolean(),
+    // The Scribe's OpenRouter routing when no provider is pinned for it. Same follows the Narrator's Routing.
+    reviewRouting: z.enum(["same", "price", "throughput", "latency", "default"]),
     reviewSameProvider: z.boolean(),
     reviewBaseUrl: z.url({ protocol: /^https?$/ }),
     reviewApiKey: z.string(),
@@ -183,6 +185,7 @@ const defaults = {
   reviewModel: "",
   reviewHost: "",
   reviewHostFallback: true,
+  reviewRouting: "same",
   reviewSameProvider: true,
   reviewBaseUrl: "https://openrouter.ai/api/v1",
   reviewApiKey: "",
@@ -246,7 +249,8 @@ export const reviewerSettings = (settings: TextSettings): TextSettings => ({
     // names nothing on another server.
     const textHost = all.reviewHost || (all.reviewSameProvider ? all.textHost : "");
     const textHostFallback = all.reviewHost ? all.reviewHostFallback : all.textHostFallback;
-    return { ...all, ...server, ...thinking, textModel: all.reviewModel, textHost, textHostFallback };
+    const textRouting = all.reviewRouting === "same" ? all.textRouting : all.reviewRouting;
+    return { ...all, ...server, ...thinking, textModel: all.reviewModel, textHost, textHostFallback, textRouting };
   },
 });
 

@@ -27,6 +27,8 @@ export const ART_STYLES: Record<string, string> = {
     "Soft semi-translucent aesthetic characterized by delicate watery washes, soft-edge color bleeding, visible paper grain texture, expressive paint splatters, and vibrant pigment pooling along fine hand-drawn ink contours.",
   "Impressionism, Post-Impressionism & Expressionism":
     "Vibrant, light-focused style featuring rapid broken brushstrokes, unblended pure pigments, raw jagged linework, and non-naturalistic, emotionally intense color choices with visible motion.",
+  "Low-Res Pixel Art":
+    "Low-resolution pixel art like a 16-bit era game scene, scaled up with crisp square pixels: a small limited palette of flat colours, hard stair-stepped edges, dithered shading in place of smooth gradients, chunky dark one-pixel outlines, simple blocky shapes, faces of only a few pixels, and every surface plainly built from a coarse pixel grid.",
   "Medieval Romanesque & Gothic Manuscript":
     "Flat two-dimensional composition with bold ink outlines, stylized expressive figures, luminous gilded leafing, geometric drapery folds, and hierarchical scaling set against saturated primary pigments and intricate architectural border ornamentation.",
   "Japanese Ukiyo-e Woodblock":
@@ -43,8 +45,6 @@ export const ART_STYLES: Record<string, string> = {
     "Deconstructed perspective breaking subjects into sharp faceted geometric planes, overlapping angular shapes, and muted monochromatic tone palettes.",
   "Art Deco & Streamline Moderne":
     "Symmetrical luxury aesthetic featuring sharp geometric line work, metallic gold/bronze accents, sleek aerodynamic curves, high-contrast black-and-gold tones, and sunburst motifs.",
-  "Low-Res Pixel Art":
-    "Low-resolution pixel art like a 16-bit era game scene, scaled up with crisp square pixels: a small limited palette of flat colours, hard stair-stepped edges, dithered shading in place of smooth gradients, chunky dark one-pixel outlines, simple blocky shapes, faces of only a few pixels, and every surface plainly built from a coarse pixel grid.",
 };
 
 type Family = NonNullable<ReturnType<typeof drawingFamily>>;

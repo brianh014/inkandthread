@@ -522,7 +522,8 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             OpenRouter, <b>Scribe's OpenRouter provider</b> pins the company that runs it, as the Narrator's <b>Provider</b> does, and with none pinned,{" "}
             <b>Scribe's routing</b> picks how OpenRouter chooses one, as the Narrator's <b>Routing</b> does. Its calls show in Usage under its own model.{" "}
             <b>Scribe thinking</b> lets it think harder, or less, than the story. On High, some AIs think past <b>Longest thinking</b>, and its work is then
-            skipped.
+            skipped. If its provider refuses its key, model or address, a notice over the story says so, as the story goes on without its record, until one of
+            its calls works again or you save Settings.
           </li>
           <li>
             <b>Longest reply, in tokens</b> and <b>in minutes</b>: limits on one reply.

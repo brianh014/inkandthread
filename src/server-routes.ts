@@ -9,6 +9,7 @@ import { saveRoutes } from "./save-routes";
 import { saveStore } from "./save-store";
 import { type LocalImages, settingsRoutes } from "./settings-routes";
 import { OnlineImageProvider, reviewerSettings } from "./settings-store";
+import { watchedScribe } from "./text-provider";
 import { turnRoutes } from "./turn-routes";
 import { countedImages, countedText, usageStore } from "./usage-store";
 import { worldBuilds } from "./world-builds";
@@ -75,11 +76,12 @@ export function serverRoutes(given: ServerOptions, local: LocalImages) {
   const { settings } = given;
   const usage = given.usage ?? usageStore();
   // Counted here, before anything holds the Text Provider, so every call for every route and picture prompt is counted.
+  const scribe = given.reviewProvider && watchedScribe(countedText(given.reviewProvider, usage, reviewerSettings(settings)), reviewerSettings(settings));
   const options = {
     ...given,
     usage,
     textProvider: countedText(given.textProvider, usage, settings),
-    reviewProvider: given.reviewProvider && countedText(given.reviewProvider, usage, reviewerSettings(settings)),
+    reviewProvider: scribe?.provider,
   };
   const saves = saveStore(options.savesDir);
   const turns = liveTurns();
@@ -99,7 +101,7 @@ export function serverRoutes(given: ServerOptions, local: LocalImages) {
     options.writePicture ?? ((ask, style, _template, signal) => writePicturePrompt(options, ask, style, signal)),
     options.reviewPicture ?? ((description, style, signal, cast, moment) => reviewScenePrompt(options, description, style, signal, cast, moment)),
   );
-  const context: ServerContext = { options, saves, turns, images, builds };
+  const context: ServerContext = { options, saves, turns, images, builds, scribe };
 
   return {
     /** What goes on without the request that started it. */

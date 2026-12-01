@@ -5,7 +5,7 @@ import { completeOperations, overthinkingUpkeep, reviewTimedOut, slowReviewer, U
 import { saveStore } from "../src/save-store";
 import { settingsStore } from "../src/settings-store";
 import { openingState } from "../src/state-applier";
-import { groundedNotes, type TextProvider, ThinkingBudgetReached } from "../src/turn-engine";
+import { groundedNotes, SettingsFault, type TextProvider, TextProviderFailed, ThinkingBudgetReached } from "../src/turn-engine";
 import { logOf, narration, scriptedDice, scriptedImages, scriptedTextProvider, tempFolder } from "./support";
 
 let folder: ReturnType<typeof tempFolder>;
@@ -100,6 +100,41 @@ test("a failed State Upkeep keeps the Narrator's state, and the Turn is saved", 
   expect(store().latestState(id).inventory.carrying).toEqual(["a key"]);
   expect(store().latestState(id).scene.location).toBe("The library");
   expect(log).toContain("State Upkeep skipped");
+});
+
+const scribeFault = async () => (await (await fetch(new URL("/settings/scribe", server.url))).json()).fault;
+
+test("a Scribe refused for a fault in Settings is told to the player until a call succeeds", async () => {
+  play(
+    [narration("Ash walks home."), narration("Ash hangs up the coat.")],
+    [new SettingsFault("The Text Provider returned an error", "No cookie auth credentials found"), upkept()],
+  );
+  const id = createSave();
+  expect(await scribeFault()).toBeNull();
+
+  const log = await logOf(async () => expect((await turn(id)).ok).toBe(true), "info");
+  expect(await scribeFault()).toMatchObject({ message: "The Text Provider returned an error", said: "No cookie auth credentials found" });
+  expect(log).toContain("Scribe failing");
+
+  const later = await logOf(async () => expect((await turn(id)).ok).toBe(true), "info");
+  expect(await scribeFault()).toBeNull();
+  expect(later).toContain("Scribe working again");
+});
+
+test("saving Settings clears the Scribe's fault, as the player may have mended it", async () => {
+  play([narration("Ash walks home.")], [new SettingsFault("No text model is set")]);
+  await turn(createSave());
+  expect(await scribeFault()).not.toBeNull();
+
+  const saved = await fetch(new URL("/settings", server.url), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: "{}" });
+  expect(saved.ok).toBe(true);
+  expect(await scribeFault()).toBeNull();
+});
+
+test("a busy Scribe is no fault to tell, as it passes on its own", async () => {
+  play([narration("Ash walks home.")], [new TextProviderFailed("The Text Provider is busy")]);
+  await turn(createSave());
+  expect(await scribeFault()).toBeNull();
 });
 
 /** A streamed Turn, read event by event, so a test can act while it's still running. */

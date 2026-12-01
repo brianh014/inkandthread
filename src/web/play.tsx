@@ -65,6 +65,7 @@ import { ChoiceButtons, useNarrow } from "./play-choices";
 import { CheckResult, type MessageActions, MessageControls } from "./message-controls";
 import { Book, BookTabs, ConfirmDialog, Fold, leftFolded, MoreBelow, rememberLeftFolded } from "./menu";
 import { ChapterEnd, FeedbackForm, PictureForm, QuestionForm, sendOnEnter } from "./play-asks";
+import { ScribeNotice } from "./scribe-notice";
 import { InlineImages, RequestedRows, SceneImage, useStoryPictures } from "./story-pictures";
 import { useStoryTips } from "./story-tips";
 import { StoryRecap } from "./story-recap";
@@ -930,6 +931,7 @@ export function Play({ id }: { id: string }) {
           {setupNotice} The Narrator can't reply until then. <a href={`#/settings/${id}`}>Open Settings</a>
         </p>
       )}
+      <ScribeNotice id={id} newest={newest} />
       {error && (
         <div role="alert" className="error dismissable">
           <p>{error}</p>

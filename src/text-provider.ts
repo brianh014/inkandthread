@@ -6,6 +6,7 @@ import {
   ReplyCutOff,
   StoppedOnPurpose,
   type TextProvider,
+  SettingsFault,
   SilentFromStart,
   TextProviderFailed,
   type TextUsage,
@@ -20,6 +21,9 @@ const STOPPED = "The Text Provider stopped responding, so make sure it isn't stu
 const TOO_LONG = "The Narrator's reply ran far too long and was stopped, so nothing was saved";
 const THOUGHT_TOO_LONG = "The AI thought for too long without writing and was stopped, so nothing was saved";
 const REJECTED = "The Text Provider returned an error, so look over its address, the text model and any API key in Settings";
+// The key, payment, access or model, which no wait mends; other 4xx, such as a prompt past the model's context, are one call's.
+const SETTINGS_STATUSES = [401, 402, 403, 404];
+const REPEATS_PROMPT = "[it repeats the prompt]";
 // Its own, as a rate limit is no fault in the player's Settings.
 const BUSY = "The Text Provider is busy or limiting how often it's asked, so try again in a moment";
 
@@ -36,7 +40,7 @@ const LIMITS = {
 // shortcut: a shorter echo, such as a few words of player input, passes this, drop provider text altogether if one is seen.
 const ECHO_CHARS = 16;
 
-type ProviderError = { code?: number | string; metadata?: { error_type?: string; reasons?: string[] } };
+type ProviderError = { code?: number | string; message?: string; metadata?: { error_type?: string; reasons?: string[] } };
 
 type Chunk = {
   id?: string;
@@ -152,6 +156,37 @@ type Routing = Pick<ReturnType<SettingsStore["read"]>, "textRouting" | "textHost
 const routing = ({ textRouting, textHost, textHostFallback }: Routing) =>
   textHost ? { order: [textHost], allow_fallbacks: textHostFallback } : textRouting === "default" ? {} : { sort: textRouting };
 
+/**
+ * The Scribe's provider, keeping its fault in Settings until a call succeeds or Settings are saved, so the player is told,
+ * as a failed Scribe only skips its work. Global, as the Scribe's Settings are.
+ */
+export function watchedScribe(provider: TextProvider, settings: TextSettings) {
+  let fault: { message: string; said: string; at: number } | undefined;
+  // A call begun before the last clear ran on the old Settings, so its fault says nothing of the new ones.
+  let clearedAt = 0;
+  const clear = (why: string) => {
+    clearedAt = Date.now();
+    if (!fault) return;
+    fault = undefined;
+    log.info("text", "Scribe working again", { why });
+  };
+  const watched: TextProvider = async (prompt, request) => {
+    const started = Date.now();
+    try {
+      const reply = await provider(prompt, request);
+      clear("a call succeeded");
+      return reply;
+    } catch (error) {
+      if (error instanceof SettingsFault && !fault && started >= clearedAt) {
+        fault = { message: error.message, said: error.said, at: Date.now() };
+        log.error("text", "Scribe failing", { model: settings.read().textModel, failure: error.message });
+      }
+      throw error;
+    }
+  };
+  return { provider: watched, fault: () => fault, clear };
+}
+
 /** The one Text Provider: any OpenAI-compatible server, using the Settings at the time of each call. */
 // Never None, as with thinking off a reviewer's fixes came back empty and State Upkeep invented what the reply never showed.
 const LEVELS = ["low", "medium", "high"];
@@ -261,7 +296,7 @@ export function textProvider(
     } = settings.read();
     const ownThinking = picture ? pictureThinkingTokens : textThinkingTokens;
     const thinkingTokens = ownThinking * thinkingScale;
-    if (!textModel) throw new TextProviderFailed("No text model is set, so choose one in Settings");
+    if (!textModel) throw new SettingsFault("No text model is set, so choose one in Settings");
     const url = textBaseUrl.replace(/\/$/, "");
     const modelKey = `${url} ${textModel}`;
     const lowered = lessThinking ? lowerThinking(chosenThinking, lessThinking) : chosenThinking;
@@ -276,7 +311,7 @@ export function textProvider(
     const unkeyed = (text: string) => (textApiKey ? text.replaceAll(textApiKey, "[key]") : text);
     const redacted = (detail: string) => {
       const short = unkeyed(detail).slice(0, 300);
-      for (let at = 0; at + ECHO_CHARS <= short.length; at++) if (sent.includes(short.slice(at, at + ECHO_CHARS))) return "[it repeats the prompt]";
+      for (let at = 0; at + ECHO_CHARS <= short.length; at++) if (sent.includes(short.slice(at, at + ECHO_CHARS))) return REPEATS_PROMPT;
       return short;
     };
     // Story in log is the one place a log holds story text, as the player chose it for debugging. Never the key, should the text hold it.
@@ -286,7 +321,11 @@ export function textProvider(
     const failure = (error: ProviderError | undefined, status: number) => {
       if (isRefusal(error)) return new ContentRefused();
       log.verbose("text", "Text Provider error", () => ({ ...named, detail: redacted(JSON.stringify({ status, error })) }));
-      return new TextProviderFailed(status === 429 || Number(error?.code) === 429 ? BUSY : REJECTED);
+      if (status === 429 || Number(error?.code) === 429) return new TextProviderFailed(BUSY);
+      // The HTTP status only, so an error mid-stream (status 200) is the provider's own, which passes, as is a 400 for one prompt.
+      if (!SETTINGS_STATUSES.includes(status)) return new TextProviderFailed(REJECTED);
+      const said = error?.message && redacted(error.message);
+      return new SettingsFault(REJECTED, said && said !== REPEATS_PROMPT ? said : "");
     };
 
     // For the Server Log, so it holds how the reply went and none of its text.

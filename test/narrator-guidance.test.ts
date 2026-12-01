@@ -50,7 +50,7 @@ test("the last word before the player's action keeps the PC's choices theirs and
   await playTurn(id);
 
   expect(lastSystem()).toContain("The player alone decides what the PC says, chooses and does");
-  expect(lastSystem()).toContain("private thought");
+  expect(lastSystem()).toContain('such as a line ending in "I think", stays unspoken');
 });
 
 test("Plot Threads come forward at the Narrator's choice of a pause, by a rule in the cached start, never by the clock, and are sent late", async () => {
@@ -86,7 +86,7 @@ test("the Narrator stops when someone waits on the PC, and that rule leaves the 
   await playTurn(id);
 
   expect(lastSystem()).toContain("with nothing after it: no answer for the PC");
-  expect(lastSystem()).toContain("Hours pass for the PC only when the player's move waits");
+  expect(lastSystem()).toContain("Hours pass for the PC only when the player says so");
   expect(prompts.at(-1)![0]!.content).not.toContain("with nothing after it: no answer for the PC");
 });
 

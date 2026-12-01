@@ -1,0 +1,95 @@
+# How a Turn runs
+
+From the player pressing Send to the last follow-up. The chart is for people; the steps below it are for agents, with the function to search for at each step. Rewrite, Regenerate, Edit and the opening take their own routes but run through the same `narrate()` loop. Keep this file in step with any change to the order of a Turn.
+
+```mermaid
+flowchart TD
+  classDef browser fill:#e2f3ef,stroke:#0f7b6c,color:#123
+  classDef narrator fill:#e5e8fb,stroke:#3b4bc8,color:#123
+  classDef scribe fill:#f8ebdd,stroke:#9a4f12,color:#123
+  classDef after fill:#f1e6f6,stroke:#7a3d98,color:#123
+
+  send["Player sends a move<br/>POST /saves/:id/turns<br/>Accept: text/event-stream"]:::browser
+  route["turn-routes: Zod check, turns.begin<br/>one Turn per Save, outlives the request"]
+  settle["settleJournal: wait for World Moves On,<br/>then a World Change for Journal edits"]
+  prep["turnPrompt: read Settings once, state, Messages,<br/>due plan; start Scene Memory + gist calls"]
+  build["assemblePrompt<br/>cached rules + Scene Memories | recent Messages |<br/>late block: Plot Threads, Lore, state, Right now | the move"]
+  ask["Narrator call, streamed<br/>json_schema strict, check field first"]:::narrator
+  rated{"check rated?"}
+  stream["narration events stream to the player"]:::browser
+  roll["resolveCheck: d20 against the target<br/>success may hand over a thread's truth"]
+  result["Narrator call again<br/>+ resultInstruction, noCheck schema"]:::narrator
+  parse["parseReply, clean format only:<br/>stray fields, speaker labels, thread labels, looping ops"]
+  valid{"usable Turn?"}
+  retry["restart event with the reason<br/>told why, up to 3 tries"]:::browser
+  reply["reply event: the text is final"]:::browser
+  upkeep["State Upkeep<br/>scene, inventory, time, Journal, looks"]:::scribe
+  choices["writeChoices, sees no secrets<br/>up to 2 asks for 3"]:::narrator
+  early["choices event: the player may pick one,<br/>held until done"]:::browser
+  memory["Scene Memory + gist collected"]
+  commit["commitTurn: Narrator ops, then Upkeep ops,<br/>plans tidied, one transaction"]
+  pictures["sceneChanged: queue portraits + scene picture"]
+  done["done event: saved Messages + Choices"]:::browser
+  move["World Moves On if due + Lore, folds, Loose Ends<br/>next Turn waits for it"]:::after
+  summary["Summary every 5 replies, never awaited"]:::scribe
+  followed["Follow-ups done log"]:::after
+
+  send --> route --> settle --> prep --> build --> ask --> rated
+  rated -- "null, None or Easy" --> stream --> parse
+  rated -- "Moderate, Hard or Very Hard, stopped early" --> roll --> result --> parse
+  parse --> valid
+  valid -- "no" --> retry --> ask
+  valid -- "yes, or last try" --> reply
+  reply --> upkeep
+  reply --> choices
+  reply --> memory
+  upkeep --> commit
+  choices --> early
+  choices --> commit
+  memory --> commit
+  commit --> pictures --> done
+  early -.-> done
+  done -.-> move
+  done -.-> summary
+  pictures -.-> followed
+  move -.-> followed
+```
+
+Solid arrows hold the player's Turn; dotted ones run after it.
+
+## Steps
+
+The `[lane]` says who does the work: `browser`, `server` (code only), `narrator` (a call to the Narrator's model), `scribe` (a call to the Scribe, the review model).
+
+1. `[browser]` The player sends a move: typed words, a Choice or Continue. `src/web/api.ts` posts `{input}` to `/saves/:id/turns` and reads the stream's `narration`, `restart`, `reply`, `choices`, `done` and `error` events.
+2. `[server]` `src/turn-routes.ts`: `NewTurnRequest` (Zod), `turns.begin()` (refuses a second Turn on the Save), log "Choice picked" by number, then `turnResponse()` runs `playTurn()` and opens the stream. The Turn carries on if the client leaves; Stop is `DELETE /saves/:id/turn`.
+3. `[server]` `settleJournal()` in `src/turn-engine.ts`: `worldMoved()` waits for a World Moves On still running, then `applyWorldChange()` settles the player's Journal edits. A Rewrite runs `directWorld()` instead. A failure only logs.
+4. `[server]` `turnPrompt()`: reads Settings once, the latest state and Messages, `duePlan()` (`src/due-plans.ts`), and starts `nextMemory()` and `nextGist()` beside the Narrator. Gathers the clock six replies back and the last four moves for the Choices.
+5. `[server]` `assemblePrompt()` in `src/prompt-assembler.ts` builds the messages:
+   - `system`, cached front: the Narrator's rules, World Brief, PC as JSON, the response schema, image instructions (pictures on), Model Instructions, Scene Memories (the oldest as gists).
+   - `user`/`assistant`: the recent Messages, up to `textRecentMessages` (80); the player's as `{"pc","in_character"}`.
+   - `system`, late block, changes every Turn: Plot Threads by label with `now` and `plan` (truth left out), Lore from `activateLore()` within `LORE_TOKEN_BUDGET`, the rest of the state, summary, `world_rules`, agency and prose rules, the due plan, Rewrite directions, then "Right now" (inventory, scene, looks in view, how they speak, story time).
+   - `user`: the move, `{"pc": name, "in_character": input}`.
+   - Added at the end only when needed: a Check's result and any truth it handed over, the reason a retry was asked for, a Rewrite's direction.
+   - Logs "Prompt size" by part, counts only.
+6. `[narrator]` `narrate()` calls `askNarrator()`, which calls the text provider (`src/text-provider.ts`): `POST {url}/chat/completions`, `stream: true`, `response_format` json_schema strict (forms: any, noCheck, edit, each holding the thread labels), thinking level, OpenRouter routing. A silent stream is asked once more; refusal fails the Turn.
+7. `[server]` `onText` strips thinking and reads the opening `check` with `openingCheck()`:
+   - null, None or Easy: the narration streams as `narration` events.
+   - Moderate, Hard or Very Hard: the call is stopped on purpose once the rating is whole.
+   - A run-on past 24,000 characters (48,000 opening) is stopped, keeping what closed at its last whole operation.
+8. `[server]` then `[narrator]` A Check: `resolveCheck()` in `src/check-resolver.ts` rolls a d20 against Easy 5, Moderate 10, Hard 15, Very Hard 20 (20 strong success, 1 bad failure, a near miss a mixed success). A success may hand over the truth of the threads it is about (`handedOver()`). The Narrator is called again with `resultInstruction()` and the noCheck schema; the roll holds across its retries. No Check for the opening or Continue.
+9. `[server]` `parseReply()` with Zod, then format fixes only, never the story: `threadsByLabel()`, `withoutLoop()` (30 operations, 60 opening), `withoutFields()`, `withKnownSpeakers()`.
+10. `[server]` Accept or write again, at most `MAX_ATTEMPTS` (3), each retry told why (`couldNotUse()`), the player shown a `restart` with the reason:
+    - Written again: declined or wordless, JSON as narration, a fragment, the previous reply copied, a note about the Turn, a spoken line for the PC, state operations refused, the story restarted, an opening with speech in the prose or without someone its Starting Hook names, a picture without `set_scene` when there is no Scribe.
+    - Dropped and logged: thread changes not allowed, deaths the page never shows, people the page never names kept from the Journal, field names in the picture prompt, a long speech. The last try keeps most faults.
+11. `[browser]` `emit("reply")`: the text is final and nothing changes it after. Logs "Reply shown". A Stop from here skips only the follow-ups.
+12. Side by side, so a slow one waits once:
+    - `[scribe]` `upkeepOperations()` (`src/state-upkeep.ts`, 25 s limit): scene, inventory, story time, known facts, Loose Ends, looks. Filtered by `journalRead()`, `groundedNotes()`, `withoutRelearned()`. A failure keeps the Narrator's state.
+    - `[narrator]` `writeChoices()` (`src/known-choices.ts`), a call that sees no secrets; up to two asks to reach three, dropping repeats and the dead, then `knownChoices()`. Once written they go to the page as a `choices` event (and onto the live Turn, for a page that comes back), so the player can pick one or type a move while Upkeep finishes; `play.tsx` holds that move and sends it after `done` (ticket 135). A `restart` takes the Choices away and puts a held move back in the box; a failed Turn drops it.
+    - `[narrator]` The Scene Memory and gist started at step 4 are collected.
+13. `[server]` `saves.commitTurn()` in one transaction: `applyOperations()` with the Narrator's operations (a refusal fails the Turn) then Upkeep's (a refusal is dropped); plans played, overtaken, put off or of the dead are tidied; `recent_summary`, the Scene Memory, gist, chapter end and Choices saved. Logs "Turn committed" with counts and the Check, no story text.
+14. `[server]` `images.sceneChanged()` (`src/image-pipeline.ts`): queues portraits and, if the scene changed, a scene picture, one image at a time per Save. `drawMoment()` marks names in `visual_description`, has it reviewed, fills in looks and art style, and draws on ComfyUI or an online provider. Image trouble never fails the Turn.
+15. `[browser]` The stream sends `done` with the saved Messages and closes. A move held since the `choices` event is sent now, as the next Turn.
+16. `[narrator]` + `[scribe]`, not awaited: if `moveDue()` (3 story hours, a new day, a plan's hour reached, or `MOVE_EVERY` 5 replies), `moveWorldOn()` with `growLore()`, `foldKnows()` and `closeLooseEnds()`, within `MOVE_LIMIT` (120 s). The next Turn waits for it at step 3.
+17. `[scribe]` `keepSummary()` when `summaryDue()` (every `SUMMARY_EVERY`, 5, replies), never awaited.
+18. `[server]` `followedUp()` logs "Follow-ups done" with the time of Upkeep, Choices, pictures and the move.

@@ -2047,7 +2047,9 @@ function rememberWith(memory: Promise<SceneMemory | null>, gisting: Promise<Gist
 }
 
 /** One reply matching `schema`, with the retries and failures of a Turn. Nothing streams, as a reply may hold secrets. */
-const SceneMemoryReply = z.object({ scene_memory: z.string().refine((text) => text.trim() !== ""), gist: z.string().optional() });
+// The gist required in the schema the model is sent, as DeepSeek left an optional one out of every memory, but caught, so a reply
+// without one still keeps its memory, whose gist is then written when needed.
+const SceneMemoryReply = z.object({ scene_memory: z.string().refine((text) => text.trim() !== ""), gist: z.string().catch("") });
 
 /**
  * The memory and its gist, which is left out when it breaks its limit, so the memory still comes and the next Turn writes the gist

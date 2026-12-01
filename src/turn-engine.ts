@@ -873,18 +873,26 @@ async function settleJournal(saves: SaveStore, context: WorldContext, id: string
  * Brings the hidden world in line with a Rewrite's direction before the replacement is written, as a plan the direction rules out
  * came back on the next Turn: a Turn can't change plans, only World Moves On and a World Change do. Only where there is a plan,
  * as the Turn's own operations reach the rest. Any failure only skips it, as the replacement still carries the direction.
+ * Returns the edits it made, which a replacement that never commits takes back, so the old response isn't played on a changed world.
  */
 async function directWorld(saves: SaveStore, context: WorldContext, id: string, messageId: number, feedback: string, signal: AbortSignal) {
   const stateOf = () => saves.turnToReplace(id, messageId, true).state;
-  if (Object.keys(stateOf().threadsPlan).length === 0) return;
-  const change = `The player rejected the latest response and gave this out-of-character direction for the one replacing it: ${JSON.stringify(feedback)}. Change the hidden world only where it rules something out or asks for something new, above all a thread's plan it no longer wants, which would otherwise still come about. If it only asks how the response is written, leave every list empty and every other field null.`;
+  if (Object.keys(stateOf().threadsPlan).length === 0) return [];
+  const before = saves.pendingEdits(id).length;
+  // The rejected response too, as a direction such as "don't have her betray him" names no one.
+  const rejected = saves.turnToReplace(id, messageId, true).narration;
+  const change = `The player rejected the latest response, given here as JSON: ${JSON.stringify(rejected)}. They gave this out-of-character direction for the one replacing it: ${JSON.stringify(feedback)}. Change the hidden world only where it rules something out or asks for something new, above all a thread's plan it no longer wants, which would otherwise still come about. If it only asks how the response is written, leave every list empty and every other field null.`;
   try {
     await applyWorldChange(context, saves, context.images, id, change, signal, { mayKeep: true, stateOf, settles: true });
     log.info("world", "Rewrite direction applied to the world", { save: id });
   } catch (error) {
-    if (signal.aborted) throw error;
+    if (signal.aborted) {
+      saves.takeBackEdits(id, saves.pendingEdits(id).slice(before));
+      throw error;
+    }
     log.warning("world", "Rewrite direction wasn't applied to the world", errorType(error));
   }
+  return saves.pendingEdits(id).slice(before);
 }
 
 export async function playTurn(
@@ -1013,7 +1021,7 @@ export async function replaceResponse(
 ) {
   const times = { started: Date.now() };
   await settleJournal(saves, { textProvider, settings, images, reviewProvider }, id, signal, () => saves.turnToReplace(id, messageId, true).state);
-  if (feedback !== undefined) await directWorld(saves, { textProvider, settings, images, reviewProvider }, id, messageId, feedback, signal);
+  const directed = feedback === undefined ? [] : await directWorld(saves, { textProvider, settings, images, reviewProvider }, id, messageId, feedback, signal);
   const { input, narration, check, state, messages, sceneImage, journalEdits, movesDropped } = saves.turnToReplace(id, messageId, true);
   const taken = saves.latestState(id);
   // The old picture goes with its response, so the new one always gets its own, whatever the Narrator decides.
@@ -1030,6 +1038,7 @@ export async function replaceResponse(
   const kind = feedback === undefined ? "regenerate" : "rewrite";
   // As in playTurn: nothing is attempted in the opening or a Continue.
   const mayRate = input !== OPENING_INPUT && !isContinueInput(input);
+  // A replacement refused, stopped or failed leaves the old response, so the world its direction changed goes back too.
   const replaced = await narrate(textProvider, signal, emit, {
     kind,
     prompt: [...prompt, ...replacementInstruction(feedback === undefined ? undefined : { narration, feedback }, hadPicture && images.ready(), mayRate)],
@@ -1075,6 +1084,12 @@ export async function replaceResponse(
       images.takenBack(id, taken, state);
     },
     times,
+  }).catch((error) => {
+    if (directed.length > 0) {
+      saves.takeBackEdits(id, directed);
+      log.info("world", "Rewrite direction taken back from the world", { save: id, edits: directed.length });
+    }
+    throw error;
   });
   followedUp(id, kind, images, times);
   return replaced;

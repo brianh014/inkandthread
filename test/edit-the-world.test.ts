@@ -638,6 +638,29 @@ test("a Rewrite's direction changes a plan it rules out before the replacement i
   expect(store().latestState(id).threadsPlan[truth]).toBe("The bees leave the town hall alone.");
 });
 
+test("a refused Rewrite takes its direction back from the world, so the old response plays on the old plan", async () => {
+  const [truth] = WORLD.plotThreads as [string];
+  play(
+    narration("One."),
+    update({ plot_threads: [{ old: truth, new: truth, now: null, plan: "The bees leave the town hall alone.", plan_in_hours: null }] }),
+    new ContentRefused(),
+  );
+  const id = store().create({
+    worldBrief: "A drowned city",
+    pc: { name: "Ash" },
+    opening: { ...WORLD, npcs: NPCS, threadsPlan: { [truth]: "The bees swarm the town hall." } },
+  });
+  await turn(id);
+  await edit(id, { edit: "summary", text: "Edited." });
+
+  expect((await app.post(`/saves/${id}/messages/2/rewrite`, { feedback: "No swarm, it's too soon." })).status).toBe(422);
+
+  // The rejected response is shown to the change, and the player's own edit stays.
+  expect(JSON.stringify(prompts[1])).toContain("One.");
+  expect(store().latestState(id).threadsPlan[truth]).toBe("The bees swarm the town hall.");
+  expect(store().pendingEdits(id)).toEqual([{ edit: "summary", text: "Edited." }]);
+});
+
 test("a Rewrite with no plan to change asks nothing more", async () => {
   play(narration("One."), narration("Two."));
   const id = createSave();

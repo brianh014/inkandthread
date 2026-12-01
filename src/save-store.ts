@@ -1505,6 +1505,16 @@ export function saveStore(savesDir: string) {
       })();
     },
 
+    /** Takes back these pending edits, as for a replacement that never committed. Any already stored with a Message are gone from pending, so stay. */
+    takeBackEdits(id: string, edits: WorldEdit[]) {
+      const gone = new Set(edits.map((edit) => JSON.stringify(edit)));
+      using db = open(id);
+      db.transaction(() => {
+        const kept = pendingEdits(db).filter((edit) => !gone.has(JSON.stringify(edit)));
+        db.run("UPDATE save SET pending_edits = ?", [kept.length > 0 ? JSON.stringify(kept) : null]);
+      })();
+    },
+
     /**
      * Renames a known NPC in every Message, Snapshot, pending change and image of the Save, so no Revert brings the old name back.
      * Their first name alone is renamed too, as the story mostly uses it, unless someone else shares it.

@@ -79,25 +79,25 @@ test("a setup beaten on score and cost still counts on all three when it is the 
   expect(bestOnAllThree(all[2]!, all)).toBe(false);
 });
 
-test("the page escapes model names, and each setup is picked with the Setup selector, saying when it has no runs", () => {
-  const page = chartPage([run("x/<b>", [7], 0.01)], 30);
+// Players always have a Scribe, so the page charts only runs with one.
+const scribed = (...args: Parameters<typeof run>) => run(args[0], args[1], args[2], { setup: "full", ...args[3] });
+
+test("the page escapes model names and charts only runs with a Scribe, with no Setup picker", () => {
+  const page = chartPage([scribed("x/<b>", [7], 0.01)], 30);
   expect(page).toContain("&lt;b&gt;");
-  // Narrator-only runs alone: that chart shows, and the other setup's waits hidden with its empty message.
-  expect(page).toContain('<div data-setup="narrator">');
-  expect(page).toContain('<div data-setup="full" hidden>');
-  expect(page).toContain("No judged, kept runs");
-  expect(page).toContain(">Narrator only</option>");
+  expect(page).not.toContain('data-pick="setup"');
+  expect(chartPage([run("x/alone", [7], 0.01)], 30)).toContain("No judged, kept runs");
 });
 
 test("a setup with no cost recorded is named under the chart, not drawn on the log scale", () => {
-  const page = chartPage([run("x/priced", [7], 0.01), run("x/local", [6], 0)], 30);
-  expect(page).toContain("No cost recorded, so not drawn: openrouter x/local, Thinking medium.");
+  const page = chartPage([scribed("x/priced", [7], 0.01), scribed("x/local", [6], 0)], 30);
+  expect(page).toContain("No cost recorded, so not drawn: openrouter x/local, Thinking medium; Scribe x/local, Thinking same.");
   expect(page).not.toContain("NaN");
 });
 
 test("the page has a view for every version, score and story, newest version, the overall and all stories shown first", () => {
   const page = chartPage(
-    [run("x/mimo", [7], 0.01), run("x/mimo", [8], 0.01, { version: "0.5.0.12" }), run("x/mimo", [6], 0.01, { world: "horror.json" })],
+    [scribed("x/mimo", [7], 0.01), scribed("x/mimo", [8], 0.01, { version: "0.5.0.12" }), scribed("x/mimo", [6], 0.01, { world: "horror.json" })],
     30,
     {
       titles: { "horror.json": "Horror" },
@@ -129,11 +129,11 @@ test("a genre score can be charted on its own, and stays out of the overall", ()
   judged.judge!.plays[0]!.genres = { romance: { score: 2 } };
   expect(points([judged], "0.5.0.1", 30, "adventure.json", "romance")[0]!.score).toBe(2);
   expect(points([judged], "0.5.0.1", 30, "adventure.json", "overall")[0]!.score).toBe(7);
-  expect(chartPage([judged], 30)).toContain(">Romance</option>");
+  expect(chartPage([{ ...judged, setup: "full" }], 30)).toContain(">Romance</option>");
 });
 
 test("the picker offers every score the bench asks, even one no kept run has yet", () => {
-  const page = chartPage([run("x/mimo", [7], 0.01)], 30, { scores: ["a", "b", "spiciness"] });
+  const page = chartPage([scribed("x/mimo", [7], 0.01)], 30, { scores: ["a", "b", "spiciness"] });
   expect(page).toContain(">Spiciness</option>");
   expect(page).toContain('data-score="spiciness"');
 });

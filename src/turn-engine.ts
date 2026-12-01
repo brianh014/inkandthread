@@ -869,6 +869,24 @@ async function settleJournal(saves: SaveStore, context: WorldContext, id: string
   }
 }
 
+/**
+ * Brings the hidden world in line with a Rewrite's direction before the replacement is written, as a plan the direction rules out
+ * came back on the next Turn: a Turn can't change plans, only World Moves On and a World Change do. Only where there is a plan,
+ * as the Turn's own operations reach the rest. Any failure only skips it, as the replacement still carries the direction.
+ */
+async function directWorld(saves: SaveStore, context: WorldContext, id: string, messageId: number, feedback: string, signal: AbortSignal) {
+  const stateOf = () => saves.turnToReplace(id, messageId, true).state;
+  if (Object.keys(stateOf().threadsPlan).length === 0) return;
+  const change = `The player rejected the latest response and gave this out-of-character direction for the one replacing it: ${JSON.stringify(feedback)}. Change the hidden world only where it rules something out or asks for something new, above all a thread's plan it no longer wants, which would otherwise still come about. If it only asks how the response is written, leave every list empty and every other field null.`;
+  try {
+    await applyWorldChange(context, saves, context.images, id, change, signal, { mayKeep: true, stateOf, settles: true });
+    log.info("world", "Rewrite direction applied to the world", { save: id });
+  } catch (error) {
+    if (signal.aborted) throw error;
+    log.warning("world", "Rewrite direction wasn't applied to the world", errorType(error));
+  }
+}
+
 export async function playTurn(
   saves: SaveStore,
   {
@@ -995,6 +1013,7 @@ export async function replaceResponse(
 ) {
   const times = { started: Date.now() };
   await settleJournal(saves, { textProvider, settings, images, reviewProvider }, id, signal, () => saves.turnToReplace(id, messageId, true).state);
+  if (feedback !== undefined) await directWorld(saves, { textProvider, settings, images, reviewProvider }, id, messageId, feedback, signal);
   const { input, narration, check, state, messages, sceneImage, journalEdits, movesDropped } = saves.turnToReplace(id, messageId, true);
   const taken = saves.latestState(id);
   // The old picture goes with its response, so the new one always gets its own, whatever the Narrator decides.

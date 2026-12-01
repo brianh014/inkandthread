@@ -11,8 +11,8 @@ export type Prompt = { role: "system" | "user" | "assistant"; content: string }[
 export const WINDOW_MESSAGES = 80;
 export const MEMORY_MESSAGES = 20;
 export const LORE_TOKEN_BUDGET = 6000;
-// Enough for the Narrator to copy the shape, as a list in every reply costs more than it teaches.
-const REPLIES_SHOWING_PEOPLE = 2;
+// The replies whose people keep their looks in the state, as anyone the Narrator changes was named in one of them.
+const LOOKED_REPLIES = 2;
 // Rarely enough that it costs little, often enough that the Journal's Story Summary keeps up.
 export const SUMMARY_EVERY = 5;
 
@@ -37,8 +37,8 @@ export const plainMessage = ({ role, text }: Pick<Message, "role" | "text">) => 
 const playerWords = (pc: string, text: string) => (isContinueInput(text) ? CONTINUE_INPUT : inCharacter(pc, text));
 
 const toPrompt =
-  (pc: string, npcs: State["npcs"], peopleFrom: number) =>
-  ({ id, role, text }: Message): Prompt[number] =>
+  (pc: string, npcs: State["npcs"]) =>
+  ({ role, text }: Message): Prompt[number] =>
     role === "player"
       ? { role: "user", content: playerWords(pc, text) }
       : // The same key order as a new reply, because the Narrator copies what it sees and streaming needs check first.
@@ -48,7 +48,8 @@ const toPrompt =
             check: null,
             narration: text,
             state_operations: [],
-            people: id >= peopleFrom ? npcs.filter(({ name }) => text.includes(name)).map(({ name }) => ({ name, appearance: "" })) : [],
+            // In every reply, by name only, as a list only the newest kept changed each reply as it aged, which uncached every Message after it.
+            people: npcs.filter(({ name }) => text.includes(name)).map(({ name }) => ({ name, appearance: "" })),
             scene_changed: false,
             visual_description: "",
             chapter_ends: false,
@@ -473,7 +474,7 @@ export function assemblePrompt({
   const { inventory, scene, storyTime, ...restOfState } = currentState;
   // Those in view have theirs in looks_in_view; those named in the last replies, the player's move or a plan that may bring them on
   // keep theirs here, as anyone the Narrator changes is among them and update_npc takes the whole appearance.
-  const lastReplies = recent.filter(({ role }) => role === "narrator").slice(-REPLIES_SHOWING_PEOPLE);
+  const lastReplies = recent.filter(({ role }) => role === "narrator").slice(-LOOKED_REPLIES);
   const near = presentOf(
     currentState,
     [input, ...lastReplies.map(({ text }) => text), ...Object.values(threadsNow), ...Object.values(threadsPlan), duePlan ?? ""].join("\n"),
@@ -516,7 +517,7 @@ ${imageInstruction(promptStyle, { artStyle, theme, worldBrief: currentBrief }, i
 Model Instructions, which are the player's out-of-character guidance to follow: ${modelInstructions}
 Scene Memories of the story so far, oldest first, each opening with the date and time its scene began where the story had one: ${JSON.stringify(memoriesSent(sceneMemories).map(({ firstMessage, text }) => (memoryTimes[firstMessage] ? `${memoryTimes[firstMessage]}: ${text}` : text)))}`,
     },
-    ...recent.map(toPrompt(pc.name, currentState.npcs, recent.filter(({ role }) => role === "narrator").at(-REPLIES_SHOWING_PEOPLE)?.id ?? 0)),
+    ...recent.map(toPrompt(pc.name, currentState.npcs)),
     {
       role: "system",
       // Everything that changes from Turn to Turn stays down here, as the provider's cache only covers an unchanged start: the Plot

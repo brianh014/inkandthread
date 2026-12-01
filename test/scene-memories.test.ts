@@ -329,7 +329,7 @@ test("a Plot Thread's change leaves the rules, Scene Memories and Messages as th
   expect(after.at(-2)!.content).toContain("He burns the ledger.");
 });
 
-test("only the newest replies repeat their people, by name, as looks there are never used for someone known", () => {
+test("every reply shows its people by name only, so a reply never changes as it ages and the cache holds", () => {
   const messages = [1, 3, 5, 7].flatMap((id) => [
     { id, role: "player" as const, text: "I wait." },
     { id: id + 1, role: "narrator" as const, text: "Mara nods." },
@@ -347,7 +347,7 @@ test("only the newest replies repeat their people, by name, as looks there are n
 
   const replies = prompt.filter(({ role }) => role === "assistant").map(({ content }) => JSON.parse(content).people);
   const named = [{ name: "Mara", appearance: "" }];
-  expect(replies).toEqual([[], [], named, named]);
+  expect(replies).toEqual([named, named, named, named]);
 });
 
 test("the Journal lists memories and no hidden text, and a player's edit is what the next prompt sends", async () => {

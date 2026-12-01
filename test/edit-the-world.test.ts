@@ -611,6 +611,65 @@ test("a World Change's new plan with no due hour drops the old plan's", async ()
   expect(threadsDue).toEqual({});
 });
 
+test("a Rewrite's direction changes a plan it rules out before the replacement is written, so the plan doesn't come back", async () => {
+  const [truth] = WORLD.plotThreads as [string];
+  play(
+    narration("One."),
+    update({ plot_threads: [{ old: truth, new: truth, now: null, plan: "The bees leave the town hall alone.", plan_in_hours: null }] }),
+    narration("Two."),
+    narration("Three."),
+  );
+  const id = store().create({
+    worldBrief: "A drowned city",
+    pc: { name: "Ash" },
+    opening: { ...WORLD, npcs: NPCS, threadsPlan: { [truth]: "The bees swarm the town hall." } },
+  });
+  await turn(id);
+
+  expect((await app.post(`/saves/${id}/messages/2/rewrite`, { feedback: "No swarm, it's too soon." })).status).toBe(201);
+
+  // The World Change is asked with the direction, and the replacement and the Turn after go by the new plan.
+  expect(JSON.stringify(prompts[1])).toContain("No swarm, it's too soon.");
+  await turn(id);
+  for (const prompt of [prompts[2], prompts[3]]) {
+    expect(JSON.stringify(prompt)).not.toContain("swarm the town hall");
+    expect(JSON.stringify(prompt)).toContain("The bees leave the town hall alone.");
+  }
+  expect(store().latestState(id).threadsPlan[truth]).toBe("The bees leave the town hall alone.");
+});
+
+test("a refused Rewrite takes its direction back from the world, so the old response plays on the old plan", async () => {
+  const [truth] = WORLD.plotThreads as [string];
+  play(
+    narration("One."),
+    update({ plot_threads: [{ old: truth, new: truth, now: null, plan: "The bees leave the town hall alone.", plan_in_hours: null }] }),
+    new ContentRefused(),
+  );
+  const id = store().create({
+    worldBrief: "A drowned city",
+    pc: { name: "Ash" },
+    opening: { ...WORLD, npcs: NPCS, threadsPlan: { [truth]: "The bees swarm the town hall." } },
+  });
+  await turn(id);
+  await edit(id, { edit: "summary", text: "Edited." });
+
+  expect((await app.post(`/saves/${id}/messages/2/rewrite`, { feedback: "No swarm, it's too soon." })).status).toBe(422);
+
+  // The rejected response is shown to the change, and the player's own edit stays.
+  expect(JSON.stringify(prompts[1])).toContain("One.");
+  expect(store().latestState(id).threadsPlan[truth]).toBe("The bees swarm the town hall.");
+  expect(store().pendingEdits(id)).toEqual([{ edit: "summary", text: "Edited." }]);
+});
+
+test("a Rewrite with no plan to change asks nothing more", async () => {
+  play(narration("One."), narration("Two."));
+  const id = createSave();
+  await turn(id);
+
+  expect((await app.post(`/saves/${id}/messages/2/rewrite`, { feedback: "Louder." })).status).toBe(201);
+  expect(prompts).toHaveLength(2);
+});
+
 test("a World Change that copies a plan unchanged keeps its due hour", async () => {
   const [truth] = WORLD.plotThreads as [string];
   play(

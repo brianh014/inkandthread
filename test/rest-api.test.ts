@@ -1267,8 +1267,8 @@ test("world_rules come after the story so far, with the instruction to fail viol
   const rules = prompts[0]!.at(-2)!;
   expect(rules.role).toBe("system");
   expect(rules.content).toContain("no-magic-rule");
-  expect(rules.content).toContain("rate it None, as no roll can make it work");
-  expect(rules.content).toContain("describe the failure in character");
+  expect(rules.content).toContain("is None, as no roll can make it work");
+  expect(rules.content).toContain("narrate its failure in character");
   const prompt = contents(prompts[0]).join("\n");
   expect(prompt.match(/no-magic-rule/g)).toHaveLength(1);
   expect(prompt.indexOf("Rain falls.")).toBeLessThan(prompt.indexOf("no-magic-rule"));

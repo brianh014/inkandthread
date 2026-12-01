@@ -73,8 +73,8 @@ test("the Narrator may invent the present but not the PC's past, and that rule l
 
   await playTurn(id);
 
-  expect(lastSystem()).toContain("Invent freely in the present");
-  expect(lastSystem()).toContain("something the PC did, said or was told earlier");
+  expect(lastSystem()).toContain("Invent new people, places, events and details freely in the present");
+  expect(lastSystem()).toContain("anything the PC did, said or was told earlier");
   expect(prompts.at(-1)![0]!.content).not.toContain("Invent freely");
 });
 
@@ -84,9 +84,9 @@ test("the Narrator stops when someone waits on the PC, and that rule leaves the 
 
   await playTurn(id);
 
-  expect(lastSystem()).toContain("End the reply there");
-  expect(lastSystem()).toContain("hours pass for the PC only when the player says so");
-  expect(prompts.at(-1)![0]!.content).not.toContain("End the reply there");
+  expect(lastSystem()).toContain("with nothing after it: no answer for the PC");
+  expect(lastSystem()).toContain("Hours pass for the PC only when the player's move waits");
+  expect(prompts.at(-1)![0]!.content).not.toContain("with nothing after it: no answer for the PC");
 });
 
 test("the rules every story needs are built in, near the reply, so Model Instructions can stay short", async () => {
@@ -98,11 +98,11 @@ test("the rules every story needs are built in, near the reply, so Model Instruc
   for (const rule of [
     "People know only what they have seen, heard or been told themselves",
     "Carry on from the last reply",
-    "Their goals are their own and can conflict with the PC's",
+    "Their goals and limits are their own and can conflict with the PC's",
     "Avoid melodrama, cliché and overused metaphors",
     "rather than participle phrases",
     "Never use em-dashes",
-    "carry a routine step of what the player said",
+    "carry a routine step the player gave",
     "in narration and speech alike, never against something nobody in the scene supposed",
   ]) {
     expect(lastSystem()).toContain(rule);
@@ -171,7 +171,7 @@ test("a reply is held to one thing for the PC to answer, in numbers the Narrator
 
   await playTurn(id);
 
-  expect(lastSystem()).toContain("A reply holds a few spoken lines, no one's more than three.");
+  expect(lastSystem()).toContain("with a few spoken lines, no one's more than three.");
   expect(lastSystem()).toContain("at most one thing for the PC to answer");
 });
 
@@ -181,10 +181,10 @@ test("no one echoes the PC, re-argues a case the PC turned down, or ends most re
 
   await playTurn(id);
 
-  expect(lastSystem()).toContain("Never repeat the player's words back, in the narration, as a line for the PC or in anyone's answer");
+  expect(lastSystem()).toContain("Never repeat the player's words back, in the narration, as the PC's line or in anyone's answer");
   // Nor a line the replies above already gave, word for word, as a confession was told again to a newcomer as it was.
   expect(lastSystem()).toContain("Don't reuse the images, gestures, questions or lines of the replies above");
-  expect(lastSystem()).toContain("let rest what the PC has answered, refused, put off or ended, until something new in the story gives them reason");
+  expect(lastSystem()).toContain("let rest what the PC has answered, refused, put off or ended, until something new gives them reason");
   expect(lastSystem()).toContain("most replies end on something other than a question or a choice between two things");
   expect(
     prompts

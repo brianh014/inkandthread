@@ -368,7 +368,7 @@ test("the Narrator is told to keep its records true to play", () => {
 });
 
 test("the Narrator tells what the PC says in narration, never as a line under someone else's name", () => {
-  expect(promptFor()).toContain("telling anything the PC says in the narration's own words, never as a spoken line under any name");
+  expect(promptFor()).toContain("telling what the PC says in the narration's own words, never as a spoken line under any name");
 });
 
 test("each reply keeps the tense and point of view of the replies before it", () => {

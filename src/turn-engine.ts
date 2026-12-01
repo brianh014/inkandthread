@@ -121,6 +121,15 @@ type FollowUpTimes = { started: number; upkeep?: number; choices?: number };
 export class ContentRefused extends Error {}
 /** A failure whose message is fit to show the player. */
 export class TextProviderFailed extends Error {}
+/** A fault in the player's Settings, such as a key, model or address the provider refused, which no wait mends. `said` is the provider's own words. */
+export class SettingsFault extends TextProviderFailed {
+  constructor(
+    message: string,
+    readonly said = "",
+  ) {
+    super(message);
+  }
+}
 /** A reply that sent nothing at all, neither text nor thinking, before the silence limit. */
 export class SilentFromStart extends TextProviderFailed {}
 /** The reply reached the token limit and was cut off. */

@@ -9,6 +9,7 @@ import { textProvider } from "../src/text-provider";
 import {
   peopleLeftOut,
   speechOutsideLines,
+  SettingsFault,
   spokenLineFault,
   ThinkingBudgetReached,
   ThoughtTooLong,
@@ -290,6 +291,25 @@ test("a rate limit tells the player the provider is busy, not to look over their
   const { error } = events.at(-1)!.data as { error: string };
   expect(error).toContain("busy");
   expect(error).not.toContain("Settings");
+});
+
+test("a key, model or address the provider refuses is a fault in Settings, with the provider's own words; a 429, a 5xx or one prompt's 400 isn't", async () => {
+  play([
+    new Response(JSON.stringify({ error: { code: 401, message: "No cookie auth credentials found" } }), { status: 401 }),
+    new Response(JSON.stringify({ error: { code: 429, message: "Rate limited" } }), { status: 429 }),
+    new Response(JSON.stringify({ error: { message: "Down" } }), { status: 503 }),
+    new Response(JSON.stringify({ error: { code: 400, message: "This prompt is past the model's context" } }), { status: 400 }),
+    // Mid-stream, after a 200, whatever code it carries.
+    [delta('{"narration":"The ti'), errorChunk({ code: 401, message: "Upstream failed" })],
+  ]);
+  const settings = settingsStore(join(folder.path, "settings.json"));
+  const ask = () =>
+    textProvider(settings)([{ role: "user", content: "Hello" }], { signal: new AbortController().signal, onText: () => {} }).catch((error) => error);
+
+  const refused = await ask();
+  expect(refused).toBeInstanceOf(SettingsFault);
+  expect(refused.said).toBe("No cookie auth credentials found");
+  for (const _ of [429, 503, 400, "mid-stream"]) expect(await ask()).not.toBeInstanceOf(SettingsFault);
 });
 
 const schemaModel = { data: [{ id: "fake/model", supported_parameters: ["structured_outputs", "response_format"] }] };

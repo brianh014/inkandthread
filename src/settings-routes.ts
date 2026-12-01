@@ -40,7 +40,7 @@ const TipsChange = z.object({ how: z.enum(["finished", "skipped", "played", "lef
 export type LocalImages = { draw: ImageAdapter; models: typeof comfyModels; workflow: { problem: string } };
 
 /** Settings and their tests. */
-export function settingsRoutes({ options, images, saves }: ServerContext, { draw: local, models: comfyModels, workflow }: LocalImages) {
+export function settingsRoutes({ options, images, saves, scribe }: ServerContext, { draw: local, models: comfyModels, workflow }: LocalImages) {
   const { settings } = options;
   // An allowlist, so the API key can never reach a response.
   // `here` says the page is on this computer, so it may change the command.
@@ -220,12 +220,21 @@ export function settingsRoutes({ options, images, saves }: ServerContext, { draw
         // Only a workflow in use, as Settings hides the box otherwise, and the player couldn't see what to fix.
         if (next.imageProvider === "local" && next.comfyMode === "advanced") parseWorkflow(next.comfyWorkflow);
         settings.update(change);
+        // Any save, as the Scribe may share the Narrator's key or address; a fault still there comes back on its next call.
+        scribe?.clear("Settings saved");
         if (next.comfyWorkflow !== current.comfyWorkflow) workflow.problem = "";
         if (change.logLevel !== undefined) setLogLevel(change.logLevel);
         // Names only, as a value can be a key. The form sends every field, so only those that differ.
         const same = (field: keyof SettingsChange) => JSON.stringify(current[field] ?? null) === JSON.stringify(change[field] ?? null);
         log.info("settings", "Settings changed", () => ({ fields: (Object.keys(change) as (keyof SettingsChange)[]).filter((field) => !same(field)) }));
         return Response.json(publicSettings(here));
+      },
+    },
+    // Whether the Scribe's AI is failing for a fault in Settings, which the story screen tells the player.
+    "/settings/scribe": {
+      GET: () => {
+        const fault = scribe?.fault();
+        return Response.json({ fault: fault ? { message: fault.message, said: fault.said, at: fault.at } : null });
       },
     },
     // Only ever the saved server, so a key can't reach an address that is still being typed. `for=review` lists the reviewer's.

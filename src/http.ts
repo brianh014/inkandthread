@@ -22,6 +22,7 @@ import {
   StaleTurn,
 } from "./save-store";
 import type { OnlineImageProvider, SettingsStore } from "./settings-store";
+import type { watchedScribe } from "./text-provider";
 import { type TextProvider, TurnFailed } from "./turn-engine";
 import type { UsageStore } from "./usage-store";
 import type { worldBuilds } from "./world-builds";
@@ -81,6 +82,8 @@ export type ServerContext = {
   turns: ReturnType<typeof liveTurns>;
   images: ImagePipeline;
   builds: ReturnType<typeof worldBuilds>;
+  /** Whether the Scribe's AI is failing for a fault in Settings. None without a Scribe. */
+  scribe?: ReturnType<typeof watchedScribe>;
 };
 
 /** A table of routes outside `Bun.serve`, typed the same, so each handler still knows its path's params. */

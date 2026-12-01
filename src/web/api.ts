@@ -176,6 +176,9 @@ export const getUsage = (by: UsagePeriod) => request<Usage>(`/settings/usage?by=
 export type NarratorStory = NarratorRow & { title: string };
 export const getNarratorUsage = () => request<{ stories: NarratorStory[] }>("/settings/usage/narrator");
 
+/** Why the Scribe's AI is failing, when it's a fault in Settings, or null. `said` is the provider's own words. */
+export const getScribeFault = () => request<{ fault: { message: string; said: string; at: number } | null }>("/settings/scribe");
+
 /** `fresh` asks GitHub now, rather than within the last few hours. */
 export const getUpdate = (fresh = false) => request<UpdateStatus>(fresh ? "/update?fresh=1" : "/update");
 

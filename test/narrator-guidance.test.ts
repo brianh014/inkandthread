@@ -50,10 +50,10 @@ test("the last word before the player's action keeps the PC's choices theirs and
   await playTurn(id);
 
   expect(lastSystem()).toContain("The player alone decides what the PC says, chooses and does");
-  expect(lastSystem()).toContain("private thought");
+  expect(lastSystem()).toContain('such as a line ending in "I think", stays unspoken');
 });
 
-test("Plot Threads come forward at the Narrator's choice of a pause, by a rule in the cached start, never by the clock", async () => {
+test("Plot Threads come forward at the Narrator's choice of a pause, by a rule in the cached start, never by the clock, and are sent late", async () => {
   play(...Array(9).fill(narration("Rain.")));
   const id = await app.createSave();
   const saves = saveStore(join(folder.path, "Saves"));
@@ -62,8 +62,9 @@ test("Plot Threads come forward at the Narrator's choice of a pause, by a rule i
   for (let turn = 0; turn < 9; turn++) await playTurn(id);
 
   expect(prompts.at(-1)![0]!.content).toContain("At a natural pause in the story");
-  // By its label in the cached start, never its truth.
-  expect(prompts.at(-1)![0]!.content).toContain('"thread":"1"');
+  // By its label, never its truth, after the Messages, as a changed thread above them uncached them all.
+  expect(lastSystem()).toContain('Plot Threads: [{"thread":"1"');
+  expect(prompts.at(-1)![0]!.content).not.toContain('"thread":"1"');
   expect(JSON.stringify(prompts.at(-1))).not.toContain("THREAD-ONE");
 });
 
@@ -73,8 +74,8 @@ test("the Narrator may invent the present but not the PC's past, and that rule l
 
   await playTurn(id);
 
-  expect(lastSystem()).toContain("Invent freely in the present");
-  expect(lastSystem()).toContain("something the PC did, said or was told earlier");
+  expect(lastSystem()).toContain("Invent new people, places, events and details freely in the present");
+  expect(lastSystem()).toContain("anything the PC did, said or was told earlier");
   expect(prompts.at(-1)![0]!.content).not.toContain("Invent freely");
 });
 
@@ -84,9 +85,9 @@ test("the Narrator stops when someone waits on the PC, and that rule leaves the 
 
   await playTurn(id);
 
-  expect(lastSystem()).toContain("End the reply there");
-  expect(lastSystem()).toContain("hours pass for the PC only when the player says so");
-  expect(prompts.at(-1)![0]!.content).not.toContain("End the reply there");
+  expect(lastSystem()).toContain("with nothing after it: no answer for the PC");
+  expect(lastSystem()).toContain("Hours pass for the PC only when the player says so");
+  expect(prompts.at(-1)![0]!.content).not.toContain("with nothing after it: no answer for the PC");
 });
 
 test("the rules every story needs are built in, near the reply, so Model Instructions can stay short", async () => {
@@ -98,11 +99,11 @@ test("the rules every story needs are built in, near the reply, so Model Instruc
   for (const rule of [
     "People know only what they have seen, heard or been told themselves",
     "Carry on from the last reply",
-    "Their goals are their own and can conflict with the PC's",
+    "Their goals and limits are their own and can conflict with the PC's",
     "Avoid melodrama, cliché and overused metaphors",
     "rather than participle phrases",
     "Never use em-dashes",
-    "carry a routine step of what the player said",
+    "carry a routine step the player gave",
     "in narration and speech alike, never against something nobody in the scene supposed",
   ]) {
     expect(lastSystem()).toContain(rule);
@@ -144,13 +145,34 @@ test("the looks of everyone in view come last, beside the line to show how someo
   expect(lastSystem()).toContain("When the PC first sees someone, show how they look, from looks_in_view below.");
 });
 
+// As everyone's looks went into every prompt, three times over for those in view (ticket 131).
+test("the state gives looks only to those named near the scene, and those in view have theirs once, in looks_in_view", async () => {
+  play(
+    summed(
+      "Ash met Hesper.",
+      { op: "add_npc", name: "Hesper", appearance: "a coat of gull feathers" },
+      { op: "add_npc", name: "Orrin", appearance: "a tin crown" },
+      { op: "add_npc", name: "Wynn", appearance: "a red sash" },
+      { op: "set_scene", location: "The docks", visible_cast: ["Hesper"] },
+    ),
+    summed("Ash waited."),
+  );
+  const id = await app.createSave();
+  await playTurn(id);
+
+  await app.post(`/saves/${id}/turns`, { input: "I ask after Wynn." });
+
+  expect(lastSystem()).toContain('{"name":"Hesper"},{"name":"Orrin"},{"name":"Wynn","appearance":"a red sash"}');
+  expect(lastSystem().split("a coat of gull feathers")).toHaveLength(2);
+});
+
 test("a reply is held to one thing for the PC to answer, in numbers the Narrator can count", async () => {
   play(summed("Ash reached the docks."));
   const id = await app.createSave();
 
   await playTurn(id);
 
-  expect(lastSystem()).toContain("A reply holds a few spoken lines, no one's more than three.");
+  expect(lastSystem()).toContain("with a few spoken lines, no one's more than three.");
   expect(lastSystem()).toContain("at most one thing for the PC to answer");
 });
 
@@ -160,10 +182,10 @@ test("no one echoes the PC, re-argues a case the PC turned down, or ends most re
 
   await playTurn(id);
 
-  expect(lastSystem()).toContain("Never repeat the player's words back, in the narration, as a line for the PC or in anyone's answer");
+  expect(lastSystem()).toContain("Never repeat the player's words back, in the narration, as the PC's line or in anyone's answer");
   // Nor a line the replies above already gave, word for word, as a confession was told again to a newcomer as it was.
   expect(lastSystem()).toContain("Don't reuse the images, gestures, questions or lines of the replies above");
-  expect(lastSystem()).toContain("let rest what the PC has answered, refused, put off or ended, until something new in the story gives them reason");
+  expect(lastSystem()).toContain("let rest what the PC has answered, refused, put off or ended, until something new gives them reason");
   expect(lastSystem()).toContain("most replies end on something other than a question or a choice between two things");
   expect(
     prompts

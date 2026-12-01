@@ -254,7 +254,7 @@ test.each([
 ])("the server refuses %s", async (_, operation) => {
   const { app, prompts } = play(
     narration(
-      "Setup.",
+      "Mara waits.",
       { op: "add_status", kind: "conditions", text: "soaked" },
       { op: "add_npc", name: "Mara", appearance: "grey coat" },
       { op: "add_known_npc", name: "Mara" },
@@ -276,8 +276,8 @@ test.each([
 
 test("repeating a known NPC is harmless, and adding an NPC who exists gives them new looks, so the response stands with no retry", async () => {
   const { app, prompts } = play(
-    narration("Setup.", { op: "add_npc", name: "Mara", appearance: "grey coat" }, { op: "add_known_npc", name: "Mara" }),
-    narration("Again.", { op: "add_known_npc", name: "Mara" }, { op: "add_npc", name: "Mara", appearance: "a stranger" }),
+    narration("Mara waits.", { op: "add_npc", name: "Mara", appearance: "grey coat" }, { op: "add_known_npc", name: "Mara" }),
+    narration("Mara again.", { op: "add_known_npc", name: "Mara" }, { op: "add_npc", name: "Mara", appearance: "a stranger" }),
     narration("Three."),
   );
   const id = await app.createSave();
@@ -1267,8 +1267,8 @@ test("world_rules come after the story so far, with the instruction to fail viol
   const rules = prompts[0]!.at(-2)!;
   expect(rules.role).toBe("system");
   expect(rules.content).toContain("no-magic-rule");
-  expect(rules.content).toContain("rate it None, as no roll can make it work");
-  expect(rules.content).toContain("describe the failure in character");
+  expect(rules.content).toContain("is None, as no roll can make it work");
+  expect(rules.content).toContain("narrate its failure in character");
   const prompt = contents(prompts[0]).join("\n");
   expect(prompt.match(/no-magic-rule/g)).toHaveLength(1);
   expect(prompt.indexOf("Rain falls.")).toBeLessThan(prompt.indexOf("no-magic-rule"));

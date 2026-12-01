@@ -667,7 +667,7 @@ test("an Edit that adds to the response gives State Upkeep only the added words,
   expect(JSON.parse(upkeep.prompts[1]!.at(-1)!.content)).toMatchObject({ previous_reply: GIVEN, reply: "A gull cries." });
 });
 
-test("State Upkeep is told who the PC knows and what people know, without their parts of the threads", async () => {
+test("State Upkeep is told who the PC knows, what people know without their parts of the threads, and the looks of those near", async () => {
   const { upkeep } = play([narration("Mara waves from the quay.")], [upkept({ op: "set_known_npc_summary", name: "Mara", summary: "The ferry's pilot." })]);
   const id = store().create({
     worldBrief: "A drowned city",
@@ -676,7 +676,10 @@ test("State Upkeep is told who the PC knows and what people know, without their 
       inventory: { wearing: [], carrying: [] },
       scene: { location: "The quay", visibleCast: ["Mara"] },
       summary: "",
-      npcs: [{ name: "Mara", appearance: "a pilot" }],
+      npcs: [
+        { name: "Mara", appearance: "a pilot" },
+        { name: "Tobin", appearance: "a clerk" },
+      ],
       pcKnown: { facts: [], npcs: ["Mara"], summaries: {} },
       npcKnows: { Mara: ["She held the harbourmaster under.", "Ash waved to her."] },
       npcParts: { Mara: ["She held the harbourmaster under."] },
@@ -689,6 +692,8 @@ test("State Upkeep is told who the PC knows and what people know, without their 
   expect(state.npc_knows).toEqual({ Mara: ["Ash waved to her."] });
   expect(state.known_people).toEqual({ Mara: "" });
   expect(state.pc_appearance).toBe("A tall woman with red hair.");
+  // Looks only for those the replies could show changing (ticket 131).
+  expect(state.npcs).toEqual([{ name: "Mara", appearance: "a pilot" }, { name: "Tobin" }]);
   expect(store().latestState(id).pcKnown.summaries).toEqual({ Mara: "The ferry's pilot." });
 });
 

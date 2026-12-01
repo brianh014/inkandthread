@@ -306,7 +306,30 @@ test("what changes from Turn to Turn stays out of the prompt's start, so the pro
   expect(after!.at(-2)!.content).toContain("The ferry token");
 });
 
-test("only the newest replies repeat their people", () => {
+// As a thread World Moves On had changed, sent above the Messages, left them all uncached (ticket 131).
+test("a Plot Thread's change leaves the rules, Scene Memories and Messages as they were, so the provider's cache holds", () => {
+  const messages = [1, 3].flatMap((id) => [
+    { id, role: "player" as const, text: "I wait." },
+    { id: id + 1, role: "narrator" as const, text: "Mara nods." },
+  ]);
+  const promptWith = (now: string) =>
+    assemblePrompt({
+      save: { worldBrief: "A drowned city", pc: { name: "Ash" }, startingHook: "" },
+      state: { ...structuredClone(openingState), plotThreads: ["The keeper hides a ledger."], threadsNow: { "The keeper hides a ledger.": now } },
+      messages,
+      modelInstructions: "",
+      input: "I wait.",
+      responseSchema: "{}",
+      promptStyle: null,
+    });
+
+  const [before, after] = [promptWith("He waits."), promptWith("He burns the ledger.")];
+
+  expect(after.slice(0, -2)).toEqual(before.slice(0, -2));
+  expect(after.at(-2)!.content).toContain("He burns the ledger.");
+});
+
+test("every reply shows its people by name only, so a reply never changes as it ages and the cache holds", () => {
   const messages = [1, 3, 5, 7].flatMap((id) => [
     { id, role: "player" as const, text: "I wait." },
     { id: id + 1, role: "narrator" as const, text: "Mara nods." },
@@ -323,7 +346,8 @@ test("only the newest replies repeat their people", () => {
   });
 
   const replies = prompt.filter(({ role }) => role === "assistant").map(({ content }) => JSON.parse(content).people);
-  expect(replies).toEqual([[], [], npcs, npcs]);
+  const named = [{ name: "Mara", appearance: "" }];
+  expect(replies).toEqual([named, named, named, named]);
 });
 
 test("the Journal lists memories and no hidden text, and a player's edit is what the next prompt sends", async () => {

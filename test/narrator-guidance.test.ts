@@ -53,7 +53,7 @@ test("the last word before the player's action keeps the PC's choices theirs and
   expect(lastSystem()).toContain("private thought");
 });
 
-test("Plot Threads come forward at the Narrator's choice of a pause, by a rule in the cached start, never by the clock", async () => {
+test("Plot Threads come forward at the Narrator's choice of a pause, by a rule in the cached start, never by the clock, and are sent late", async () => {
   play(...Array(9).fill(narration("Rain.")));
   const id = await app.createSave();
   const saves = saveStore(join(folder.path, "Saves"));
@@ -62,8 +62,9 @@ test("Plot Threads come forward at the Narrator's choice of a pause, by a rule i
   for (let turn = 0; turn < 9; turn++) await playTurn(id);
 
   expect(prompts.at(-1)![0]!.content).toContain("At a natural pause in the story");
-  // By its label in the cached start, never its truth.
-  expect(prompts.at(-1)![0]!.content).toContain('"thread":"1"');
+  // By its label, never its truth, after the Messages, as a changed thread above them uncached them all.
+  expect(lastSystem()).toContain('Plot Threads: [{"thread":"1"');
+  expect(prompts.at(-1)![0]!.content).not.toContain('"thread":"1"');
   expect(JSON.stringify(prompts.at(-1))).not.toContain("THREAD-ONE");
 });
 

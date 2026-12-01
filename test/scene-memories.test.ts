@@ -306,6 +306,29 @@ test("what changes from Turn to Turn stays out of the prompt's start, so the pro
   expect(after!.at(-2)!.content).toContain("The ferry token");
 });
 
+// As a thread World Moves On had changed, sent above the Messages, left them all uncached (ticket 131).
+test("a Plot Thread's change leaves the rules, Scene Memories and Messages as they were, so the provider's cache holds", () => {
+  const messages = [1, 3].flatMap((id) => [
+    { id, role: "player" as const, text: "I wait." },
+    { id: id + 1, role: "narrator" as const, text: "Mara nods." },
+  ]);
+  const promptWith = (now: string) =>
+    assemblePrompt({
+      save: { worldBrief: "A drowned city", pc: { name: "Ash" }, startingHook: "" },
+      state: { ...structuredClone(openingState), plotThreads: ["The keeper hides a ledger."], threadsNow: { "The keeper hides a ledger.": now } },
+      messages,
+      modelInstructions: "",
+      input: "I wait.",
+      responseSchema: "{}",
+      promptStyle: null,
+    });
+
+  const [before, after] = [promptWith("He waits."), promptWith("He burns the ledger.")];
+
+  expect(after.slice(0, -2)).toEqual(before.slice(0, -2));
+  expect(after.at(-2)!.content).toContain("He burns the ledger.");
+});
+
 test("only the newest replies repeat their people, by name, as looks there are never used for someone known", () => {
   const messages = [1, 3, 5, 7].flatMap((id) => [
     { id, role: "player" as const, text: "I wait." },

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { hideChoices, newStory, sendTurn, showChoicesAgain } from "./support";
+import { hideChoices, openStory, sendTurn, showChoicesAgain } from "./support";
 
 // The fake server starts with the tips seen, so no other test meets them. These show them again, and leave them seen.
 const showAgain = (request: import("@playwright/test").APIRequestContext) => request.post("/settings/tips", { data: { how: "again" } });
@@ -10,7 +10,7 @@ test("the first-time tips walk the tools by the box and under the response, once
   await showAgain(request);
   // Typing, so the walk reaches Decide for me and Send, which sit with the text box.
   await hideChoices(page);
-  await newStory(page);
+  await openStory(page);
 
   const tip = page.getByRole("dialog", { name: /^Tip: / });
   const seen: string[] = [];
@@ -45,7 +45,7 @@ test("the first-time tips walk the tools by the box and under the response, once
 
 test("Escape skips the tips, and a move ends them", async ({ page, request }) => {
   await showAgain(request);
-  await newStory(page);
+  await openStory(page);
   const tip = page.getByRole("dialog", { name: /^Tip: / });
   await expect(tip).toBeVisible();
   await page.keyboard.press("Escape");

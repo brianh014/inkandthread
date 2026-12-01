@@ -70,7 +70,7 @@ const nodes = (graph: Graph, classType: string) => Object.values(graph).filter((
 
 const listModels = () => app!.get("/settings/comfy-models").then((r) => r.json()) as Promise<Record<string, unknown>>;
 
-test("Settings lists what's installed from both forms of combo input", async () => {
+test("Settings lists what's installed from both forms of combo input, and the next listing shows what changed", async () => {
   await play().patch("/settings", { comfyUrl: comfy.url });
 
   expect(await listModels()).toEqual({
@@ -85,28 +85,14 @@ test("Settings lists what's installed from both forms of combo input", async () 
     samplers: ["euler", "dpmpp_2m"],
     schedulers: ["simple", "karras"],
   });
-});
 
-test("a model added to ComfyUI shows on the next listing", async () => {
-  await play().patch("/settings", { comfyUrl: comfy.url });
-  await listModels();
+  // A model added to ComfyUI.
   comfy.installed.loras.push("new.safetensors");
-
-  expect((await listModels()).loras).toContain("new.safetensors");
-});
-
-test("an install without FLUX.2 support says so", async () => {
-  await play().patch("/settings", { comfyUrl: comfy.url });
+  // An install without FLUX.2 support, and a ComfyUI from before Qwen Image 2.1, say they lack them.
   comfy.installed.clipTypes = ["stable_diffusion"];
-
-  expect((await listModels()).hasFlux2).toBe(false);
-});
-
-test("a ComfyUI from before Qwen Image 2.1 says it lacks the nodes", async () => {
-  await play().patch("/settings", { comfyUrl: comfy.url });
   comfy.control.uninstalled = ["TextEncodeQwenImage21"];
 
-  expect((await listModels()).hasQwen21).toBe(false);
+  expect(await listModels()).toMatchObject({ loras: expect.arrayContaining(["new.safetensors"]), hasFlux2: false, hasQwen21: false });
 });
 
 const nothing = {
@@ -148,8 +134,9 @@ test("the ComfyUI address must be http or https", async () => {
   expect(((await running.get("/settings").then((r) => r.json())) as { comfyUrl: string }).comfyUrl).toBe("http://127.0.0.1:8188");
 });
 
-test("SD draws a Scene Image into the Save without a key, and it counts", async () => {
+test("SD draws a Scene Image into the Save without a key, and it counts, never sending the image key and keeping ComfyUI's models", async () => {
   const running = play(newScene());
+  await running.patch("/settings", { imageApiKey: "image-key-value" });
   await running.patch("/settings", {
     ...sdSetup(),
     comfyLoras: [{ name: "ink.safetensors", strength: 0.7, triggerWords: "inkstyle" }],
@@ -168,19 +155,10 @@ test("SD draws a Scene Image into the Save without a key, and it counts", async 
   expect(nodes(graph, "LoraLoader")).toHaveLength(1);
   expect(nodes(graph, "CLIPTextEncode")[0]!.inputs.text).toStartWith("inkstyle\n");
   expect(comfy.jobs.uploads).toEqual([]);
-});
-
-test("the image key never reaches ComfyUI", async () => {
-  const running = play(newScene());
-  await running.patch("/settings", { imageApiKey: "image-key-value" });
-  await running.patch("/settings", sdSetup());
-  const id = await running.createSave();
-
-  await playTurn(id);
-  await settled(id);
-
-  expect(comfy.requests.length).toBeGreaterThan(0);
+  // The image key never reaches ComfyUI.
   expect(comfy.requests.every(({ authorization }) => authorization === null)).toBe(true);
+  // With Free GPU memory off, ComfyUI keeps its models.
+  expect(comfy.requests.map(({ path }) => path)).not.toContain("/free");
 });
 
 test("with Free GPU memory on, ComfyUI is asked to unload its models after a picture", async () => {
@@ -192,17 +170,6 @@ test("with Free GPU memory on, ComfyUI is asked to unload its models after a pic
   await settled(id);
 
   await until(() => comfy.requests.some(({ path }) => path === "/free"));
-});
-
-test("with Free GPU memory off, ComfyUI keeps its models", async () => {
-  const running = play(newScene());
-  await running.patch("/settings", sdSetup());
-  const id = await running.createSave();
-
-  await playTurn(id);
-  await settled(id);
-
-  expect(comfy.requests.map(({ path }) => path)).not.toContain("/free");
 });
 
 test("the next SD scene in the same place draws afresh, uploading no earlier picture", async () => {
@@ -571,7 +538,7 @@ test("a custom node that isn't installed is named in Settings", async () => {
   logged.mockRestore();
 });
 
-test("a job that fails shows the node in Settings, and never ComfyUI's text", async () => {
+test("a job that fails shows the node in Settings, and never ComfyUI's text, and keeps no preview from before the failure", async () => {
   const logged = spyOn(console, "error").mockImplementation(() => {});
   const running = play(newScene("A secret door"));
   await running.patch("/settings", advancedSetup());
@@ -581,26 +548,12 @@ test("a job that fails shows the node in Settings, and never ComfyUI's text", as
   comfy.control.failure.exception_message = "bad prompt: A secret door";
 
   await playTurn(id);
-  await settled(id);
 
+  expect(await settled(id)).toEqual({ images: [], pending: false, session: 0 });
   const { workflowProblem } = await settingsNow();
   expect(workflowProblem).toContain("node 5 (KSampler)");
   expect(workflowProblem).toContain("OutOfMemoryError");
   expect(workflowProblem).not.toContain("secret door");
-  logged.mockRestore();
-});
-
-test("a preview from before a failure isn't kept as the image", async () => {
-  const logged = spyOn(console, "error").mockImplementation(() => {});
-  const running = play(newScene());
-  await running.patch("/settings", advancedSetup());
-  const id = await running.createSave();
-  await settled(id);
-  comfy.control.historyError = true;
-
-  await playTurn(id);
-
-  expect(await settled(id)).toEqual({ images: [], pending: false, session: 0 });
   logged.mockRestore();
 });
 
@@ -675,7 +628,9 @@ test("a job stopped by a Revert isn't a problem with the workflow", async () => 
 
 const testImage = (prompt: string) => app!.post("/settings/comfy-test", { prompt });
 
-test("the Settings test draws the prompt with the saved choices and returns the image, without a Save", async () => {
+const statsOf = (response: Response) => JSON.parse(decodeURIComponent(response.headers.get("x-draw-stats")!));
+
+test("the Settings test draws the prompt with the saved choices and returns the image, without a Save, saying how it was drawn with the seed the job really used", async () => {
   await play().patch("/settings", sdSetup());
 
   const response = await testImage("A harbour at dusk");
@@ -686,15 +641,8 @@ test("the Settings test draws the prompt with the saved choices and returns the 
   const [encoded] = nodes(comfy.jobs.prompts[0]!, "CLIPTextEncode");
   expect(encoded!.inputs.text).toBe("A harbour at dusk");
   expect(await (await app!.get("/saves")).json()).toEqual({ saves: [] });
-});
 
-const statsOf = (response: Response) => JSON.parse(decodeURIComponent(response.headers.get("x-draw-stats")!));
-
-test("the Settings test reports how the image was drawn, with the seed the job really used", async () => {
-  await play().patch("/settings", sdSetup());
-
-  const stats = statsOf(await testImage("A harbour at dusk"));
-
+  const stats = statsOf(response);
   expect(stats.seconds).toBeGreaterThanOrEqual(0);
   expect(stats).toMatchObject({ model: "dream_xl.safetensors", steps: 25 });
   expect(stats.seed).toBe(nodes(comfy.jobs.prompts[0]!, "KSampler")[0]!.inputs.seed);

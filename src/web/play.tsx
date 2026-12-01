@@ -294,6 +294,36 @@ export function Play({ id }: { id: string }) {
   const [choosing, setChoosing] = useState(true);
   // New Choices being written for the latest response.
   const [shuffling, setShuffling] = useState(false);
+  // A move made once the reply's Choices came, which is sent when its Turn saves, as State Upkeep may still be running.
+  // shortcut: in this page alone, so a reload while it waits loses it; keep it with keepSent if players lose moves so.
+  const [held, setHeld] = useState<string>();
+  const heldMove = useRef<string>(undefined);
+  // Whether a Turn this page shows hasn't finished, read at click time, as the render's `turn` can lag the Turn's end by a frame.
+  const following = useRef(false);
+  // The Messages as the last Turn left them, for a move made before the page has rendered them.
+  const settled = useRef<Message[]>(undefined);
+  const hold = (move: string | undefined) => {
+    heldMove.current = move;
+    setHeld(move);
+  };
+  /** Takes a held move back: into the box, unless it was Continue or the box has words of the player's own. */
+  const giveHeldBack = (why: string) => {
+    const move = heldMove.current;
+    if (move === undefined) return;
+    hold(undefined);
+    if (move !== CONTINUE && !draftNow().trim()) setDraft(move);
+    reportEvent("held-move-given-back", { save: id, why });
+  };
+  // A Turn with its Choices only waits to save, so the player may make the next move, once.
+  const busy = (!!turn && !turn.choices) || held !== undefined;
+  // Once rendered, the state's Messages are the latest, and anything since, such as a Revert, changed them.
+  useEffect(() => {
+    settled.current = undefined;
+  }, [messages]);
+  // A reply written again takes its Choices with it, so a move made on the old one goes back.
+  useEffect(() => {
+    if (turn && !turn.choices) giveHeldBack("restart");
+  }, [turn]);
   /** With a Revert to the Message before one of the player's: their words, to edit and send again from there. */
   const [replaying, setReplaying] = useState<string>();
   const [chapters, setChapters] = useState<Chapter[]>([]);
@@ -427,22 +457,29 @@ export function Play({ id }: { id: string }) {
     event.preventDefault();
     const draft = draftNow();
     // Not while New Choices come, as the Turn would replace the response they are written for.
-    if (turn || deciding || shuffling || !draft.trim()) return;
+    if (busy || deciding || shuffling || !draft.trim()) return;
     setDraft("");
-    playInput(draft, messages);
+    move(draft);
   }
 
   function continueStory() {
-    if (turn || deciding || shuffling || hasWords) return;
-    playInput(CONTINUE, messages);
+    if (busy || deciding || shuffling || hasWords) return;
+    move(CONTINUE);
   }
 
   function choose(choice: string) {
     // Not while New Choices may replace the one picked.
-    if (turn || shuffling) return;
+    if (busy || shuffling) return;
     // The Choices go with the Turn, and focus must not fall back to the page.
     story.current!.focus();
-    playInput(choice, messages);
+    move(choice);
+  }
+
+  /** Plays a move, or holds it while the Turn before it saves. */
+  function move(input: string) {
+    if (!following.current) return playInput(input, settled.current ?? messages);
+    hold(input);
+    reportEvent("move-held", { save: id });
   }
 
   function switchChoices() {
@@ -609,21 +646,36 @@ export function Play({ id }: { id: string }) {
 
   /** Shows a running Turn, which goes on without this screen. With no `before`, it was started on an earlier visit. */
   async function follow(running: RunningTurn, before?: Message[]) {
+    following.current = true;
     unwatchTurn.current = running.watch(setTurn);
     const result = await running.finished;
     keepSent(id);
     if (leaving.current.signal.aborted) return;
     unwatchTurn.current();
     const { replaces, narration, edit } = running.turn;
+    let next: (() => void) | undefined;
     if ("messages" in result) {
       const latest = before ? [...before, ...result.messages] : await getMessages(id).catch(() => result.messages);
+      settled.current = latest;
       setTurn(undefined);
       setFeedback("");
       setMessages(latest);
       // Streamed text was already read out by the live region, and the Message list isn't live.
       if (!narration) setAnnouncement(result.messages.at(-1)!.text);
+      // Read only now, after the last wait, so a move made at any point before goes with it.
+      following.current = false;
+      const waiting = heldMove.current;
+      hold(undefined);
+      if (waiting !== undefined) {
+        reportEvent("held-move-sent", { save: id });
+        next = () => playInput(waiting, latest);
+      }
     } else {
+      following.current = false;
       setTurn(undefined);
+      // A move made on a reply that never saved goes, as the Turn's own move comes back to be sent again.
+      if (heldMove.current !== undefined) reportEvent("held-move-dropped", { save: id });
+      hold(undefined);
       giveBack(result.input, replaces?.id, edit);
       setError(result.error);
       // A stale Turn means the story moved on without this page.
@@ -633,6 +685,7 @@ export function Play({ id }: { id: string }) {
     // The left page moves on with the Turn, not once its pictures are drawn.
     pictures.rereadJournal();
     pictures.check();
+    next?.();
   }
 
   // Before the story opens there's no Message for a picture to join.
@@ -688,16 +741,16 @@ export function Play({ id }: { id: string }) {
         placeholder={deciding ? "The Narrator is deciding…" : choosing ? "Or write your own…" : `What does ${pc} say or do?`}
         defaultValue={storedDraft(id)}
         // While deciding, the reply would overwrite anything typed.
-        readOnly={!!turn || deciding}
+        readOnly={busy || deciding}
         onChange={(e) => keepDraft(e.target.value)}
         onKeyDown={sendOnEnter}
       />
     </label>
   );
   // Nothing to pick while a Turn writes the next ones, or before the story opens.
-  const choiceBlock = choosing && !turn && latest && (
+  const choiceBlock = choosing && !busy && latest && (
     <ChoiceButtons
-      choices={latest.role === "narrator" ? latest.choices : undefined}
+      choices={turn ? turn.choices : latest.role === "narrator" ? latest.choices : undefined}
       onChoose={choose}
       onNewChoices={replaceable && (() => shuffleChoices(replaceable))}
     >
@@ -794,6 +847,8 @@ export function Play({ id }: { id: string }) {
             tabIndex={0}
             role="region"
             aria-label="Story"
+            // Until the Turn is saved, though its Choices may already be there to pick.
+            aria-busy={!!turn}
             onScroll={onScroll}
           >
             <div>
@@ -1045,14 +1100,25 @@ export function Play({ id }: { id: string }) {
               className="icon continue"
               title="Continue: the Narrator moves the story on"
               aria-label="Continue"
-              aria-disabled={!!turn || deciding || shuffling}
+              aria-disabled={busy || deciding || shuffling}
               onClick={continueStory}
             >
               {ContinueIcon}
             </button>
           )}
-          {/* Not for the Opening, as a page with no Messages has nothing to start it again. */}
-          {turn && messages.length > 0 ? (
+          {held !== undefined && (
+            <span role="status" className="waiting drawing">
+              <Quilling />
+              Sending once the story is saved…
+            </span>
+          )}
+          {/* Not for the Opening, as a page with no Messages has nothing to start it again. Send is back once the Choices come. */}
+          {held !== undefined ? (
+            // The reply is shown and saving, so this takes back only the move waiting on it.
+            <button type="button" className="icon send" title="Take back your move" aria-label="Take back your move" onClick={() => giveHeldBack("taken back")}>
+              {StopIcon}
+            </button>
+          ) : busy && turn && messages.length > 0 ? (
             <button
               type="button"
               className="icon send"
@@ -1065,7 +1131,7 @@ export function Play({ id }: { id: string }) {
           ) : (
             (!choosing || hasWords) && (
               // aria-disabled, because a disabled button would drop keyboard focus at every Send.
-              <button type="submit" className="icon send" title="Send" aria-label="Send" aria-disabled={!!turn || deciding || shuffling || !hasWords}>
+              <button type="submit" className="icon send" title="Send" aria-label="Send" aria-disabled={busy || deciding || shuffling || !hasWords}>
                 {SendIcon}
               </button>
             )

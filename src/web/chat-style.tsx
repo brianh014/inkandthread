@@ -53,7 +53,8 @@ export type Beat = { speaker?: string; player?: boolean; rule?: boolean; text: s
 export const isContinue = ({ role, text }: Pick<Message, "role" | "text">) => role === "player" && isContinueInput(text);
 export const ContinueRule = () => <hr className="continued" aria-label="The story continues" />;
 /** A `replaces` response is left out of the story while its replacement arrives. */
-export type TurnInProgress = { input: string; narration: string; replaces?: Message; edit?: boolean; retry?: string };
+/** `choices` come once the reply is final, while State Upkeep still runs: the player may pick one, which waits for the Turn to save. */
+export type TurnInProgress = { input: string; narration: string; replaces?: Message; edit?: boolean; retry?: string; choices?: string[] };
 export type StageBeat = { beat: Beat; message?: Message; number: number; of: number };
 
 const SPOKEN_LINE = /^\[([^[\]]+)\]:\s*(.*)$/;

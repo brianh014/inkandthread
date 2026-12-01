@@ -12,7 +12,8 @@ const importsOf = (name: string) =>
   [...readFileSync(join(src, `${name}.ts`), "utf8").matchAll(/^import (?!type )[^;]*?from "\.\/([\w-]+)"/gm)].map(([, module]) => module!);
 
 test("shared server code never reaches desktop-only modules", () => {
-  const shared = readdirSync(src)
+  const files = readdirSync(src);
+  const shared = files
     .filter((file) => file.endsWith(".ts"))
     .map((file) => file.slice(0, -3))
     .filter((name) => !DESKTOP_ONLY.has(name) && !HOSTS.has(name));
@@ -21,7 +22,7 @@ test("shared server code never reaches desktop-only modules", () => {
     const walk = (module: string, path: string[]): string[] =>
       importsOf(module).flatMap((next) => {
         if (DESKTOP_ONLY.has(next)) return [[...path, next].join(" → ")];
-        if (seen.has(next) || HOSTS.has(next) || !readdirSync(src).includes(`${next}.ts`)) return [];
+        if (seen.has(next) || HOSTS.has(next) || !files.includes(`${next}.ts`)) return [];
         seen.add(next);
         return walk(next, [...path, next]);
       });

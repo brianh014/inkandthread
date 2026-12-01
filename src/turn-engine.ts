@@ -113,7 +113,7 @@ export type TextProvider = (
 ) => Promise<string>;
 
 /** `reply` carries the reply's final text, sent before its follow-ups (State Upkeep, Choices) run, and never changed after. */
-export type TurnEvents = (event: "narration" | "restart" | "reply", data: object) => void;
+export type TurnEvents = (event: "narration" | "restart" | "reply" | "choices", data: object) => void;
 
 /** When a reply's work began, and how long each follow-up took once the reply was shown, for the Server Log. */
 type FollowUpTimes = { started: number; upkeep?: number; choices?: number };
@@ -1549,7 +1549,10 @@ async function narrate(
           offerChoices
             ? refilled([]).then((kept) => {
                 log.info("turn", "Choices written apart from the reply", { kept: kept.length });
-                return kept;
+                const shown = forThePc(kept, pcName);
+                // Sent now, so the player can pick one while State Upkeep finishes; the move waits for the Turn to save.
+                if (shown) emit("choices", { choices: shown });
+                return shown;
               })
             : undefined,
         ),
@@ -1659,7 +1662,7 @@ async function narrate(
           if (passing > 0) log.info("images", "Portraits left for a passing change", { count: passing });
           return next;
         },
-        forThePc(offered, pcName),
+        offered,
       );
       // The Turn is saved by now, so image trouble must not report it failed, or the player would send it again.
       try {

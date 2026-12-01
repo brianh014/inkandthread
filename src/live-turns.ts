@@ -10,6 +10,8 @@ export type LiveTurn = {
   replaces?: number;
   /** Why the text so far started over, if it did. */
   retry?: string;
+  /** The reply's Choices, once written, which the player may pick while the Turn saves. */
+  choices?: string[];
 };
 export type FailedTurn = { status: number; error: string; input: string; replaces?: number };
 
@@ -65,7 +67,9 @@ export function liveTurns() {
           if (event === "restart") {
             turn.narration = "";
             turn.retry = (data as { reason: string }).reason;
-          } else if (event === "reply") turn.narration = (data as { text: string }).text;
+            delete turn.choices;
+          } else if (event === "choices") turn.choices = (data as { choices: string[] }).choices;
+          else if (event === "reply") turn.narration = (data as { text: string }).text;
           else turn.narration += (data as { text: string }).text;
         },
         /** A `failure` waits for the player, who may not have been there to see it. */

@@ -188,7 +188,7 @@ test("a refused connection fails a Turn as retryable, keeps the player's text an
   expect(await storedMessages(id)).toEqual([]);
 });
 
-test("a refused connection gives a wizard call the same message, and it works once the server is up", async () => {
+test("a refused connection gives a wizard call the same message, lists no models, and works once the server is up", async () => {
   startAt(await closedAddress());
   const pick = () => app.post("/worlds/pick", { theme: "Steampunk", title: "Canals", worldBrief: "" });
 
@@ -196,6 +196,7 @@ test("a refused connection gives a wizard call the same message, and it works on
 
   expect(failed.status).toBe(502);
   expect(await failed.json()).toEqual({ error: expect.stringMatching(UNREACHABLE), failure: "retryable", input: "" });
+  expect(await app.get("/settings/text-models").then((r) => r.json())).toEqual({ models: [] });
 
   provider = fakeOpenAi([[delta('{"worldBrief":"A city of canals"}')]]);
   settings.update({ textBaseUrl: provider.baseUrl, textModel: MODEL });
@@ -248,15 +249,15 @@ test("a slow first response and gaps between chunks are fine, however long the r
   playLocal(
     [
       async function* () {
-        await Bun.sleep(300);
+        await Bun.sleep(150);
         yield delta('{"check":null,"narration":"The ');
-        await Bun.sleep(300);
+        await Bun.sleep(150);
         yield delta("tide ");
-        await Bun.sleep(300);
+        await Bun.sleep(150);
         yield delta('rises."}');
       },
     ],
-    { limits: { silenceMs: 500, listMs: 50 } },
+    { limits: { silenceMs: 250, listMs: 50 } },
   );
   const id = await app.createSave();
 
@@ -330,12 +331,6 @@ test("the Scribe's hosts come from its own server, with its own key", async () =
 
   expect(await app.get("/settings/text-hosts?model=a/model&for=review").then((r) => r.json())).toEqual({ hosts: [{ slug: "own", name: "Own" }] });
   expect(seen).toEqual([{ path: "/review/v1/models/a/model/endpoints", authorization: "Bearer scribe-key" }]);
-});
-
-test("an unreachable server lists no models", async () => {
-  startAt(await closedAddress());
-
-  expect(await app.get("/settings/text-models").then((r) => r.json())).toEqual({ models: [] });
 });
 
 test("text on Local and images on OpenRouter each get their own address and key", async () => {

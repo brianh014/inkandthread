@@ -31,8 +31,8 @@ export function startTurn(id: string, started: TurnInProgress, play: Play) {
     },
   };
   running.set(id, entry);
-  const show: Show = (narration, retry) => {
-    entry.turn = { ...started, narration, ...(retry && { retry }) };
+  const show: Show = (narration, retry, choices) => {
+    entry.turn = { ...started, narration, ...(retry && { retry }), ...(choices && { choices }) };
     watcher?.(entry.turn);
   };
   // Never aborted, as leaving the screen doesn't end a Turn.

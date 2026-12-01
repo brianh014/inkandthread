@@ -51,23 +51,18 @@ test("the compiled app plays a Turn, keeps it through a kill, and stores the Sav
   expect(readdirSync(join(folder.path, "Saves"))).toEqual([`${id}.sqlite`]);
 }, 30_000);
 
-test("the compiled app serves the SPA from inside itself", async () => {
+test("the compiled app serves the SPA from inside itself, and offers Quit, which ends it", async () => {
   const { app, url } = await launch();
   const page = await fetch(url).then((r) => r.text());
   const assets = [...page.matchAll(/(?:src|href)="([^"]+)"/g)].map((match) => match[1]!);
   const responses = await Promise.all(assets.map((asset) => fetch(new URL(asset, url))));
   const script = await responses[assets.findIndex((asset) => asset.endsWith(".js"))]!.text();
-  app.kill();
-  await app.exited;
 
   expect(page).toContain('<div id="root">');
   expect(assets.some((asset) => asset.endsWith(".css"))).toBe(true);
   expect(responses.map((response) => response.status)).toEqual(assets.map(() => 200));
   expect(script).toContain("Main Menu");
-});
 
-test("the compiled app offers Quit, which ends it", async () => {
-  const { app, url } = await launch();
   expect(await fetch(new URL("/settings", url)).then((r) => r.json())).toMatchObject({ canQuit: true });
   expect((await fetch(new URL("/quit", url), { method: "POST" })).status).toBe(204);
   expect(await app.exited).toBe(0);
@@ -105,7 +100,7 @@ test("a Server build starts as a server with no flag", async () => {
 test("the app stays open while a page checks in, and quits by itself once none does", async () => {
   const app = Bun.spawn([process.execPath, "run", join(import.meta.dir, "../src/main.ts"), "--app"], {
     cwd: folder.path,
-    env: { ...process.env, PORT: "0", HOST: "127.0.0.1", NO_BROWSER: "1", IDLE_QUIT_MS: "500" },
+    env: { ...process.env, PORT: "0", HOST: "127.0.0.1", NO_BROWSER: "1", IDLE_QUIT_MS: "300" },
     stdout: "pipe",
     timeout: 15_000,
   });
@@ -115,7 +110,7 @@ test("the app stays open while a page checks in, and quits by itself once none d
   // Check-ins spanning twice the idle limit keep it open.
   for (let i = 0; i < 5; i++) {
     expect((await fetch(new URL("/alive", url), { method: "POST" })).status).toBe(204);
-    await Bun.sleep(200);
+    await Bun.sleep(120);
   }
   expect(app.exitCode).toBeNull();
 

@@ -136,7 +136,7 @@ test("the prompt carries the list, and asks for no Journal entry", () => {
   for (const op of ["add_loose_end", "resolve_loose_end", "add_known_fact", "update_known_fact", "remove_known_fact"]) expect(prompt).not.toContain(op);
 });
 
-test("the Journal shows the list, and the player can add to, edit and remove from it", async () => {
+test("the Journal shows the list, the player can add to, edit and remove from it, and an edit naming an item it doesn't show is refused, as is an empty one", async () => {
   play();
   const id = createSave();
   expect(await journal(id)).toEqual([]);
@@ -148,15 +148,10 @@ test("the Journal shows the list, and the player can add to, edit and remove fro
 
   await edit(id, { edit: "looseEnd", old: SOCIAL, new: null });
   expect(await journal(id)).toEqual(["Renata never came home."]);
-});
-
-test("an edit naming an item the Journal doesn't show is refused, as is an empty one", async () => {
-  play();
-  const id = createSave(MISSING);
 
   expect((await edit(id, { edit: "looseEnd", old: "Never there.", new: "x" })).status).toBe(404);
   expect((await edit(id, { edit: "looseEnd", old: null, new: null })).status).toBe(400);
-  expect(ends(id)).toEqual([MISSING]);
+  expect(ends(id)).toEqual(["Renata never came home."]);
 });
 
 test("the next Turn hears a Journal edit, and a Revert undoes it", async () => {
@@ -175,8 +170,8 @@ test("the next Turn hears a Journal edit, and a Revert undoes it", async () => {
 
 const DROPPED = "took these off looseEnds";
 
-test("a Loose End the player removes is told to the next Turn as dropped, not unsaid, and only that Turn", async () => {
-  play(narration("One."), settled(), narration("Two."), narration("Three."));
+test("Journal edits are settled by a World Change of their own before the Turn, which sees the result, and a removed Loose End is told to that Turn alone as dropped, not unsaid", async () => {
+  play(narration("One."), settled([{ old: THREAD, new: `${SECRET} a quieter plot.` }]), narration("Two."), narration("Three."));
   const id = createSave(MISSING);
   await turn(id);
   await edit(id, { edit: "looseEnd", old: MISSING, new: null });
@@ -188,15 +183,6 @@ test("a Loose End the player removes is told to the next Turn as dropped, not un
   expect(told).toContain(JSON.stringify([MISSING]));
   expect(told).toContain("still happened");
   expect(textOf(prompts[3]!)).not.toContain(DROPPED);
-});
-
-test("Journal edits are settled by a World Change of their own before the Turn, which sees the result", async () => {
-  play(narration("One."), settled([{ old: THREAD, new: `${SECRET} a quieter plot.` }]), narration("Two."), narration("Three."));
-  const id = createSave(MISSING);
-  await turn(id);
-  await edit(id, { edit: "looseEnd", old: MISSING, new: null });
-  await turn(id);
-  await turn(id);
 
   const asked = textOf(prompts[1]!);
   expect(asked).toContain("changing its world between Turns");

@@ -86,7 +86,9 @@ test("on a new day the world moves on out of sight, rewriting a thread's now and
     moved(change(THIEF, "The thief has robbed the library and hides the books on a barge.")),
     narration("Ash watches the barges."),
   );
+  // As an older Save or a bench world holds a thread too: one text, its truth, and no now.
   const id = createSave();
+  expect(store().latestState(id).threadsNow).toEqual({});
 
   const log = await logOf(async () => {
     expect((await turn(id, "I walk to the dock.")).ok).toBe(true);
@@ -126,22 +128,6 @@ test("a move can't change what a thread hides: a truth it gives for a rewrite is
   expect(store().latestState(id).plotThreads).toEqual([THIEF]);
   expect(store().latestState(id).threadsNow).toEqual({ [THIEF]: "The thief waits at the dock for the tide." });
   expect(log).toContain('"truthsIgnored":1');
-});
-
-test("a thread from a Save before the split has its one text as its truth and no now, and is moved on by its now", async () => {
-  play(
-    narration("Ash walks to the dock.", { op: "set_scene", location: "The dock", visible_cast: [] }, nextDay()),
-    moved(change(THIEF, "The thief has robbed the library.")),
-    narration("Ash watches the barges."),
-  );
-  // As an older Save or a bench world holds it: one text per thread, and no threadsNow.
-  const id = createSave();
-  expect(store().latestState(id).threadsNow).toEqual({});
-
-  for (const input of ["I walk to the dock.", "I watch the barges."]) expect((await turn(id, input)).ok).toBe(true);
-
-  expect(store().latestState(id).plotThreads).toEqual([THIEF]);
-  expect(store().latestState(id).threadsNow).toEqual({ [THIEF]: "The thief has robbed the library." });
 });
 
 test("an old World Change's rewrite of a thread's one text still applies, as its truth", () => {
@@ -1021,24 +1007,7 @@ test("a plan whose hour comes in the very reply its doer comes into view waits a
   await gone(8.5);
 });
 
-test("a move that thinks too long is written again with no thinking, and stands", async () => {
-  play(
-    narration("Ash walks to the dock.", nextDay()),
-    new ThoughtTooLong("thought too long"),
-    moved(change(THIEF, "The thief waits.")),
-    narration("Ash waits."),
-  );
-  const id = createSave();
-
-  const log = await logOf(async () => {
-    for (const input of ["I walk.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
-  }, "info");
-
-  expect(store().latestState(id).threadsNow).toEqual({ [THIEF]: "The thief waits." });
-  expect(log).toContain('"overthought":true');
-});
-
-test("a move written again with no thinking closes no thread, as its answers told how things stood", async () => {
+test("a move that thinks too long is written again with no thinking, and stands, but closes no thread, as its answers told how things stood", async () => {
   const PELL = "Mr Pell means to burn the mill.";
   const others = ["The tide is wrong.", "The gulls are omens.", "The bells ring wrong."];
   play(
@@ -1070,6 +1039,7 @@ test("a move written again with no thinking closes no thread, as its answers tol
 
   expect(store().latestState(id).plotThreads).toEqual([PELL, ...others]);
   expect(store().latestState(id).threadsNow[PELL]).toBe("Mr Pell buys oil.");
+  expect(log).toContain('"overthought":true');
   expect(log).toContain('"answersUntaken":1');
 });
 

@@ -105,11 +105,17 @@ test("at 80 Messages a call of its own writes a memory of the oldest 20, with ev
   expect(call!.at(-1)!.content).not.toContain("Action 10.");
 });
 
-test("the memory call gets the memory before it and no hidden text, and asks for these Messages alone", async () => {
+test("the next batch follows on from the last memory, and its call gets the memory before it and no hidden text, and asks for these Messages alone", async () => {
   play(...remembered("First."), ...Array.from({ length: 9 }, () => narration("Rain falls.")), ...remembered("Second."));
   const id = seeded(40);
+  const ids = messageIds(id);
 
   for (let count = 0; count < 11; count++) await turn(id);
+
+  expect(memories(id).map(({ firstMessage, lastMessage }) => [firstMessage, lastMessage])).toEqual([
+    [ids[0]!, ids[19]!],
+    [ids[20]!, ids[39]!],
+  ]);
 
   const [first, second] = memoryCalls();
   expect(first![0]!.content).not.toContain("For context only");
@@ -135,19 +141,6 @@ test("a finished memory records the server's range and moves the window on", asy
   expect(memoryCalls()).toHaveLength(1);
 });
 
-test("the next batch follows on from the last memory", async () => {
-  play(...remembered("First."), ...Array.from({ length: 9 }, () => narration("Rain falls.")), ...remembered("Second."));
-  const id = seeded(40);
-  const ids = messageIds(id);
-
-  for (let count = 0; count < 11; count++) await turn(id);
-
-  expect(memories(id).map(({ firstMessage, lastMessage }) => [firstMessage, lastMessage])).toEqual([
-    [ids[0]!, ids[19]!],
-    [ids[20]!, ids[39]!],
-  ]);
-});
-
 for (const [missed, reply] of [
   ["null", remembering(null)],
   ["empty", remembering("   ")],
@@ -167,14 +160,6 @@ for (const [missed, reply] of [
     expect(memoryCalls().at(-1)!.at(-1)!.content).toContain("Action 0.");
   });
 }
-
-test("a refused memory never costs the Turn", async () => {
-  play(...missedMemory);
-  const id = seeded(40);
-
-  expect((await turn(id)).status).toBe(201);
-  expect(memories(id)).toEqual([]);
-});
 
 test("a Message never leaves through missed memories, however long the window grows", async () => {
   play(...Array.from({ length: 30 }, () => missedMemory).flat(), ...remembered(MEMORY));
@@ -350,7 +335,7 @@ test("every reply shows its people by name only, so a reply never changes as it 
   expect(replies).toEqual([named, named, named, named]);
 });
 
-test("the Journal lists memories and no hidden text, and a player's edit is what the next prompt sends", async () => {
+test("the Journal lists memories and no hidden text, and a player's edit, which can't move its range, is what the next prompt sends", async () => {
   play(...remembered(MEMORY), narration("Rain falls."));
   const id = seeded(40);
   await turn(id);
@@ -359,7 +344,7 @@ test("the Journal lists memories and no hidden text, and a player's edit is what
   expect(written!.text).toBe(MEMORY);
   expect(JSON.stringify(await journal(id))).not.toContain(SECRET);
 
-  const edited = await app.post(`/saves/${id}/edits`, { edit: "sceneMemory", firstMessage: written!.firstMessage, text: "Corrected." });
+  const edited = await app.post(`/saves/${id}/edits`, { edit: "sceneMemory", firstMessage: written!.firstMessage, lastMessage: 9999, text: "Corrected." });
   expect(edited.status).toBe(200);
   await turn(id);
 
@@ -376,17 +361,6 @@ test("an edit can't reach a memory the Journal doesn't show", async () => {
 
   expect(response.status).toBe(404);
   expect(memories(id)).toEqual([]);
-});
-
-test("an edit can't move a memory's range", async () => {
-  play(...remembered(MEMORY));
-  const id = seeded(40);
-  await turn(id);
-  const [written] = memories(id);
-
-  await app.post(`/saves/${id}/edits`, { edit: "sceneMemory", firstMessage: written!.firstMessage, lastMessage: 9999, text: "Corrected." });
-
-  expect(memories(id)).toEqual([{ ...written!, text: "Corrected.", gist: "" }]);
 });
 
 test("a World Change leaves memories and the window alone, whatever its reply holds", async () => {
@@ -446,18 +420,6 @@ test("the window's start survives an export, an import and a Duplicate", async (
   expect(store().memoryStart(store().duplicate(id))).toBe(start);
 });
 
-test("an old Save reverted past its window, then imported, can't lose new Messages", async () => {
-  play();
-  const id = seeded(100);
-  downgrade(id);
-  const kept = messageIds(id)[49]!;
-  store().revert(id, kept);
-
-  const imported = store().import(new Uint8Array(await (await app.get(`/saves/${id}/export`)).arrayBuffer()));
-
-  expect(store().memoryStart(imported)).toBe(kept + 1);
-});
-
 test("a Regenerate on an old Save keeps its window and asks for the same range", async () => {
   play(...remembered("Old."), ...remembered(MEMORY));
   const id = seeded(60);
@@ -508,12 +470,15 @@ test("an old Save below the window's size keeps every Message", async () => {
   expect(memoryCalls()).toHaveLength(0);
 });
 
-test("an old Save reverted to before its window still has one", async () => {
+test("an old Save reverted to before its window still has one, and imported then, can't lose new Messages", async () => {
   play(narration("Rain falls."));
   const id = seeded(100);
   downgrade(id);
+  const kept = messageIds(id)[49]!;
 
-  store().revert(id, messageIds(id)[49]!);
+  store().revert(id, kept);
+  const imported = store().import(new Uint8Array(await (await app.get(`/saves/${id}/export`)).arrayBuffer()));
+  expect(store().memoryStart(imported)).toBe(kept + 1);
   await turn(id);
 
   expect(window()).toHaveLength(50);

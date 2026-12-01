@@ -8,7 +8,6 @@ let folder: ReturnType<typeof tempFolder>;
 let app: ReturnType<typeof startApp>;
 
 beforeEach(() => {
-  process.env.FAKE_STREAM_MS = "0";
   folder = tempFolder();
   app = startApp(join(folder.path, "Saves"), fakeTextProvider, () => 10, 2, fakeImages, undefined, undefined, fakeTextProvider);
 });

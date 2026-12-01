@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { FEATURES, GENRES, RUBRIC } from "../bench/rubric";
 
 const bench = join(import.meta.dir, "..", "bench", "bench.ts");
+// Given, as a child gets the environment the test run started with, not the fast fakes `setup.ts` set.
+const env = process.env;
 
 /** A live play on the fakes, in a process of its own as an agent's is, and `act` to play one action of it. */
 async function livePlay(...flags: string[]) {
@@ -13,11 +15,12 @@ async function livePlay(...flags: string[]) {
   const server = Bun.spawn([process.execPath, bench, "live", "--fake", "--yes", "--label", "test", "--turns", "2", "--folder", folder, ...flags], {
     stdout: "pipe",
     stderr: "pipe",
+    env,
   });
   while (!existsSync(join(folder, "live.json")) && server.exitCode === null) await Bun.sleep(50);
   // Through `bun bench do`, as an agent plays.
   const run = async (words: string, ...tool: string[]) => {
-    const sent = Bun.spawn([process.execPath, bench, "do", folder, ...tool], { stdin: new Blob([words]), stdout: "pipe" });
+    const sent = Bun.spawn([process.execPath, bench, "do", folder, ...tool], { stdin: new Blob([words]), stdout: "pipe", env });
     return (await new Response(sent.stdout).text()).trim();
   };
   // Straight to the play, which is what that sends, as a process for each is slow.
@@ -39,10 +42,10 @@ test("a live play is steered an action at a time, shows nothing hidden, stops at
   expect((await fetch(`http://127.0.0.1:${port}/`, { method: "POST", body: '{"tool":"look"}' })).status).toBe(415);
   // A Turn with no note is never sent, as the notes are half of what a play is for.
   expect(await act('I say "wait".', "move")).toContain("Add a note");
+  // With stdin left open, as a shell may leave it; started beside the move, as each process is slow to start.
+  const help = Bun.spawn([process.execPath, bench, "do", folder, "help"], { stdin: "pipe", stdout: "pipe", env });
   seen.push(await run('I say "wait".\n---\nInterested. I expect a knock.', "move"));
   expect(seen.at(-1)).toContain("Turns left: 1.");
-  // With stdin left open, as a shell may leave it.
-  const help = Bun.spawn([process.execPath, bench, "do", folder, "help"], { stdin: "pipe", stdout: "pipe" });
   expect(await new Response(help.stdout).text()).toContain("Turns (each needs a note)");
   expect(await act("", "choose", "9", "Why not.")).toContain("no such Choice");
   seen.push(await act("Shorter.", "rewrite"));
@@ -64,7 +67,7 @@ test("a live play is steered an action at a time, shows nothing hidden, stops at
   expect(file("transcript.md")).toContain("Offered: ");
   expect(file("transcript.md")).toContain('Round 1, move "I say "wait"."');
   expect(JSON.parse(file("counts.json")).counts["actions.rewrite"]).toBe(1);
-  expect(await run("", "look")).toContain("No play is open");
+  const closed = run("", "look");
 
   // Graded by the bench's rubric in its own counts, with the major mistake's cap.
   const item = { score: 7, reason: "r" };
@@ -77,12 +80,14 @@ test("a live play is steered an action at a time, shows nothing hidden, stops at
   };
   writeFileSync(join(folder, "scores.json"), JSON.stringify(scores));
   const grade = async (...flags: string[]) => {
-    const graded = Bun.spawn([process.execPath, bench, "grade", folder, ...flags], { stdout: "pipe" });
+    const graded = Bun.spawn([process.execPath, bench, "grade", folder, ...flags], { stdout: "pipe", env });
     return new Response(graded.stdout).text();
   };
-  await grade();
+  // Side by side, as each writes a file of its own.
+  const [, graded] = await Promise.all([grade(), grade("--by", "a-judge", "--scores", join(folder, "scores.json"))]);
+  expect(await closed).toContain("No play is open");
   expect(file("judge.md")).toContain("score each item from 1 to 10");
-  expect(await grade("--by", "a-judge", "--scores", join(folder, "scores.json"))).toContain("judge.pacing 3");
+  expect(graded).toContain("judge.pacing 3");
   expect(JSON.parse(file("counts.json"))).toMatchObject({ judge: { by: "a-judge", scored: { "judge.raw.pacing": 7 } } });
   remove();
 }, 60_000);

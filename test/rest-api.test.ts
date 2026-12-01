@@ -1,13 +1,14 @@
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { CONTINUE, CONTINUE_INPUT, type Prompt } from "../src/prompt-assembler";
 import { saveStore } from "../src/save-store";
 import type { State } from "../src/state-applier";
 import type { ImagePipeline } from "../src/image-pipeline";
 import { settingsStore } from "../src/settings-store";
 import { ContentRefused, playTurn } from "../src/turn-engine";
+import { resolveCheck } from "../src/check-resolver";
 import { logOf, narration, scriptedDice, scriptedTextProvider, startApp, tempFolder, turnEvents, withRecent } from "./support";
 
 let folder: ReturnType<typeof tempFolder>;
@@ -59,29 +60,10 @@ test("a Turn stores the player and Narrator Messages", async () => {
   expect(prompt).toContain("A drowned city");
   expect(prompt).toContain("Ash");
   expect(prompt).toContain("I wade forward.");
-});
-
-test("the Narrator is told to put each spoken line on its own [Name]: line", async () => {
-  const { app, prompts } = play(narration("The tide rises around you."));
-  const id = await app.createSave();
-
-  await app.post(`/saves/${id}/turns`, { input: "I wade forward." });
-
   expect(prompts[0]![0]!.content).toContain("on its own line as [Name]: “the words”");
 });
 
-test("a response of only whitespace is retried, as it would leave a Message with nothing to show", async () => {
-  const { app, prompts } = play(narration("  \n "), narration("The tide rises."));
-  const id = await app.createSave();
-
-  await app.post(`/saves/${id}/turns`, { input: "I wade forward." });
-
-  expect(prompts).toHaveLength(2);
-  const { messages } = (await app.get(`/saves/${id}/messages`).then((r) => r.json())) as { messages: { text: string }[] };
-  expect(messages.at(-1)!.text).toBe("The tide rises.");
-});
-
-test("a reply written again is told why, naming the reply it just wrote, and speech in the prose after the opening is kept", async () => {
+test("a response of only whitespace is retried, as it would leave a Message with nothing to show, and told why, naming the reply it just wrote, and speech in the prose after the opening is kept", async () => {
   const { app, prompts } = play(narration("  \n "), narration("'Go now,' she said."));
   const id = await app.createSave();
 
@@ -95,25 +77,21 @@ test("a reply written again is told why, naming the reply it just wrote, and spe
   expect(messages.at(-1)!.text).toBe("'Go now,' she said.");
 });
 
-test("Messages survive a server restart", async () => {
-  const { app } = play(narration("The tide rises around you."));
-  const id = await app.createSave();
-  await app.post(`/saves/${id}/turns`, { input: "I wade forward." });
-
-  await app.restart();
-
-  const { messages } = (await app.get(`/saves/${id}/messages`).then((r) => r.json())) as { messages: unknown[] };
-  expect(messages).toHaveLength(2);
-});
-
-test("a Save has no sidecar files and uses a rollback journal", async () => {
+test("Messages survive a server restart, in a Save with no sidecar files that uses a rollback journal", async () => {
   const { app } = play(narration("The tide rises around you."));
   const id = await app.createSave();
   await app.post(`/saves/${id}/turns`, { input: "I wade forward." });
 
   expect(readdirSync(savesDir)).toEqual([`${id}.sqlite`]);
-  using db = new Database(join(savesDir, `${id}.sqlite`));
-  expect(db.query("PRAGMA journal_mode").get()).toEqual({ journal_mode: "delete" });
+  {
+    using db = new Database(join(savesDir, `${id}.sqlite`));
+    expect(db.query("PRAGMA journal_mode").get()).toEqual({ journal_mode: "delete" });
+  }
+
+  await app.restart();
+
+  const { messages } = (await app.get(`/saves/${id}/messages`).then((r) => r.json())) as { messages: unknown[] };
+  expect(messages).toHaveLength(2);
 });
 
 test("a Turn that fails while committing keeps neither Message", async () => {
@@ -155,14 +133,12 @@ test("an unknown Save returns 404 without calling the Text Provider", async () =
   expect(prompts).toHaveLength(0);
 });
 
-test.each([
-  ["a missing field", { pc: { name: "Ash" } }],
-  ["an empty World Brief", { worldBrief: "", pc: { name: "Ash" } }],
-  ["a PC with no name", { worldBrief: "A drowned city", pc: {} }],
-])("a Save request with %s returns 400", async (_, body) => {
+test("a Save request with a missing field, an empty World Brief or a PC with no name returns 400", async () => {
   const { app } = play();
 
-  expect((await app.post("/saves", body)).status).toBe(400);
+  for (const body of [{ pc: { name: "Ash" } }, { worldBrief: "", pc: { name: "Ash" } }, { worldBrief: "A drowned city", pc: {} }]) {
+    expect((await app.post("/saves", body)).status).toBe(400);
+  }
   expect(readdirSync(savesDir)).toEqual([]);
 });
 
@@ -359,28 +335,31 @@ test("every Message has a Snapshot, and later Turns never change earlier ones", 
   expect(await snapshotAt(app, id, 4)).toMatchObject({ inventory: { carrying: [] } });
 });
 
-test.each(["0", "99", "0.5", "lantern"])("the Snapshot of Message %s returns 404", async (messageId) => {
+test("the Snapshot of a Message that isn't there, or of no number, returns 404", async () => {
   const { app } = play();
   const id = await app.createSave();
 
-  expect((await app.get(`/saves/${id}/messages/${messageId}/snapshot`)).status).toBe(404);
+  for (const messageId of ["0", "99", "0.5", "lantern"]) {
+    expect((await app.get(`/saves/${id}/messages/${messageId}/snapshot`)).status).toBe(404);
+  }
 });
 
 test("an unchanged section is stored once however many Messages share it", async () => {
   const size = 1_000_000;
   const { app } = play(
     narration("A huge scroll.", { op: "add_item", slot: "carrying", item: "x".repeat(size) }),
-    ...Array.from({ length: 20 }, () => narration("Time passes.")),
+    ...Array.from({ length: 5 }, () => narration("Time passes.")),
   );
   const id = await app.createSave();
   await app.post(`/saves/${id}/turns`, { input: "I take it." });
   const fileSize = () => statSync(join(savesDir, `${id}.sqlite`)).size;
   const before = fileSize();
 
-  for (let turn = 0; turn < 20; turn++) await app.post(`/saves/${id}/turns`, { input: "I wait." });
+  // Five Turns are enough: a section stored again would add the whole megabyte each time.
+  for (let turn = 0; turn < 5; turn++) await app.post(`/saves/${id}/turns`, { input: "I wait." });
 
   expect(fileSize() - before).toBeLessThan(size / 10);
-  expect(await snapshotAt(app, id, 42)).toMatchObject({ inventory: { carrying: ["x".repeat(size)] } });
+  expect(await snapshotAt(app, id, 12)).toMatchObject({ inventory: { carrying: ["x".repeat(size)] } });
 });
 
 const messageTexts = async (app: ReturnType<typeof startApp>, id: string) => {
@@ -430,13 +409,15 @@ test("Reverting to the latest Message deletes nothing", async () => {
   expect(await messageTexts(app, id)).toHaveLength(2);
 });
 
-test.each(["0", "99", "lantern"])("Reverting to Message %s returns 404 and deletes nothing", async (messageId) => {
+test("Reverting to a Message that isn't there, or to no number, returns 404 and deletes nothing", async () => {
   const { app } = play(narration("The tide rises."));
   const id = await app.createSave();
   await app.post(`/saves/${id}/turns`, { input: "I wait." });
 
-  expect((await app.get(`/saves/${id}/messages/${messageId}/revert`)).status).toBe(404);
-  expect((await app.post(`/saves/${id}/messages/${messageId}/revert`, {})).status).toBe(404);
+  for (const messageId of ["0", "99", "lantern"]) {
+    expect((await app.get(`/saves/${id}/messages/${messageId}/revert`)).status).toBe(404);
+    expect((await app.post(`/saves/${id}/messages/${messageId}/revert`, {})).status).toBe(404);
+  }
   expect(await messageTexts(app, id)).toHaveLength(2);
 });
 
@@ -858,7 +839,7 @@ const resultOf = (prompt: unknown) =>
     .match(/outcome.*?degree\\+":\\+"\w+/)?.[0]
     .replace(/[\\"]/g, "");
 
-test.each([
+test.each<[Parameters<typeof resolveCheck>[0]["difficulty"], number, number, string, string]>([
   ["Very Hard", 20, 2, "success", "strong"],
   ["Hard", 16, 2, "success", "clean"],
   ["Hard", 15, 2, "success", "mixed"],
@@ -875,14 +856,9 @@ test.each([
   ["Moderate", 10, 2, "success", "mixed"],
   ["Moderate", 11, 2, "success", "clean"],
   ["Very Hard", 19, 2, "success", "mixed"],
-])("%s with a %i and a near-miss margin of %i is a %s, degree %s", async (difficulty, roll, margin, outcome, degree) => {
-  const script = scriptedTextProvider(requestCheck(difficulty), narration("It is decided."));
-  app = startApp(savesDir, script.textProvider, scriptedDice(roll), margin);
-  const id = await app.createSave();
-
-  await app.post(`/saves/${id}/turns`, { input: "I leap the gap." });
-
-  expect(resultOf(script.prompts[1])).toBe(`outcome:${outcome},degree:${degree}`);
+])("%s with a %i and a near-miss margin of %i is a %s, degree %s", (difficulty, roll, margin, outcome, degree) => {
+  // The rule alone: the tests above and below send its result to the Narrator through a running app.
+  expect(resolveCheck({ action: "Leap the flooded gap", difficulty }, scriptedDice(roll), margin)).toMatchObject({ roll, outcome, degree });
 });
 
 test.each([[12], [5], ["Impossible"], ["easy"], [null]])("a difficulty of %p is rejected before any roll", async (difficulty) => {
@@ -1108,12 +1084,14 @@ test("a Continue reaches the Narrator as an instruction, not as the PC's words, 
 });
 
 test("a prompt holds in order the Messages that no Scene Memory covers yet", async () => {
-  const replies = Array.from({ length: 42 }, (_, turn) => narration(`Reply ${turn}.`));
-  replies.splice(40, 0, JSON.stringify({ scene_memory: "Early days." })); // At 80 Messages, a memory call comes before the Turn's own.
+  // The smallest window Settings allow, so the story needs half as many Turns to reach its first memory.
+  settingsStore(join(dirname(savesDir), "settings.json")).update({ textRecentMessages: 40 });
+  const replies = Array.from({ length: 22 }, (_, turn) => narration(`Reply ${turn}.`));
+  replies.splice(20, 0, JSON.stringify({ scene_memory: "Early days." })); // At 40 Messages, a memory call comes before the Turn's own.
   const { app, prompts } = play(...replies);
   const id = await app.createSave();
 
-  for (let turn = 0; turn < 42; turn++) await app.post(`/saves/${id}/turns`, { input: `Action ${turn}.` });
+  for (let turn = 0; turn < 22; turn++) await app.post(`/saves/${id}/turns`, { input: `Action ${turn}.` });
 
   expect(prompts[1]!.map(({ role }) => role)).toEqual(["system", "user", "assistant", "system", "user"]);
   const prompt = contents(prompts.at(-1)).join();
@@ -1121,7 +1099,7 @@ test("a prompt holds in order the Messages that no Scene Memory covers yet", asy
   expect(prompt).not.toContain("Reply 9.");
   expect(prompt).toContain("Action 10.");
   expect(prompt.indexOf("Reply 10.")).toBeLessThan(prompt.indexOf("Action 11."));
-  expect(prompts.at(-1)!.at(-1)!.content).toContain("Action 41.");
+  expect(prompts.at(-1)!.at(-1)!.content).toContain("Action 21.");
 });
 
 /** Writes what no REST route can yet: World Creation and Director's Notes arrive in later tickets. */
@@ -1169,7 +1147,7 @@ test("a Lore Entry added by the Narrator needs a title, keywords and content", a
   expect(response.status).toBe(502);
 });
 
-test("always-on Lore Entries reach every prompt, and unmentioned keyword-activated ones do not", async () => {
+test("always-on Lore Entries reach every prompt, and unmentioned keyword-activated ones do not, as the current state leaves out the World Bible", async () => {
   const { app, prompts } = play(narration("Rain."));
   const id = await app.createSave();
   seed(id, {
@@ -1181,6 +1159,8 @@ test("always-on Lore Entries reach every prompt, and unmentioned keyword-activat
   const prompt = contents(prompts[0]).join();
   expect(prompt).toContain("always-on-content");
   expect(prompt).not.toContain("dormant-content");
+  // So only activation can add a Lore Entry.
+  expect(prompt).not.toContain("worldBible");
 });
 
 test("keywords in the player's text or recent Messages activate a Lore Entry, ignoring case but not inside words", async () => {
@@ -1303,16 +1283,6 @@ test("Model Instructions reach the Narrator as out-of-character guidance, and Di
   expect(guidance!.content).toContain("model-instructions-text");
 });
 
-test("the current state in a prompt leaves out the World Bible, so only activation can add a Lore Entry", async () => {
-  const { app, prompts } = play(narration("Rain."));
-  const id = await app.createSave();
-  seed(id, { worldBible: [keywordEntry("Vault", ["vault"], "dormant-content")] });
-
-  await app.post(`/saves/${id}/turns`, { input: "I wait." });
-
-  expect(contents(prompts[0]).join()).not.toContain("worldBible");
-});
-
 test("no player-facing response reveals the World Bible or Plot Threads", async () => {
   const lore = "MARKER-LORE-ENTRY";
   const thread = "MARKER-PLOT-THREAD";
@@ -1433,7 +1403,7 @@ test("a Turn that resolves a Plot Thread leaves it open, as only World Moves On 
   expect(prompts).toHaveLength(3);
 });
 
-test("a Save reports its World Brief and PC, and an unknown Save is not found", async () => {
+test("a new Save reports its World Brief and PC, an empty Journal and inventory and an unhurt PC, and an unknown Save has none of them", async () => {
   const { app } = play();
   const id = await app.createSave();
 
@@ -1452,6 +1422,26 @@ test("a Save reports its World Brief and PC, and an unknown Save is not found", 
     sharedUntil: 0,
   });
   expect(missing.status).toBe(404);
+  expect(await journalOf(app, id)).toEqual({
+    status: UNHURT,
+    storyTime: null,
+    summary: "",
+    recentSummary: "",
+    facts: [],
+    looseEnds: [],
+    sceneMemories: [],
+    npcs: [],
+    npcSummaries: {},
+    recentNpcs: [],
+    portraits: [],
+    fullLog: [],
+    chapters: [{ title: "", lastMessage: null }],
+  });
+  expect((await app.get(`/saves/${crypto.randomUUID()}/journal`)).status).toBe(404);
+  expect(await inventoryOf(app, id)).toEqual({ wearing: [], carrying: [] });
+  expect(await statusOf(app, id)).toEqual({ health: "unhurt", injuries: [], conditions: [] });
+  expect((await app.get(`/saves/${crypto.randomUUID()}/inventory`)).status).toBe(404);
+  expect((await app.get(`/saves/${crypto.randomUUID()}/status`)).status).toBe(404);
 });
 
 test("the root serves the SPA page", async () => {
@@ -1573,28 +1563,6 @@ test("the Journal puts known NPCs never in a scene below, by their last mention"
   expect((await journalOf(app, id)).npcs).toEqual(["Wren", "Tobin", "Mara"]);
 });
 
-test("the Journal of a new Save is empty, and a missing Save has none", async () => {
-  const { app } = play();
-  const id = await app.createSave();
-
-  expect(await journalOf(app, id)).toEqual({
-    status: UNHURT,
-    storyTime: null,
-    summary: "",
-    recentSummary: "",
-    facts: [],
-    looseEnds: [],
-    sceneMemories: [],
-    npcs: [],
-    npcSummaries: {},
-    recentNpcs: [],
-    portraits: [],
-    fullLog: [],
-    chapters: [{ title: "", lastMessage: null }],
-  });
-  expect((await app.get(`/saves/${crypto.randomUUID()}/journal`)).status).toBe(404);
-});
-
 test("the Journal never reveals secrets or Checks", async () => {
   const action = "MARKERXCHECKXACTION";
   const { app } = playWithDice(
@@ -1653,7 +1621,7 @@ test("after a Revert, the Journal matches the restored Snapshot", async () => {
   });
 });
 
-test("the Narrator is told the player reads the recent summary, and how to record whom the PC learns of", async () => {
+test("the Narrator is told the player reads the recent summary, how to record whom the PC learns of, to rate only the PC's move, and to change inventory and status only in ways the server accepts", async () => {
   const { app, prompts } = play(narration("Rain."));
   const id = await app.createSave();
 
@@ -1663,21 +1631,19 @@ test("the Narrator is told the player reads the recent summary, and how to recor
   expect(system).toContain("The player reads recent_summary in the Journal");
   expect(system).toContain("no Lore Entry or Plot Thread secrets, and no dice, numbers or Checks");
   expect(system).toContain("through add_known_npc, using add_npc first only for an NPC not yet in the state");
+  // It rates only what the player's move has the PC say or do.
+  expect(system).toContain(
+    "name it as the player's move has the PC say or do it, never what someone asked of the PC or where the scene is heading, say what's at stake",
+  );
+  expect(system).toContain("Keep the inventory realistic for this world");
+  expect(system).toContain("remove_item only for an item the state lists");
+  expect(system).toContain("in words with no digits");
+  expect(system).toContain("remove_status only for an entry the state lists under that kind, and never add_status one it already lists");
 });
 
 const inventoryOf = (app: ReturnType<typeof startApp>, id: string) => app.get(`/saves/${id}/inventory`).then((r) => r.json());
 
 const statusOf = (app: ReturnType<typeof startApp>, id: string) => app.get(`/saves/${id}/status`).then((r) => r.json());
-
-test("a new Save has empty inventory and an unhurt PC, and a missing Save has neither", async () => {
-  const { app } = play();
-  const id = await app.createSave();
-
-  expect(await inventoryOf(app, id)).toEqual({ wearing: [], carrying: [] });
-  expect(await statusOf(app, id)).toEqual({ health: "unhurt", injuries: [], conditions: [] });
-  expect((await app.get(`/saves/${crypto.randomUUID()}/inventory`)).status).toBe(404);
-  expect((await app.get(`/saves/${crypto.randomUUID()}/status`)).status).toBe(404);
-});
 
 test("an action with an item is a normal Turn, and inventory and status follow it", async () => {
   const { app, prompts } = play(
@@ -1761,31 +1727,6 @@ test("inventory and status never reveal secrets or Checks", async () => {
   expect(bodies).toEqual([JSON.stringify({ wearing: [], carrying: ["lantern"] }), JSON.stringify({ health: "winded", injuries: [], conditions: [] })]);
 });
 
-test("the Narrator rates only what the player's move has the PC say or do", async () => {
-  const { app, prompts } = play(narration("Rain."));
-  const id = await app.createSave();
-
-  await app.post(`/saves/${id}/turns`, { input: "I wait." });
-
-  const [system] = contents(prompts[0]);
-  expect(system).toContain(
-    "name it as the player's move has the PC say or do it, never what someone asked of the PC or where the scene is heading, say what's at stake",
-  );
-});
-
-test("the Narrator is told to keep inventory realistic and to change it and status only in ways the server accepts", async () => {
-  const { app, prompts } = play(narration("Rain."));
-  const id = await app.createSave();
-
-  await app.post(`/saves/${id}/turns`, { input: "I wait." });
-
-  const [system] = contents(prompts[0]);
-  expect(system).toContain("Keep the inventory realistic for this world");
-  expect(system).toContain("remove_item only for an item the state lists");
-  expect(system).toContain("in words with no digits");
-  expect(system).toContain("remove_status only for an entry the state lists under that kind, and never add_status one it already lists");
-});
-
 const regenerate = (app: ReturnType<typeof startApp>, id: string, messageId: number) => app.post(`/saves/${id}/messages/${messageId}/regenerate`, {});
 
 const rewrite = (app: ReturnType<typeof startApp>, id: string, messageId: number, feedback: string) =>
@@ -1859,12 +1800,13 @@ test("Rewrite regenerates the response with the player's feedback, delimited and
   expect(contents(prompts[1])).not.toContainEqual(expect.stringContaining("Ashley is pleased"));
 });
 
-test("Rewrite needs feedback, and writes nothing without it", async () => {
+test("Rewrite needs feedback, and a non-JSON Regenerate is rejected so other websites cannot replace a response: neither writes anything", async () => {
   const { app, prompts } = play(narration("The tide rises."));
   const id = await app.createSave();
   await app.post(`/saves/${id}/turns`, { input: "I wait." });
 
   expect((await rewrite(app, id, 2, "   ")).status).toBe(400);
+  expect((await fetch(app.url(`/saves/${id}/messages/2/regenerate`), { method: "POST" })).status).toBe(400);
   expect(prompts).toHaveLength(1);
   expect(await messageTexts(app, id)).toEqual(["I wait.", "The tide rises."]);
 });
@@ -1918,17 +1860,6 @@ test("only the latest response can be edited", async () => {
 
   expect((await editTo(app, id, 2, "Changed.")).status).toBe(409);
   expect(await messageTexts(app, id)).toEqual(["A.", "One.", "B.", "Two."]);
-});
-
-test("a non-JSON Regenerate is rejected, so other websites cannot replace a response", async () => {
-  const { app, prompts } = play(narration("The tide rises."));
-  const id = await app.createSave();
-  await app.post(`/saves/${id}/turns`, { input: "I wait." });
-
-  const response = await fetch(app.url(`/saves/${id}/messages/2/regenerate`), { method: "POST" });
-
-  expect(response.status).toBe(400);
-  expect(prompts).toHaveLength(1);
 });
 
 test("a replacement starts over from the state before the Turn", async () => {
@@ -2493,12 +2424,13 @@ test("a player can add, edit and remove Director's Notes", async () => {
   expect(await notes(app, id)).toEqual({ notes: ["It is always raining"] });
 });
 
-test("a Director's Note must have text, and only a Note that exists can change", async () => {
+test("a Director's Note must have text and come as JSON, so other websites cannot add one, and only a Note that exists can change", async () => {
   const { app } = play();
   const id = await app.createSave();
   await addNote(app, id, "Ashley has green eyes");
 
   expect((await addNote(app, id, "   ")).status).toBe(400);
+  expect((await fetch(app.url(`/saves/${id}/notes`), { method: "POST", body: "text=hello" })).status).toBe(400);
   expect((await editNote(app, id, 0, "")).status).toBe(400);
   expect((await editNote(app, id, 1, "Blue.")).status).toBe(404);
   expect((await app.delete(`/saves/${id}/notes/1`)).status).toBe(404);
@@ -2506,16 +2438,6 @@ test("a Director's Note must have text, and only a Note that exists can change",
   expect((await app.delete(`/saves/${id}/notes/-1`)).status).toBe(404);
   expect((await app.get("/saves/not-a-save/notes")).status).toBe(404);
   expect(await notes(app, id)).toEqual({ notes: ["Ashley has green eyes"] });
-});
-
-test("a non-JSON Director's Note is rejected, so other websites cannot add one", async () => {
-  const { app } = play();
-  const id = await app.createSave();
-
-  const response = await fetch(app.url(`/saves/${id}/notes`), { method: "POST", body: "text=hello" });
-
-  expect(response.status).toBe(400);
-  expect(await notes(app, id)).toEqual({ notes: [] });
 });
 
 test("the Director's Notes response holds only the Notes", async () => {
@@ -2771,4 +2693,42 @@ test("narration after the wants of those in view still streams, whatever a want 
   const events = await turnEvents(response);
   expect(events[0]).toEqual({ event: "narration", data: { text: "Snow " } });
   expect((events.at(-1)!.data as { messages: { text: string }[] }).messages.at(-1)!.text).toBe("Snow falls on the beach.");
+});
+
+test("a Turn's Choices reach the page as soon as they're written, before State Upkeep lets it save", async () => {
+  let upkeepDone = (_: string) => {};
+  const upkeep = new Promise<string>((resolve) => (upkeepDone = resolve));
+  const choices = ["Watch the tide.", "Walk on.", "Wait here."];
+  // A model, as State Upkeep is skipped without one.
+  settingsStore(join(dirname(savesDir), "settings.json")).update({ textModel: "narrator/model" });
+  app = startApp(
+    savesDir,
+    async (_prompt, { call }) => (call === "choices" ? JSON.stringify({ choices }) : narration("The tide comes in.")),
+    scriptedDice(),
+    2,
+    undefined,
+    undefined,
+    undefined,
+    () => upkeep,
+    true,
+  );
+  const id = await app.createSave();
+  const response = await fetch(app.url(`/saves/${id}/turns`), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+    body: JSON.stringify({ input: "I wait." }),
+  });
+  // A page that comes back mid-Turn hears them too, while the Turn waits on State Upkeep.
+  let running: { choices?: string[] } | undefined;
+  for (let tries = 0; !running?.choices && tries < 100; tries++) {
+    running = ((await (await app.get(`/saves/${id}/turn`)).json()) as { running?: { choices?: string[] } }).running;
+    await Bun.sleep(10);
+  }
+  expect(running?.choices).toEqual(choices);
+  upkeepDone(JSON.stringify({ state_operations: [] }));
+
+  const events = await turnEvents(response);
+  expect(events.map(({ event }) => event)).toEqual(["reply", "choices", "done"]);
+  expect(events[1]!.data).toEqual({ choices });
+  expect((events.at(-1)!.data as { messages: { choices?: string[] }[] }).messages.at(-1)!.choices).toEqual(choices);
 });

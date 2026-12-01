@@ -6,9 +6,12 @@ import { newStory, sendTurn } from "./support";
 /** The phone app: a static site whose server runs in the page's worker (ADR 0006), played on the fake Narrator. */
 test.use({ baseURL: `http://localhost:${PHONE_PORT}`, viewport: { width: 390, height: 844 } });
 
-test("a story plays in the phone app, keeps across a reload, and exports and imports", async ({ page }) => {
+test("a story plays in the phone app, a move cut off when the app stops comes back unsent, and it keeps across a reload, exports, shares and imports", async ({
+  page,
+}) => {
   test.setTimeout(90_000);
-  await newStory(page);
+  const { title } = await newStory(page);
+
   await sendTurn(page, "I look around the quay.");
   await expect(page.getByTestId("message-narrator")).toHaveCount(2);
 
@@ -19,6 +22,17 @@ test("a story plays in the phone app, keeps across a reload, and exports and imp
 
   await page.reload();
   await expect(page.getByTestId("message-narrator")).toHaveCount(2);
+
+  // A move cut off comes back unsent, never sent again by itself. After the pictures, as the stop cuts off their drawing too.
+  const box = page.getByRole("textbox", { name: /say or do\?$/ });
+  await box.fill("I climb the bell tower.");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
+  // Reloading ends the page's server worker, and the Turn with it, as a phone does when it stops the app.
+  await page.reload();
+  await expect(page.getByText(/stopped before your move was written/)).toBeVisible();
+  await expect(box).toHaveValue("I climb the bell tower.");
+  await expect(page.getByTestId("message-player")).toHaveCount(1);
 
   // Export is a download link, a request with no page of its own, which the service worker must still answer.
   await page.goto("/#/load");
@@ -35,13 +49,12 @@ test("a story plays in the phone app, keeps across a reload, and exports and imp
   await page.locator("input[type=file]").setInputFiles({ name: "story.sqlite", mimeType: "application/octet-stream", buffer: bytes });
   await expect(page.getByText(/Imported story\.sqlite/)).toBeVisible();
   await expect(page.getByRole("link", { name: /^Export / })).toHaveCount(2);
-});
 
-test("the phone app shares a story and imports the share", async ({ page }) => {
-  const { title } = await newStory(page);
-
-  await page.goto("/#/load");
-  await page.getByRole("button", { name: `Share ${title}` }).click();
+  // A share imports too.
+  await page
+    .getByRole("button", { name: `Share ${title}` })
+    .first()
+    .click();
   const [shared] = await Promise.all([
     page.waitForEvent("download"),
     page
@@ -49,10 +62,8 @@ test("the phone app shares a story and imports the share", async ({ page }) => {
       .getByRole("button", { name: "Share" })
       .click(),
   ]);
-
   await page.locator("input[type=file]").setInputFiles((await shared.path())!);
-  await expect(page.getByText(/^Imported /)).toBeVisible();
-  await expect(page.getByRole("link", { name: `Open ${title}` })).toHaveCount(2);
+  await expect(page.getByRole("link", { name: `Open ${title}` })).toHaveCount(3);
 });
 
 test("the phone app's log can be saved", async ({ page }) => {
@@ -74,20 +85,6 @@ test("the phone app can be installed, and opens with no connection once it has b
   await page.reload();
   await expect(page.getByRole("link", { name: "New Story" })).toBeVisible();
   await context.setOffline(false);
-});
-
-test("a move cut off when the app stops comes back unsent, never sent again by itself", async ({ page }) => {
-  test.setTimeout(90_000);
-  await newStory(page);
-  const box = page.getByRole("textbox", { name: /say or do\?$/ });
-  await box.fill("I climb the bell tower.");
-  await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
-  // Reloading ends the page's server worker, and the Turn with it, as a phone does when it stops the app.
-  await page.reload();
-  await expect(page.getByText(/stopped before your move was written/)).toBeVisible();
-  await expect(box).toHaveValue("I climb the bell tower.");
-  await expect(page.getByTestId("message-player")).toHaveCount(0);
 });
 
 test("the Menu suggests installing the app until the note is closed", async ({ page }) => {

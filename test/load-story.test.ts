@@ -41,8 +41,9 @@ const importSave = (bytes: Uint8Array<ArrayBuffer>, contentType = "application/o
 
 const importedId = async (bytes: Uint8Array<ArrayBuffer>) => ((await (await importSave(bytes)).json()) as { id: string }).id;
 
-test("the list shows every Save, most recently played first", async () => {
+test("the list starts empty, then shows every Save, most recently played first", async () => {
   play(narration("The tide rises."));
+  expect(await listed()).toEqual([]);
   const first = await app.createSave();
   const second = await app.post("/saves", { worldBrief: "A frozen moon", pc: { name: "Wren" } });
   const { id: secondId } = (await second.json()) as { id: string };
@@ -54,12 +55,6 @@ test("the list shows every Save, most recently played first", async () => {
   expect(saves.map(({ id }) => id)).toEqual([first, secondId]);
   expect(saves[0]).toMatchObject({ worldBrief: "A drowned city", pc: { name: "Ash" } });
   expect(saves[1]).toMatchObject({ worldBrief: "A frozen moon", pc: { name: "Wren" } });
-});
-
-test("the list starts empty", async () => {
-  play();
-
-  expect(await listed()).toEqual([]);
 });
 
 test("a file in the Saves folder that can't be opened is listed as unreadable and can still be deleted", async () => {
@@ -77,31 +72,12 @@ test("a file in the Saves folder that can't be opened is listed as unreadable an
   expect(await listedIds()).toEqual([good]);
 });
 
-test("a whole duplicate appears in the list as its own Save", async () => {
-  play();
-  const id = await app.createSave();
-
-  const response = await app.post(`/saves/${id}/duplicate`, {});
-
-  const { id: copy } = (await response.json()) as { id: string };
-  expect(await listedIds()).toEqual([id, copy].sort());
-});
-
-test("deleting a Save also removes what a crash left beside it", async () => {
-  play();
-  const id = await app.createSave();
-  writeFileSync(`${savePath(id)}-journal`, "story text");
-  writeFileSync(`${savePath(id)}-wal`, "story text");
-
-  await app.delete(`/saves/${id}`);
-
-  expect(readdirSync(savesDir)).toEqual([]);
-});
-
-test("deleting a Save removes its file and nothing else", async () => {
+test("deleting a Save removes its file and what a crash left beside it, and nothing else", async () => {
   play();
   const doomed = await app.createSave();
   const kept = await app.createSave();
+  writeFileSync(`${savePath(doomed)}-journal`, "story text");
+  writeFileSync(`${savePath(doomed)}-wal`, "story text");
 
   const response = await app.delete(`/saves/${doomed}`);
 
@@ -128,7 +104,7 @@ test("a route refuses anything that isn't a Save id, so no path can reach outsid
   expect(await listedIds()).toEqual([id]);
 });
 
-test("an exported Save imports as a new Save with the same story", async () => {
+test("an exported Save imports as a new Save with the same story, and importing it again gives another", async () => {
   play(narration("The tide rises."));
   const id = await app.createSave();
   await app.post(`/saves/${id}/turns`, { input: "I wade forward." });
@@ -153,17 +129,9 @@ test("an exported Save imports as a new Save with the same story", async () => {
     coverRedraws: 0,
     sharedUntil: 0,
   });
-});
 
-test("importing the same file twice gives two Saves", async () => {
-  play();
-  const id = await app.createSave();
-  const bytes = await exportSave(id);
-
-  const one = await importedId(bytes);
-  const two = await importedId(bytes);
-
-  expect(new Set([id, one, two]).size).toBe(3);
+  const again = await importedId(await exportSave(id));
+  expect(new Set([id, copy, again]).size).toBe(3);
 });
 
 test("an export leaves no file behind and carries a Reverted future in no form", async () => {
@@ -368,11 +336,12 @@ test("a Save from a newer version of the app is refused and left alone", async (
   expect(readFileSync(savePath(id)).equals(before)).toBe(true);
 });
 
-test("a Save records its schema version, and a duplicate and an export keep it", async () => {
+test("a Save records its schema version, and a duplicate, listed as its own Save, and an export keep it", async () => {
   play();
   const id = await app.createSave();
 
   const { id: copy } = (await (await app.post(`/saves/${id}/duplicate`, {})).json()) as { id: string };
+  expect(await listedIds()).toEqual([id, copy].sort());
   const imported = await importedId(await exportSave(id));
 
   expect(schemaVersion(savePath(id))).toBeGreaterThan(0);
@@ -380,18 +349,23 @@ test("a Save records its schema version, and a duplicate and an export keep it",
   expect(schemaVersion(savePath(imported))).toBe(schemaVersion(savePath(id)));
 });
 
+/** A fresh Save's export, made once, as each tampered copy starts from the same one. */
+let freshExport: Uint8Array | undefined;
+
 /** A real export, changed by `tamper` as a hostile or damaged file might be. */
 async function tamperedExport(tamper: (db: Database, path: string) => void) {
   const path = join(folder.path, "tampered.sqlite");
-  const id = await app.createSave();
-  writeFileSync(path, await exportSave(id));
+  if (!freshExport) {
+    const id = await app.createSave();
+    freshExport = await exportSave(id);
+    await app.delete(`/saves/${id}`);
+  }
+  writeFileSync(path, freshExport);
   {
     using db = new Database(path);
     tamper(db, path);
   }
-  const bytes = new Uint8Array(readFileSync(path));
-  await app.delete(`/saves/${id}`);
-  return bytes;
+  return new Uint8Array(readFileSync(path));
 }
 
 async function expectRefused(bytes: Uint8Array<ArrayBuffer>) {
@@ -691,7 +665,7 @@ const messageTimes = (id: string) => {
   return db.query<{ id: number; created_at: string | null }, []>("SELECT id, created_at FROM messages ORDER BY id").all();
 };
 
-test("each Message records when it was written, and a Rewrite gets its own time", async () => {
+test("each Message records when it was written, a Rewrite gets its own time, and an export keeps them through import", async () => {
   play(narration("The tide rises."), narration("The tide falls."));
   const id = await app.createSave();
   const before = new Date().toISOString();
@@ -706,6 +680,9 @@ test("each Message records when it was written, and a Rewrite gets its own time"
     expect(created_at! >= before.slice(0, 19)).toBe(true);
   }
   expect((await app.get(`/saves/${id}/messages`).then((r) => r.json())).messages[0]).toEqual(messages[0]);
+
+  const imported = await importedId(await exportSave(id));
+  expect(messageTimes(imported)).toEqual(messageTimes(id));
 });
 
 test("Messages from before timestamps open with no time, and new ones get one", async () => {
@@ -738,17 +715,6 @@ test("a Save with a malformed time is refused on import", async () => {
   const response = await importSave(new Uint8Array(readFileSync(path)));
 
   expect(response.status).toBe(422);
-});
-
-test("an exported Save keeps its Message times through import", async () => {
-  play(narration("The tide rises."));
-  const id = await app.createSave();
-  await app.post(`/saves/${id}/turns`, { input: "I wade." });
-
-  const imported = await importedId(await exportSave(id));
-
-  expect(messageTimes(imported)).toEqual(messageTimes(id));
-  expect(messageTimes(id)[0]!.created_at).not.toBeNull();
 });
 
 test("Start Over gets a Save's first step as the story began, with nothing hidden", async () => {

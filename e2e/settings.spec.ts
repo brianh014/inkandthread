@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { newStory } from "./support";
+import { openStory } from "./support";
 
 test("a Reading setting is saved and still applies after a reload", async ({ page }) => {
   await page.goto("/#/settings");
@@ -72,7 +72,7 @@ test("a LoRA's strength box follows the list when switching back to a family bri
 });
 
 test("Usage charts the AI's requests by model, with a table behind it, outside the settings form", async ({ page }) => {
-  await newStory(page);
+  await openStory(page);
   await page.goto("/#/settings");
   await page.getByRole("button", { name: "Usage" }).click();
   await expect(page.getByRole("heading", { name: "Text" })).toBeVisible();

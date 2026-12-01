@@ -691,8 +691,13 @@ export function imagePipeline(
     }
   }
 
-  const portraitJob = (id: string, messageId: number, npc?: Npc, early?: Promise<EarlyImage>): Job =>
-    queued(id, { kind: "portrait", messageId, npc: npc?.name ?? null, draw: (signal) => drawPortrait(id, messageId, npc, signal, early) });
+  // Whose portrait each Save has asked for since this server started, null for the PC: one asked for and lost with a server that
+  // stopped, as the phone app's does when the phone stops it, is asked for again, but one that failed waits for the Scene to move.
+  const asked = new Map<string, Set<string | null>>();
+  const portraitJob = (id: string, messageId: number, npc?: Npc, early?: Promise<EarlyImage>): Job => {
+    asked.set(id, (asked.get(id) ?? new Set()).add(npc?.name ?? null));
+    return queued(id, { kind: "portrait", messageId, npc: npc?.name ?? null, draw: (signal) => drawPortrait(id, messageId, npc, signal, early) });
+  };
 
   const pipeline = {
     ready: () => Boolean(ready()),
@@ -832,8 +837,22 @@ export function imagePipeline(
       const moved = (scene.merged ?? []).filter(([from, to]) => saves.renamePortrait(id, from, to)).length;
       if (moved > 0) log.info("images", "Portraits moved to merged names", { save: id, count: moved });
       enqueue(id, (jobs) => {
-        if (scene.moved) jobs.queue.push(portraitJob(id, OPENING_SNAPSHOT));
-        jobs.queue.push(...scene.portraits.map((npc) => portraitJob(id, messageId, npc)));
+        // Who has no portrait and was never asked for one by this server, as a queue lost when it stopped left the story faceless
+        // until the Scene moved. Read before the Turn's own jobs mark theirs as asked.
+        const before = asked.get(id);
+        const state = saves.latestState(id);
+        const missing = scene.npcs.filter(
+          ({ name }) =>
+            !!scene.inView?.includes(name) &&
+            !before?.has(name) &&
+            !scene.portraits.some((npc) => npc.name === name) &&
+            !saves.portraitOf(id, name) &&
+            !isBody(state, name),
+        );
+        const pcMissing = !scene.moved && !before?.has(null) && !saves.portraitOf(id, null);
+        if (missing.length > 0 || pcMissing) log.info("images", "Missing portraits asked for", { save: id, count: missing.length + (pcMissing ? 1 : 0) });
+        if (scene.moved || pcMissing) jobs.queue.push(portraitJob(id, OPENING_SNAPSHOT));
+        jobs.queue.push(...[...scene.portraits, ...missing].map((npc) => portraitJob(id, messageId, npc)));
         // A lone word, such as one object named alone, was drawn as that thing with no place or people.
         // shortcut: only a lone word in lower case, the fragment a reply sent, as tests draw from one capitalised word; count words if a real one shows.
         const fragment = /^\p{Ll}\S*$/u.test(scene.description.trim());

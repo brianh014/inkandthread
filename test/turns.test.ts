@@ -97,3 +97,15 @@ test.each([
 ])("a page opening on %s", (_, state, move) => {
   expect(firstMove(state)).toBe(move);
 });
+
+test("a Turn's Choices show once written, and a reply written again takes them away", () => {
+  let show: (narration: string, retry?: string, choices?: string[]) => void = () => {};
+  const turn = startTurn("early", started, (showText) => {
+    show = showText;
+    return new Promise(() => {});
+  });
+  show("The tide rises.", undefined, ["Wade on."]);
+  expect(turn.turn.choices).toEqual(["Wade on."]);
+  show("", "The last reply came back garbled");
+  expect(turn.turn.choices).toBeUndefined();
+});

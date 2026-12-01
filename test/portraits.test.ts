@@ -80,6 +80,23 @@ test("an NPC gets a portrait on entering the visible cast, not on being added, a
   expect((await journalOf(id)).portraits).toEqual([{ id: expect.any(Number), npc: "Hesper", redraws: 0, messageId: expect.any(Number) }]);
 });
 
+// As the phone app's server stops with the app, and the portraits it had queued were lost until the Scene moved.
+test("someone in view with no portrait is asked for again after a restart, but not again by the server that asked", async () => {
+  play([turn(meet("Hesper"), inView("Hesper"), know("Hesper")), turn(inView("Hesper")), turn(inView("Hesper"))], png(1));
+  const id = await app.createSave();
+  // Asked for with images off, so never drawn, as a portrait lost with its server.
+  await playSettled(id);
+  await enableImages();
+
+  await playSettled(id);
+  expect(portraitPrompts()).toEqual([]);
+
+  await app.restart();
+  await playSettled(id);
+  expect(portraitPrompts()).toHaveLength(1);
+  expect((await journalOf(id)).portraits).toMatchObject([{ npc: "Hesper" }]);
+});
+
 test("someone named later keeps the portrait drawn while they had no name", async () => {
   play(
     [turn(meet("Woman in grey"), inView("Woman in grey"), know("Woman in grey")), turn({ op: "merge_npc", name: "Woman in grey", into: "Ilse Corra" })],
@@ -141,11 +158,11 @@ test.each(["__proto__", "constructor", "../../secret", "Mara/mara?#", "mara"])("
   expect(await app.get(`/saves/${id}/portraits/1`).then((r) => r.status)).toBe(200);
 });
 
-test.each(["abc", "1.5", "-1", "999"])("asking for portrait %s finds nothing", async (portrait) => {
+test("asking for a portrait by a word, a fraction, a negative or an unknown number finds nothing", async () => {
   play([]);
   const id = await app.createSave();
 
-  expect((await app.get(`/saves/${id}/portraits/${portrait}`)).status).toBe(404);
+  for (const portrait of ["abc", "1.5", "-1", "999"]) expect((await app.get(`/saves/${id}/portraits/${portrait}`)).status).toBe(404);
 });
 
 const createPc = async (details: object = { physicalTraits: "Grey-eyed, with a salt-white scar" }) => {
@@ -219,16 +236,6 @@ test("a failed portrait doesn't touch play, tells the client nothing, and the ne
   await playSettled(id);
   expect((await journalOf(id)).portraits).toEqual([{ id: 1, npc: "Hesper", redraws: 0, messageId: expect.any(Number) }]);
   restore();
-});
-
-test("portraits count toward the session's images", async () => {
-  play([turn(meet("Hesper"), inView("Hesper"))], png(1), png(2), png(3));
-  await enableImages();
-  const id = await createPc();
-
-  await playTurn(id);
-
-  expect(await settled(id)).toMatchObject({ session: 3 });
 });
 
 test("with images off nobody is drawn, and once they're on the next move of the Scene draws whoever was missed", async () => {

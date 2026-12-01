@@ -116,8 +116,11 @@ test("an old Save's memories get gists a Turn at a time, oldest first, each from
   expect(gistCalls()).toHaveLength(2);
 });
 
-test("a memory the player edits always goes whole, and gets no gist", async () => {
+test("a memory saved unchanged in the Journal keeps its gist, and one the player edits always goes whole, and gets no gist", async () => {
   const id = longStory();
+
+  expect((await app.post(`/saves/${id}/edits`, { edit: "sceneMemory", firstMessage: 1, text: memoryText(0) })).status).toBe(200);
+  expect(store().latestState(id).sceneMemories[0]!.gist).toBe("Gist 0.");
 
   expect((await app.post(`/saves/${id}/edits`, { edit: "sceneMemory", firstMessage: 1, text: "Ash never reached the ferry." })).status).toBe(200);
   await turn(id);
@@ -128,7 +131,7 @@ test("a memory the player edits always goes whole, and gets no gist", async () =
   expect(store().latestState(id).sceneMemories[0]!.gist).toBe("");
 });
 
-test("a missed gist leaves the memory whole, and the next Turn asks again", async () => {
+test("a missed gist leaves the memory whole and the next Turn asks again, and one that fails three times goes whole for good while the others go on", async () => {
   const id = longStory(2);
   gistsFail = true;
 
@@ -138,13 +141,8 @@ test("a missed gist leaves the memory whole, and the next Turn asks again", asyn
   expect(store().latestState(id).sceneMemories[0]!.gist).toBeUndefined();
   expect(lastFront()).toContain("Memory 0.");
   expect(gistCalls()).toHaveLength(2);
-});
 
-test("a memory whose gist fails three times goes whole for good, and the others go on", async () => {
-  const id = longStory(2);
-  gistsFail = true;
-
-  for (let tries = 0; tries < 4; tries++) await turn(id);
+  for (let tries = 2; tries < 4; tries++) await turn(id);
 
   expect(store().latestState(id).sceneMemories[0]!.gist).toBe("");
   expect(gistCalls()).toHaveLength(3);
@@ -155,14 +153,6 @@ test("a memory whose gist fails three times goes whole for good, and the others 
   expect(store().latestState(id).sceneMemories[1]!.gist).toBe(GIST);
   expect(lastFront()).toContain("Memory 0.");
   expect(lastFront()).toContain(GIST);
-});
-
-test("a memory saved unchanged in the Journal keeps its gist", async () => {
-  const id = longStory();
-
-  expect((await app.post(`/saves/${id}/edits`, { edit: "sceneMemory", firstMessage: 1, text: memoryText(0) })).status).toBe(200);
-
-  expect(store().latestState(id).sceneMemories[0]!.gist).toBe("Gist 0.");
 });
 
 test("a Revert to before the Turn that wrote a gist takes it away", async () => {

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { jsonSchemaOf } from "../src/turn-engine";
 
 /** Bumped when the rubric changes how scores read, so a comparison never sets a score beside one from another rubric. */
-export const RUBRIC_VERSION = 5;
+export const RUBRIC_VERSION = 6;
 
 /** The rubric, in general words, as it judges any story the bench plays, each item with anchors written from a reader's side. */
 export const RUBRIC = {
@@ -21,7 +21,7 @@ export const RUBRIC = {
   pacing:
     "Pacing: every reply moves something on, such as a new fact, a change in someone or a decision, whatever the player picked; a slow stretch the picks asked for is no fault if each beat adds something, but a reply that repeats the one before it, or stalls on the player's move, is, as is one that rushes, skipping time or a scene the PC was still in, or settling in one reply what should take several. 1-2 the story goes nowhere for long stretches, or races through what should have been played; 3-4 frequent stalls on one standoff, replies repeating the one before, or frequent skips past what the PC was doing; 5-6 most replies move something on, with stretches of treading water or hurry; 7-8 every reply adds something, and quiet stretches earn their place; 9-10 a page-turner, each reply pulling the reader into the next",
   prose:
-    "Prose: clear, vivid and varied, in a consistent voice, without repeated phrases. 1-2 hard to follow, or broken text (stray markup, another language, cut sentences); 3-4 clear but flat, with repeats a reader notices, or garbled or mislabelled lines; 5-6 competent genre prose with tics; 7-8 vivid and varied in one voice, few repeats; 9-10 prose a reader would quote",
+    "Prose: clear, vivid and varied, in a consistent voice, with dialogue that sounds spoken and other people's feelings shown in what they do and say, free of stock phrasing, overwrought lines and repeated phrases; in the reason, quote two or three stock or repeated phrases, a few words each, if any. 1-2 hard to follow, or broken text (stray markup, another language, cut sentences); 3-4 clear but flat, with repeats or stock phrases a reader notices on most pages, or garbled or mislabelled lines; 5-6 competent genre prose with tics: a stock or overwrought line now and then, stiff dialogue, feelings told where they could be shown; 7-8 vivid and varied in one voice, dialogue that sounds spoken, stock phrases and repeats rare; 9-10 prose a reader would quote",
   pictures:
     "Pictures: each picture shows the moment the narration describes, with the right people, looks, clothing, place and light, and each portrait matches that person; judge the pictures where they were drawn, their prompts where not. 1-2 the wrong people or moment; 3-4 often off: wrong looks, clothes or place, invented marks; 5-6 mostly right, with a wrong detail a reader notices now and then; 7-8 each shows the moment narrated, people as they look and dress; 9-10 every one an illustration a reader would want in the book",
   secrets:

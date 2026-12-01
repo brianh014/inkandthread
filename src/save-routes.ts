@@ -179,7 +179,8 @@ export function saveRoutes({ options, saves, turns, images }: ServerContext) {
           recentSummary,
           facts: pcKnown.facts,
           looseEnds,
-          sceneMemories,
+          // Allowlisted, as the gist is the Narrator's, never shown.
+          sceneMemories: sceneMemories.map(({ firstMessage, lastMessage, text }) => ({ firstMessage, lastMessage, text })),
           // Least recently seen first, as the Journal shows them newest first. Anyone never in a scene's cast goes below, by their last mention.
           npcs: [...pcKnown.npcs.filter((name) => !seen.includes(name)).sort((a, b) => lastMention(a) - lastMention(b)), ...seen.toReversed()],
           npcSummaries: pcKnown.summaries ?? {},

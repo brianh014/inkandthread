@@ -1,7 +1,7 @@
 import type { Check } from "./check-resolver";
 import { activateLore, estimateTokens, wholeWord } from "./lore-activation";
 import type { Message, Save } from "./save-store";
-import { findPerson, MAX_PLOT_THREADS, nameForms, playersOwn, type SceneMemory, type State, type WorldEdit } from "./state-applier";
+import { findPerson, MAX_PLOT_THREADS, memoriesSent, nameForms, playersOwn, type SceneMemory, type State, type WorldEdit } from "./state-applier";
 import type { PromptStyle } from "./graph-builder";
 import { SCENE_PEOPLE } from "./limits";
 
@@ -184,13 +184,28 @@ export const chapterTitlePrompt = (memories: string[], recent: Message[]): Promp
   { role: "user", content: JSON.stringify({ memories, messages: recent.map(plainMessage) }) },
 ];
 
+/** The most words of a Scene Memory's gist, which stands in for it once a long story's memories pass the ceiling. */
+export const GIST_WORDS = 30;
+
 /**
- * The batch, the memory before it and the rules alone, so no hidden text can reach a memory.
+ * The batch, the memory before it and the rules alone, so no hidden text can reach a memory. With its gist, written from the
+ * same Messages, as one drawn from the memory alone spliced its facts together.
  */
 export const memoryPrompt = (batch: Message[], previous?: string): Prompt => [
   {
     role: "system",
-    content: `Set scene_memory to a memory of the story Messages the user sends, ${MEMORY_RULES} Cover only what happens in these Messages and where, saying whose place it is, and never recap the story before them. Use fewer words if they hold less, and add nothing they don't show.${previous ? ` For context only, this memory comes just before them, so carry on from it and repeat none of it: ${JSON.stringify(previous)}` : ""} Reply only with JSON: {"scene_memory": "the memory"}.`,
+    content: `Set scene_memory to a memory of the story Messages the user sends, ${MEMORY_RULES} Cover only what happens in these Messages and where, saying whose place it is, and never recap the story before them. Use fewer words if they hold less, and add nothing they don't show. Set gist to the same memory in one sentence of at most ${GIST_WORDS} words, keeping who, where and what changed that a later scene could call back to.${previous ? ` For context only, this memory comes just before them, so carry on from it and repeat none of it: ${JSON.stringify(previous)}` : ""} Reply only with JSON: {"scene_memory": "the memory", "gist": "the sentence"}.`,
+  },
+  { role: "user", content: JSON.stringify(batch.map(plainMessage)) },
+];
+
+/**
+ * A gist alone, for a memory from before them, from its own Messages and the memory before it, so no hidden text can reach it.
+ */
+export const gistPrompt = (batch: Message[], previous?: string): Prompt => [
+  {
+    role: "system",
+    content: `Set gist to one sentence of at most ${GIST_WORDS} words on what happened in the story Messages the user sends: who was there, where, and what changed that a later scene could call back to. Cover only what the PC experienced, with no Lore Entry or Plot Thread secrets and no dice, numbers or Checks. State it plainly as past events.${previous ? ` For context only, this memory comes just before them, so repeat none of it: ${JSON.stringify(previous)}` : ""} Reply only with JSON: {"gist": "the sentence"}.`,
   },
   { role: "user", content: JSON.stringify(batch.map(plainMessage)) },
 ];
@@ -486,7 +501,7 @@ storyTime in the current state is the date and time of day the PC is living in, 
 ${imageInstruction(promptStyle, { artStyle, theme, worldBrief: currentBrief }, imageInstructions, scenePeople)}
 Plot Threads: ${JSON.stringify(plotThreads)}
 Model Instructions, which are the player's out-of-character guidance to follow: ${modelInstructions}
-Scene Memories of the story so far, oldest first, each opening with the date and time its scene began where the story had one: ${JSON.stringify(sceneMemories.map(({ firstMessage, text }) => (memoryTimes[firstMessage] ? `${memoryTimes[firstMessage]}: ${text}` : text)))}`,
+Scene Memories of the story so far, oldest first, each opening with the date and time its scene began where the story had one: ${JSON.stringify(memoriesSent(sceneMemories).map(({ firstMessage, text }) => (memoryTimes[firstMessage] ? `${memoryTimes[firstMessage]}: ${text}` : text)))}`,
     },
     ...recent.map(toPrompt(pc.name, currentState.npcs, recent.filter(({ role }) => role === "narrator").at(-REPLIES_SHOWING_PEOPLE)?.id ?? 0)),
     {

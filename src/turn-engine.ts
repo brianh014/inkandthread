@@ -37,6 +37,7 @@ import {
   givenName,
   introduce,
   MAX_PLOT_THREADS,
+  memoriesSent,
   nameForms,
   Person,
   type SceneMemory,
@@ -53,6 +54,7 @@ import { keepSummary, summaryDue } from "./story-summary";
 import { readable, withoutStrayMarks } from "./web/chat-style";
 import { applyWorldChange } from "./world-creation";
 import { foldKnows } from "./knowledge-folds";
+import { Gist, type Gisted, nextGist } from "./memory-gists";
 import { closeLooseEnds } from "./loose-ends-check";
 import { growLore } from "./lore-growth";
 import { forgetUnread, MOVE_LIMIT, moveDue, moveSoon, moveWorldOn, planShown, sameDeed, storyPace, turnThreadChanges } from "./world-moves-on";
@@ -652,8 +654,8 @@ type Narrated = {
   mustMeet?: string[];
   /** The player's own words for an Edit, which stand in for whatever narration the reply holds. */
   narration?: string;
-  /** The Scene Memory this Turn adds, if one is due and came back. */
-  memory: Promise<SceneMemory | null>;
+  /** The Scene Memory this Turn adds, if one is due and came back, and an older memory's gist, if one is due and came back. */
+  memory: Promise<Remembered>;
   /** The clock's hours a few replies back, to tell whether the story time has stood still. */
   clockBack?: number;
   /**
@@ -738,7 +740,17 @@ function turnPrompt(
       voices: rest.some(({ role, content }) => role === "system" && content.includes('"how_they_speak"')),
       recent: tokens(rest.filter(({ role }) => role !== "system").map(({ content }) => content)),
       latest: tokens(rest.filter(({ role }) => role === "system").map(({ content }) => content)),
-      sceneMemories: tokens(state.sceneMemories.map(({ text }) => text)),
+      // What is sent: the Scene Memories that go whole, and the gists that stand in for the oldest.
+      sceneMemories: tokens(
+        memoriesSent(state.sceneMemories)
+          .filter(({ gisted }) => !gisted)
+          .map(({ text }) => text),
+      ),
+      gists: tokens(
+        memoriesSent(state.sceneMemories)
+          .filter(({ gisted }) => gisted)
+          .map(({ text }) => text),
+      ),
       plotThreads: tokens([state.plotThreads, state.threadsNow, state.threadsPlan]),
       npcs: tokens(state.npcs),
       npcKnows: tokens(state.npcKnows),
@@ -750,7 +762,10 @@ function turnPrompt(
   return {
     prompt,
     due,
-    memory: nextMemory(textProvider, messages, state.sceneMemories, memoryStart, current.textRecentMessages, signal),
+    memory: rememberWith(
+      nextMemory(textProvider, messages, state.sceneMemories, memoryStart, current.textRecentMessages, signal),
+      nextGist(textProvider, id, messages, state.sceneMemories, saves.latestState(id).sceneMemories, signal),
+    ),
     clockBack: clockBack(saves, id, messages),
     // The player's moves before this one, so the Choices offer none again, as the same safe beat was offered three times in nine rounds.
     recentMoves: messages
@@ -1509,7 +1524,8 @@ async function narrate(
       if (dropped) log.warning("turn", "Picture dropped without set_scene", { attempt, generation });
       let upkeepRefused = 0;
       let upkeepDropped: Refusal[] = [];
-      const memory = await pendingMemory;
+      const { scene: memory, gist: gistNow } = await pendingMemory;
+      let gist: Gisted | null = null;
       let moved = false;
       let location = "";
       let npcs: Scene["npcs"] = [];
@@ -1585,6 +1601,14 @@ async function narrate(
           ignored = harmless;
           if (recent_summary?.trim()) next.recentSummary = recent_summary.trim();
           if (memory) next.sceneMemories.push(memory);
+          // Whatever has come back by now, as the Turn never waits for an older memory's gist. Never over one the player edited
+          // meanwhile, whose gist is empty.
+          const back = gistNow();
+          gist = back;
+          if (back)
+            next.sceneMemories = next.sceneMemories.map((each) =>
+              each.firstMessage === back.firstMessage && each.gist === undefined ? { ...each, gist: back.gist } : each,
+            );
           next.chapterReady = !!chapter_ends;
           moved = movedScene(state, next);
           location = next.scene.location;
@@ -1641,7 +1665,14 @@ async function narrate(
         check: check ? { difficulty: check.difficulty, roll: check.roll, outcome: check.outcome, degree: check.degree } : false,
         narration: narration.length,
         recentSummary: !!recent_summary?.trim(),
-        ...(memory && { memoryFirst: memory.firstMessage, memoryLast: memory.lastMessage, memoryLength: memory.text.length }),
+        ...(memory && {
+          memoryFirst: memory.firstMessage,
+          memoryLast: memory.lastMessage,
+          memoryLength: memory.text.length,
+          gistLength: memory.gist?.length ?? 0,
+        }),
+        // An older memory's gist this Turn kept, empty when it goes whole for good.
+        ...(gist && { olderGistFor: gist.firstMessage, olderGistLength: gist.gist.length }),
         people: people.length,
         wants: wants.length,
         operations,
@@ -2003,15 +2034,40 @@ async function askNarrator(
   }
 }
 
-/** One reply matching `schema`, with the retries and failures of a Turn. Nothing streams, as a reply may hold secrets. */
-const SceneMemoryReply = z.object({ scene_memory: z.string().refine((text) => text.trim() !== "") });
+/** `gist` gives an older memory's gist if it has come back yet, read as the Turn is saved. */
+type Remembered = { scene: SceneMemory | null; gist: () => Gisted | null };
 
-/** Throws as askForJson does. */
-export async function askForMemory(textProvider: TextProvider, batch: Message[], previous: string | undefined, signal: AbortSignal) {
-  const { scene_memory } = await askForJson(textProvider, memoryPrompt(batch, previous), SceneMemoryReply, "The model refused a batch of Messages.", signal, {
-    call: "memory",
+/** The memory, awaited, and the gist, never: one back too late is asked for again the next Turn. */
+function rememberWith(memory: Promise<SceneMemory | null>, gisting: Promise<Gisted | null>): Promise<Remembered> {
+  let gist: Gisted | null = null;
+  void gisting.then((done) => {
+    gist = done;
   });
-  return scene_memory.trim();
+  return memory.then((scene) => ({ scene, gist: () => gist }));
+}
+
+/** One reply matching `schema`, with the retries and failures of a Turn. Nothing streams, as a reply may hold secrets. */
+// The gist required in the schema the model is sent, as DeepSeek left an optional one out of every memory, but caught, so a reply
+// without one still keeps its memory, whose gist is then written when needed.
+const SceneMemoryReply = z.object({ scene_memory: z.string().refine((text) => text.trim() !== ""), gist: z.string().catch("") });
+
+/**
+ * The memory and its gist, which is left out when it breaks its limit, so the memory still comes and the next Turn writes the gist
+ * when it is needed. Throws as askForJson does.
+ */
+async function askForMemory(textProvider: TextProvider, batch: Message[], previous: string | undefined, signal: AbortSignal) {
+  const { scene_memory, gist } = await askForJson(
+    textProvider,
+    memoryPrompt(batch, previous),
+    SceneMemoryReply,
+    "The model refused a batch of Messages.",
+    signal,
+    {
+      call: "memory",
+    },
+  );
+  const kept = Gist.safeParse(gist);
+  return { text: scene_memory.trim(), ...(kept.success && { gist: kept.data }) };
 }
 
 const ChapterTitleReply = z.object({ title: z.string().trim().min(1).max(80) });
@@ -2037,7 +2093,7 @@ async function nextMemory(
   if (!range) return null;
   const batch = readable(messages.filter(({ id }) => id >= range.firstMessage && id <= range.lastMessage));
   try {
-    return { ...range, text: await askForMemory(textProvider, batch, sceneMemories.at(-1)?.text, signal) };
+    return { ...range, ...(await askForMemory(textProvider, batch, sceneMemories.at(-1)?.text, signal)) };
   } catch (cause) {
     log.warning("turn", "Scene Memory missed", { reason: cause instanceof Error ? cause.message : "unknown" });
     return null;
@@ -2074,6 +2130,7 @@ export async function askForJson<T>(
     firstByteMs,
     reviewer = false,
     hurried = true,
+    once = false,
   }: {
     call: string;
     picture?: boolean;
@@ -2089,6 +2146,8 @@ export async function askForJson<T>(
     firstByteMs?: number;
     reviewer?: boolean;
     hurried?: boolean;
+    /** No second try, for a call the player waits on that the next Turn asks again. */
+    once?: boolean;
   },
 ) {
   let generation: string | undefined;
@@ -2116,6 +2175,8 @@ export async function askForJson<T>(
       return parseReply(await askNarrator(textProvider, asked, request, "", refusal), schema);
     } catch (cause) {
       if (!hurried && cause instanceof InvalidResponse && cause.cause === OVER_BUDGET) throw new ThinkingBudgetReached(OVER_BUDGET);
+      // With why, as an unusable reply's own message is empty.
+      if (once) throw cause instanceof InvalidResponse ? new Error(whyInvalid(cause), { cause }) : cause;
       retryIfInvalid(cause, attempt, "", { id, generation }, reviewer ? "reviewer" : "Narrator");
       const reason = whyInvalid(cause as InvalidResponse);
       // The same level would most likely think past the limit again.

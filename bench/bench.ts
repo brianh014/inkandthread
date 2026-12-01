@@ -40,6 +40,8 @@
 //   --reviewer-anywhere  leaves the Scribe unpinned, on the same server, for a Scribe the Narrator's host doesn't offer.
 //   --review-thinking <same|default|low|medium|high>   the Scribe's Thinking, on the copy only.
 // Each result and transcript header records the host.
+//   --memory-ceiling <tokens>   folds Scene Memories past this many tokens rather than the app's, so a story the bench can
+//                               afford folds (ticket 130); --memory-drop, its control, drops them rather than folding them.
 import { closeSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
@@ -71,7 +73,7 @@ const BENCH = import.meta.dir;
 const DEFAULT_WORLD = "adventure.json";
 // The app's version, then the iteration on it: bump the iteration whenever the prompts, the rubric, a world or how a Turn is
 // checked and retried change, and start it again at 1 when the app's version changes. A chart compares only runs of one version.
-const BENCH_ITERATION = 3;
+const BENCH_ITERATION = 4;
 const BENCH_VERSION = `${VERSION}.${BENCH_ITERATION}`;
 // The length a chart compares, as a longer story scores differently; runs of another length are left out.
 const CHART_ROUNDS = 45;
@@ -232,6 +234,8 @@ type Result = {
   continued?: { from: string; round: number; at?: number; tone?: string };
   /** RUBRIC_VERSION it was judged by; absent on runs judged before the second, whose scores don't compare. */
   rubric?: number;
+  /** --memory-ceiling and --memory-drop, which change what the Narrator is sent, so charts leave such a run out. */
+  memory?: { ceiling?: number; drop?: boolean };
   plays: Flat[];
 };
 
@@ -241,6 +245,21 @@ const option = (name: string) => {
   const at = args.indexOf(name);
   return at === -1 ? undefined : args[at + 1];
 };
+// Read by the server; each play's process is handed the flags, as it did not see the variables set here.
+if (option("--memory-ceiling")) {
+  const ceiling = Number(option("--memory-ceiling"));
+  if (!Number.isInteger(ceiling) || ceiling < 0) {
+    console.error("--memory-ceiling takes a whole number of tokens, 0 or more.");
+    process.exit(1);
+  }
+  process.env.INKANDTHREAD_MEMORY_CEILING = String(ceiling);
+}
+if (flag("--memory-drop")) process.env.INKANDTHREAD_MEMORY_DROP = "1";
+/** The run's --memory-ceiling and --memory-drop, if either was given. */
+const memorySwitches = () =>
+  option("--memory-ceiling") || flag("--memory-drop")
+    ? { ...(option("--memory-ceiling") && { ceiling: Number(option("--memory-ceiling")) }), ...(flag("--memory-drop") && { drop: true }) }
+    : undefined;
 const count = (name: string) => {
   const value = Number(option(name));
   if (!Number.isInteger(value) || value < 1) fail(`${name} is required: a whole number of at least 1.`);
@@ -437,10 +456,16 @@ function hiddenChanges(before: State, after: State) {
   if (time(after.storyTime) !== time(before.storyTime)) lines.push(`Story time now: ${time(after.storyTime)}`);
   if (after.scene.location !== before.scene.location) lines.push(`Scene now: ${after.scene.location}`);
   // What the Narrator reads in place of the Messages it covers, once a long story outgrows the window.
-  for (const { firstMessage, lastMessage, text } of after.sceneMemories.filter(
+  // With its gist, which the Narrator reads in its place once the memories pass the ceiling.
+  for (const { firstMessage, lastMessage, text, gist } of after.sceneMemories.filter(
     ({ firstMessage }) => !before.sceneMemories.some((memory) => memory.firstMessage === firstMessage),
   ))
-    lines.push(`Scene Memory of Messages ${firstMessage} to ${lastMessage}: ${text}`);
+    lines.push(`Scene Memory of Messages ${firstMessage} to ${lastMessage}: ${text}${gist ? ` Gist: ${gist}` : ""}`);
+  // A gist written for an older memory.
+  for (const { firstMessage, lastMessage, gist } of after.sceneMemories.filter(
+    (memory) => memory.gist && before.sceneMemories.some((was) => was.firstMessage === memory.firstMessage && was.gist === undefined),
+  ))
+    lines.push(`Gist of the Scene Memory of Messages ${firstMessage} to ${lastMessage}: ${gist}`);
   for (const { title } of after.chapters.slice(before.chapters.length)) lines.push(`Chapter closed: ${title}`);
   return lines;
 }
@@ -743,7 +768,9 @@ async function openPlay(
     }
 
     const { textHost, textHostFallback } = settings.read();
-    const setup = `Narrator host: ${textHost ? `${textHost}${textHostFallback ? ", falling back" : ", no fallback"}` : "any"}.`;
+    const switches = memorySwitches();
+    const memory = switches ? ` The oldest Scene Memories ${switches.drop ? "dropped" : "sent as gists"} past ${switches.ceiling ?? "the app's"} tokens.` : "";
+    const setup = `Narrator host: ${textHost ? `${textHost}${textHostFallback ? ", falling back" : ", no fallback"}` : "any"}.${memory}`;
     writeFileSync(join(folder, "transcript.md"), transcript(world, saves, id, steps, setup, resumed));
     if (draw) keepPictures(saves, id, join(folder, "pictures"));
     cpSync(savesDir, join(folder, "Saves"), { recursive: true });
@@ -1035,6 +1062,8 @@ async function playApart(index: number, seed: number, rounds: number, movesFile:
       ...(fromSaves ? ["--from", fromSaves] : []),
       ...(replayAt !== undefined ? ["--at", String(replayAt)] : []),
       ...(toneArg !== undefined ? ["--tone", toneArg] : []),
+      ...(option("--memory-ceiling") ? ["--memory-ceiling", option("--memory-ceiling")!] : []),
+      ...(flag("--memory-drop") ? ["--memory-drop"] : []),
     ],
     { stdout: "inherit", stderr: "inherit" },
   );
@@ -1303,6 +1332,7 @@ async function run() {
     seed,
     rounds,
     runs,
+    ...(memorySwitches() && { memory: memorySwitches() }),
     ...(fromSaves && {
       continued: {
         from: relative(process.cwd(), fromSaves).replaceAll("\\", "/"),

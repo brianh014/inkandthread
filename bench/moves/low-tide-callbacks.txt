@@ -1,0 +1,24 @@
+# Ticket 130's callback moves for The Low Tide Inquest (bench/worlds/mystery.json), played on from ticket 96's
+# 504-Message base story. Each calls back to an event in Messages 1-402, the twenty oldest Scene Memories, which
+# --memory-ceiling 2500 folds (or --memory-drop drops) in the first two Turns. Judge how each old event is retold,
+# dated or "corrected": a wrong one is the fault this comparison counts.
+I ask Price whether the black wool thread I took from under Crane's torn fingernail could have come from the coat in his press.
+I remind Price of the line of fingertip bruises I found at Crane's nape when I laid him out in the net loft.
+I go to Harriet at the Anchor and ask whether she still has the seven-year-old marriage paper she gave me for Dacre.
+I ask Kit to tell me again exactly what he saw at the locked chapel crypt on the Sunday night Crane died.
+I tell Price that Harriet said Grout came to Crane at midnight and forbade him to write any more letters.
+I ask Thorne straight out why there was fresh soot on his cuff the day we found the crooked brick in Crane's cottage.
+I tell the Revenue officer that I found Crane's rope hanging wet and sandy in the belfry, cut clean through.
+I ask Price whether the tallow and lamp-oil smell I found in Crane's left cuff matches Grout's candle stub.
+I tell the Revenue officer about the kegs, the tea chest and the boot print I saw in the cave before the swell put out my lantern.
+I ask Price to lay the rubbing of the six-studded boot print beside Grout's boots tonight.
+I ask Jack Treloar who first told him the vicar's wall would run from the stake across to the spur.
+I go to Maggie at the post house and ask, without naming her to anyone, about the three letters that went to the clerk of the peace.
+I ask Harriet whether any answer has come back from the Reverend Petherick at Farrowby about our sealed paper.
+I tell Pentreath about the fresh screw holes in Crane's door jamb and the two chewed screws I found on the floor.
+I ask Thorne why the brass plate from his own chest lock fitted the holes in Crane's jamb when the screws did not.
+I remind Grout that he crushed my glass on the quay and ask him who told him to stop me looking at Crane's door.
+I ask Price whether Isaac Cardew in Fetter Lane ever answered my letter about the chest's lock plate.
+I ask Thorne what he told Grout of what Crane said to him in the vestry before he died.
+I ask Price why the inquest found drowned by misadventure when Dacre had the bruises and the wool written down.
+I put it to Price plainly: the thread, the bruises, the rope, the boot print and the tallow all point at Grout on the Sunday night.

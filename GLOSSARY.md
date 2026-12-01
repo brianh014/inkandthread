@@ -135,7 +135,7 @@ Something the PC knows is still unresolved, such as an unanswered question, a pr
 _Avoid_: Open thread, Plot Thread (that is secret, and says where the story could go)
 
 **Scene Memory**:
-About 100 words on what happened in a batch of 20 older Messages, written by the Narrator before they leave the prompt and sent on every Turn after. The server records which Messages it covers. Only the player can change it, in the Journal. The player sees it as an **Old Memory**; code and prompts keep the name Scene Memory.
+About 100 words on what happened in a batch of 20 older Messages, written by the Narrator before they leave the prompt and sent on every Turn after. The server records which Messages it covers. Only the player can change it, in the Journal. The player sees it as an **Old Memory**; code and prompts keep the name Scene Memory. Each also has a one-sentence **gist**, written with it from the same Messages and never shown, which the Narrator is sent in its place once a long story's memories grow too large; one the player changed always goes whole.
 _Avoid_: Summary (that is the one rolling account of the whole story), Scene (that is a place and situation in the story)
 
 **Story Summary**:

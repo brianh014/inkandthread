@@ -68,8 +68,8 @@ export type Gallery = { images: GalleryImage[]; pending: boolean; canRedraw: boo
 export type HeldImage = { prompt: string; hasImage: boolean; failure: string; canRedraw: boolean };
 export type TurnResult = { messages: Message[] } | { error: string; input: string };
 export type TurnStatus = { running?: LiveTurn; failed?: FailedTurn };
-/** Hears the text so far, and why it started over if it did. */
-export type Show = (narration: string, retry?: string) => void;
+/** Hears the text so far, why it started over if it did, and the reply's Choices once written, before the Turn saves. */
+export type Show = (narration: string, retry?: string, choices?: string[]) => void;
 
 const jsonBody = (body: object): RequestInit => ({
   method: "POST",
@@ -517,7 +517,7 @@ async function awaitTurn(id: string, input: string, after: number, retryHint: st
         return { error: `The connection dropped and this wasn't saved. ${retryHint}`, input };
       }
       misses = 0;
-      show(running.narration, running.retry);
+      show(running.narration, running.retry, running.choices);
     } catch {
       misses++;
     }
@@ -574,6 +574,7 @@ async function streamTurn(
         show(narration, retry);
         reportEvent("narration-restarted", { save: id, after });
       }
+      if (event === "choices") show(narration, retry, data.choices);
       if (event === "done") return { messages: data.messages };
       if (event === "error") {
         // Heard here, so the server needn't keep it for the player's return.

@@ -280,7 +280,8 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
           Every reply comes with three things your PC might do; pick one to send it, or type your own in the box under them. The {tool(ChoicesIcon, "Choices")}{" "}
           button hides them, so you type every move, and shows them again, in every story. {tool(ShuffleIcon, "New Choices")} beside it asks for three others
           when none of these appeal, unlike any offered for that reply before; the reply itself stays as it is. Decide for me and Enhance are there while the
-          Choices are hidden.
+          Choices are hidden. The Choices show as soon as they're written, while the AI is still noting what the reply changed; a move you make then is sent
+          once it's done, and {tool(StopIcon, "Take back your move")} returns it to the box. Decide for me and Enhance wait until it's done.
         </p>
         <h3>The tools by the box</h3>
         <ul>

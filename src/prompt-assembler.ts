@@ -48,7 +48,7 @@ const toPrompt =
             check: null,
             narration: text,
             state_operations: [],
-            people: id >= peopleFrom ? npcs.filter(({ name }) => text.includes(name)) : [],
+            people: id >= peopleFrom ? npcs.filter(({ name }) => text.includes(name)).map(({ name }) => ({ name, appearance: "" })) : [],
             scene_changed: false,
             visual_description: "",
             chapter_ends: false,
@@ -471,8 +471,13 @@ export function assemblePrompt({
   const heard = Object.keys(voices).length > 0;
   // Last before the player's words, as models attend most to the end and the slips found in play were exactly these.
   const { inventory, scene, storyTime, ...restOfState } = currentState;
-  // Those in view have theirs in looks_in_view; those named near the scene, or by a plan that may bring them on, keep theirs here.
-  const near = presentOf(currentState, [said, ...Object.values(threadsNow), ...Object.values(threadsPlan), duePlan ?? ""].join("\n"));
+  // Those in view have theirs in looks_in_view; those named in the last replies, the player's move or a plan that may bring them on
+  // keep theirs here, as anyone the Narrator changes is among them and update_npc takes the whole appearance.
+  const lastReplies = recent.filter(({ role }) => role === "narrator").slice(-REPLIES_SHOWING_PEOPLE);
+  const near = presentOf(
+    currentState,
+    [input, ...lastReplies.map(({ text }) => text), ...Object.values(threadsNow), ...Object.values(threadsPlan), duePlan ?? ""].join("\n"),
+  );
   const lookedNpcs = npcsWithLooks(
     currentState.npcs,
     near.filter((name) => !scene.visibleCast.includes(name)),
@@ -501,7 +506,7 @@ Before narrating, rate the PC's action in check: name it as the player's move ha
 Put each spoken line of the narration on its own line as [Name]: “the words”, with the speaker's name as the state has it, or a short description such as [Voice in the light] for someone not yet named, and nothing else on that line. Put actions and description on separate lines, with no square brackets.
 In every finished Turn, set recent_summary to what happened in only the last few scenes, in two or three sentences, for the player to catch up on.
 looseEnds in the current state lists what the PC knows is still unresolved: unanswered questions, promises, plans, invitations and people still missing.
-In every finished Turn, list in people everyone the narration names, other than the PC, even someone only mentioned, by the name the state has for them, ${LOOKS}. Anyone listed joins the state and becomes known to the PC, with no need for add_npc or add_known_npc.
+In every finished Turn, list in people everyone the narration names, other than the PC, even someone only mentioned, by the name the state has for them, with an empty appearance for anyone already in the state's npcs and otherwise ${LOOKS}. Anyone listed joins the state and becomes known to the PC, with no need for add_npc or add_known_npc.
 Record each unnamed NPC the PC comes to know of through add_known_npc, using add_npc first only for an NPC not yet in the state, and never repeat one. The player reads recent_summary in the Journal, so write it as the PC would, with no Lore Entry or Plot Thread secrets, and no dice, numbers or Checks.
 The player reads the inventory and status too, so write them as the PC would, with no Lore Entry or Plot Thread secrets. Keep the inventory realistic for this world: add only what the PC could really wear or carry there, and narrate anything too heavy or bulky being left behind instead of adding it. When the inventory lists nothing the PC wears while they have clothes on, add what they have on, as the story shows it or as they would plausibly wear there, so it can change as they dress and undress. Use remove_item only for an item the state lists, and to move an item between wearing and carrying use remove_item and then add_item. Describe health, injuries and conditions in words with no digits, never as points or percentages: health in at most five words, set again with set_health whenever an injury or condition changes it, and each injury or condition in at most eight. Keep at most three injuries and three conditions, as only the latest three of each are kept. Use remove_status only for an entry the state lists under that kind, and never add_status one it already lists. Keep status short: remove an entry when it passes, and remove the old entry when a new one says much the same.
 The Lore Entries and Plot Threads are secret, except what the PC can plainly see, hear or feel where they are, such as how the people around them look, dress and act, which the narration always shows as the PC takes it in, from the first time they see it, even when its cause is a secret. Let the rest shape the story and reveal it only through play, a piece at a time and only as far as what the PC finds or does draws out: no one tells more than they were asked or knows more than their own part of a secret, and winning someone over gets only what they would give under that pressure, so someone with something to lose gives a part, a lie or a price, and admits only what the PC can already show. What lies behind a Plot Thread, and the rest of a Lore Entry marked secret, is kept from you until a Check earns it, so until then no one settles it or guesses it right, and pressing anyone on it, or searching where it may lie, is never None or Easy. When the narration establishes a place, group, custom or past that no Lore Entry covers, add one in that Turn with several keywords so that paraphrases still activate it. At a natural pause in the story, bring a Plot Thread forward or move one on, but never by cutting into a conversation the player is still having. A Plot Thread's now is what its people have done out of sight, and its plan what they mean to do and by when, which has not happened: once storyTime reaches that time it happens, unless play has prevented it, reaching the PC if it would, even when their move would pass over that time. Where the PC is somewhere a Plot Thread's now would show, it shows in passing, as it would look to someone who doesn't know its cause. Keep them true to the story, as what has happened in play beats any Lore Entry or Plot Thread: as soon as one is out of date, or disagrees with the narration or the known facts, fix it in that Turn with update_lore_entry, giving its title and its whole new keywords and content, or update_plot_thread, naming the thread by its label and giving its whole new now, with a new truth only when you were given its truth and play has revealed part of it, holding what play established and never a time or what anyone means to do, which are its now and plan.

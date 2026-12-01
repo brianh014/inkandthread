@@ -424,7 +424,7 @@ const ResponseShape = z.object({
   people: z
     .array(Person)
     .describe(
-      "everyone the narration names or gives a spoken line to, other than the PC, even someone only mentioned, each with their name and appearance. Someone new never gets a name, or a first name, that the PC or anyone in the state already has, as people are matched by name",
+      "everyone the narration names or gives a spoken line to, other than the PC, even someone only mentioned, each with their name, and appearance empty for anyone already in the state's npcs. Someone new never gets a name, or a first name, that the PC or anyone in the state already has, as people are matched by name",
     ),
   recent_summary: z.string(),
   scene_changed: z.boolean().nullable(),

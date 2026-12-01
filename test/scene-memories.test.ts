@@ -306,7 +306,7 @@ test("what changes from Turn to Turn stays out of the prompt's start, so the pro
   expect(after!.at(-2)!.content).toContain("The ferry token");
 });
 
-test("only the newest replies repeat their people", () => {
+test("only the newest replies repeat their people, by name, as looks there are never used for someone known", () => {
   const messages = [1, 3, 5, 7].flatMap((id) => [
     { id, role: "player" as const, text: "I wait." },
     { id: id + 1, role: "narrator" as const, text: "Mara nods." },
@@ -323,7 +323,8 @@ test("only the newest replies repeat their people", () => {
   });
 
   const replies = prompt.filter(({ role }) => role === "assistant").map(({ content }) => JSON.parse(content).people);
-  expect(replies).toEqual([[], [], npcs, npcs]);
+  const named = [{ name: "Mara", appearance: "" }];
+  expect(replies).toEqual([[], [], named, named]);
 });
 
 test("the Journal lists memories and no hidden text, and a player's edit is what the next prompt sends", async () => {

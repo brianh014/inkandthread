@@ -727,7 +727,7 @@ test("a malformed list of people doesn't cost the Turn", async () => {
   expect((await journalOf(id)).npcs).toEqual([]);
 });
 
-test("older responses show who they named, so that the Narrator has a filled list to copy", async () => {
+test("older responses show who they named, with no looks for those already known, so that the Narrator has a filled list to copy", async () => {
   const named = JSON.stringify({
     check: null,
     narration: "Priya waves.",
@@ -744,5 +744,5 @@ test("older responses show who they named, so that the Narrator has a filled lis
   await app.post(`/saves/${id}/turns`, { input: "I wait." });
 
   const older = provider.prompts[1]!.find(({ role }) => role === "assistant")!;
-  expect(JSON.parse(older.content as string).people).toEqual([person("Priya")]);
+  expect(JSON.parse(older.content as string).people).toEqual([{ name: "Priya", appearance: "" }]);
 });

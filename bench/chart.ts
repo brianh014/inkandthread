@@ -1,6 +1,6 @@
-// `bun bench chart`: the kept runs as two charts, judged score against cost per Turn, coloured by Turn time, one for the Narrator
-// alone and one for the Narrator with a Scribe. A self-contained page whose one small script picks the bench
-// version, the score (overall or one rubric item) and the story to show; every pick is drawn up front.
+// `bun bench chart`: the kept runs with a Scribe as a chart, judged score against cost per Turn, coloured by Turn time. Runs
+// with the Narrator alone aren't charted, as players are always given a Scribe. A self-contained page whose one small script
+// picks the bench version, the score (overall or one rubric item) and the story to show; every pick is drawn up front.
 
 /** The parts of a bench result the chart reads (bench.ts's `Result`). */
 export type ChartResult = {
@@ -165,7 +165,7 @@ function chart(title: string, found: Point[], speed: [number, number]) {
   const all = found.filter((p) => p.cost > 0);
   const free = found.filter((p) => p.cost <= 0);
   const note = free.length ? `<p>No cost recorded, so not drawn: ${free.map((p) => html(p.detail)).join("; ")}.</p>` : "";
-  if (!all.length) return `<section><h2>${title}</h2><p class="empty">No judged, kept runs of this setup yet.</p>${note}</section>`;
+  if (!all.length) return `<section><h2>${title}</h2><p class="empty">No judged, kept runs of this pick yet.</p>${note}</section>`;
   const costs = all.map((p) => p.cost);
   const x0 = Math.min(...costs) / 1.6;
   const x1 = Math.max(...costs) * 1.6;
@@ -217,14 +217,8 @@ ${dots.join("\n")}
 ${note}</section>`;
 }
 
-// Each setup is its own chart, picked with the Setup selector, and says so when it has no runs in a pick.
-const SETUPS: [Point["setup"], string][] = [
-  ["narrator", "Narrator alone"],
-  ["full", "Narrator and Scribe"],
-];
-
-/** The key and both setups' charts for one pick, coloured by the Turn times of that pick alone, `shown` the one not hidden. */
-function view(all: Point[], shown: Point["setup"]) {
+/** The key and the chart for one pick, coloured by the Turn times of that pick alone. */
+function view(all: Point[]) {
   const times = all.filter((p) => p.cost > 0).map((p) => p.turnMs);
   const speed: [number, number] = times.length ? [Math.min(...times), Math.max(...times)] : [0, 0];
   return `<div class="key">
@@ -233,14 +227,7 @@ function view(all: Point[], shown: Point["setup"]) {
 <span><span class="dash"></span>No setup beats it on score and cost</span>
 <span>Bars: lowest to highest play</span>
 </div>
-${SETUPS.map(
-  ([setup, title]) =>
-    `<div data-setup="${setup}"${setup === shown ? "" : " hidden"}>${chart(
-      title,
-      all.filter((p) => p.setup === setup),
-      speed,
-    )}</div>`,
-).join("\n")}`;
+${chart("Each Narrator with its Scribe", all, speed)}`;
 }
 
 // Newest first, comparing each dotted part as a number, so 0.5.0.12 comes before 0.5.0.9.
@@ -261,7 +248,14 @@ export function chartPage(
   { date = new Date().toISOString().slice(0, 10), titles = {} as Record<string, string>, scores: known = [] as string[] } = {},
 ) {
   const charted = results.filter(
-    (result) => result.judge && result.drawn && result.setup && result.version !== undefined && result.rounds === rounds && !result.continued && !result.memory,
+    (result) =>
+      result.judge &&
+      result.drawn &&
+      result.setup === "full" &&
+      result.version !== undefined &&
+      result.rounds === rounds &&
+      !result.continued &&
+      !result.memory,
   );
   const versions = [...new Set(charted.map((result) => String(result.version)))].toSorted(byVersion);
   const worlds = [ALL_STORIES, ...new Set(charted.map((result) => result.world ?? "adventure.json"))].toSorted((a, b) =>
@@ -274,14 +268,13 @@ export function chartPage(
     version: versions[0] ?? "",
     score: OVERALL,
     world: ALL_STORIES,
-    setup: (charted.some((result) => result.setup === "full") || !charted.length ? "full" : "narrator") as Point["setup"],
   };
   const views = versions.flatMap((version) =>
     worlds.flatMap((world) =>
       scores.map((score) => {
         const shown = version === pick.version && world === pick.world && score === pick.score;
         return `<div class="view" data-version="${html(version)}" data-world="${html(world)}" data-score="${html(score)}"${shown ? "" : " hidden"}>
-${view(points(charted, version, rounds, world, score), pick.setup)}
+${view(points(charted, version, rounds, world, score))}
 </div>`;
       }),
     ),
@@ -322,21 +315,13 @@ summary { cursor: pointer; color: var(--ink-2); } .empty { font-style: italic; }
 ${select("version", "Bench version", versions, pick.version)}
 ${select("score", "Score", scores, pick.score, (score) => (score === OVERALL ? "Overall" : score[0]!.toUpperCase() + score.slice(1)))}
 ${select("world", "Story", worlds, pick.world, (world) => (world === ALL_STORIES ? "All stories" : (titles[world] ?? world.replace(/\.json$/, ""))))}
-${select(
-  "setup",
-  "Setup",
-  SETUPS.map(([setup]) => setup),
-  pick.setup,
-  (setup) => (setup === "narrator" ? "Narrator only" : "With a Scribe"),
-)}
 </div>
-${views.length ? views.join("\n") : view([], pick.setup)}
+${views.length ? views.join("\n") : view([])}
 <script>
 const picks = [...document.querySelectorAll("[data-pick]")];
 const show = () => {
   const chosen = Object.fromEntries(picks.map((select) => [select.dataset.pick, select.value]));
   for (const view of document.querySelectorAll(".view")) view.hidden = ["version", "world", "score"].some((name) => view.dataset[name] !== chosen[name]);
-  for (const chart of document.querySelectorAll("[data-setup]")) chart.hidden = chart.dataset.setup !== chosen.setup;
 };
 for (const select of picks) select.addEventListener("change", show);
 </script>

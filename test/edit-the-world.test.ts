@@ -1036,16 +1036,21 @@ test("an Edit made while a World Change waits keeps its sign for the next Turn, 
   expect(told).toEqual([false, true, false]);
 });
 
-test("a Revert to before a hidden change undoes it", async () => {
+// The script has no reply left for the change made again, so it fails, as a model that refuses or is down would.
+test("a hidden change that fails when made again after a Revert leaves the world as it was then, and the page is told once", async () => {
   play(narration("One."), update({ removed_lore: ["The Tide"] }), narration("Two."));
   const id = createSave();
   await turn(id);
   await change(id);
   await turn(id);
 
-  await app.post(`/saves/${id}/messages/2/revert`, {});
+  expect(await json(app.post(`/saves/${id}/messages/2/revert`, {}))).toMatchObject({ remaking: 1 });
+  let remakes = await json(app.get(`/saves/${id}/remakes`));
+  while (remakes.remaking) remakes = await json(app.get(`/saves/${id}/remakes`));
 
   expect(hidden(id)).toEqual(WORLD);
+  expect(remakes).toEqual({ unmade: 1 });
+  expect(await json(app.get(`/saves/${id}/remakes`))).toEqual({});
 });
 
 test("Regenerate keeps a hidden change, however often it runs", async () => {

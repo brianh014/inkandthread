@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { newStory, showChoicesAgain } from "./support";
+import { newStory, openStory, showChoicesAgain } from "./support";
 
 const PC_INPUT = /say or do\?$/;
 const choiceButtons = (page: Page) => page.getByRole("group", { name: "Choices" }).getByRole("button");
@@ -24,7 +24,7 @@ test("a new story opens with three Choices, and picking one sends it as the PC's
 });
 
 test("the Choices button hides the Choices for typing, in every story, and shows them again without writing the reply again", async ({ page }) => {
-  await newStory(page);
+  await openStory(page);
   const textbox = page.getByRole("textbox", { name: PC_INPUT });
 
   await modeButton(page).click();
@@ -44,7 +44,7 @@ test("the Choices button hides the Choices for typing, in every story, and shows
 });
 
 test("New Choices replace the three there, and the response stays as it was", async ({ page }) => {
-  await newStory(page);
+  await openStory(page);
   const reply = await page.getByTestId("message-narrator").textContent();
   const first = await choiceButtons(page).allTextContents();
 
@@ -63,7 +63,7 @@ test("New Choices replace the three there, and the response stays as it was", as
 
 test("the player can write their own move instead of a Choice, and on a phone the Choices sit in the story", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 740 });
-  await newStory(page);
+  await openStory(page);
   const story = page.getByRole("region", { name: "Story" });
   await expect(story.getByRole("group", { name: "Choices" }).getByRole("button")).toHaveCount(3);
 

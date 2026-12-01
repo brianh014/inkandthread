@@ -40,24 +40,11 @@ afterEach(async () => {
   folder.remove();
 });
 
-test("every Turn writes Choices, whether or not the player shows them, and the Narrator is asked for none", async () => {
-  const { app, schemas, prompts } = play(narration("The tide rises."), chosen());
-  const id = await app.createSave();
-  await app.patch("/settings", { showChoices: false });
-
-  await app.post(`/saves/${id}/turns`, { input: "I wade forward." });
-
-  expect(schemaKeys(schemas[0])).not.toContain("choices");
-  expect(prompts).toHaveLength(2);
-  // Kept with the reply, so turning them on shows them at once.
-  expect(await latestChoices(id)).toEqual(CHOICES);
-  expect(await app.get(`/saves/${id}`).then((r) => r.json())).not.toHaveProperty("playMode");
-});
-
-test("the Narrator writes no Choices: they are written apart, by a call sent no secret, and kept with the Messages", async () => {
+test("every Turn writes Choices, whether or not the player shows them, and the Narrator writes none: they are written apart, by a call sent no secret, and kept with the Messages", async () => {
   const secret = "The harbourmaster hides the stolen bell in the lighthouse.";
   const script = play(narration("The tide rises."), chosen());
   const id = saveStore(savesDir).create({ worldBrief: "A drowned city", pc: { name: "Ash" }, opening: { plotThreads: [secret] } });
+  await script.app.patch("/settings", { showChoices: false });
 
   const log = await logOf(async () => {
     const turn = (await script.app.post(`/saves/${id}/turns`, { input: "I wade forward." }).then((r) => r.json())) as { messages: object[] };
@@ -68,7 +55,10 @@ test("the Narrator writes no Choices: they are written apart, by a call sent no 
   expect(schemaKeys(script.schemas[0])).not.toContain("choices");
   expect(script.prompts[1]![0]!.content).toContain("You offer the player");
   expect(JSON.stringify(script.prompts[1])).not.toContain("stolen bell");
+  expect(script.prompts).toHaveLength(2);
+  // Kept with the reply, so turning them on shows them at once.
   expect(await latestChoices(id)).toEqual(CHOICES);
+  expect(await script.app.get(`/saves/${id}`).then((r) => r.json())).not.toHaveProperty("playMode");
   expect(log).toContain('Choices written apart from the reply {"route":"/saves/:id/turns","save":"');
   expect(log).toContain('"kept":3}');
 });

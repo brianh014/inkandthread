@@ -10,7 +10,8 @@ export async function sendTurn(page: Page, words: string) {
   await page.getByRole("textbox", { name: /say or do\?$/ }).fill(words);
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByTestId("message-player").last()).toContainText(words);
-  await expect(page.getByRole("button", { name: "Stop" })).toBeHidden();
+  // Not Stop hiding, as it goes once the Choices come, while the Turn still saves.
+  await expect(page.getByRole("region", { name: "Story" })).toHaveAttribute("aria-busy", "false");
 }
 
 /**
@@ -35,6 +36,25 @@ export async function newStory(page: Page) {
   await expect(page).toHaveURL(/#\/play\//);
   await expect(page.getByTestId("message-narrator")).toHaveCount(1);
   return { title: (await page.getByRole("heading", { level: 1 }).textContent())! };
+}
+
+/** The first story `openStory` made through the wizard, kept at its Opening to copy. Specs run one at a time in one worker. */
+let opening: { id: string; title: string } | undefined;
+
+/**
+ * Opens a fresh story at its Opening: a copy of one the wizard made, as the wizard is slow and a spec not about it needs only a story.
+ * Desktop only, as the phone app keeps its Saves in each test's own browser.
+ */
+export async function openStory(page: Page) {
+  if (!opening) {
+    const { title } = await newStory(page);
+    opening = { id: page.url().split("/").at(-1)!, title };
+  }
+  const copy = await page.request.post(`/saves/${opening.id}/duplicate`, { data: {} });
+  expect(copy.ok()).toBe(true);
+  await page.goto(`/#/play/${(await copy.json()).id}`);
+  await expect(page.getByTestId("message-narrator")).toHaveCount(1);
+  return { title: opening.title };
 }
 
 /**

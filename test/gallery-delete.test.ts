@@ -114,7 +114,7 @@ test("a Message's images sort newest first too, and a Redraw moves none of them"
   expect(labels(await galleryOf(id))).toEqual(order);
 });
 
-test("deleting a Scene Image takes only the image, and leaves its Message and Snapshot", async () => {
+test("deleting a Scene Image takes only the image and leaves its Message and Snapshot, deleting what isn't there says so, and a Revert doesn't bring it back", async () => {
   await play([turn("A wet street", scene("The ferry")), turn("A pier", scene("The pier"))], png(1), png(2), png(3));
   const id = await newSave();
   const gallery = await playTurn(id);
@@ -131,6 +131,16 @@ test("deleting a Scene Image takes only the image, and leaves its Message and Sn
   expect(await app.get(`/saves/${id}/messages`).then((r) => r.text())).toBe(messages);
   expect(await app.get(`/saves/${id}/messages/2/snapshot`).then((r) => r.text())).toBe(snapshot);
   expect(await app.get(`/saves/${id}/journal`).then((r) => r.json())).toMatchObject({ fullLog: journal.fullLog });
+
+  const item = find(gallery, "The ferry");
+  expect((await remove(id, item)).status).toBe(404);
+  expect((await remove(id, { kind: "scene", ref: 999 })).status).toBe(404);
+  expect((await remove(id, { kind: "requested", ref: 1 })).status).toBe(404);
+  expect((await remove("no-such-save", item)).status).toBe(404);
+
+  expect(await app.get(`/saves/${id}/messages/2/revert`).then((r) => r.json())).toEqual({ messages: 2, images: 1, portraits: 0, worldChanges: 0 });
+  await app.post(`/saves/${id}/messages/2/revert`, {});
+  expect(labels(await galleryOf(id))).toEqual(["Ash"]);
 });
 
 test("deleting a Requested Image leaves the other images of its Message", async () => {
@@ -165,18 +175,6 @@ test("the Cover and portraits can't be deleted, whatever is sent", async () => {
   expect(labels(await galleryOf(id))).toEqual(before);
   expect((await app.get(`/saves/${id}/portraits/${pc.ref}`)).status).toBe(200);
   expect((await app.get(`/saves/${id}/portraits/${npc.ref}`)).status).toBe(200);
-});
-
-test("deleting what isn't there says so", async () => {
-  await play([turn("A wet street", scene("The ferry"))], png(1), png(2));
-  const id = await newSave();
-  const item = find(await playTurn(id), "The ferry");
-
-  expect((await remove(id, { kind: "scene", ref: 999 })).status).toBe(404);
-  expect((await remove(id, { kind: "requested", ref: 1 })).status).toBe(404);
-  expect((await remove("no-such-save", item)).status).toBe(404);
-  await remove(id, item);
-  expect((await remove(id, item)).status).toBe(404);
 });
 
 test("an image being Redrawn can't be deleted, running or queued, and can be once that's done", async () => {
@@ -250,19 +248,6 @@ test("a Requested Image in the queue survives its Message's Scene Image being de
   finish(png(3));
 
   expect(labels(await settled(id))).toEqual(["Ash", "a gull"]);
-});
-
-test("a Revert doesn't bring a deleted image back", async () => {
-  await play([turn("One", scene("The ferry")), turn("Two", scene("The pier"))], png(1), png(2), png(3));
-  const id = await newSave();
-  const gallery = await playTurn(id);
-  await playTurn(id);
-  await remove(id, find(gallery, "The ferry"));
-
-  expect(await app.get(`/saves/${id}/messages/2/revert`).then((r) => r.json())).toEqual({ messages: 2, images: 1, portraits: 0, worldChanges: 0 });
-  await app.post(`/saves/${id}/messages/2/revert`, {});
-
-  expect(labels(await galleryOf(id))).toEqual(["Ash"]);
 });
 
 test("a deleted image leaves the Save's file, exports and duplicates, and its id isn't reused", async () => {

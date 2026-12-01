@@ -87,6 +87,8 @@ test("State Upkeep records what the reply showed and the Narrator missed, after 
   expect(log).toContain('"operations":["set_scene","remove_item"]');
   expect(log).toContain('"upkeepRefused":0');
   expect(log).not.toContain("Ash's flat");
+  // Sent its thinking budget.
+  expect(upkeep.budgets[0]).toBe(1000);
 });
 
 test("a failed State Upkeep keeps the Narrator's state, and the Turn is saved", async () => {
@@ -187,7 +189,7 @@ test("State Upkeep that runs past its time limit keeps the Narrator's state, and
 
 test("State Upkeep's thinking is cut early enough that its hurried second try has most of the time limit", async () => {
   const limit = UPKEEP_LIMIT.ms;
-  UPKEEP_LIMIT.ms = 600;
+  UPKEEP_LIMIT.ms = 300;
   let calls = 0;
   // Thinks until cut, as the real provider stops it at thinkingMs; the hurried try answers after a third of the limit.
   const reviewer: TextProvider = async (_prompt, { thinkingMs = 0, signal }) => {
@@ -241,7 +243,7 @@ test("after three Upkeeps in a row stopped at their thinking budget, the next is
 
 test("an Upkeep asked for thinking off that still runs out of time has the next think again, as a model that must think does", async () => {
   const limit = UPKEEP_LIMIT.ms;
-  UPKEEP_LIMIT.ms = 100;
+  UPKEEP_LIMIT.ms = 20;
   const sent: boolean[] = [];
   // Stopped at its budget when it may think, and silent until the time limit when it may not.
   const reviewer: TextProvider = (_prompt, { thinkingOff, signal }) => {
@@ -355,13 +357,6 @@ test("a time-out lowers Review thinking only while it is above Low, and logs onl
 
   expect(log.match(/Review thinking lowered/g)).toHaveLength(1);
   expect(slowReviewer.steps).toBe(1);
-});
-
-test("a State Upkeep call is sent its thinking budget", async () => {
-  const { upkeep } = play([narration("Ash walks home.")], [upkept()]);
-  const id = createSave();
-  expect((await turn(id)).ok).toBe(true);
-  expect(upkeep.budgets[0]).toBe(1000);
 });
 
 test("reviews lowered after a time-out stay lowered, however quick the next are, as raising them again timed out again", async () => {

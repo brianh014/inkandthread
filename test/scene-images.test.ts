@@ -58,8 +58,9 @@ const messageIds = async (id: string) => {
   return messages.map((message) => message.id);
 };
 
-test("a Turn that changes the scene gets a Scene Image in its Save, served as an image", async () => {
-  play([newScene()], PNG);
+test("a Turn that changes the scene gets a Scene Image in its Save, served as an image, and scene_changed in the same place asks for another", async () => {
+  const sameStreet = turn({ scene_changed: true, visual_description: "The same street, now at night", state_operations: moveTo("The drowned street") });
+  play([newScene(), sameStreet], PNG, png(2));
   await enableImages();
   const id = await app.createSave();
 
@@ -76,6 +77,11 @@ test("a Turn that changes the scene gets a Scene Image in its Save, served as an
   expect(await served.bytes()).toEqual(new Uint8Array(PNG));
   expect(images.payloads[0]).toMatchObject({ aspect_ratio: "16:9", reference_images: [] });
   expect(images.payloads[0]!.prompt).toContain("A flooded street at dusk");
+
+  await playTurn(id);
+
+  expect((await settled(id)).images).toHaveLength(2);
+  expect(images.payloads[1]!.prompt).toStartWith("The same street, now at night");
 });
 
 test("each Image Prompt goes to the log only with Story in log on", async () => {
@@ -94,20 +100,6 @@ test("each Image Prompt goes to the log only with Story in log on", async () => 
   expect(quiet).not.toContain("A flooded street at dusk");
   expect(told).toContain("Image prompt");
   expect(told).toContain("A dry street at noon");
-});
-
-test("scene_changed in the same place asks for an image", async () => {
-  const sameStreet = turn({ scene_changed: true, visual_description: "The same street, now at night", state_operations: moveTo("The drowned street") });
-  play([newScene(), sameStreet], png(1), png(2));
-  await enableImages();
-  const id = await app.createSave();
-  await playTurn(id);
-  await settled(id);
-
-  await playTurn(id);
-
-  expect((await settled(id)).images).toHaveLength(2);
-  expect(images.payloads[1]!.prompt).toStartWith("The same street, now at night");
 });
 
 test("a picture without set_scene is retried, so it never takes the last place's caption and reference", async () => {

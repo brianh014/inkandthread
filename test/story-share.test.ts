@@ -250,27 +250,23 @@ test("a share from now carries the whole story, numbered from 1, with its Chapte
   expect(saves.read(copy).sharedUntil).toBe(4);
 });
 
-test("nothing reverts, replaces or duplicates from before a shared story's last Message, and play after it is as any Save's", async () => {
+test("nothing reverts, replaces or duplicates from before a shared story's last Message, play after it is as any Save's, and shared again from the beginning it begins where its own share ended", async () => {
   const copy = await importOf(shareOf(playedOn(), "none", "now"));
 
   expect(() => saves.revert(copy, 2)).toThrow(SharedHistory);
   expect(() => saves.duplicate(copy, 3)).toThrow(SharedHistory);
   expect(() => saves.turnToReplace(copy, 4)).toThrow(SharedHistory);
 
-  saves.commitTurn(copy, 4, "I swim up.", "Air.", undefined, (state) => state);
-  expect(saves.turnToReplace(copy, 6).input).toBe("I swim up.");
-  saves.revert(copy, 4);
-  expect(saves.messages(copy)).toHaveLength(4);
-});
-
-test("a shared story shared again from the beginning begins where its own share ended, the earliest state it holds", async () => {
-  const copy = await importOf(shareOf(playedOn(), "none", "now"));
   saves.commitTurn(copy, 4, "I swim up.", "Air.", undefined, (state) => ({ ...state, looseEnds: ["NEWER"] }));
+  expect(saves.turnToReplace(copy, 6).input).toBe("I swim up.");
 
+  // From the earliest state it holds.
   const again = await importOf(shareOf(copy, "none", "start"));
-
   expect(saves.messages(again)).toHaveLength(4);
   expect(saves.latestState(again).looseEnds).not.toContain("NEWER");
+
+  saves.revert(copy, 4);
+  expect(saves.messages(copy)).toHaveLength(4);
 });
 
 test("a share from now ends at the latest response, leaving out a move a Revert left unanswered", async () => {

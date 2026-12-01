@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { join } from "node:path";
-import { growStory, hideChoices, newStory, sendTurn, STORY_WINDOW, showChoicesAgain } from "./support";
+import { growStory, hideChoices, openStory, sendTurn, STORY_WINDOW, showChoicesAgain } from "./support";
 
 const PC_INPUT = /say or do\?$/;
 const IMPORTANT = "Nell Brack";
@@ -197,7 +197,7 @@ test("a story makes and shows everything: pictures, characters, Turns, a Questio
 });
 
 test("a picture that finishes late shows where the player is reading, and under its own response after a refresh", async ({ page }) => {
-  await newStory(page);
+  await openStory(page);
   await picturesDone(page);
   const narrator = page.getByRole("region", { name: "Story" }).getByTestId("message-narrator");
   const asked = (message: Locator) => message.locator("details > summary", { hasText: "Picture: The lamps on the sea wall" });
@@ -257,7 +257,7 @@ test("the wizard asks before removing an Important Character and before regenera
 });
 
 test("Your Stories opens a story, and a Duplicate is a second one", async ({ page }) => {
-  const { title } = await newStory(page);
+  const { title } = await openStory(page);
 
   await page.goto("/#/load");
   const listed = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: `Open ${title}` }) });
@@ -288,41 +288,30 @@ async function openImport(page: Page, file: string) {
   await page.goto(`/#/play/${made}`);
 }
 
-test("Share downloads a story at its opening, which Import a Save brings back to play from the start", async ({ page }) => {
-  const { title } = await newStory(page);
+test("Share downloads a story at its opening or from where you are now, and Import a Save brings either back to play", async ({ page }) => {
+  const { title } = await openStory(page);
+  const id = page.url().split("/").at(-1)!;
   await sendTurn(page, "I look around the quay.");
+  /** Shares this story, found by id as every fake story has the same title, and imports what it downloads. */
+  const shareAndImport = async (from: string | RegExp) => {
+    await page.goto("/#/load");
+    const listed = page.getByRole("listitem").filter({ has: page.locator(`a[href="#/play/${id}"]`) });
+    await listed.getByRole("button", { name: `Share ${title}` }).click();
+    const dialog = page.getByRole("dialog", { name: `Share ${title}?` });
+    await dialog.getByRole("radio", { name: from }).check();
+    const [shared] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Share" }).click()]);
+    expect(shared.suggestedFilename()).toMatch(/\.zip$/);
+    await expect(page.getByText(`Shared ${title}.`)).toBeVisible();
+    await openImport(page, (await shared.path())!);
+  };
 
-  await page.goto("/#/load");
-  await page
-    .getByRole("button", { name: `Share ${title}` })
-    .first()
-    .click();
-  const dialog = page.getByRole("dialog", { name: `Share ${title}?` });
-  await dialog.getByRole("radio", { name: "Cover and portraits" }).check();
-  const [shared] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Share" }).click()]);
-  expect(shared.suggestedFilename()).toMatch(/\.zip$/);
-  await expect(page.getByText(`Shared ${title}.`)).toBeVisible();
-
-  await openImport(page, (await shared.path())!);
-
+  // At its opening, the import plays from the start.
+  await shareAndImport("Cover and portraits");
   await expect(page.getByTestId("message-narrator")).toHaveCount(1);
   await expect(page.getByTestId("message-player")).toHaveCount(0);
-});
 
-test("Share from where you are now carries the whole story, whose Messages can't be Reverted, and play goes on after them", async ({ page }) => {
-  const { title } = await newStory(page);
-  await sendTurn(page, "I look around the quay.");
-
-  await page.goto("/#/load");
-  await page
-    .getByRole("button", { name: `Share ${title}` })
-    .first()
-    .click();
-  const dialog = page.getByRole("dialog", { name: `Share ${title}?` });
-  await dialog.getByRole("radio", { name: /^Where you are now/ }).check();
-  const [shared] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Share" }).click()]);
-  await openImport(page, (await shared.path())!);
-
+  // From where you are now, it carries the whole story, whose Messages can't be Reverted, and play goes on after them.
+  await shareAndImport(/^Where you are now/);
   await expect(page.getByTestId("message-narrator")).toHaveCount(2);
   await expect(page.getByRole("button", { name: /^Revert to this Message/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Regenerate" })).toHaveCount(0);
@@ -331,7 +320,7 @@ test("Share from where you are now carries the whole story, whose Messages can't
 });
 
 test("Start Over opens the New Story form filled in from a Save's first step, with no pictures", async ({ page }) => {
-  const { title } = await newStory(page);
+  const { title } = await openStory(page);
 
   await page.goto("/#/load");
   const listed = page
@@ -354,7 +343,7 @@ test("Start Over opens the New Story form filled in from a Save's first step, wi
 });
 
 test("Duplicate from here asks first, and then opens the copy", async ({ page }) => {
-  await newStory(page);
+  await openStory(page);
   const story = page.url();
   const duplicate = page.getByRole("button", { name: /^Duplicate from this Message/ }).first();
 
@@ -368,8 +357,8 @@ test("Duplicate from here asks first, and then opens the copy", async ({ page })
   await expect(page).toHaveURL(/#\/play\//);
 });
 
-test("the latest response can be edited, rewritten and regenerated, and the story reverted", async ({ page }) => {
-  await newStory(page);
+test("the latest response can be edited, rewritten and regenerated, and the story reverted, to the Opening or to the player's own words", async ({ page }) => {
+  await openStory(page);
   const narrator = page.getByTestId("message-narrator");
   const regenerate = page.getByRole("button", { name: "Regenerate" });
   await page.getByRole("textbox", { name: PC_INPUT }).fill("I knock on the door.");
@@ -401,19 +390,12 @@ test("the latest response can be edited, rewritten and regenerated, and the stor
     .first()
     .click();
   await page.getByRole("dialog").getByRole("button", { name: "Revert", exact: true }).click();
-  await expect(narrator).toHaveCount(1);
-  await expect(page.getByTestId("message-player")).toHaveCount(0);
-});
-
-test("a Revert to the player's own words has the Narrator answer them again", async ({ page }) => {
-  await newStory(page);
-  const narrator = page.getByTestId("message-narrator");
   const player = page.getByTestId("message-player");
-  for (const words of ["I knock on the door.", "I wait."]) {
-    await page.getByRole("textbox", { name: PC_INPUT }).fill(words);
-    await page.getByRole("button", { name: "Send" }).click();
-    await expect(page.getByRole("button", { name: "Regenerate" })).toBeVisible();
-  }
+  await expect(narrator).toHaveCount(1);
+  await expect(player).toHaveCount(0);
+
+  // A Revert to the player's own words has the Narrator answer them again.
+  for (const words of ["I knock on the door.", "I wait."]) await sendTurn(page, words);
   await expect(narrator).toHaveCount(3);
 
   await page.getByRole("button", { name: /^Revert to this Message: I knock/ }).click();
@@ -429,7 +411,7 @@ test("a Revert to the player's own words has the Narrator answer them again", as
 
 test("on a phone, a Journal change that can't be refreshed says so on the page it was made", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await newStory(page);
+  await openStory(page);
   await journal(page);
   await page.getByRole("button", { name: "Summary & Chapters" }).click();
   await page.getByRole("button", { name: "Edit: Story Summary" }).click();
@@ -442,7 +424,7 @@ test("on a phone, a Journal change that can't be refreshed says so on the page i
 });
 
 test("a long story draws its newest Messages, and the up arrow shows 50 earlier at a time", async ({ page }) => {
-  await newStory(page);
+  await openStory(page);
   await sendTurn(page, "I walk to the harbour.");
   const id = page.url().split("/").at(-1)!;
   await page.goto("/");

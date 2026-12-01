@@ -161,7 +161,7 @@ test("without the streaming Accept header a Turn still answers with plain JSON",
 
 const CHECK_REPLY = '{"check":{"action":"Leap the gap","difficulty":"Hard"},"narration":null,"state_operations":[]}';
 
-test("a Check request shows no narration, and the result narration streams after the roll", async () => {
+test("a Check request shows no narration, and the result narration streams after the roll, its prompt in order so world_rules and the Check result stay late", async () => {
   play([[delta(CHECK_REPLY)], narrated("You land.")], undefined, scriptedDice(18));
   const id = await app.createSave();
 
@@ -169,7 +169,11 @@ test("a Check request shows no narration, and the result narration streams after
 
   expect(events.map(({ event }) => event)).toEqual(["narration", "reply", "done"]);
   expect(events[0]!.data).toEqual({ text: "You land." });
-  expect(JSON.stringify(provider.requests[1]!.body.messages.at(-1))).toContain("The Check is resolved");
+  const messages: { role: string; content: string }[] = provider.requests[1]!.body.messages;
+  expect(messages.map(({ role }) => role)).toEqual(["system", "system", "user", "system"]);
+  expect(messages[1]!.content).toContain("world_rules:");
+  expect(messages[2]!.content).toContain("I leap the gap.");
+  expect(messages[3]!.content).toStartWith("The Check is resolved");
 });
 
 test("narration written before the reply shows it is not a Check request is never shown early", async () => {
@@ -320,16 +324,6 @@ test.each([
   expect(provider.requests[0]!.body.provider).toEqual(expected);
 });
 
-test("a server that isn't OpenRouter gets schema mode but no routing, which a strict one refuses", async () => {
-  play([narrated("Rain.")], schemaModel);
-  const id = await app.createSave();
-
-  await app.post(`/saves/${id}/turns`, { input: "I wait." });
-
-  expect(provider.requests[0]!.body.provider).toBeUndefined();
-  expect(provider.requests[0]!.body.response_format).toMatchObject({ type: "json_schema" });
-});
-
 test("a server with no schema mode isn't sent routing it may not know", async () => {
   play([narrated("Rain.")], { data: [{ id: "fake/model" }] });
   const id = await app.createSave();
@@ -339,11 +333,13 @@ test("a server with no schema mode isn't sent routing it may not know", async ()
   expect(provider.requests[0]!.body.provider).toBeUndefined();
 });
 
-test("the schema keeps to what strict schema modes accept, with check first", async () => {
+test("a server that isn't OpenRouter gets schema mode but no routing, which a strict one refuses, and the schema keeps to what strict schema modes accept, with check first", async () => {
   play([narrated("Rain.")], schemaModel);
   const id = await app.createSave();
   await app.post(`/saves/${id}/turns`, { input: "I wait." });
 
+  expect(provider.requests[0]!.body.provider).toBeUndefined();
+  expect(provider.requests[0]!.body.response_format).toMatchObject({ type: "json_schema" });
   const { schema } = provider.requests[0]!.body.response_format.json_schema;
 
   expect(schema.type).toBe("object");
@@ -435,19 +431,6 @@ test("earlier narration in the prompt shows the Narrator the key order a new rep
   expect(history.content).toStartWith('{"check":null,"narration":"Rain."');
 });
 
-test("the prompt reaches the provider in order, so world_rules and the Check result stay late", async () => {
-  play([[delta(CHECK_REPLY)], narrated("You land.")], undefined, scriptedDice(18));
-  const id = await app.createSave();
-
-  await app.post(`/saves/${id}/turns`, { input: "I leap." });
-
-  const messages: { role: string; content: string }[] = provider.requests[1]!.body.messages;
-  expect(messages.map(({ role }) => role)).toEqual(["system", "system", "user", "system"]);
-  expect(messages[1]!.content).toContain("world_rules:");
-  expect(messages[2]!.content).toContain("I leap.");
-  expect(messages[3]!.content).toStartWith("The Check is resolved");
-});
-
 test("the model and Model Instructions can change between Turns of a Save", async () => {
   play([narrated("Rain."), narrated("Wind.")]);
   const id = await app.createSave();
@@ -493,27 +476,6 @@ test("changing the base URL drops a stored key unless a new one comes with it", 
   });
   expect(await change({ textModel: "local" })).toMatchObject({ hasTextApiKey: true });
   expect((await app.patch("/settings", { textBaseUrl: "file:///etc/passwd" })).status).toBe(400);
-});
-
-test("a client that leaves mid-stream doesn't stop the Turn, which is saved", async () => {
-  play([
-    async function* () {
-      yield delta('{"check":null,"narration":"The tide ');
-      yield delta("rises.");
-      await Bun.sleep(150);
-      yield delta('"}');
-      yield "data: [DONE]\n\n";
-    },
-  ]);
-  const id = await app.createSave();
-  const client = new AbortController();
-
-  const response = await streamTurn(id, "I wade forward.", client.signal);
-  await response.body!.getReader().read();
-  client.abort();
-
-  await Bun.sleep(300);
-  expect((await storedMessages(id)).map(({ text }) => text)).toEqual(["I wade forward.", "The tide rises."]);
 });
 
 // 14s, so it runs only with SLOW_TESTS=1: it guards the `idleTimeout: 0` in rest-api.ts.
@@ -910,8 +872,7 @@ test("a reply that stalls after some text is not asked again", async () => {
   play([stalls, [delta("Hello."), "data: [DONE]\n\n"]]);
   const provide = textProvider(settingsStore(join(folder.path, "settings.json")), { silenceMs: 100, listMs: 1000 });
 
-  expect(provide([{ role: "user", content: "Hi" }], { onText: () => {}, signal: new AbortController().signal })).rejects.toThrow("stopped responding");
-  await Bun.sleep(300);
+  await expect(provide([{ role: "user", content: "Hi" }], { onText: () => {}, signal: new AbortController().signal })).rejects.toThrow("stopped responding");
   expect(provider.requests).toHaveLength(1);
 });
 
@@ -955,24 +916,23 @@ const cutOff = [
 `,
 ];
 
-test('a speaker tag written as [Name: ""] is saved as [Name]:, and shows as one', async () => {
-  play([narrated('She sits.\n\n[Lena: ""] "I want to see it."\n\n[Mara:] "Fine."')]);
+test('a speaker tag written as [Name: ""], with no colon before its quote, or without brackets is saved as [Name]:, so later replies copy that, and shows as one', async () => {
+  play([
+    narrated('She sits.\n\n[Lena: ""] "I want to see it."\n\n[Mara:] "Fine."'),
+    narrated('She sits.\n\n[Tamsin] "Get the skins checked."\n\n[Voice, breathless] “Riders!”'),
+    narrated('She sits.\n\nNadia: "I saw him."\n\nSign: “Closed”\n\nThen: nothing.'),
+  ]);
   const id = await app.createSave();
 
-  expect((await app.post(`/saves/${id}/turns`, { input: "I wait." })).status).toBe(201);
+  for (let turn = 0; turn < 3; turn++) expect((await app.post(`/saves/${id}/turns`, { input: "I wait." })).status).toBe(201);
 
-  expect((await storedMessages(id)).at(-1)!.text).toBe('She sits.\n\n[Lena]: "I want to see it."\n\n[Mara]: "Fine."');
+  expect((await storedMessages(id)).filter((_, at) => at % 2).map(({ text }) => text)).toEqual([
+    'She sits.\n\n[Lena]: "I want to see it."\n\n[Mara]: "Fine."',
+    'She sits.\n\n[Tamsin]: "Get the skins checked."\n\n[Voice, breathless]: “Riders!”',
+    'She sits.\n\n[Nadia]: "I saw him."\n\n[Sign]: “Closed”\n\nThen: nothing.',
+  ]);
   expect(messageBeats({ role: "narrator", text: '[Lena: ""] "Here."' })).toEqual([{ speaker: "Lena", text: '"Here."' }]);
   expect(messageBeats({ role: "narrator", text: "[Note:] The door is shut." })).toEqual([{ text: "[Note:] The door is shut." }]);
-});
-
-test("a speaker tag with no colon before its quote is saved as [Name]:, and shows as one", async () => {
-  play([narrated('She sits.\n\n[Tamsin] "Get the skins checked."\n\n[Voice, breathless] “Riders!”')]);
-  const id = await app.createSave();
-
-  expect((await app.post(`/saves/${id}/turns`, { input: "I wait." })).status).toBe(201);
-
-  expect((await storedMessages(id)).at(-1)!.text).toBe('She sits.\n\n[Tamsin]: "Get the skins checked."\n\n[Voice, breathless]: “Riders!”');
   // Messages saved before show as speech too.
   expect(messageBeats({ role: "narrator", text: '[Tamsin] "Here."' })).toEqual([{ speaker: "Tamsin", text: '"Here."' }]);
   // Brackets before prose, with no quote, are no tag.
@@ -984,15 +944,6 @@ test("a literal backslash-n in a reply is a paragraph break, not text the player
     { speaker: "Dacre", text: '"A telegraph came.' },
     { text: "He let that stand." },
   ]);
-});
-
-test("a speaker written without brackets is saved as [Name]:, so later replies copy that", async () => {
-  play([narrated('She sits.\n\nNadia: "I saw him."\n\nSign: “Closed”\n\nThen: nothing.')]);
-  const id = await app.createSave();
-
-  expect((await app.post(`/saves/${id}/turns`, { input: "I wait." })).status).toBe(201);
-
-  expect((await storedMessages(id)).at(-1)!.text).toBe('She sits.\n\n[Nadia]: "I saw him."\n\n[Sign]: “Closed”\n\nThen: nothing.');
 });
 
 test("a reply that gives the PC a spoken line is written again", async () => {
@@ -1041,14 +992,19 @@ test("a spaced speaker tag, an empty one and a line of prose in brackets are tid
   expect(messageBeats({ role: "narrator", text: '[Mara]:\n\n"Get down!"' })).toEqual([{ speaker: "Mara", text: '"Get down!"' }]);
 });
 
-test("a reply that leaves one of its fields in the narration is saved without it, and all after it", async () => {
-  play([narrated("He sits.\n\nstate_operations:[]\nsummary: He sat.")]);
+test("a reply that leaves one of its fields in the narration, or ends on a line about one with no colon or on a speaker tag with no words, is saved without it, and all after it", async () => {
+  play([
+    narrated("He sits.\n\nstate_operations:[]\nsummary: He sat."),
+    narrated("He sits.\n\nstate_operations has more ops"),
+    narrated("She keeps the boy by her.\n\n[Lieutenant Rennie]:"),
+  ]);
   const id = await app.createSave();
 
-  expect((await app.post(`/saves/${id}/turns`, { input: "I wait." })).status).toBe(201);
+  for (let turn = 0; turn < 3; turn++) expect((await app.post(`/saves/${id}/turns`, { input: "I wait." })).status).toBe(201);
 
-  expect(provider.requests).toHaveLength(1);
-  expect((await storedMessages(id)).at(-1)!.text).toBe("He sits.");
+  // Kept, not written again.
+  expect(provider.requests).toHaveLength(3);
+  expect((await storedMessages(id)).filter((_, at) => at % 2).map(({ text }) => text)).toEqual(["He sits.", "He sits.", "She keeps the boy by her."]);
 });
 
 test("a reply whose narration ends on its wants, quoted as JSON, is saved without them, while a story line opening on wants stands", async () => {
@@ -1061,24 +1017,6 @@ test("a reply whose narration ends on its wants, quoted as JSON, is saved withou
   const texts = (await storedMessages(id)).map(({ text }) => text);
   expect(texts.at(-3)).toBe("He sits.");
   expect(texts.at(-1)).toBe("He sits.\nwants: nothing more than sleep, he says.");
-});
-
-test("a reply whose narration ends on a line about one of its fields, with no colon, is saved without it", async () => {
-  play([narrated("He sits.\n\nstate_operations has more ops")]);
-  const id = await app.createSave();
-
-  expect((await app.post(`/saves/${id}/turns`, { input: "I wait." })).status).toBe(201);
-
-  expect((await storedMessages(id)).at(-1)!.text).toBe("He sits.");
-});
-
-test("a reply that ends on a speaker tag with no words is saved without it", async () => {
-  play([narrated("She keeps the boy by her.\n\n[Lieutenant Rennie]:")]);
-  const id = await app.createSave();
-
-  expect((await app.post(`/saves/${id}/turns`, { input: "I wait." })).status).toBe(201);
-
-  expect((await storedMessages(id)).at(-1)!.text).toBe("She keeps the boy by her.");
 });
 
 test("a reply that ends its narration with the brace or tag of its own JSON is saved without them", async () => {
@@ -1228,24 +1166,19 @@ test("a given name is the first word after any article or title, and only clashe
   expect(refused([], adds("Dr. Ash Vale"))).toBe(1);
 });
 
-test("someone a reply names by part of their name is the person already in the story", async () => {
-  play([meeting("Owen Kade"), meeting("Owen")]);
-  const id = await app.createSave();
+test("someone a reply names by part of their name, or without their title, is the person already in the story", async () => {
+  play([meeting("Owen Kade"), meeting("Owen"), meeting("Reverend Owen Kade"), meeting("Owen Kade")]);
+  const byPart = await app.createSave();
+  const byTitle = await app.createSave();
 
-  for (const input of ["I look.", "I wait."]) expect((await app.post(`/saves/${id}/turns`, { input })).status).toBe(201);
+  for (const id of [byPart, byTitle]) {
+    for (const input of ["I look.", "I wait."]) expect((await app.post(`/saves/${id}/turns`, { input })).status).toBe(201);
+  }
 
-  expect(provider.requests).toHaveLength(2);
-  expect(await knownPeople(id)).toEqual(["Owen Kade"]);
-});
-
-test("someone a reply names without their title is the person already in the story", async () => {
-  play([meeting("Reverend Owen Kade"), meeting("Owen Kade")]);
-  const id = await app.createSave();
-
-  for (const input of ["I look.", "I wait."]) expect((await app.post(`/saves/${id}/turns`, { input })).status).toBe(201);
-
-  expect(provider.requests).toHaveLength(2);
-  expect(await knownPeople(id)).toEqual(["Reverend Owen Kade"]);
+  // None written again.
+  expect(provider.requests).toHaveLength(4);
+  expect(await knownPeople(byPart)).toEqual(["Owen Kade"]);
+  expect(await knownPeople(byTitle)).toEqual(["Reverend Owen Kade"]);
 });
 
 test("a reply whose narration is a JSON object, such as its Check request, is written again", async () => {
@@ -1485,7 +1418,12 @@ test("with Story in log on, each prompt and reply goes to the log whatever the L
   expect(log).not.toContain("test-key");
 });
 
-test("a client that leaves is logged as that, not as a failed Turn", async () => {
+/** Waits up to two seconds for `done`, rather than sleeping as long as the slowest machine needs. */
+async function until(done: () => Promise<boolean>) {
+  for (let at = 0; at < 200 && !(await done()); at++) await Bun.sleep(10);
+}
+
+test("a client that leaves mid-stream doesn't stop the Turn, which is saved, and is logged as leaving, not as a failed Turn", async () => {
   play([
     async function* () {
       yield delta('{"check":null,"narration":"The tide ');
@@ -1500,9 +1438,10 @@ test("a client that leaves is logged as that, not as a failed Turn", async () =>
     const response = await streamTurn(id, "I wade forward.", client.signal);
     await response.body!.getReader().read();
     client.abort();
-    await Bun.sleep(300);
+    await until(async () => (await storedMessages(id)).length === 2);
   });
 
+  expect((await storedMessages(id)).map(({ text }) => text)).toEqual(["I wade forward.", "The tide rises."]);
   expect(log).toContain("A Turn lost its client");
   expect(log).toContain("A Turn ended after its client left");
   expect(log.indexOf("lost its client")).toBeLessThan(log.indexOf("ended after its client left"));
@@ -1579,14 +1518,14 @@ test("a Turn that fails with nobody there waits, once, for the player's return",
   expect(await storedMessages(id)).toEqual([]);
 });
 
-test("a second Turn while one runs is refused, and never reaches the model", async () => {
+test("a second Turn while one runs is refused, and never reaches the model, and is allowed once the first has finished", async () => {
   const { promise: release, resolve: finish } = Promise.withResolvers<void>();
   play([
     async function* () {
       await release;
       yield* narrated("The tide rises.");
     },
-    narrated("Never asked for."),
+    narrated("Asked for only once the first is done."),
   ]);
   const id = await app.createSave();
   const first = streamTurn(id, "I wade forward.").then(turnEvents);
@@ -1598,16 +1537,8 @@ test("a second Turn while one runs is refused, and never reaches the model", asy
   expect(provider.requests).toHaveLength(1);
   finish();
   expect((await first).at(-1)!.event).toBe("done");
-});
 
-test("a second Turn is allowed once the first has finished", async () => {
-  play([narrated("One."), narrated("Two.")]);
-  const id = await app.createSave();
-
-  await streamTurn(id, "First.").then(turnEvents);
-  const events = await streamTurn(id, "Second.").then(turnEvents);
-
-  expect(events.at(-1)!.event).toBe("done");
+  expect((await streamTurn(id, "I run.").then(turnEvents)).at(-1)!.event).toBe("done");
 });
 
 test("a client that cancels its stream doesn't fail the Turn, which is saved", async () => {
@@ -1626,7 +1557,7 @@ test("a client that cancels its stream doesn't fail the Turn, which is saved", a
     const reader = (await streamTurn(id, "I wade forward.")).body!.getReader();
     await reader.read();
     await reader.cancel();
-    await Bun.sleep(400);
+    await until(async () => (await storedMessages(id)).length === 2);
   });
 
   expect((await storedMessages(id)).at(-1)?.text).toBe("The tide rises.");
@@ -1670,24 +1601,17 @@ test("a reply that isn't JSON leaves none of its words in the log", async () => 
   expect(log).not.toContain("Marcus");
 });
 
-test("a provider's error is cut short in the log, as it may echo the story", async () => {
-  play([httpError({ message: "x".repeat(1000) }, 500)()]);
+test("a provider's error is cut short in the log, as it may echo the story, and one that repeats the prompt is held back", async () => {
+  play([httpError({ message: "x".repeat(1000) }, 500)(), httpError({ message: "You sent: ZQX-the-words-of-the-player" }, 500)()]);
   const id = await app.createSave();
 
-  const log = await logOf(() => streamTurn(id, "I wade forward.").then(turnEvents));
+  const long = await logOf(() => streamTurn(id, "I wade forward.").then(turnEvents));
+  const echo = await logOf(() => streamTurn(id, "ZQX-the-words-of-the-player").then(turnEvents));
 
-  expect(log).toContain("x".repeat(100));
-  expect(log).not.toContain("x".repeat(400));
-});
-
-test("a provider's error that repeats the prompt is held back from the log", async () => {
-  play([httpError({ message: "You sent: ZQX-the-words-of-the-player" }, 500)()]);
-  const id = await app.createSave();
-
-  const log = await logOf(() => streamTurn(id, "ZQX-the-words-of-the-player").then(turnEvents));
-
-  expect(log).toContain("it repeats the prompt");
-  expect(log).not.toContain("ZQX");
+  expect(long).toContain("x".repeat(100));
+  expect(long).not.toContain("x".repeat(400));
+  expect(echo).toContain("it repeats the prompt");
+  expect(echo).not.toContain("ZQX");
 });
 
 test("speech left in the prose is found, but never a speaker line, an apostrophe or a quoted word", () => {

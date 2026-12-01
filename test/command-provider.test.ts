@@ -67,6 +67,11 @@ const running = () => {
     return false;
   }
 };
+/** Whether it still runs once given up to two seconds to be killed. */
+const stillRunning = async () => {
+  for (const until = Date.now() + 2000; running() && Date.now() < until; ) await Bun.sleep(20);
+  return running();
+};
 
 beforeEach(() => {
   folder = tempFolder();
@@ -139,10 +144,9 @@ test("a Turn's reply with no JSON is retried, then fails as other replies do", a
 });
 
 test("a command past the reply time limit is killed and fails", async () => {
-  const settings = useCommand([{ hang: true }], 0.01);
+  const settings = useCommand([{ hang: true }], 0.005);
   await expect(ask(settings)).rejects.toThrow(/time limit/);
-  await Bun.sleep(300);
-  expect(running()).toBe(false);
+  expect(await stillRunning()).toBe(false);
 });
 
 test("a command is killed when the player stops it", async () => {
@@ -152,8 +156,7 @@ test("a command is killed when the player stops it", async () => {
   while (!existsSync(`${rules}.pid`)) await Bun.sleep(20);
   stop.abort();
   await expect(asked).rejects.toBeDefined();
-  await Bun.sleep(300);
-  expect(running()).toBe(false);
+  expect(await stillRunning()).toBe(false);
 });
 
 /** A server open to the network, as the Server download runs, with its Settings routes reached by address. */

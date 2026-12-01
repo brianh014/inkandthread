@@ -381,6 +381,9 @@ export function howTheySpeak(messages: Message[], since: number, state: Pick<Sta
   return lines;
 }
 
+/** Everyone's names, with looks only for `looked`, as everyone's looks crowded each prompt though only those near the scene are shown or changed. */
+export const npcsWithLooks = (npcs: State["npcs"], looked: string[]) => npcs.map((npc) => (looked.includes(npc.name) ? npc : { name: npc.name }));
+
 /** npcKnows of only those in the scene or named in `said`, as everyone's would crowd a prompt. */
 export function knowsOfPresent(state: Pick<State, "scene" | "npcs" | "npcKnows">, said: string) {
   const { npcKnows } = state;
@@ -468,6 +471,12 @@ export function assemblePrompt({
   const heard = Object.keys(voices).length > 0;
   // Last before the player's words, as models attend most to the end and the slips found in play were exactly these.
   const { inventory, scene, storyTime, ...restOfState } = currentState;
+  // Those in view have theirs in looks_in_view; those named near the scene, or by a plan that may bring them on, keep theirs here.
+  const near = presentOf(currentState, [said, ...Object.values(threadsNow), ...Object.values(threadsPlan), duePlan ?? ""].join("\n"));
+  const lookedNpcs = npcsWithLooks(
+    currentState.npcs,
+    near.filter((name) => !scene.visibleCast.includes(name)),
+  );
   // The first Turn opens from the Starting Hook, so the people it names are met with their entries, not given new looks.
   const opening = messages.some(({ role }) => role === "narrator") ? [] : [startingHook];
   // The Plot Threads first, so the people the hidden plot will bring on come with their entries, as a Narrator naming one for the
@@ -508,7 +517,7 @@ Scene Memories of the story so far, oldest first, each opening with the date and
       role: "system",
       // Everything that changes from Turn to Turn stays down here, as the provider's cache only covers an unchanged start.
       content: `Lore Entries: ${JSON.stringify(activeEntries.map(({ title, content, hidden }) => ({ title, content, ...(hidden && { secret: true }) })))}
-Current state, apart from its inventory, scene and storyTime, which come last: ${JSON.stringify({ ...restOfState, npcKnows })}
+Current state, apart from its inventory, scene and storyTime, which come last: ${JSON.stringify({ ...restOfState, npcs: lookedNpcs, npcKnows })}
 Summary of the story up to a recent reply, which the Messages above may carry on past: ${summary}${startInstruction(startingHook, messages, importantCharacters)}
 world_rules: ${JSON.stringify(worldRules)}
 Evaluate the player's action against world_rules. If it violates them, rate it None, as no roll can make it work, and describe the failure in character rather than fulfilling the action.

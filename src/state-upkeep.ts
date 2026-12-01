@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Check } from "./check-resolver";
 import { errorType, log } from "./logger";
-import { knowsOfPresent, plainMessage, presentOf, type Prompt, withClock } from "./prompt-assembler";
+import { knowsOfPresent, npcsWithLooks, plainMessage, presentOf, type Prompt, withClock } from "./prompt-assembler";
 import { modelName, reviewerSettings, type TextSettings } from "./settings-store";
 import { type State, StateOperation, StoryTimeMove } from "./state-applier";
 import { lowerThinking } from "./text-provider";
@@ -209,7 +209,8 @@ export async function upkeepOperations(
           loose_ends: state.looseEnds,
           known_people: known,
           // After the lists that only grow, as looks change in place.
-          npcs: state.npcs,
+          // Looks only for those the replies could show changing, everyone else by name.
+          npcs: npcsWithLooks(state.npcs, presentOf(state, said)),
           // As they began where the story has set none, as with an empty one it wrote new looks from one reply, hair and eyes lost.
           pc_appearance: state.pcAppearance.trim() || traits,
           inventory: state.inventory,

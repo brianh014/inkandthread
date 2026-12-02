@@ -296,22 +296,28 @@ export function markNames(text: string, npcs: Npc[], pcName: string) {
 }
 
 // What a head and shoulders frame can't show, as an image model squeezes the whole body in to fit a mention of feet.
+// Whole words only, as "man-at-arms" names no arm.
 const BELOW_THE_FRAME =
-  /\b(?:hands?|wrists?|fingers?|arms?|legs?|knees?|feet|foot|barefoot|toes?|boots?|shoes?|sandals?|hose|breeches|trousers|pants|skirt|holding|carrying|clutching|gripping)\b/i;
-
-const BELOW_THE_FRAME_WORDS = new RegExp(BELOW_THE_FRAME.source, "gi");
+  /(?<![\p{L}-])(?:hands?|wrists?|fingers?|arms?|legs?|knees?|feet|foot|barefoot|toes?|boots?|shoes?|sandals?|hose|breeches|trousers|pants|skirt|holding|carrying|clutching|gripping)(?![\p{L}-])/iu;
+const BAREFOOT = /(?<![\p{L}-])barefoot(?![\p{L}-])\s*/giu;
+// What's left dangling where the first clause is cut, as "a man in boots" is cut to "a man in".
+const DANGLING = /(?:\s+(?:in|on|with|and|a|an|the|his|her|their|bare|long))+\s*$/iu;
 
 /**
  * Only the looks a head and shoulders frame shows. The first clause gives their age and sex, as looks start "a boy of about
- * fourteen", so only its "with" parts and words below the frame go, as "a gangly barefoot boy" lost his age, sex and red hair.
- * shortcut: drops whole later comma clauses, so one naming hair and feet together loses the hair, and takes bare words from the
- * first, so "a woman in boots" leaves "a woman in"; split by phrase if either shows.
+ * fourteen", so it is cut only at what the frame can't show, as "a gangly barefoot boy" lost his age, sex and red hair.
+ * shortcut: drops whole later comma clauses, so one naming hair and feet together loses the hair; split by phrase if that shows.
  */
 export const chestUp = (looks: string) => {
   const [head = "", ...rest] = looks.split(",");
-  const [who = "", ...withs] = head.split(/(?=\s+with\s)/);
-  const first = [who.replace(BELOW_THE_FRAME_WORDS, "").replace(/\s{2,}/g, " "), ...withs.filter((part) => !BELOW_THE_FRAME.test(part))].join("");
-  return [first, ...rest.filter((clause) => !BELOW_THE_FRAME.test(clause))].join(",").trim();
+  const [who = "", ...parts] = head.replace(BAREFOOT, "").split(/(?=\s+(?:with|and)\s)/);
+  const below = BELOW_THE_FRAME.exec(who);
+  const kept = below ? who.slice(0, below.index).replace(DANGLING, "").trimEnd() : who;
+  const first = [kept, ...parts.filter((part) => !BELOW_THE_FRAME.test(part))].join("");
+  return [first, ...rest.filter((clause) => !BELOW_THE_FRAME.test(clause))]
+    .filter((clause) => clause.trim())
+    .join(",")
+    .trim();
 };
 
 const portraitPrompt = (looks: string, style: PromptStyle) =>

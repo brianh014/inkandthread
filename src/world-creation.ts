@@ -1027,8 +1027,13 @@ const SHAVEN =
   /\b(?:no|without an?|without) (?:\p{L}+ )?(?:beard|mo?ustache|whiskers|goatee)\b|\b(?:beard|mo?ustache|whiskers|goatee) (?:\p{L}+ ){0,2}(?:shaved|shaven|gone)\b/giu;
 const FACIAL_HAIR = /\b(?:bearded|beard|mo?ustached?|goatee|whiskers)\b/i;
 const BEARD = /\b(?:bearded|beard|goatee|whiskers|stubble|stubbled)\b/i;
-// Words that already say how old a mark is, a few words before it.
-const DATED = /\b(?:healed|healing|fresh|new|raw|red|livid|recent|bleeding|scabbed)\b(?:\W+[\p{L}-]+){0,3}\W+$/iu;
+// Words that already say how old a scar is, in the words just before it, as "a fresh red scar", not "a red cloak. A scar".
+const DATED = /\b(?:healed|healing|fresh|new|raw|red|livid|recent|bleeding|scabbed)(?:[\s-]+[\p{L}-]+){0,2}\s+$/iu;
+const HEALED = ", old and long healed to smooth, pale skin";
+const BARE_CHIN = " over a bare, clean-shaven chin";
+// Not one already reworded, as an Update's edit may copy the old prompt's words, nor a word joined to another, as scar-faced.
+const SCAR = new RegExp(`(?<![\\p{L}-])scars?(?![\\p{L}-])(?!${HEALED})`, "giu");
+const MOUSTACHE = new RegExp(`(?<![\\p{L}-])mo?ustache(?![\\p{L}-])(?!${BARE_CHIN})`, "iu");
 
 /**
  * A portrait prompt reworded where FLUX.2 Klein draws the words otherwise, as tried at fixed seeds (ticket 141): a scar said
@@ -1036,14 +1041,19 @@ const DATED = /\b(?:healed|healing|fresh|new|raw|red|livid|recent|bleeding|scabb
  * was drawn as a full beard, and with a bare chin as a moustache.
  */
 export function drawnAsMeant(prompt: string, looks: string) {
-  const healed = prompt.replace(/\bscars?\b/giu, (scar: string, at: number, whole: string) => {
+  const healed = prompt.replace(SCAR, (scar: string, at: number, whole: string) => {
     if (DATED.test(whole.slice(0, at))) return scar;
     // A comma closes the words only when the sentence reads on.
     const readsOn = /^\s*\p{L}/u.test(whole.slice(at + scar.length));
-    return `${scar}, old and long healed to smooth, pale skin${readsOn ? "," : ""}`;
+    return `${scar}${HEALED}${readsOn ? "," : ""}`;
   });
-  if (BEARD.test(looks.replace(SHAVEN, "")) || BEARD.test(prompt)) return healed;
-  return healed.replace(/\bmo?ustache\b(?![\p{L}-])/iu, (moustache) => `${moustache} over a bare, clean-shaven chin`);
+  const bearded = BEARD.test(looks.replace(SHAVEN, "")) || BEARD.test(prompt.replace(SHAVEN, ""));
+  const reworded = bearded ? healed : healed.replace(MOUSTACHE, (moustache) => `${moustache}${BARE_CHIN}`);
+  if (reworded !== prompt) {
+    const scars = healed.split(HEALED).length - prompt.split(HEALED).length;
+    log.info("images", "Portrait prompt reworded for the image model", { healedScars: scars, bareChin: reworded !== healed });
+  }
+  return reworded;
 }
 
 // The scene rules' limits, and a review may keep one already over them, as it changes only what fails.

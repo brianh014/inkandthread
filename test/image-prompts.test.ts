@@ -205,6 +205,11 @@ test("a portrait's template keeps only what a head and shoulders frame shows", (
   expect(chestUp("a lanky stooped man of about forty with long thin arms, a bald head, in a smock")).toBe(
     "a lanky stooped man of about forty, a bald head, in a smock",
   );
+  expect(chestUp("a grizzled man-at-arms of about forty, in a mail shirt")).toBe("a grizzled man-at-arms of about forty, in a mail shirt");
+  expect(chestUp("a woman holding a lantern, with grey hair")).toBe("a woman, with grey hair");
+  expect(chestUp("a man in boots, grey hair")).toBe("a man, grey hair");
+  expect(chestUp("barefoot, a boy of ten")).toBe("a boy of ten");
+  expect(chestUp("a boy of ten with red hair and bare feet, in a tunic")).toBe("a boy of ten with red hair, in a tunic");
 });
 
 test("a portrait's scar is said to be long healed, and a moustache with no beard gets a bare chin", () => {
@@ -219,6 +224,18 @@ test("a portrait's scar is said to be long healed, and a moustache with no beard
     "He has a long grey moustache over a bare, clean-shaven chin and grey hair.",
   );
   expect(drawnAsMeant("He has a grey moustache.", "a man with a grey beard and moustache")).toBe("He has a grey moustache.");
+  // An edit that copies the old prompt's reworded words isn't reworded twice.
+  const once = drawnAsMeant("He has a scar on his cheek and a moustache.", "a man with a moustache");
+  expect(drawnAsMeant(once, "a man with a moustache")).toBe(once);
+  // Only the words joined to a scar date it, and a word joined to another isn't one.
+  expect(drawnAsMeant("He wears a red cloak. A scar crosses his cheek.", "")).toBe(
+    "He wears a red cloak. A scar, old and long healed to smooth, pale skin, crosses his cheek.",
+  );
+  expect(drawnAsMeant("A scar-faced man.", "")).toBe("A scar-faced man.");
+  // "No beard" spelled out is no beard.
+  expect(drawnAsMeant("He has a thin moustache and no beard.", "a man with a thin moustache and no beard")).toBe(
+    "He has a thin moustache over a bare, clean-shaven chin and no beard.",
+  );
 });
 
 test("someone's looks keep what lasts, not what they hold or where they are, and only a change a portrait shows redraws it", () => {

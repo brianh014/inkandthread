@@ -197,6 +197,13 @@ test("a portrait's template keeps only what a head and shoulders frame shows", (
     "a woman in her late twenties, gaunt and hollow-cheeked, with long dark hair, pale bare feet streaked with mud, swallowed in a hooded brown wool cloak, her wrists bound behind her back";
   expect(chestUp(seren)).toBe("a woman in her late twenties, gaunt and hollow-cheeked, with long dark hair, swallowed in a hooded brown wool cloak");
   expect(chestUp("a man with charms on a thong, in those clothes")).toBe("a man with charms on a thong, in those clothes");
+  // The first clause gives their age and sex, so only what the frame can't show goes from it.
+  expect(chestUp("a gangly barefoot boy of about fourteen with red curly hair, freckles, in a green tunic")).toBe(
+    "a gangly boy of about fourteen with red curly hair, freckles, in a green tunic",
+  );
+  expect(chestUp("a lanky stooped man of about forty with long thin arms, a bald head, in a smock")).toBe(
+    "a lanky stooped man of about forty, a bald head, in a smock",
+  );
 });
 
 test("someone's looks keep what lasts, not what they hold or where they are, and only a change a portrait shows redraws it", () => {

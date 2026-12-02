@@ -299,13 +299,20 @@ export function markNames(text: string, npcs: Npc[], pcName: string) {
 const BELOW_THE_FRAME =
   /\b(?:hands?|wrists?|fingers?|arms?|legs?|knees?|feet|foot|barefoot|toes?|boots?|shoes?|sandals?|hose|breeches|trousers|pants|skirt|holding|carrying|clutching|gripping)\b/i;
 
-/** shortcut: drops whole comma clauses, so a clause naming hair and feet together loses the hair, split finer if fallbacks get common. */
-export const chestUp = (looks: string) =>
-  looks
-    .split(",")
-    .filter((clause) => !BELOW_THE_FRAME.test(clause))
-    .join(",")
-    .trim();
+const BELOW_THE_FRAME_WORDS = new RegExp(BELOW_THE_FRAME.source, "gi");
+
+/**
+ * Only the looks a head and shoulders frame shows. The first clause gives their age and sex, as looks start "a boy of about
+ * fourteen", so only its "with" parts and words below the frame go, as "a gangly barefoot boy" lost his age, sex and red hair.
+ * shortcut: drops whole later comma clauses, so one naming hair and feet together loses the hair, and takes bare words from the
+ * first, so "a woman in boots" leaves "a woman in"; split by phrase if either shows.
+ */
+export const chestUp = (looks: string) => {
+  const [head = "", ...rest] = looks.split(",");
+  const [who = "", ...withs] = head.split(/(?=\s+with\s)/);
+  const first = [who.replace(BELOW_THE_FRAME_WORDS, "").replace(/\s{2,}/g, " "), ...withs.filter((part) => !BELOW_THE_FRAME.test(part))].join("");
+  return [first, ...rest.filter((clause) => !BELOW_THE_FRAME.test(clause))].join(",").trim();
+};
 
 const portraitPrompt = (looks: string, style: PromptStyle) =>
   style === "keywords"

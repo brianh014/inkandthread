@@ -66,7 +66,8 @@ const unread = new Map<string, number>();
 /**
  * The threads each Save's moves have held open once for a due deed, so an answer to one closes it at the next. Never cleared, as
  * a move that held none (one overthought) would let the next hold again, and a thread held each move stayed open 31 rounds.
- * shortcut: in memory like movedAt, so after a restart, or a truth a Turn amended, a thread is held once more; store it if that shows.
+ * shortcut: in memory like movedAt, so after a restart, or a truth a Turn amended, a thread is held once more, and
+ * after a Revert past a hold it isn't held again; store it if that shows.
  */
 const heldOnce = new Map<string, Set<string>>();
 
@@ -477,6 +478,8 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     );
   // Those of the reply whose moves are kept, as a re-ask parsed after the first would otherwise lend it its questions.
   let firstQuestions: Record<string, string> = {};
+  // And what it held, as a re-ask that overthought holds none, which would leave the kept reply's hold unrecorded.
+  let firstHeld = { held: [] as string[], again: 0 };
   // Asked again only when nothing usable is left.
   const Reply = z.object({ left: z.preprocess((left) => left ?? [], z.array(Left)), plot_threads: z.array(Move) }).superRefine((reply, context) => {
     const plot_threads = movesOf(reply);
@@ -505,6 +508,7 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
       nowsAsked = true;
       first = sorted(plot_threads);
       firstQuestions = questionsOf(reply);
+      firstHeld = { held: heldNow, again: heldAgain };
       if (lateForNows || misfires) {
         log.info("world", "Faulted nows not asked again", { save: id, ...(lateForNows && { late: true }), ...(misfires && { misfires }), ...countOf(unfit) });
         return;
@@ -786,7 +790,8 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
           moved: true,
         },
       ]);
-    if (heldNow.length > 0) heldOnce.set(id, new Set([...heldBefore, ...heldNow]));
+    const holds = first ? firstHeld : { held: heldNow, again: heldAgain };
+    if (holds.held.length > 0) heldOnce.set(id, new Set([...heldBefore, ...holds.held]));
     const withoutParts = partsMissing(kept);
     const namedPlans = Object.values(plan).filter((text) => doersNamed.has(text)).length;
     const removed = kept.filter(({ now }) => now === null);
@@ -818,7 +823,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       ...(answersUntaken > 0 && { answersUntaken }),
       ...(answersHeld > 0 && { answersHeld }),
       // Answers closing a thread an earlier move held open for its deed.
-      ...(heldAgain > 0 && { heldOnce: heldAgain }),
+      ...(holds.again > 0 && { heldOnce: holds.again }),
       ...(kept.some(({ thread, truth }) => thread !== null && truth !== null) && {
         truthsIgnored: kept.filter(({ thread, truth }) => thread !== null && truth !== null).length,
       }),

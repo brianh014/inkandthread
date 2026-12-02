@@ -310,6 +310,10 @@ export function textProvider(
     const quiet = url.startsWith("https:") ? hostedSilenceMs : silenceMs;
     const headers = keyHeader(textApiKey);
     const sent = prompt.map(({ content }) => content).join("\n");
+    // Some models' chat templates (Kimi's, GLM's) move every system message to the front, so one after the story that changes each
+    // Turn, such as the Plot Threads, would change the front and miss the prompt cache. Sent as a user message it stays where it is.
+    const story = prompt.findIndex(({ role }) => role !== "system");
+    const messages = prompt.map((message, at) => (story >= 0 && at > story && message.role === "system" ? { ...message, role: "user" as const } : message));
     // A provider may echo what it was sent, and this text goes to the Server Log at Verbose, so no key and nothing of the prompt.
     const unkeyed = (text: string) => (textApiKey ? text.replaceAll(textApiKey, "[key]") : text);
     const redacted = (detail: string) => {
@@ -386,7 +390,7 @@ export function textProvider(
         timeout: false,
         body: JSON.stringify({
           model: textModel,
-          messages: prompt,
+          messages,
           stream: true,
           // OpenRouter reports usage anyway; other servers, Google's and local ones among them, only when asked.
           ...(askUsage && { stream_options: { include_usage: true } }),

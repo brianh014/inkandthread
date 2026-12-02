@@ -171,7 +171,8 @@ test("a Check request shows no narration, and the result narration streams after
   expect(events.map(({ event }) => event)).toEqual(["narration", "reply", "done"]);
   expect(events[0]!.data).toEqual({ text: "You land." });
   const messages: { role: string; content: string }[] = provider.requests[1]!.body.messages;
-  expect(messages.map(({ role }) => role)).toEqual(["system", "system", "user", "system"]);
+  // The Check result is sent as a user message, as a system one after the story would be moved to the front by some chat templates.
+  expect(messages.map(({ role }) => role)).toEqual(["system", "system", "user", "user"]);
   expect(messages[1]!.content).toContain("world_rules:");
   expect(messages[2]!.content).toContain("I leap the gap.");
   expect(messages[3]!.content).toStartWith("The Check is resolved");
@@ -330,6 +331,10 @@ test("schema mode is used on a model that supports it", async () => {
   // One key for every call, so a host that spreads calls over machines keeps them on the one holding the cache.
   expect(body.prompt_cache_key).toBeString();
   expect(new Set(provider.requests.map((request) => request.body.prompt_cache_key))).toEqual(new Set([body.prompt_cache_key]));
+  // System messages only at the front, as some chat templates move later ones there and the cache misses.
+  const roles: string[] = body.messages.map(({ role }: { role: string }) => role);
+  expect(roles[0]).toBe("system");
+  expect(roles.slice(roles.findIndex((role) => role !== "system"))).not.toContain("system");
 });
 
 test.each([

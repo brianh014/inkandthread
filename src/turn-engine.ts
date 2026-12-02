@@ -327,9 +327,16 @@ const doer = (form: string) =>
 /**
  * The operations without each npc_dies the narration never shows, as a Narrator offered the operation marked everyone in a
  * scene dead, the PC among them, Turn after Turn. Dropped, never refused, as the reply stands either way.
- * shortcut: by death words near their name, so a death told only by pronouns two sentences on doesn't count; widen if deaths go unrecorded.
+ * A death the reply tells naming no one stands for the reply's only npc_dies, when its person is in view and never named or
+ * heard in it, as a rider who bled out told only as "him" stayed alive in the state.
+ * shortcut: an unnamed death long past ("She was dead by midnight") lets one false mark for someone in view and unnamed through; tie it to the Turn if that shows.
  */
-export function deathsShown<Operation extends StateOperation>(operations: Operation[], narration: string, npcs: { name: string }[]) {
+export function deathsShown<Operation extends StateOperation>(
+  operations: Operation[],
+  narration: string,
+  npcs: { name: string }[],
+  unnamed?: { inView: string[]; pcName: string },
+) {
   // Never by a speaker's label, as a man's own line about "two dead dogs" marked him dead.
   const sentences = narration
     .replace(HEARSAY, "")
@@ -337,6 +344,13 @@ export function deathsShown<Operation extends StateOperation>(operations: Operat
     .replace(/^\[[^[\]]*\]:/gm, "")
     .split(/(?<=[.!?…"”])\s+|\n+/);
   let dropped = 0;
+  let keptUnnamed = 0;
+  // A sentence telling a death that names no one, the PC included.
+  const named = unnamed ? [...npcs.map(({ name }) => name), unnamed.pcName].filter(Boolean).flatMap(nameForms) : [];
+  const unnamedDeath =
+    unnamed !== undefined &&
+    operations.filter((operation) => operation.op === "npc_dies").length === 1 &&
+    sentences.some((sentence) => DYING.test(sentence.replace(DEAD_THING, "")) && !named.some((form) => wholeWord(form, "u").test(sentence)));
   const kept = operations.filter((operation) => {
     if (operation.op !== "npc_dies") return true;
     const name = findPerson(npcs, operation.name)?.name ?? operation.name;
@@ -350,10 +364,13 @@ export function deathsShown<Operation extends StateOperation>(operations: Operat
       const theirs = sentence.replace(DEAD_THING, (phrase, noun: string) => (own.has(noun.toLowerCase()) ? phrase : ""));
       return DYING.test(`${theirs} ${sentences[at + 1] ?? ""}`);
     });
-    if (!shown) dropped++;
-    return shown;
+    // Never named anywhere in it, a speaker's label included, as one named without a death beside the name is no death.
+    const stands = shown || (unnamedDeath && !!unnamed?.inView.includes(name) && !forms.some((form) => wholeWord(form, "u").test(narration)));
+    if (shown !== stands) keptUnnamed++;
+    if (!stands) dropped++;
+    return stands;
   });
-  return { kept, dropped };
+  return { kept, dropped, keptUnnamed };
 }
 
 export function threadsByLabel<Operation extends StateOperation>(
@@ -1461,8 +1478,9 @@ async function narrate(
       const threads = turnThreadChanges(state_operations, before, narration);
       if (Object.keys(threads.dropped).length > 0) log.info("turn", "Thread changes dropped", { attempt, generation, ...threads.dropped });
       state_operations = threads.kept;
-      const deaths = deathsShown(state_operations, narration, before.npcs);
+      const deaths = deathsShown(state_operations, narration, before.npcs, { inView: before.scene.visibleCast, pcName });
       if (deaths.dropped > 0) log.info("turn", "Deaths the page never shows dropped", { attempt, generation, dropped: deaths.dropped });
+      if (deaths.keptUnnamed > 0) log.info("turn", "Deaths told without a name kept", { attempt, generation, kept: deaths.keptUnnamed });
       state_operations = deaths.kept;
       const amended = state_operations.filter((operation) => operation.op === "update_plot_thread" && operation.truth).length;
       if (amended > 0) log.info("turn", "Thread truths amended", { attempt, generation, amended });

@@ -137,3 +137,27 @@ test("a death word for something else in their sentence, or their killing someon
   expect(kept("Corl", "Corl hit the sand. The dead man's hand lay open.")).toBe(true);
   expect(kept("A guard", "A guard fell. The dead guard did not move.")).toBe(true);
 });
+
+test("a death told without the name is kept for the one person in view it can be, and for no one else", () => {
+  const npcs = [{ name: "Rider in grey" }, { name: "Sefa" }, { name: "Tamsin" }];
+  const dies = (name: string) => ({ op: "npc_dies" as const, name });
+  const seen = { inView: ["Rider in grey", "Sefa", "Tamsin"], pcName: "Wren Hale" };
+  // The bench's own death, a rider who bled out roped between two camels, told only as "him" and "he".
+  const told =
+    "The rope took his weight when the camel swayed, and a wet breath came out of him, and then nothing at all.\n\n" +
+    "[Sefa]: “Cut him loose. He's dead on the rope and he'll be dead in the lockup just the same.”";
+  expect(deathsShown([dies("Rider in grey")], told, npcs).kept).toEqual([]);
+  expect(deathsShown([dies("Rider in grey")], told, npcs, seen).kept).toEqual([dies("Rider in grey")]);
+
+  // Not two at once, as the old fault marked a whole scene dead.
+  expect(deathsShown([dies("Rider in grey"), dies("Tamsin")], told, npcs, seen).kept).toEqual([]);
+  // Not one out of view.
+  expect(deathsShown([dies("Rider in grey")], told, npcs, { ...seen, inView: ["Sefa"] }).kept).toEqual([]);
+  // Not one named in the reply with no death beside the name, nor one who speaks in it.
+  expect(deathsShown([dies("Tamsin")], `Tamsin held the rope. ${told}`, npcs, seen).kept).toEqual([]);
+  expect(deathsShown([dies("Tamsin")], `[Tamsin]: “Hold.” ${told}`, npcs, seen).kept).toEqual([]);
+  // Not a death sentence about someone named, the PC included, nor a death long past, as a mystery's victim marked a witness dead.
+  expect(deathsShown([dies("Sefa")], "Wren Hale lay dead still for an hour.", npcs, seen).kept).toEqual([]);
+  expect(deathsShown([dies("Sefa")], "Tamsin was dead before midnight.", npcs, seen).kept).toEqual([]);
+  expect(deathsShown([dies("Sefa")], "The talk turned to the clerk. She was thought dead for a year.", npcs, seen).kept).toEqual([]);
+});

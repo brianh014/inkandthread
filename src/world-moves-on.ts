@@ -63,6 +63,13 @@ const repliesSince = new Map<string, number>();
 /** How many replies each Save's last move would have read, when it failed, so the next reads those too. */
 const unread = new Map<string, number>();
 
+/**
+ * The threads each Save's moves have held open once for a due deed, so an answer to one closes it at the next. Never cleared, as
+ * a move that held none (one overthought) would let the next hold again, and a thread held each move stayed open 31 rounds.
+ * shortcut: in memory like movedAt, so after a restart, or a truth a Turn amended, a thread is held once more; store it if that shows.
+ */
+const heldOnce = new Map<string, Set<string>>();
+
 /** A Revert or a replaced response drops what a failed move left unread, which may be gone or read since. */
 export const forgetUnread = (id: string) => unread.delete(id);
 
@@ -423,6 +430,9 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     : Answered.extend({ question: z.preprocess((question) => question ?? null, z.string().trim().min(1).nullable()) });
   let answersUntaken = 0;
   let answersHeld = 0;
+  const heldBefore = heldOnce.get(id) ?? new Set<string>();
+  let heldNow: string[] = [];
+  let heldAgain = 0;
   const movesOf = ({ left, plot_threads }: { left: z.infer<typeof Left>[]; plot_threads: ThreadMove[] }) => {
     // Never a thread with no question yet, as one was closed by an answer to nothing.
     const answered = [
@@ -433,12 +443,15 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     // Nor one whose own plan fell due in this move: that deed answered its question out of sight, and closed threads before play
     // ever showed them, a mystery's ledger burnt and a fixed prize dropped. The deed goes into its now, and word of it to the PC.
     // Only a plan with an hour that passed: one from an old Save with no hour would count as falling on every move.
-    const fellNow = (thread: string) => fell.has(thread) && threadsDue[thread] !== undefined;
+    // Held once per thread: a held thread's null now leaves its past plan standing, so it fell again every move and was never closed.
+    const fellNow = (thread: string) => fell.has(thread) && threadsDue[thread] !== undefined && !heldBefore.has(thread);
     const held = overthought ? [] : answered.filter(fellNow);
     const closed = overthought ? [] : answered.filter((thread) => !fellNow(thread));
     if (overthought) answersUntaken = answered.length;
     // shortcut: the last reply's count, as answersUntaken is, which a re-ask whose first reply's moves are kept can miss; take it from the kept reply if it misleads.
     answersHeld = held.length;
+    heldNow = held;
+    heldAgain = closed.filter((thread) => heldBefore.has(thread)).length;
     // Not a null now for a thread the same reply's left says play has yet to answer, as MiMo wrote null for threads it left unchanged and two were lost.
     const unanswered = left.filter(({ answer }) => !answer).map(({ thread }) => closestThread(plotThreads, thread));
     // Nor a null now for a held thread, which would remove it in the same move all the same.
@@ -773,6 +786,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
           moved: true,
         },
       ]);
+    if (heldNow.length > 0) heldOnce.set(id, new Set([...heldBefore, ...heldNow]));
     const withoutParts = partsMissing(kept);
     const namedPlans = Object.values(plan).filter((text) => doersNamed.has(text)).length;
     const removed = kept.filter(({ now }) => now === null);
@@ -803,6 +817,8 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       ...(overthought && { overthought }),
       ...(answersUntaken > 0 && { answersUntaken }),
       ...(answersHeld > 0 && { answersHeld }),
+      // Answers closing a thread an earlier move held open for its deed.
+      ...(heldAgain > 0 && { heldOnce: heldAgain }),
       ...(kept.some(({ thread, truth }) => thread !== null && truth !== null) && {
         truthsIgnored: kept.filter(({ thread, truth }) => thread !== null && truth !== null).length,
       }),

@@ -914,6 +914,32 @@ test("a thread whose own plan falls due isn't removed by a null now in the same 
   expect(store().latestState(id).plotThreads).toContain(THIEF);
 });
 
+test("a thread held open once for its deed closes when the next move answers it again", async () => {
+  const left = [{ thread: THIEF, answer: "The thief robbed the library stacks for the ledger." }];
+  const remove = change(THIEF, null);
+  // The second with an add, as a remove that leaves fewer than three threads needs one.
+  const added = change(null, "A storm gathers over the harbour.", "A storm will close the harbour for a week.");
+  play(
+    narration("Ash waits.", hoursOn(4, "noon")),
+    JSON.stringify({ left, plot_threads: [remove] }),
+    narration("Ash waits on.", hoursOn(4, "dusk")),
+    JSON.stringify({ left, plot_threads: [remove, added] }),
+    narration("Ash waits still."),
+  );
+  const id = planned(11, undefined, { threadsQuestion: { [THIEF]: "Whether the thief gets the ledger." } });
+
+  const log = await logOf(async () => {
+    expect((await turn(id, "I wait.")).ok).toBe(true);
+    expect(store().latestState(id).plotThreads).toContain(THIEF);
+    expect((await turn(id, "I wait on.")).ok).toBe(true);
+    expect((await turn(id, "I wait still.")).ok).toBe(true);
+  }, "info");
+
+  expect(log).toContain('"answersHeld":1');
+  expect(log).toContain('"heldOnce":1');
+  expect(store().latestState(id).plotThreads).not.toContain(THIEF);
+});
+
 test("a plan whose hour is still ahead stands through a move, which changes only what its people have done", async () => {
   const plan = "The thief will rob the library stacks for the ledger.";
   play(

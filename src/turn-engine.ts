@@ -345,12 +345,19 @@ export function deathsShown<Operation extends StateOperation>(
     .split(/(?<=[.!?…"”])\s+|\n+/);
   let dropped = 0;
   let keptUnnamed = 0;
-  // A sentence telling a death that names no one, the PC included.
+  // A sentence telling someone's death, by a pronoun, that names no one, the PC included. By a pronoun, as "My brother died
+  // at sea" or "The camel died" is no one in view.
   const named = unnamed ? [...npcs.map(({ name }) => name), unnamed.pcName].filter(Boolean).flatMap(nameForms) : [];
+  const dying = operations.flatMap((operation) => (operation.op === "npc_dies" ? [findPerson(npcs, operation.name)?.name ?? operation.name] : []));
   const unnamedDeath =
     unnamed !== undefined &&
-    operations.filter((operation) => operation.op === "npc_dies").length === 1 &&
-    sentences.some((sentence) => DYING.test(sentence.replace(DEAD_THING, "")) && !named.some((form) => wholeWord(form, "u").test(sentence)));
+    new Set(dying).size === 1 &&
+    sentences.some(
+      (sentence) =>
+        DYING.test(sentence.replace(DEAD_THING, "")) &&
+        /\b(?:he|she|him|her|they|them)\b/i.test(sentence) &&
+        !named.some((form) => wholeWord(form, "u").test(sentence)),
+    );
   const kept = operations.filter((operation) => {
     if (operation.op !== "npc_dies") return true;
     const name = findPerson(npcs, operation.name)?.name ?? operation.name;
@@ -365,7 +372,11 @@ export function deathsShown<Operation extends StateOperation>(
       return DYING.test(`${theirs} ${sentences[at + 1] ?? ""}`);
     });
     // Never named anywhere in it, a speaker's label included, as one named without a death beside the name is no death.
-    const stands = shown || (unnamedDeath && !!unnamed?.inView.includes(name) && !forms.some((form) => wholeWord(form, "u").test(narration)));
+    const stands =
+      shown ||
+      (unnamedDeath &&
+        !!unnamed?.inView.some((seen) => (findPerson(npcs, seen)?.name ?? seen) === name) &&
+        !forms.some((form) => wholeWord(form, "u").test(narration)));
     if (shown !== stands) keptUnnamed++;
     if (!stands) dropped++;
     return stands;
@@ -1478,7 +1489,9 @@ async function narrate(
       const threads = turnThreadChanges(state_operations, before, narration);
       if (Object.keys(threads.dropped).length > 0) log.info("turn", "Thread changes dropped", { attempt, generation, ...threads.dropped });
       state_operations = threads.kept;
-      const deaths = deathsShown(state_operations, narration, before.npcs, { inView: before.scene.visibleCast, pcName });
+      // Those who come into view in this Turn too, as one can ride in and die in the same reply.
+      const arrived = state_operations.flatMap((operation) => (operation.op === "set_scene" ? operation.visible_cast : []));
+      const deaths = deathsShown(state_operations, narration, before.npcs, { inView: [...before.scene.visibleCast, ...arrived], pcName });
       if (deaths.dropped > 0) log.info("turn", "Deaths the page never shows dropped", { attempt, generation, dropped: deaths.dropped });
       if (deaths.keptUnnamed > 0) log.info("turn", "Deaths told without a name kept", { attempt, generation, kept: deaths.keptUnnamed });
       state_operations = deaths.kept;

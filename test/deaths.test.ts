@@ -161,3 +161,14 @@ test("a death told without the name is kept for the one person in view it can be
   expect(deathsShown([dies("Sefa")], "Tamsin was dead before midnight.", npcs, seen).kept).toEqual([]);
   expect(deathsShown([dies("Sefa")], "The talk turned to the clerk. She was thought dead for a year.", npcs, seen).kept).toEqual([]);
 });
+
+test("an unnamed death sentence about no one in view, or a person counted twice, is handled as the page shows", () => {
+  const npcs = [{ name: "Rider in grey" }, { name: "Sefa" }];
+  const dies = (name: string) => ({ op: "npc_dies" as const, name });
+  const seen = { inView: ["Rider in grey", "Sefa"], pcName: "Wren Hale" };
+  // A line about a death long past, or a beast's, marks no one in view.
+  expect(deathsShown([dies("Rider in grey")], "[Sefa]: “My brother died at sea.” The fire cracked.", npcs, seen).kept).toEqual([]);
+  expect(deathsShown([dies("Rider in grey")], "The camel died.", npcs, seen).kept).toEqual([]);
+  // The same death sent twice is still one.
+  expect(deathsShown([dies("Rider in grey"), dies("Rider in grey")], "He was dead on the rope.", npcs, seen).kept).toHaveLength(2);
+});

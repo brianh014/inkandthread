@@ -239,8 +239,8 @@ test("Choices asked for alone get no date the clock has passed midnight beyond, 
   expect(JSON.parse(prompts[0]!.at(-1)!.content).story_time).toEqual({ day: 4, timeOfDay: "the small hours", clock: "03:00" });
 });
 
-test("the Choices call has a thinking budget, so one still thinking has time to be asked again without it", async () => {
-  let sent: { thinkingBudget?: number; thinkingMs?: number } = {};
+test("the Choices are asked thinking off from the first try, so the player never waits through one cut and asked again", async () => {
+  let sent: { thinkingBudget?: number; thinkingMs?: number; thinkingOff?: boolean } = {};
   await writeChoices(
     async (_prompt, request) => {
       sent = request;
@@ -249,6 +249,8 @@ test("the Choices call has a thinking budget, so one still thinking has time to 
     "Jory looks away.",
     new AbortController().signal,
   );
+  expect(sent.thinkingOff).toBe(true);
+  // Kept for a host that takes thinking off and thinks anyway, so it still has time to be asked again.
   expect(sent.thinkingBudget).toBe(1000);
   expect(sent.thinkingMs).toBeLessThan(UPKEEP_LIMIT.ms / 2);
 });

@@ -278,9 +278,19 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       Reply,
       "The Narrator refused to write the Choices.",
       AbortSignal.any([signal, AbortSignal.timeout(UPKEEP_LIMIT.ms)]),
-      // Cut off thinking soon enough to be asked again without it in the time left, as two Turns of one bench play ran out of
-      // time still thinking and had no Choices. Upkeep cut at 9 s left its second try too little.
-      { call: "choices", lessThinking: 1, thinkingBudget: CHOICES_THINKING, thinkingMs: CHOICES_THINKING_MS, firstByteMs: CHOICES_FIRST_BYTE_MS },
+      // Thinking off from the first try, as the player waits on the Choices, and DeepSeek and Kimi on DeepInfra thought past
+      // 6 s on six Turns in ten, each cut and asked again about 7 s later, while thinking-off Choices scored no worse.
+      // A model that must think is sent its level, a level below the player's, with the budget waived. A host that takes
+      // thinking off and thinks anyway is still cut soon enough to be asked again in the time left, as two Turns of one bench
+      // play ran out of time still thinking and had no Choices.
+      {
+        call: "choices",
+        thinkingOff: true,
+        lessThinking: 1,
+        thinkingBudget: CHOICES_THINKING,
+        thinkingMs: CHOICES_THINKING_MS,
+        firstByteMs: CHOICES_FIRST_BYTE_MS,
+      },
     );
     log.info("turn", "Choices written alone", { sent: choices.length, usable: usableChoices(choices, count)?.length ?? 0 });
     return usableChoices(choices, count);

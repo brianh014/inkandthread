@@ -213,7 +213,8 @@ export function textProvider(
   const offRefused = new Set<string>();
   // Servers that refused `stream_options`, so they aren't asked again until the app restarts.
   const usageRefused = new Set<string>();
-  // A host such as DeepInfra spreads calls over machines that don't share a prompt cache; one key sends them to the same one.
+  // A host such as DeepInfra spreads calls over machines that don't share a prompt cache; one key sends them to the same one. One
+  // key a kind of call, as with one for all, Kimi's Turns cached nothing while Choices and the rest ran between them.
   // shortcut: one key per run, not per Save; key it by Save if players switch stories often.
   const cacheKey = crypto.randomUUID();
 
@@ -323,6 +324,7 @@ export function textProvider(
     };
     // Story in log is the one place a log holds story text, as the player chose it for debugging. Never the key, should the text hold it.
     const named = { ...(call && { call }), id: `${RUN}-${++calls}` };
+    const callKey = call ? `${cacheKey}-${call}` : cacheKey;
     onCall?.(named.id);
     if (chosen.storyInLog) log.story("text", "Prompt text", { ...named, prompt: messages.map(({ role, content }) => ({ role, content: unkeyed(content) })) });
     const failure = (error: ProviderError | undefined, status: number) => {
@@ -380,7 +382,7 @@ export function textProvider(
         messages: prompt.length,
         chars: sent.length,
         schema: useSchema,
-        ...(openRouter && { cacheKey }),
+        ...(openRouter && { cacheKey: callKey }),
       }));
       const response = await fetch(`${url}/chat/completions`, {
         method: "POST",
@@ -404,7 +406,7 @@ export function textProvider(
               : { reasoning: off ? { enabled: false } : budget ? { max_tokens: budget } : { effort: textThinking } })),
           ...(useSchema && { response_format: { type: "json_schema", json_schema: { name: "narrator_response", strict: true, schema } } }),
           // OpenRouter only: a strict server such as OpenAI refuses a field it does not know.
-          ...(openRouter && { prompt_cache_key: cacheKey, provider: { ...(useSchema && { require_parameters: true }), ...routing(chosen) } }),
+          ...(openRouter && { prompt_cache_key: callKey, provider: { ...(useSchema && { require_parameters: true }), ...routing(chosen) } }),
         }),
       });
       heardFrom();

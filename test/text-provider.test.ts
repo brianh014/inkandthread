@@ -328,9 +328,10 @@ test("schema mode is used on a model that supports it", async () => {
   // Balanced by default: OpenRouter routes it itself.
   expect(body.provider).toEqual({ require_parameters: true });
   expect(body.response_format).toMatchObject({ type: "json_schema", json_schema: { strict: true } });
-  // One key for every call, so a host that spreads calls over machines keeps them on the one holding the cache.
-  expect(body.prompt_cache_key).toBeString();
-  expect(new Set(provider.requests.map((request) => request.body.prompt_cache_key))).toEqual(new Set([body.prompt_cache_key]));
+  // One key a run and kind of call, so a host that spreads calls over machines keeps each kind on the one holding its cache.
+  expect(body.prompt_cache_key).toEndWith("-turn");
+  const run = (key: string) => key.slice(0, 36);
+  expect(new Set(provider.requests.map((request) => run(request.body.prompt_cache_key)))).toEqual(new Set([run(body.prompt_cache_key)]));
 });
 
 test.each([

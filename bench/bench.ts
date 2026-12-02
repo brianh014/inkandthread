@@ -332,8 +332,11 @@ async function pricesOf(models: string[]) {
 async function estimate(provider: string, narrator: string, reviewer: string, rounds: number, runs: number) {
   if (provider === "local") return { dollars: 0, how: "a local server costs nothing" };
   if (provider !== "openrouter") return { dollars: null, how: "cost unknown: only OpenRouter's prices are looked up" };
-  // That Narrator's own, as another model's token counts gave twice the cost.
-  const last = allResults().find(({ result }) => result.provider === provider && result.models.narrator === narrator)?.result.summary;
+  // That Narrator's own, as another model's token counts gave twice the cost, and of this length if it has one, as prompts grow
+  // through a story: a 120-round run cost three to five times what its 45-round runs foretold.
+  const own = allResults().filter(({ result }) => result.provider === provider && result.models.narrator === narrator);
+  const from = (own.find(({ result }) => result.rounds === rounds) ?? own[0])?.result;
+  const last = from?.summary;
   const perRound = last
     ? {
         narrator: { in: last["perRound.narrator.in"] ?? 0, out: last["perRound.narrator.out"] ?? 0 },
@@ -347,7 +350,13 @@ async function estimate(provider: string, narrator: string, reviewer: string, ro
   const round = perRound.narrator.in * n.prompt + perRound.narrator.out * n.completion + perRound.reviewer.in * r.prompt + perRound.reviewer.out * r.completion;
   return {
     dollars: round * rounds * runs,
-    how: `${last ? "tokens per round from this Narrator's last run" : "a rough guess of tokens per round, as this Narrator has no run yet"}, at OpenRouter's list prices; thinking, caching and retries can make it half to double`,
+    how: `${
+      !from
+        ? "a rough guess of tokens per round, as this Narrator has no run yet"
+        : from.rounds === rounds
+          ? "tokens per round from this Narrator's last run of this length"
+          : `tokens per round from this Narrator's last run, of ${from.rounds} rounds, so a longer run's growing prompts cost more`
+    }, at OpenRouter's list prices; thinking, caching and retries can make it half to double`,
   };
 }
 
@@ -485,10 +494,19 @@ async function beginWorld(saves: ReturnType<typeof saveStore>, url: URL, world: 
     people.map(async ({ name, description, ref }) => {
       const ask = { kind: "npc", id: held, ref, name, pcName: pc.name, description, theme, worldBrief, artStyle };
       const headers = { "content-type": "application/json" };
-      const asked = await fetch(new URL("/worlds/draw", url), { method: "POST", headers, body: JSON.stringify(ask) });
-      const picture = asked.ok && (await fetch(new URL(`/worlds/${held}/npcs/${ref}`, url)));
+      const drawn = async () => {
+        const asked = await fetch(new URL("/worlds/draw", url), { method: "POST", headers, body: JSON.stringify(ask) });
+        return asked.ok ? await fetch(new URL(`/worlds/${held}/npcs/${ref}`, url)) : undefined;
+      };
+      // A host's rate limit on the first call once ended a whole play, and the route doesn't say why a portrait failed. Nothing is
+      // paid for yet and no player waits, so wait a minute and draw once more.
+      let picture = await drawn();
+      if (!picture?.ok) {
+        await Bun.sleep(60_000);
+        picture = await drawn();
+      }
       // Before any Turn is paid for, as a play without them doesn't compare.
-      if (!picture || !picture.ok) throw new Error(`${name}'s portrait wasn't drawn, so the play didn't start.`);
+      if (!picture?.ok) throw new Error(`${name}'s portrait wasn't drawn, so the play didn't start.`);
       const { prompt } = (await (await fetch(new URL(`/worlds/${held}/npcs/${ref}/details`, url))).json()) as { prompt: string };
       saves.addPortrait(id, OPENING_SNAPSHOT, name, await picture.bytes(), prompt);
     }),

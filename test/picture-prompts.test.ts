@@ -331,7 +331,8 @@ test("an Update's portrait keeps a scarf, a wrap wound close, a low-cut sweater 
     "A scar marks her jaw. Ash smudges her cheek. A bolt wound shows high in her shoulder. Her collar is bloodied.",
   ]) {
     const { written, prompts } = write(ask, "prose", JSON.stringify({ keep, changes }));
-    expect(await written).toBe(`${keep} ${changes} ${setting.artStyle}`);
+    // A scar is said to be long healed, as the image model draws a plain one fresh.
+    expect(await written).toBe(`${keep} ${changes.replace("A scar", "A scar, old and long healed to smooth, pale skin,")} ${setting.artStyle}`);
     expect(prompts).toHaveLength(1);
   }
   // A mark the looks don't name is still refused, its verb or not.

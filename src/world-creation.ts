@@ -1026,6 +1026,25 @@ const DARK_SKIN = /\b(?:(?:very|deep|rich|warm) )?(?:dark|brown|black|ebony|umbe
 const SHAVEN =
   /\b(?:no|without an?|without) (?:\p{L}+ )?(?:beard|mo?ustache|whiskers|goatee)\b|\b(?:beard|mo?ustache|whiskers|goatee) (?:\p{L}+ ){0,2}(?:shaved|shaven|gone)\b/giu;
 const FACIAL_HAIR = /\b(?:bearded|beard|mo?ustached?|goatee|whiskers)\b/i;
+const BEARD = /\b(?:bearded|beard|goatee|whiskers|stubble|stubbled)\b/i;
+// Words that already say how old a mark is, a few words before it.
+const DATED = /\b(?:healed|healing|fresh|new|raw|red|livid|recent|bleeding|scabbed)\b(?:\W+[\p{L}-]+){0,3}\W+$/iu;
+
+/**
+ * A portrait prompt reworded where FLUX.2 Klein draws the words otherwise, as tried at fixed seeds (ticket 141): a scar said
+ * plainly was drawn as a fresh bloody cut, moved onto the cheek, and as long healed was drawn pale; a moustache with no beard
+ * was drawn as a full beard, and with a bare chin as a moustache.
+ */
+export function drawnAsMeant(prompt: string, looks: string) {
+  const healed = prompt.replace(/\bscars?\b/giu, (scar: string, at: number, whole: string) => {
+    if (DATED.test(whole.slice(0, at))) return scar;
+    // A comma closes the words only when the sentence reads on.
+    const readsOn = /^\s*\p{L}/u.test(whole.slice(at + scar.length));
+    return `${scar}, old and long healed to smooth, pale skin${readsOn ? "," : ""}`;
+  });
+  if (BEARD.test(looks.replace(SHAVEN, "")) || BEARD.test(prompt)) return healed;
+  return healed.replace(/\bmo?ustache\b(?![\p{L}-])/iu, (moustache) => `${moustache} over a bare, clean-shaven chin`);
+}
 
 // The scene rules' limits, and a review may keep one already over them, as it changes only what fails.
 const SCENE_WORDS: Record<PromptStyle, number> = { prose: 150, keywords: 80 };
@@ -1169,7 +1188,10 @@ ${imageInstructions(context)}`,
   ];
   try {
     const call = `${ask.kind}Prompt`;
-    if (!edit) return (await askForJson(context.textProvider, prompt, whole, REFUSAL, signal, { call, picture: true })).text;
+    if (!edit) {
+      const { text } = await askForJson(context.textProvider, prompt, whole, REFUSAL, signal, { call, picture: true });
+      return ask.kind === "portrait" ? drawnAsMeant(text, ask.looks) : text;
+    }
     const { keep, changes } = await askForJson(context.textProvider, prompt, edited, REFUSAL, signal, { call, picture: true });
     // With the skin where facial hair has gone, as the face is drawn anew there: a dark man shaven was drawn fair.
     const bearded = (looks = "") => FACIAL_HAIR.test(looks.replace(SHAVEN, ""));
@@ -1181,10 +1203,13 @@ ${imageInstructions(context)}`,
     if (skin) left.unshift(skin.replace(/-skinned$/i, " skin"));
     const features = left.length > 0 ? `With ${left.join(" and ")}.` : "";
     // The Art Style in code, last so the face stays up front, as edits without it came out as photographs.
-    return [keep, features, changes, ask.artStyle]
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .join(" ");
+    return drawnAsMeant(
+      [keep, features, changes, ask.artStyle]
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .join(" "),
+      ask.looks,
+    );
   } catch (error) {
     if (signal.aborted) throw error;
     // No template drawn in its place, as one drew a poor picture the player paid for. They can try again instead.

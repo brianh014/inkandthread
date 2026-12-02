@@ -3,6 +3,7 @@ import { promptStyle } from "../src/graph-builder";
 import { chestUp, expandMarks, flashlights, markNames, pcLooks, portraitsDue, restyledBy, unnamed } from "../src/image-pipeline";
 import { assemblePrompt, IN_ITS_WORLD_AND_STYLE, requestedImagePrompt } from "../src/prompt-assembler";
 import { applyOperations, openingState } from "../src/state-applier";
+import { drawnAsMeant } from "../src/world-creation";
 
 const npcs = [
   { name: "Hesper", appearance: "a tall woman in oilskins" },
@@ -204,6 +205,20 @@ test("a portrait's template keeps only what a head and shoulders frame shows", (
   expect(chestUp("a lanky stooped man of about forty with long thin arms, a bald head, in a smock")).toBe(
     "a lanky stooped man of about forty, a bald head, in a smock",
   );
+});
+
+test("a portrait's scar is said to be long healed, and a moustache with no beard gets a bare chin", () => {
+  expect(drawnAsMeant("A man has a burn scar running down the left side of his neck.", "a man with a burn scar")).toBe(
+    "A man has a burn scar, old and long healed to smooth, pale skin, running down the left side of his neck.",
+  );
+  // A scar the words already date is left as it is, as is a scarf or anything scarred.
+  expect(drawnAsMeant("a fresh red scar on her cheek, a scarf and a scarred jaw", "")).toBe("a fresh red scar on her cheek, a scarf and a scarred jaw");
+  expect(drawnAsMeant("an old healed scar", "")).toBe("an old healed scar");
+  expect(drawnAsMeant("She has a pale scar.", "")).toBe("She has a pale scar, old and long healed to smooth, pale skin.");
+  expect(drawnAsMeant("He has a long grey moustache and grey hair.", "a thin man with a long grey moustache")).toBe(
+    "He has a long grey moustache over a bare, clean-shaven chin and grey hair.",
+  );
+  expect(drawnAsMeant("He has a grey moustache.", "a man with a grey beard and moustache")).toBe("He has a grey moustache.");
 });
 
 test("someone's looks keep what lasts, not what they hold or where they are, and only a change a portrait shows redraws it", () => {

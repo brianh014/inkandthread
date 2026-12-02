@@ -595,6 +595,8 @@ export function imagePipeline(
     const likeness = portraits.length === 0 || /\{(?![^{}]*"\s*:)/.test(ended) ? "" : `${/[.!?]$/.test(ended) ? "" : "."} {${LIKENESS}}`;
     const { prompt: expanded } = expandMarks(`${ended}${likeness}`, npcs, pcName, portraits, pcAppearance);
     const prompt = electricTorches(expanded, saves.latestState(id).era);
+    const bareChins = prompt.split(BARE_CHIN).length - description.split(BARE_CHIN).length;
+    if (bareChins > 0) log.info("images", "Scene prompt given bare chins for the image model", { bareChins });
     const bytes = await adapter(scenePayload(id, prompt, pictured), signal);
     // Counted before storing, as the player has paid for it whether or not its Message is still there.
     session++;

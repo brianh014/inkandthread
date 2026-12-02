@@ -225,6 +225,17 @@ test("a portrait's scar is said to be long healed, and a moustache with no beard
   expect(drawnAsMeant("His beard is trimmed; a burn scar runs down his neck.", "")).toBe(
     "His beard is trimmed. A burn scar runs down his neck, old and long healed to smooth, pale skin. The face and cheeks are clear and unmarked.",
   );
+  // A sentence of its own moves whole, at the start too, and one that would leave its sentence broken stays.
+  expect(drawnAsMeant("A burn scar runs down his neck. He wears a coat.", "")).toBe(
+    "He wears a coat. A burn scar runs down his neck, old and long healed to smooth, pale skin. The face and cheeks are clear and unmarked.",
+  );
+  expect(drawnAsMeant("He has a scar on his neck from an old fight, and a grey beard.", "")).toBe(
+    "He has a scar, old and long healed to smooth, pale skin, on his neck from an old fight, and a grey beard.",
+  );
+  // The face isn't said to be clear where the prompt marks it.
+  expect(drawnAsMeant("She has red hair and a scar on her neck. Freckles cross her cheeks.", "")).toBe(
+    "She has red hair. Freckles cross her cheeks. A scar on her neck, old and long healed to smooth, pale skin.",
+  );
   // One on the face stays where it is.
   expect(drawnAsMeant("A man has a burn scar running down his left cheek.", "a man with a burn scar")).toBe(
     "A man has a burn scar, old and long healed to smooth, pale skin, running down his left cheek.",

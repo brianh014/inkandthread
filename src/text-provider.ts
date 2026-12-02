@@ -324,7 +324,7 @@ export function textProvider(
     // Story in log is the one place a log holds story text, as the player chose it for debugging. Never the key, should the text hold it.
     const named = { ...(call && { call }), id: `${RUN}-${++calls}` };
     onCall?.(named.id);
-    if (chosen.storyInLog) log.story("text", "Prompt text", { ...named, prompt: prompt.map(({ role, content }) => ({ role, content: unkeyed(content) })) });
+    if (chosen.storyInLog) log.story("text", "Prompt text", { ...named, prompt: messages.map(({ role, content }) => ({ role, content: unkeyed(content) })) });
     const failure = (error: ProviderError | undefined, status: number) => {
       if (isRefusal(error)) return new ContentRefused();
       log.verbose("text", "Text Provider error", () => ({ ...named, detail: redacted(JSON.stringify({ status, error })) }));

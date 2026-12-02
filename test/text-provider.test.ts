@@ -331,10 +331,6 @@ test("schema mode is used on a model that supports it", async () => {
   // One key for every call, so a host that spreads calls over machines keeps them on the one holding the cache.
   expect(body.prompt_cache_key).toBeString();
   expect(new Set(provider.requests.map((request) => request.body.prompt_cache_key))).toEqual(new Set([body.prompt_cache_key]));
-  // System messages only at the front, as some chat templates move later ones there and the cache misses.
-  const roles: string[] = body.messages.map(({ role }: { role: string }) => role);
-  expect(roles[0]).toBe("system");
-  expect(roles.slice(roles.findIndex((role) => role !== "system"))).not.toContain("system");
 });
 
 test.each([

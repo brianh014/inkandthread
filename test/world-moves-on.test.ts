@@ -914,6 +914,76 @@ test("a thread whose own plan falls due isn't removed by a null now in the same 
   expect(store().latestState(id).plotThreads).toContain(THIEF);
 });
 
+test("a thread held open once for its deed closes when the next move answers it again", async () => {
+  const left = [{ thread: THIEF, answer: "The thief robbed the library stacks for the ledger." }];
+  const remove = change(THIEF, null);
+  // The second with an add, as a remove that leaves fewer than three threads needs one.
+  const added = change(null, "A storm gathers over the harbour.", "A storm will close the harbour for a week.");
+  play(
+    narration("Ash waits.", hoursOn(4, "noon")),
+    JSON.stringify({ left, plot_threads: [remove] }),
+    narration("Ash waits on.", hoursOn(4, "dusk")),
+    JSON.stringify({ left, plot_threads: [remove, added] }),
+    narration("Ash waits still."),
+  );
+  const id = planned(11, undefined, { threadsQuestion: { [THIEF]: "Whether the thief gets the ledger." } });
+
+  const log = await logOf(async () => {
+    expect((await turn(id, "I wait.")).ok).toBe(true);
+    expect(store().latestState(id).plotThreads).toContain(THIEF);
+    expect((await turn(id, "I wait on.")).ok).toBe(true);
+    expect((await turn(id, "I wait still.")).ok).toBe(true);
+  }, "info");
+
+  expect(log).toContain('"answersHeld":1');
+  expect(log).toContain('"heldOnce":1');
+  expect(store().latestState(id).plotThreads).not.toContain(THIEF);
+});
+
+test("only the thread open longest, past thirty replies, is marked run_long, and only when it gets a fresh plan", async () => {
+  const LATER = "A storm will close the harbour for a week.";
+  const told = play(narration("Ash waits.", hoursOn(4, "noon")), moved());
+  const id = planned(11, undefined, {
+    plotThreads: [THIEF, LATER],
+    threadsQuestion: { [THIEF]: "Whether the thief gets the ledger." },
+    threadsPlan: { [THIEF]: "The thief will rob the library stacks for the ledger.", [LATER]: "The harbour master will chain the boats." },
+    threadsDue: { [THIEF]: 11, [LATER]: 11 },
+  });
+  const saves = store();
+  // Thirty-one replies, the storm's question asked from the tenth.
+  for (let reply = 0; reply < 31; reply++)
+    saves.commitTurn(id, saves.latestMessageId(id), `Wait ${reply}.`, `Reply ${reply}.`, undefined, (state) =>
+      reply === 10 ? { ...state, threadsQuestion: { ...state.threadsQuestion, [LATER]: "Whether the storm closes the harbour." } } : state,
+    );
+
+  const log = await logOf(async () => expect((await turn(id, "I wait.")).ok).toBe(true), "info");
+
+  const [thief, storm] = JSON.parse(told.prompts[1]!.at(-1)!.content).plot_threads;
+  expect(thief).toMatchObject({ run_long: true });
+  expect(storm).not.toHaveProperty("run_long");
+  expect(log).toContain('"oldestOpen":32');
+  expect(log).toContain('"runLong":1');
+});
+
+test("a long-open thread whose plan is still ahead isn't pressed, and the next oldest getting a plan is instead", async () => {
+  const LATER = "A storm will close the harbour for a week.";
+  const told = play(narration("Ash waits.", hoursOn(4, "noon")), moved());
+  const id = planned(40, undefined, {
+    plotThreads: [THIEF, LATER],
+    threadsQuestion: { [THIEF]: "Whether the thief gets the ledger.", [LATER]: "Whether the storm closes the harbour." },
+    threadsPlan: { [THIEF]: "The thief will rob the library stacks for the ledger.", [LATER]: "The harbour master will chain the boats." },
+    threadsDue: { [THIEF]: 40, [LATER]: 11 },
+  });
+  const saves = store();
+  for (let reply = 0; reply < 31; reply++) saves.commitTurn(id, saves.latestMessageId(id), `Wait ${reply}.`, `Reply ${reply}.`, undefined, (state) => state);
+
+  await logOf(async () => expect((await turn(id, "I wait.")).ok).toBe(true), "info");
+
+  const [thief, storm] = JSON.parse(told.prompts[1]!.at(-1)!.content).plot_threads;
+  expect(thief).not.toHaveProperty("run_long");
+  expect(storm).toMatchObject({ run_long: true });
+});
+
 test("a plan whose hour is still ahead stands through a move, which changes only what its people have done", async () => {
   const plan = "The thief will rob the library stacks for the ledger.";
   play(

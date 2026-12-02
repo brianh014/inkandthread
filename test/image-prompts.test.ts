@@ -20,6 +20,11 @@ test("a mark gets the skin, hair and beard of someone's looks that its phrase le
   expect(expandMarks("[Vik: a man with fair skin and a ragged blond beard] stops.", [vik], pc).prompt).toBe(
     "a man with fair skin and a ragged blond beard stops.",
   );
+  // A moustache with no beard gets a bare chin, as it was drawn a full beard.
+  const ossian = { name: "Ossian", appearance: "a thin man in his fifties with a long grey moustache" };
+  expect(expandMarks("[Ossian: a thin man with a long grey moustache] waits.", [ossian], pc).prompt).toBe(
+    "a thin man with a long grey moustache over a bare, clean-shaven chin waits.",
+  );
 });
 
 test("each mark becomes the Narrator's own phrase, beside what they do, and says who is pictured", () => {
@@ -213,8 +218,16 @@ test("a portrait's template keeps only what a head and shoulders frame shows", (
 });
 
 test("a portrait's scar is said to be long healed, and a moustache with no beard gets a bare chin", () => {
-  expect(drawnAsMeant("A man has a burn scar running down the left side of his neck.", "a man with a burn scar")).toBe(
-    "A man has a burn scar, old and long healed to smooth, pale skin, running down the left side of his neck.",
+  // A scar below the face goes last in a sentence of its own, as one among the face's features was drawn on the cheek.
+  expect(drawnAsMeant("He has a shaved head, a black beard and a burn scar down the left side of his neck. He wears a coat.", "")).toBe(
+    "He has a shaved head, a black beard. He wears a coat. A burn scar down the left side of his neck, old and long healed to smooth, pale skin. The face and cheeks are clear and unmarked.",
+  );
+  expect(drawnAsMeant("His beard is trimmed; a burn scar runs down his neck.", "")).toBe(
+    "His beard is trimmed. A burn scar runs down his neck, old and long healed to smooth, pale skin. The face and cheeks are clear and unmarked.",
+  );
+  // One on the face stays where it is.
+  expect(drawnAsMeant("A man has a burn scar running down his left cheek.", "a man with a burn scar")).toBe(
+    "A man has a burn scar, old and long healed to smooth, pale skin, running down his left cheek.",
   );
   // A scar the words already date is left as it is, as is a scarf or anything scarred.
   expect(drawnAsMeant("a fresh red scar on her cheek, a scarf and a scarred jaw", "")).toBe("a fresh red scar on her cheek, a scarf and a scarred jaw");

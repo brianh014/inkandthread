@@ -31,6 +31,15 @@ test("a reply's numbers name each Loose End once, none past the list and none th
 test("a pause closes at most a quarter of the Loose Ends, the first named first, and none when a reply names over half", () => {
   expect(settledOf(ends(12), [4, 1, 2, 3]).settled).toEqual(["Loose end 3.", "Loose end 0.", "Loose end 1."]);
   expect(settledOf(ends(12), [1, 2, 3, 4, 5, 6, 7])).toEqual({ named: 7, settled: [] });
+  // But one named of one is no guess.
+  expect(settledOf(ends(1), [1]).settled).toEqual(["Loose end 0."]);
+});
+
+test("the pause still closes a quarter when the Scribe names most of the Loose Ends, as a long list is mostly left behind", async () => {
+  const state = { ...structuredClone(openingState), looseEnds: ends(8) };
+  const checked = savesWith(state);
+  await closeLooseEnds(scriptedTextProvider(JSON.stringify({ settled: [1, 2, 3, 4, 5, 6] })).textProvider, checked.saves, "save", signal);
+  expect(checked.changes[0]?.[0]).toMatchObject({ settled: ["Loose end 0.", "Loose end 1."] });
 });
 
 test("the pause closes what the Scribe found settled, asks nothing with few open, and a failure closes none", async () => {

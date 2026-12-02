@@ -526,7 +526,8 @@ export function textProvider(
         }
         // Or twice that from the ask, once it thinks, as a model slow to start thought until its retry had no time left.
         const fromStart = thoughtFrom !== undefined && Date.now() - (asked ?? started) > 2 * (thinkingMs ?? 0) && ms <= (thinkingMs ?? 0);
-        if (thinkingBudget && !budget && thinkingMs && !reply && (ms > thinkingMs || fromStart) && !mustThink) {
+        // A call sent thinking off sends no budget, so one that thinks anyway is stopped by time as well.
+        if (thinkingBudget && (!budget || off) && thinkingMs && !reply && (ms > thinkingMs || fromStart) && !mustThink) {
           log.info("text", "Thinking budget reached", {
             ...named,
             model: textModel,

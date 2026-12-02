@@ -201,8 +201,8 @@ const CHOICES_FIRST_BYTE_MS = 8_000;
 /**
  * Three Choices for a reply that came without usable ones, asked of the Narrator alone, so the Turn's story isn't lost for them.
  * Undefined on any failure, which leaves the Turn without Choices: the player writes their own move, or Regenerates for some.
- * Sent the previous reply and the player's move too, and asked a level below the player's Thinking, as from the reply alone it
- * timed out 5 times in a 30-round DeepSeek play and wrote the weakest Choices when it didn't.
+ * Sent the previous reply and the player's move too, as from the reply alone it timed out 5 times in a 30-round DeepSeek play
+ * and wrote the weakest Choices when it didn't. Asked thinking off, or a level below the player's Thinking of a model that must think.
  * Sent the PC's Journal too, as without it a Choice was written on a note no one wrote.
  * Sent who the PC is, what they wear and carry, where they are and who is there (names only), as without them Choices spoke of
  * "my father's letter" for a letter that wasn't the PC's and offered again what the PC had already done.

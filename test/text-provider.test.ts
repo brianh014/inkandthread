@@ -695,17 +695,25 @@ test("a model that can't take a thinking budget is stopped by time alone, from i
     yield hmm;
     yield* [delta("Done."), "data: [DONE]\n\n"];
   };
-  play([long, slow, slow], listing, scriptedDice(), true);
+  play([long, slow, slow, slow], listing, scriptedDice(), true);
   const settings = settingsStore(join(folder.path, "settings.json"));
   settings.update({ textThinking: "low", textModel: "plain/model" });
-  const send = () =>
-    textProvider(settings)([{ role: "user", content: "Hi" }], { thinkingBudget: 100, thinkingMs: 100, onText: () => {}, signal: new AbortController().signal });
+  const send = (thinkingOff = false) =>
+    textProvider(settings)([{ role: "user", content: "Hi" }], {
+      thinkingBudget: 100,
+      thinkingMs: 100,
+      thinkingOff,
+      onText: () => {},
+      signal: new AbortController().signal,
+    });
 
   const log = await logOf(async () => {
     expect(await send()).toBe("Done.");
     await expect(send()).rejects.toBeInstanceOf(ThinkingBudgetReached);
     settings.update({ textModel: "fake/model" });
     expect(await send()).toBe("Done.");
+    // Asked for thinking off, it's sent no budget, so one that thinks anyway is stopped by time.
+    await expect(send(true)).rejects.toBeInstanceOf(ThinkingBudgetReached);
   }, "info");
 
   expect(log).toContain("Thinking budget reached");

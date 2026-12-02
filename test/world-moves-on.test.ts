@@ -965,6 +965,25 @@ test("only the thread open longest, past thirty replies, is marked run_long, and
   expect(log).toContain('"runLong":1');
 });
 
+test("a long-open thread whose plan is still ahead isn't pressed, and the next oldest getting a plan is instead", async () => {
+  const LATER = "A storm will close the harbour for a week.";
+  const told = play(narration("Ash waits.", hoursOn(4, "noon")), moved());
+  const id = planned(40, undefined, {
+    plotThreads: [THIEF, LATER],
+    threadsQuestion: { [THIEF]: "Whether the thief gets the ledger.", [LATER]: "Whether the storm closes the harbour." },
+    threadsPlan: { [THIEF]: "The thief will rob the library stacks for the ledger.", [LATER]: "The harbour master will chain the boats." },
+    threadsDue: { [THIEF]: 40, [LATER]: 11 },
+  });
+  const saves = store();
+  for (let reply = 0; reply < 31; reply++) saves.commitTurn(id, saves.latestMessageId(id), `Wait ${reply}.`, `Reply ${reply}.`, undefined, (state) => state);
+
+  await logOf(async () => expect((await turn(id, "I wait.")).ok).toBe(true), "info");
+
+  const [thief, storm] = JSON.parse(told.prompts[1]!.at(-1)!.content).plot_threads;
+  expect(thief).not.toHaveProperty("run_long");
+  expect(storm).toMatchObject({ run_long: true });
+});
+
 test("a plan whose hour is still ahead stands through a move, which changes only what its people have done", async () => {
   const plan = "The thief will rob the library stacks for the ledger.";
   play(

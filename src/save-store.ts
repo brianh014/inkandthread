@@ -1346,6 +1346,21 @@ export function saveStore(savesDir: string) {
       return currentState(db);
     },
 
+    /** The first Message whose Snapshot holds each Plot Thread question, in one read, as a move asks how long each thread has been open. */
+    questionsSince(id: string) {
+      using db = open(id);
+      return new Map(
+        db
+          .query<{ question: string; since: number }, []>(
+            `SELECT question.value AS question, min(message_id) AS since FROM snapshot_sections
+             JOIN sections ON sections.id = section_id, json_each(content) AS question
+             WHERE snapshot_sections.name = 'threadsQuestion' GROUP BY question.value`,
+          )
+          .all()
+          .map(({ question, since }) => [question, since]),
+      );
+    },
+
     snapshot(id: string, messageId: number) {
       using db = open(id);
       const sections = sectionsAt(db, messageId);

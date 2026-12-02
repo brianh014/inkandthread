@@ -327,6 +327,9 @@ test("schema mode is used on a model that supports it", async () => {
   // Balanced by default: OpenRouter routes it itself.
   expect(body.provider).toEqual({ require_parameters: true });
   expect(body.response_format).toMatchObject({ type: "json_schema", json_schema: { strict: true } });
+  // One key for every call, so a host that spreads calls over machines keeps them on the one holding the cache.
+  expect(body.prompt_cache_key).toBeString();
+  expect(new Set(provider.requests.map((request) => request.body.prompt_cache_key))).toEqual(new Set([body.prompt_cache_key]));
 });
 
 test.each([
@@ -359,6 +362,7 @@ test("a server that isn't OpenRouter gets schema mode but no routing, which a st
   await app.post(`/saves/${id}/turns`, { input: "I wait." });
 
   expect(provider.requests[0]!.body.provider).toBeUndefined();
+  expect(provider.requests[0]!.body.prompt_cache_key).toBeUndefined();
   expect(provider.requests[0]!.body.response_format).toMatchObject({ type: "json_schema" });
   const { schema } = provider.requests[0]!.body.response_format.json_schema;
 

@@ -213,6 +213,9 @@ export function textProvider(
   const offRefused = new Set<string>();
   // Servers that refused `stream_options`, so they aren't asked again until the app restarts.
   const usageRefused = new Set<string>();
+  // A host such as DeepInfra spreads calls over machines that don't share a prompt cache; one key sends them to the same one.
+  // shortcut: one key per run, not per Save; key it by Save if players switch stories often.
+  const cacheKey = crypto.randomUUID();
 
   async function supportsSchema(url: string, model: string, headers: Record<string, string>, signal: AbortSignal) {
     const known = schemaSupport.get(`${url} ${model}`);
@@ -367,7 +370,14 @@ export function textProvider(
     const send = async (useSchema: boolean, askUsage: boolean) => {
       asked ??= Date.now();
       heardFrom();
-      log.verbose("text", "Prompt sent", () => ({ ...named, model: textModel, messages: prompt.length, chars: sent.length, schema: useSchema }));
+      log.verbose("text", "Prompt sent", () => ({
+        ...named,
+        model: textModel,
+        messages: prompt.length,
+        chars: sent.length,
+        schema: useSchema,
+        ...(openRouter && { cacheKey }),
+      }));
       const response = await fetch(`${url}/chat/completions`, {
         method: "POST",
         headers: { ...headers, "Content-Type": "application/json" },
@@ -390,7 +400,7 @@ export function textProvider(
               : { reasoning: off ? { enabled: false } : budget ? { max_tokens: budget } : { effort: textThinking } })),
           ...(useSchema && { response_format: { type: "json_schema", json_schema: { name: "narrator_response", strict: true, schema } } }),
           // OpenRouter only: a strict server such as OpenAI refuses a field it does not know.
-          ...(openRouter && { provider: { ...(useSchema && { require_parameters: true }), ...routing(chosen) } }),
+          ...(openRouter && { prompt_cache_key: cacheKey, provider: { ...(useSchema && { require_parameters: true }), ...routing(chosen) } }),
         }),
       });
       heardFrom();

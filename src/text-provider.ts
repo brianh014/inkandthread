@@ -213,6 +213,10 @@ export function textProvider(
   const offRefused = new Set<string>();
   // Servers that refused `stream_options`, so they aren't asked again until the app restarts.
   const usageRefused = new Set<string>();
+  // A host such as DeepInfra spreads calls over machines that don't share a prompt cache; one key sends them to the same one. One
+  // key a kind of call, as with one for all, Kimi's Turns cached nothing while Choices and the rest ran between them.
+  // shortcut: one key per run, not per Save; key it by Save if players switch stories often.
+  const cacheKey = crypto.randomUUID();
 
   async function supportsSchema(url: string, model: string, headers: Record<string, string>, signal: AbortSignal) {
     const known = schemaSupport.get(`${url} ${model}`);
@@ -307,6 +311,10 @@ export function textProvider(
     const quiet = url.startsWith("https:") ? hostedSilenceMs : silenceMs;
     const headers = keyHeader(textApiKey);
     const sent = prompt.map(({ content }) => content).join("\n");
+    // Some models' chat templates (Kimi's, GLM's) move every system message to the front, so one after the story that changes each
+    // Turn, such as the Plot Threads, would change the front and miss the prompt cache. Sent as a user message it stays where it is.
+    const story = prompt.findIndex(({ role }) => role !== "system");
+    const messages = prompt.map((message, at) => (story >= 0 && at > story && message.role === "system" ? { ...message, role: "user" as const } : message));
     // A provider may echo what it was sent, and this text goes to the Server Log at Verbose, so no key and nothing of the prompt.
     const unkeyed = (text: string) => (textApiKey ? text.replaceAll(textApiKey, "[key]") : text);
     const redacted = (detail: string) => {
@@ -316,8 +324,9 @@ export function textProvider(
     };
     // Story in log is the one place a log holds story text, as the player chose it for debugging. Never the key, should the text hold it.
     const named = { ...(call && { call }), id: `${RUN}-${++calls}` };
+    const callKey = call ? `${cacheKey}-${call}` : cacheKey;
     onCall?.(named.id);
-    if (chosen.storyInLog) log.story("text", "Prompt text", { ...named, prompt: prompt.map(({ role, content }) => ({ role, content: unkeyed(content) })) });
+    if (chosen.storyInLog) log.story("text", "Prompt text", { ...named, prompt: messages.map(({ role, content }) => ({ role, content: unkeyed(content) })) });
     const failure = (error: ProviderError | undefined, status: number) => {
       if (isRefusal(error)) return new ContentRefused();
       log.verbose("text", "Text Provider error", () => ({ ...named, detail: redacted(JSON.stringify({ status, error })) }));
@@ -367,7 +376,14 @@ export function textProvider(
     const send = async (useSchema: boolean, askUsage: boolean) => {
       asked ??= Date.now();
       heardFrom();
-      log.verbose("text", "Prompt sent", () => ({ ...named, model: textModel, messages: prompt.length, chars: sent.length, schema: useSchema }));
+      log.verbose("text", "Prompt sent", () => ({
+        ...named,
+        model: textModel,
+        messages: prompt.length,
+        chars: sent.length,
+        schema: useSchema,
+        ...(openRouter && { cacheKey: callKey }),
+      }));
       const response = await fetch(`${url}/chat/completions`, {
         method: "POST",
         headers: { ...headers, "Content-Type": "application/json" },
@@ -376,7 +392,7 @@ export function textProvider(
         timeout: false,
         body: JSON.stringify({
           model: textModel,
-          messages: prompt,
+          messages,
           stream: true,
           // OpenRouter reports usage anyway; other servers, Google's and local ones among them, only when asked.
           ...(askUsage && { stream_options: { include_usage: true } }),
@@ -390,7 +406,7 @@ export function textProvider(
               : { reasoning: off ? { enabled: false } : budget ? { max_tokens: budget } : { effort: textThinking } })),
           ...(useSchema && { response_format: { type: "json_schema", json_schema: { name: "narrator_response", strict: true, schema } } }),
           // OpenRouter only: a strict server such as OpenAI refuses a field it does not know.
-          ...(openRouter && { provider: { ...(useSchema && { require_parameters: true }), ...routing(chosen) } }),
+          ...(openRouter && { prompt_cache_key: callKey, provider: { ...(useSchema && { require_parameters: true }), ...routing(chosen) } }),
         }),
       });
       heardFrom();

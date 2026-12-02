@@ -171,7 +171,8 @@ test("a Check request shows no narration, and the result narration streams after
   expect(events.map(({ event }) => event)).toEqual(["narration", "reply", "done"]);
   expect(events[0]!.data).toEqual({ text: "You land." });
   const messages: { role: string; content: string }[] = provider.requests[1]!.body.messages;
-  expect(messages.map(({ role }) => role)).toEqual(["system", "system", "user", "system"]);
+  // The Check result is sent as a user message, as a system one after the story would be moved to the front by some chat templates.
+  expect(messages.map(({ role }) => role)).toEqual(["system", "system", "user", "user"]);
   expect(messages[1]!.content).toContain("world_rules:");
   expect(messages[2]!.content).toContain("I leap the gap.");
   expect(messages[3]!.content).toStartWith("The Check is resolved");
@@ -327,6 +328,10 @@ test("schema mode is used on a model that supports it", async () => {
   // Balanced by default: OpenRouter routes it itself.
   expect(body.provider).toEqual({ require_parameters: true });
   expect(body.response_format).toMatchObject({ type: "json_schema", json_schema: { strict: true } });
+  // One key a run and kind of call, so a host that spreads calls over machines keeps each kind on the one holding its cache.
+  expect(body.prompt_cache_key).toEndWith("-turn");
+  const run = (key: string) => key.slice(0, 36);
+  expect(new Set(provider.requests.map((request) => run(request.body.prompt_cache_key)))).toEqual(new Set([run(body.prompt_cache_key)]));
 });
 
 test.each([
@@ -359,6 +364,7 @@ test("a server that isn't OpenRouter gets schema mode but no routing, which a st
   await app.post(`/saves/${id}/turns`, { input: "I wait." });
 
   expect(provider.requests[0]!.body.provider).toBeUndefined();
+  expect(provider.requests[0]!.body.prompt_cache_key).toBeUndefined();
   expect(provider.requests[0]!.body.response_format).toMatchObject({ type: "json_schema" });
   const { schema } = provider.requests[0]!.body.response_format.json_schema;
 

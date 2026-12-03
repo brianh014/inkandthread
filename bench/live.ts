@@ -60,6 +60,8 @@ export type GivenBoxes = {
   tone?: string;
   artStyle?: string;
   pc?: Partial<PcDraft>;
+  /** How many Important Characters to add after Pick for me, each an empty row filled by Enhance, as a player would. */
+  characters?: number;
 };
 
 /**
@@ -90,7 +92,16 @@ export async function randomStory(url: URL, themeName = pickOne(Object.keys(THEM
   const { title = boxes.title, worldBrief = boxes.worldBrief, startingHook = boxes.startingHook, ...pcPicked } = picked;
   const { inventory, ...pc } = { ...givenPc, ...pcPicked };
   const choices = { title, theme, tone: toneText(toneName, ""), worldBrief, basedOn: boxes.basedOn, startingHook, artStyle };
-  const world = await post("/worlds", { ...choices, pc, inventory });
+  // Pick for me leaves Important Characters alone, so each is a new row whose boxes Enhance writes from scratch.
+  const characters: { name: string; description: string }[] = [];
+  for (let added = 0; added < (given.characters ?? 0); added++) {
+    const ask = (field: string, character: { name: string; description: string }) =>
+      post("/enhance", { field, text: "", ...choices, characters, character, pc: { ...pc, inventory } });
+    const name = (await ask("characterName", { name: "", description: "" })).text!;
+    const description = (await ask("characterDescription", { name, description: "" })).text!;
+    characters.push({ name, description });
+  }
+  const world = await post("/worlds", { ...choices, pc, inventory, characters });
   return (await post(`/worlds/${world.id}/begin`, { artStyle })).id!;
 }
 

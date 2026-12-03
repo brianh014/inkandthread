@@ -40,9 +40,10 @@ export const MOVE_LIMIT = { ms: 120_000 };
 // shortcut: a model that refuses to stop thinking thinks through it to the limit each time; keep the half-limit rule for such a
 // model if its moves start running to the limit.
 export const NOWS_REASK = { ms: 20_000 };
-// How long from its ask a move may think before it is asked again without thinking, which took 13 to 15 s, as
-// one thinking to the limit was lost whole. DeepSeek's longest moves that answered in time thought about 87 s.
-export const MOVE_THINKING_MS = MOVE_LIMIT.ms - NOWS_REASK.ms - 10_000;
+// How long from its ask a move may think before it is asked again without thinking, in what a re-ask without thinking needs, as
+// one thinking to the limit was lost whole. Not sooner, as DeepSeek's moves that answered in time thought up to about 90 s, and a
+// cut move's answers go untaken.
+export const MOVE_THINKING_MS = MOVE_LIMIT.ms - NOWS_REASK.ms;
 
 // Story hours a Turn must skip to be a pause, as a move on every change of place, room to room, ran 15 times in one afternoon.
 const MOVE_HOURS = 3;

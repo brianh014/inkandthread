@@ -303,9 +303,9 @@ export function textProvider(
     if (!textModel) throw new SettingsFault("No text model is set, so choose one in Settings");
     const url = textBaseUrl.replace(/\/$/, "");
     const modelKey = `${url} ${textModel}`;
-    // A call asked to think not at all is sent a level at Default too, as thinking off goes only with one, and a model that
-    // won't take it off then thinks at that level.
-    const lowered = lessThinking || thinkingOff ? lowerThinking(chosenThinking, lessThinking) : chosenThinking;
+    // A call with a time alone asked to think not at all is sent a level at Default too, as thinking off goes only with one, and a
+    // model that won't take it off then thinks at that level. Not one with a budget, which at Default is stopped by time instead.
+    const lowered = lessThinking || (thinkingOff && thinkingMs && !thinkingBudget) ? lowerThinking(chosenThinking, lessThinking) : chosenThinking;
     let textThinking = LEVELS.includes(lowered) ? LEVELS[Math.max(LEVELS.indexOf(lowered), lowestTaken.get(modelKey) ?? 0)]! : lowered;
     const openRouter = url.includes("openrouter.ai");
     // shortcut: https stands for a hosted API, as local servers run on http; a self-hosted server behind https that loads models

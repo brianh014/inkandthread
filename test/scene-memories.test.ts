@@ -69,7 +69,11 @@ const lastPrompt = () =>
     .map(({ content }) => content)
     .join(" ");
 /** The Messages of the last prompt, not counting the Turn's own input. */
-const window = () => narratorPrompts().at(-1)!.slice(1, -2);
+const window = () =>
+  narratorPrompts()
+    .at(-1)!
+    .slice(1, -1)
+    .filter(({ role }) => role !== "system");
 const journal = async (id: string) =>
   (await (await app.get(`/saves/${id}/journal`)).json()) as { sceneMemories: { firstMessage: number; lastMessage: number; text: string }[] };
 
@@ -269,7 +273,7 @@ test("Scene Memories end the first system message, as text only, and the summary
 
   expect(prompt[0]!.content.endsWith('each opening with the date and time its scene began where the story had one: ["Older.","Newer."]')).toBe(true);
   expect(prompt[0]!.content).not.toContain("firstMessage");
-  expect(prompt.at(-2)!.content).toContain("Summary of the story up to a recent reply, which the Messages above may carry on past: So far.");
+  expect(prompt.at(-3)!.content).toContain("Summary of the story up to a recent reply, which the Messages since that reply may carry on past: So far.");
 });
 
 test("what changes from Turn to Turn stays out of the prompt's start, so the provider can cache it", async () => {

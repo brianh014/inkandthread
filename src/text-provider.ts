@@ -213,8 +213,8 @@ export function textProvider(
   const offRefused = new Set<string>();
   // Servers that refused `stream_options`, so they aren't asked again until the app restarts.
   const usageRefused = new Set<string>();
-  // A host such as DeepInfra spreads calls over machines that don't share a prompt cache; one key sends them to the same one. One
-  // key a kind of call, as with one for all, Kimi's Turns cached nothing while Choices and the rest ran between them.
+  // Kept as it's harmless, though ticket 137's tests found it doesn't send calls to one machine: DeepInfra caches whatever start a
+  // request shares with an earlier one, and a hybrid model such as Kimi K3 only where an earlier request ended.
   // shortcut: one key per run, not per Save; key it by Save if players switch stories often.
   const cacheKey = crypto.randomUUID();
 

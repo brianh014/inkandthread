@@ -5,7 +5,7 @@ import { promptStyle } from "./graph-builder";
 import { withArtStyleFor } from "./web/art-styles";
 import { errorFields, errorType, log } from "./logger";
 import {
-  assemblePrompt,
+  assembleTurn,
   chapterTitlePrompt,
   isContinueInput,
   editInstruction,
@@ -730,7 +730,7 @@ function turnPrompt(
     journalEdits,
     picture,
     written = false,
-  }: Pick<Parameters<typeof assemblePrompt>[0], "state" | "messages" | "input" | "directions" | "journalEdits"> & {
+  }: Pick<Parameters<typeof assembleTurn>[0], "state" | "messages" | "input" | "directions" | "journalEdits"> & {
     picture: boolean;
     /** Whether the player has written the reply, which nothing can be brought on in. */
     written?: boolean;
@@ -745,7 +745,7 @@ function turnPrompt(
   const due =
     input === OPENING_INPUT ? undefined : duePlan(id, state, save.pc.name, replyBefore(messages), storyPace(saves, id, messages, clockOf(state.storyTime)));
   if (due && !written) log.info("world", "Due plan offered", { save: id, thread: state.plotThreads.findIndex((truth) => state.threadsPlan[truth] === due) });
-  const prompt = assemblePrompt({
+  const { prompt, shown } = assembleTurn({
     save: withArtStyleFor(save, current),
     state,
     messages,
@@ -764,6 +764,8 @@ function turnPrompt(
     responseSchema: JSON.stringify(SCHEMAS.any),
     promptStyle: picture ? promptStyle(current) : null,
     scenePeople: current.scenePeople,
+    // Only the window's are read, and it starts after the latest Scene Memory, if any.
+    shownBefore: saves.shown(id, state.sceneMemories.at(-1)?.lastMessage ?? 0),
   });
   // Tokens by part, counts only, so a long story's log shows which part of the prompt grew.
   log.info("turn", "Prompt size", () => {
@@ -777,7 +779,8 @@ function turnPrompt(
       // Whether earlier lines were sent for how anyone in view talks, as only long stories have them.
       voices: rest.some(({ role, content }) => role === "system" && content.includes('"how_they_speak"')),
       recent: tokens(rest.filter(({ role }) => role !== "system").map(({ content }) => content)),
-      latest: tokens(rest.filter(({ role }) => role === "system").map(({ content }) => content)),
+      // The fresh tail alone: the segment's notes are system messages too, and come under segment.
+      latest: tokens(prompt.at(-2)?.content),
       // What is sent: the Scene Memories that go whole, and the gists that stand in for the oldest.
       sceneMemories: tokens(
         memoriesSent(state.sceneMemories)
@@ -795,10 +798,16 @@ function turnPrompt(
       known: tokens(state.pcKnown),
       looseEnds: tokens(state.looseEnds),
       lore: tokens(state.worldBible),
+      // The part a provider's cache can keep from the last Turn: the front and the Messages with what earlier Turns added to them.
+      segment: tokens(prompt.slice(0, prompt.length - 2).map(({ content }) => content)),
+      // What this Turn added to a segment it carries on, or the whole view when it starts one (newSegment).
+      added: tokens(shown.parts),
+      newSegment: !!shown.full,
     };
   });
   return {
     prompt,
+    shown,
     due,
     memory: rememberWith(
       nextMemory(textProvider, messages, state.sceneMemories, memoryStart, current.textRecentMessages, signal),
@@ -968,7 +977,7 @@ export async function playTurn(
   const basedOn = saves.latestMessageId(id);
   const state = saves.latestState(id);
   const messages = saves.messages(id);
-  const { prompt, due, memory, clockBack, recentMoves } = turnPrompt(saves, settings, id, signal, textProvider, {
+  const { prompt, shown, due, memory, clockBack, recentMoves } = turnPrompt(saves, settings, id, signal, textProvider, {
     state,
     messages,
     input,
@@ -1003,7 +1012,7 @@ export async function playTurn(
     recentMoves,
     // The PC attempts nothing in a Continue, so there is nothing to roll for.
     rollCheck: mayCheck && !isContinueInput(input) ? (request) => resolveCheck(request, dice, nearMissMargin) : undefined,
-    commit: (narration, check, advance, choices) => saves.commitTurn(id, basedOn, input, narration, check, advance, choices),
+    commit: (narration, check, advance, choices) => saves.commitTurn(id, basedOn, input, narration, check, advance, choices, shown),
     committed: (messageId, scene) => images.sceneChanged(id, messageId, scene),
     // Only what the player did counts, so not the opening or a Continue, which have nothing to check.
     counted: kind === "turn" && !isContinueInput(input) ? (turn) => usage?.turn(id, model, turn) : undefined,
@@ -1064,7 +1073,7 @@ export async function replaceResponse(
   const taken = saves.latestState(id);
   // The old picture goes with its response, so the new one always gets its own, whatever the Narrator decides.
   const hadPicture = !!sceneImage || images.sceneDrawing(id, messageId);
-  const { prompt, due, memory, clockBack, recentMoves } = turnPrompt(saves, settings, id, signal, textProvider, {
+  const { prompt, shown, due, memory, clockBack, recentMoves } = turnPrompt(saves, settings, id, signal, textProvider, {
     state,
     messages,
     input,
@@ -1105,7 +1114,7 @@ export async function replaceResponse(
           roll: rolled?.roll,
           outcome: rolled?.outcome,
         });
-      const replies = saves.replaceTurn(id, messageId, text, rolled, advance, feedback?.trim() || undefined, choices);
+      const replies = saves.replaceTurn(id, messageId, text, rolled, advance, feedback?.trim() || undefined, choices, shown);
       if (movesDropped > 0) {
         moveSoon(id);
         log.info("world", "World move dropped with the replaced response", { save: id, kind, moves: movesDropped });

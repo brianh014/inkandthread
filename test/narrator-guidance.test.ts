@@ -156,8 +156,13 @@ test("the state gives looks only to those named near the scene, and those in vie
 
   await app.post(`/saves/${id}/turns`, { input: "I ask after Wynn." });
 
-  expect(lastSystem()).toContain('{"name":"Hesper"},{"name":"Orrin"},{"name":"Wynn","appearance":"a red sash"}');
-  expect(lastSystem().split("a coat of gull feathers")).toHaveLength(2);
+  // The npcs go in the segment, added by the Turn that first had them.
+  const prompt = prompts
+    .at(-1)!
+    .map(({ content }) => content)
+    .join(" ");
+  expect(prompt).toContain('npcs: [{"name":"Hesper"},{"name":"Orrin"},{"name":"Wynn","appearance":"a red sash"}]');
+  expect(prompt.split("a coat of gull feathers")).toHaveLength(2);
 });
 
 test("a reply that still sends the retired set_summary or the old summary field is kept without them", async () => {

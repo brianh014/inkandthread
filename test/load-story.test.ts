@@ -574,7 +574,7 @@ const TABLE_TRICKS: [string, (db: Database) => void][] = [
     (db) => {
       db.run("DROP TABLE messages");
       db.run(
-        "CREATE TABLE messages (id INTEGER PRIMARY KEY, role TEXT, text TEXT, hidden_check TEXT, edits TEXT, direction TEXT, created_at TEXT, choices TEXT, CHECK (id < 1))",
+        "CREATE TABLE messages (id INTEGER PRIMARY KEY, role TEXT, text TEXT, hidden_check TEXT, edits TEXT, direction TEXT, created_at TEXT, choices TEXT, shown TEXT, CHECK (id < 1))",
       );
     },
   ],
@@ -582,7 +582,9 @@ const TABLE_TRICKS: [string, (db: Database) => void][] = [
     "Message ids with no primary key",
     (db) => {
       db.run("DROP TABLE messages");
-      db.run("CREATE TABLE messages (id INTEGER, role TEXT, text TEXT, hidden_check TEXT, edits TEXT, direction TEXT, created_at TEXT, choices TEXT)");
+      db.run(
+        "CREATE TABLE messages (id INTEGER, role TEXT, text TEXT, hidden_check TEXT, edits TEXT, direction TEXT, created_at TEXT, choices TEXT, shown TEXT)",
+      );
     },
   ],
   [
@@ -590,7 +592,7 @@ const TABLE_TRICKS: [string, (db: Database) => void][] = [
     (db) => {
       db.run("DROP TABLE messages");
       db.run(
-        "CREATE TABLE messages (id INTEGER PRIMARY KEY, role TEXT, hidden_check TEXT, edits TEXT, direction TEXT, created_at TEXT, choices TEXT, text TEXT AS ('x'))",
+        "CREATE TABLE messages (id INTEGER PRIMARY KEY, role TEXT, hidden_check TEXT, edits TEXT, direction TEXT, created_at TEXT, choices TEXT, shown TEXT, text TEXT AS ('x'))",
       );
     },
   ],

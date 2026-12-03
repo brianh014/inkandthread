@@ -1,0 +1,128 @@
+import { expect, test } from "bun:test";
+import { assembleTurn, changesSince, type Shown } from "../src/prompt-assembler";
+import type { Message } from "../src/save-store";
+import { openingState, type State } from "../src/state-applier";
+
+const view = (lore: Record<string, string> = {}, facts: string[] = []) => ({
+  lore,
+  npcs: {},
+  facts: Object.fromEntries(facts.map((fact) => [fact, ""])),
+  known: {},
+  summaries: {},
+  world_rules: { "": "[]" },
+  summary: { "": "" },
+});
+
+const ALL = { lore: { Harbour: "old", Chapel: "same", Mill: "added" } };
+
+test("only what was added or rewritten is sent again, and Lore no longer chosen stays where it was shown", () => {
+  const { parts: seen } = changesSince({}, view({ Harbour: "old", Chapel: "same" }, ["The tide turns at six."]), ALL);
+  // Rewritten, added, not chosen (Chapel) and unchanged (the fact).
+  expect(changesSince(seen, view({ Harbour: "new", Mill: "added" }, ["The tide turns at six."]), ALL)).toEqual({
+    parts: { lore: { Harbour: "new", Mill: "added" } },
+  });
+  expect(changesSince(seen, view({ Harbour: "old" }, ["The tide turns at six."]), ALL)).toEqual({ parts: {} });
+});
+
+test("what is no longer so is named, such as a replaced fact or a deleted Lore Entry", () => {
+  const { parts: seen } = changesSince({}, view({ Harbour: "old", Chapel: "same" }, ["The bridge stands."]), ALL);
+  expect(changesSince(seen, view({ Harbour: "old" }, ["The bridge has fallen."]), { lore: { Harbour: "old" } })).toEqual({
+    parts: { facts: { "The bridge has fallen.": "" } },
+    gone: { lore: ["Chapel"], facts: ["The bridge stands."] },
+  });
+});
+
+test("a Lore Entry rewritten while not chosen is sent again, and a person's looks changed out of view too", () => {
+  const { parts: seen } = changesSince({}, { ...view({ Harbour: "busy docks" }), npcs: { Thorne: '{"appearance":"tall"}' } });
+  const now = changesSince(seen, { ...view(), npcs: { Thorne: "" } }, { lore: { Harbour: "burned" }, npcs: { Thorne: '{"appearance":"tall, scarred"}' } });
+  expect(now.parts).toEqual({ lore: { Harbour: "burned" }, npcs: { Thorne: '{"appearance":"tall, scarred"}' } });
+});
+
+test("a person by name alone adds nothing once their looks were shown, but a cleared summary is a change", () => {
+  const withLooks = { ...view(), npcs: { Thorne: '{"name":"Thorne","appearance":"tall"}' }, summaries: { Thorne: "A clerk." } };
+  const { parts: seen } = changesSince({}, withLooks);
+  expect(changesSince(seen, { ...view(), npcs: { Thorne: "" }, summaries: { Thorne: "A clerk." } })).toEqual({ parts: {} });
+  expect(changesSince(seen, { ...view(), npcs: { Thorne: "" }, summaries: { Thorne: "" } }).parts).toEqual({ summaries: { Thorne: "" } });
+  expect(changesSince({}, { ...view(), npcs: { Thorne: "" } }).parts.npcs).toEqual({ Thorne: "" });
+});
+
+const pairs = (count: number): Message[] =>
+  Array.from({ length: count * 2 }, (_, index) => ({ id: index + 1, role: index % 2 ? "narrator" : "player", text: `Message ${index + 1}.` }));
+
+const entry = (title: string, content: string) => ({ title, keywords: [title], content, alwaysOn: false });
+
+/** Plays `turns` Turns, each storing what it added, as the Save does, and returns each Turn's prompt and addition. */
+function play(turns: number, stateAt: (turn: number) => State, sceneMemories: (turn: number) => State["sceneMemories"] = () => []) {
+  const shownBefore = new Map<number, Shown>();
+  const sent = [];
+  for (let turn = 0; turn < turns; turn++) {
+    const messages = pairs(turn);
+    const turnSent = assembleTurn({
+      save: { worldBrief: "A drowned city", pc: { name: "Ash" }, startingHook: "" },
+      state: { ...stateAt(turn), sceneMemories: sceneMemories(turn) },
+      messages,
+      modelInstructions: "",
+      input: `Message ${turn * 2 + 1}.`,
+      responseSchema: "{}",
+      promptStyle: null,
+      shownBefore,
+    });
+    sent.push(turnSent);
+    // The move is the next Message stored, so what this Turn added goes with it.
+    shownBefore.set(turn * 2 + 1, turnSent.shown);
+  }
+  return sent;
+}
+
+const text = (prompt: { content: string }[]) => prompt.map(({ content }) => content).join("\n");
+
+test("each Turn's prompt starts with the last one's, up to its fresh tail, and adds only what changed", () => {
+  const state = (): State => ({ ...structuredClone(openingState), worldBible: [entry("Message", "Everyone's messages.")] });
+  const sent = play(5, state);
+  expect(sent[0]!.shown.full).toBe(true);
+  for (let turn = 1; turn < sent.length; turn++) {
+    const before = sent[turn - 1]!.prompt;
+    expect(text(sent[turn]!.prompt).startsWith(text(before.slice(0, -2)))).toBe(true);
+    expect(sent[turn]!.shown.full).toBeUndefined();
+  }
+  expect(sent.slice(1).map(({ shown }) => shown.parts)).toEqual([{}, {}, {}, {}]);
+});
+
+test("a rewritten Lore Entry is sent again, replacing the one above", () => {
+  const state = (turn: number): State => ({
+    ...structuredClone(openingState),
+    worldBible: [entry("Message", turn >= 2 ? "Flooded now." : "Grey stone.")],
+  });
+  const sent = play(4, state);
+  expect(sent[2]!.shown.parts.lore?.Message).toContain("Flooded now.");
+  expect(sent[3]!.shown.parts).toEqual({});
+  // Both versions stay in the segment, the newer one after.
+  const later = text(sent[3]!.prompt);
+  expect(later.indexOf("Grey stone.")).toBeLessThan(later.indexOf("Flooded now."));
+});
+
+test("a removed fact is named in the next note, and stays named only once", () => {
+  const state = (turn: number): State => ({ ...structuredClone(openingState), pcKnown: { facts: turn < 2 ? ["The bridge stands."] : [], npcs: [] } });
+  const sent = play(4, state);
+  expect(sent[2]!.shown.gone).toEqual({ facts: ["The bridge stands."] });
+  expect(text(sent[2]!.prompt)).toContain('No longer so, so set these aside: {"known facts":["The bridge stands."]}');
+  expect(sent[3]!.shown.gone).toBeUndefined();
+});
+
+test("a new Scene Memory starts a new segment, as it changes the front anyway", () => {
+  const state = () => ({ ...structuredClone(openingState), worldBible: [entry("Message", "Grey stone.")] });
+  const memories = (turn: number) => (turn >= 3 ? [{ firstMessage: 1, lastMessage: 2, text: "Ash arrived." }] : []);
+  const sent = play(5, state, memories);
+  expect(sent.map(({ shown }) => !!shown.full)).toEqual([true, false, false, true, false]);
+});
+
+test("a segment starts again once what later Turns added passes its cap", () => {
+  // One entry of about 1,000 tokens, rewritten every Turn, so the notes pass the cap within a few Turns.
+  const state = (turn: number): State => ({ ...structuredClone(openingState), worldBible: [entry("Message", `${"x".repeat(4000)} ${turn}`)] });
+  const sent = play(10, state);
+  const starts = sent.map(({ shown }) => !!shown.full);
+  expect(starts[0]).toBe(true);
+  expect(starts.slice(1).some(Boolean)).toBe(true);
+  // Never two in a row: each start is followed by Turns that add to it.
+  expect(starts.some((full, at) => full && starts[at + 1])).toBe(false);
+});

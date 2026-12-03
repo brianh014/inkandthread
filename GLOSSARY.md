@@ -33,6 +33,10 @@ A single entry in the chat history, and the unit the player can revert to.
 One player input together with the Narrator's response to it.
 _Avoid_: Message (when the input-and-response pair is meant)
 
+**Segment**:
+The start of a Turn's prompt that only grows from Turn to Turn, so a provider's cache keeps it: the Narrator's rules, the Scene Memories and the recent Messages, with notes of the Lore, people, known facts, world_rules and summary placed between them. The Turn that starts one sends them whole, and each later Turn only what changed, stored with its move. A new Scene Memory starts a new segment, as do later notes past a size cap. What comes after it, sent fresh each Turn and never kept, is the **tail**: the Plot Threads, the rest of the state and the rules that close the prompt.
+_Avoid_: cached prefix (the provider's term for what it reuses)
+
 **Scene**:
 A continuous place and situation in the story. A Scene can have several Scene Images over time, such as when its cast changes.
 

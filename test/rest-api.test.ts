@@ -265,8 +265,9 @@ test("repeating a known NPC is harmless, and adding an NPC who exists gives them
   expect(await snapshotAt(app, id, 4)).toMatchObject({ pcKnown: { npcs: ["Mara"] } });
   // Mara now has the second add's looks, as update_npc would give her, which the next prompt shows.
   await app.post(`/saves/${id}/turns`, { input: "Three." });
-  expect(JSON.stringify(prompts[2])).toContain("a stranger");
-  expect(JSON.stringify(prompts[2])).not.toContain("grey coat");
+  // Looks once shown stay where they were, and the new ones come after, replacing them.
+  const third = JSON.stringify(prompts[2]);
+  expect(third.lastIndexOf("a stranger")).toBeGreaterThan(third.lastIndexOf("grey coat"));
 });
 
 test("a Narrator can update an NPC, and the next Turn's prompt carries the state", async () => {
@@ -1218,8 +1219,10 @@ test("always-on Lore Entries spend the token budget first, and keyword-activated
 
   expect(contents(prompts[0]).join()).not.toContain("too-big-content");
   expect(contents(prompts[0]).join()).toContain("small-content");
-  expect(contents(prompts[1]).join()).toContain("always-content");
-  expect(contents(prompts[1]).join()).not.toContain("small-content");
+  // What the second Turn chose, as what the first showed stays in the segment.
+  const added = prompts[1]!.at(-3)!.content;
+  expect(added).toContain("always-content");
+  expect(added).not.toContain("small-content");
 });
 
 test("Plot Threads and world_rules spend the token budget too", async () => {
@@ -1244,9 +1247,10 @@ test("world_rules come after the story so far, with the instruction to fail viol
 
   await app.post(`/saves/${id}/turns`, { input: "I cast a fireball." });
 
+  // world_rules go in the segment, after the story, and the instruction in the fresh part after it.
+  expect(prompts[0]!.at(-3)!.content).toContain("no-magic-rule");
   const rules = prompts[0]!.at(-2)!;
   expect(rules.role).toBe("system");
-  expect(rules.content).toContain("no-magic-rule");
   expect(rules.content).toContain("is None, as no roll can make it work");
   expect(rules.content).toContain("narrate its failure in character");
   const prompt = contents(prompts[0]).join("\n");
@@ -1376,7 +1380,8 @@ test("a Lore Entry and a Plot Thread's now the Narrator corrects go forward corr
   expect(corrected.status).toBe(201);
   expect(contents(prompts[2]).join()).toContain("new-lore");
   expect(contents(prompts[2]).join()).toContain("new-now");
-  expect(contents(prompts[2]).join()).not.toContain("old-lore");
+  // The old entry stays where it was shown, with the corrected one after it, replacing it.
+  expect(contents(prompts[2]).join().lastIndexOf("new-lore")).toBeGreaterThan(contents(prompts[2]).join().lastIndexOf("old-lore"));
   expect(contents(prompts[2]).join()).not.toContain("old-now");
 
   const { messages } = (await app.get(`/saves/${id}/messages`).then((r) => r.json())) as { messages: { id: number }[] };

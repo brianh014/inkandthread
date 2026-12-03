@@ -985,7 +985,7 @@ test("the next Turn uses a hidden change", async () => {
   await turn(id, "I visit the mayor.");
 
   const [system] = prompts[1]!;
-  expect(prompts[1]!.at(-2)!.content).toContain("the mayor smuggles.");
+  expect(prompts[1]!.map(({ content }) => content).join(" ")).toContain("the mayor smuggles.");
   // The thread is in the world, though the Turn reads it only by its label (ticket 113).
   expect(hidden(id).plotThreads).toContain(`${SECRET} the mayor runs guns.`);
   expect(system!.content).not.toContain("the mayor runs guns.");

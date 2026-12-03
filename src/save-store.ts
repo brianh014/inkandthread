@@ -4,6 +4,7 @@ import { basename, join } from "node:path";
 import { z } from "zod";
 import { type Check, StoredCheck } from "./check-resolver";
 import { errorFields, log } from "./logger";
+import { Shown } from "./prompt-assembler";
 import { playersOwn, applyEdit, openingState, type State, StateSections, WorldEdit } from "./state-applier";
 import type { ReadShare, ShareFrom, SharePictures } from "./story-share";
 import { toneName } from "./tones";
@@ -393,6 +394,11 @@ const toVersion34 = (db: Database) => {
   if (!hasColumn(db, "save", "shared_until")) db.run("ALTER TABLE save ADD COLUMN shared_until INTEGER NOT NULL DEFAULT 0");
 };
 
+/** What each Turn's prompt added to its segment, on the player's Message, so the next prompt is rebuilt the same from the Save. */
+const toVersion35 = (db: Database) => {
+  if (!hasColumn(db, "messages", "shown")) db.run("ALTER TABLE messages ADD COLUMN shown TEXT");
+};
+
 /** One step per schema version, where step N takes a Save from version N to N + 1. New Saves take them too, so they can't drift from old ones. */
 const MIGRATIONS = [
   toVersion1,
@@ -429,6 +435,7 @@ const MIGRATIONS = [
   toVersion32,
   toVersion33,
   toVersion34,
+  toVersion35,
 ];
 
 function schemaVersion(db: Database) {
@@ -544,6 +551,7 @@ function assertValidSave(db: Database) {
     direction: z.string().nullable(),
     created_at: z.iso.datetime().nullable(),
     choices: jsonText(Choices).nullable(),
+    shown: jsonText(Shown).nullable(),
   });
   const content = new Map(rowsOf(db, "sections", { id: rowId, content: z.string() }).map((section) => [section.id, section.content]));
   const links = rowsOf(db, "snapshot_sections", { message_id: rowId, name: z.string(), section_id: rowId });
@@ -1074,6 +1082,20 @@ export function saveStore(savesDir: string) {
       return db.query<Message, []>("SELECT id, role, text FROM messages ORDER BY id").all();
     },
 
+    /** What each Turn's prompt added to its segment, by its player Message. Never sent to the page, as it holds Lore. One that won't read is left out. */
+    shown(id: string, after = 0) {
+      using db = open(id);
+      const rows = db.query<{ id: number; shown: string }, [number]>("SELECT id, shown FROM messages WHERE shown IS NOT NULL AND id > ?").all(after);
+      return new Map(
+        rows.flatMap(({ id: messageId, shown }) => {
+          const parsed = jsonText(Shown).safeParse(shown);
+          if (parsed.success) return [[messageId, parsed.data] as const];
+          log.warning("saves", "A Turn's segment addition won't read, so the next Turn starts a new segment", { save: id, message: messageId });
+          return [];
+        }),
+      );
+    },
+
     /** Each Narrator Message's hidden Check, for Show Checks. One that won't read is left out and logged, so the rest still show. */
     checks(id: string) {
       using db = open(id);
@@ -1463,10 +1485,11 @@ export function saveStore(savesDir: string) {
       check: Check | undefined,
       advance: (state: State) => State,
       choices?: string[],
+      shown?: Shown,
     ): Reply[] {
       using db = open(id);
-      const insert = db.query<ChoicesRow, [Message["role"], string, string | null, string | null, string | null]>(
-        `INSERT INTO messages (role, text, hidden_check, choices, edits, created_at) VALUES (?, ?, ?, ?, ?, ${NOW}) RETURNING id, role, text, choices`,
+      const insert = db.query<ChoicesRow, [Message["role"], string, string | null, string | null, string | null, string | null]>(
+        `INSERT INTO messages (role, text, hidden_check, choices, edits, shown, created_at) VALUES (?, ?, ?, ?, ?, ?, ${NOW}) RETURNING id, role, text, choices`,
       );
       return db.transaction(() => {
         // Message ids are never reused, so any Revert or other Turn since `basedOn` is caught here.
@@ -1474,10 +1497,10 @@ export function saveStore(savesDir: string) {
         const state = sealChapter(currentState(db), basedOn);
         // Already in the Snapshot, so kept only for a replacement to tell the Narrator of them again.
         const { pending_edits } = db.query<{ pending_edits: string | null }, []>("SELECT pending_edits FROM save").get()!;
-        const player = withChoices(insert.get("player", input, null, null, pending_edits)!);
+        const player = withChoices(insert.get("player", input, null, null, pending_edits, shown ? JSON.stringify(shown) : null)!);
         writeSnapshot(db, player.id, state);
         clearPending(db);
-        const narrator = withChoices(insert.get("narrator", narration, check ? JSON.stringify(check) : null, choicesText(choices), null)!);
+        const narrator = withChoices(insert.get("narrator", narration, check ? JSON.stringify(check) : null, choicesText(choices), null, null)!);
         writeSnapshot(db, narrator.id, advance(state));
         return [player, narrator];
       })();
@@ -1640,11 +1663,13 @@ export function saveStore(savesDir: string) {
       advance: (state: State) => State,
       direction?: string,
       choices?: string[],
+      shown?: Shown,
     ): Reply[] {
       using db = open(id);
       return db.transaction(() => {
         const { narrator, player, state, edits } = latestTurn(db, messageId, true);
         deleteAfter(db, player.id);
+        if (shown) db.run("UPDATE messages SET shown = ? WHERE id = ?", [JSON.stringify(shown), player.id]);
         const replacement = db
           .query<ChoicesRow, [string, string | null, string | null, string | null, string | null]>(
             `INSERT INTO messages (role, text, hidden_check, edits, direction, choices, created_at) VALUES ('narrator', ?, ?, ?, ?, ?, ${NOW}) RETURNING id, role, text, choices`,

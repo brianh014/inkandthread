@@ -752,8 +752,9 @@ test("a reply its caller cuts off before its usage logs the cost OpenRouter keep
         },
         signal: stop.signal,
       }).catch(() => {});
-      // Under test the lookup waits 20 ms between its three tries.
-      await Bun.sleep(300);
+      // Under test the lookup waits 20 ms between its tries: done once found, or after its third.
+      for (let waited = 0; waited < 100 && !found && provider.lookups() < 3; waited++) await Bun.sleep(20);
+      await Bun.sleep(20);
     }, "info");
     await app.stop();
     provider.stop();

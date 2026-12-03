@@ -631,6 +631,7 @@ async function generationUsage(url: string, id: string, headers: Record<string, 
       log.verbose("text", "Reply usage not found yet", () => ({ ...named, generation: id, ...errorFields(error) }));
     }
   }
-  log.warning("text", "Reply usage not found", { ...named, generation: id, why });
+  // Info, as a reply cut at its first chunk may not be billed or kept at all.
+  log.info("text", "Reply usage not found", { ...named, generation: id, why });
   return undefined;
 }

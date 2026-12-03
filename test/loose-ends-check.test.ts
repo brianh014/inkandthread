@@ -38,8 +38,11 @@ test("a pause closes at most a quarter of the Loose Ends, the first named first,
 test("the pause still closes a quarter when the Scribe names most of the Loose Ends, as a long list is mostly left behind", async () => {
   const state = { ...structuredClone(openingState), looseEnds: ends(8) };
   const checked = savesWith(state);
-  await closeLooseEnds(scriptedTextProvider(JSON.stringify({ settled: [1, 2, 3, 4, 5, 6] })).textProvider, checked.saves, "save", signal);
+  const scribe = scriptedTextProvider(JSON.stringify({ settled: [1, 2, 3, 4, 5, 6] }));
+  await closeLooseEnds(scribe.textProvider, checked.saves, "save", signal);
   expect(checked.changes[0]?.[0]).toMatchObject({ settled: ["Loose end 0.", "Loose end 1."] });
+  // Asked thinking off, as a few numbers need none.
+  expect(scribe.thinkingOff).toEqual([true]);
 });
 
 test("the pause closes what the Scribe found settled, asks nothing with few open, and a failure closes none", async () => {

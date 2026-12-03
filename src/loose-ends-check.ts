@@ -80,7 +80,12 @@ export async function closeLooseEnds(provider: TextProvider, saves: SaveStore, i
   const started = Date.now();
   try {
     const recent = facts.filter((fact) => !then?.pcKnown.facts.includes(fact));
-    const reply = await askForJson(provider, prompt, Reply, "The Scribe refused to check the Journal.", signal, { call: "looseEnds", reviewer: true });
+    // Thinking off, as DeepSeek thought 8,000 tokens for an answer of a few numbers, and 14 of 32 checks ran out of time.
+    const reply = await askForJson(provider, prompt, Reply, "The Scribe refused to check the Journal.", signal, {
+      call: "looseEnds",
+      reviewer: true,
+      thinkingOff: true,
+    });
     const given = reply as { settled?: number[]; outdated?: number[] };
     const closed = settledOf(ends, given.settled ?? [], [], MOST_CLOSED, false, GUESSING_ENDS);
     const dropped = settledOf(facts, given.outdated ?? [], [...wrote("fact"), ...recent], MOST_DROPPED, true);

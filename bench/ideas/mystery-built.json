@@ -1,0 +1,17 @@
+{
+  "about": "A bench world the app built itself, as a player would: only the Mystery theme chosen, the world's own tone, one Important Character added by Enhance, and the mystery world's art style kept, so pictures compare. Pick for me wrote the title, World Brief, Starting Hook and PC with the Sparks, Enhance wrote the Important Character from an empty row, and the real Narrator built the world and its lore, reviewed by the Scribe, with `bun bench build --idea bench/ideas/mystery-built.json`. It is meant to replace the hand-written mystery.json in time. actions holds the fixed words of the Rewrite, Edit and World Change the bench sends, general so they fit any world.",
+  "genres": [
+    "mystery"
+  ],
+  "save": {
+    "theme": "Mystery",
+    "tone": "",
+    "characters": 1,
+    "artStyle": "Traditional Impasto Oil Painting: Richly textured painterly realism featuring visible expressive brushstrokes, dynamic palette knife work, deep glazes, physical impasto texture, and dramatic chiaroscuro lighting across vibrant, wet-on-wet blended pigments."
+  },
+  "actions": {
+    "rewrite": "Slow down, and let the people present react to what just happened before anything new happens.",
+    "edit": "Somewhere out of sight, a dog began to bark and would not stop.",
+    "worldChange": "A hard storm is coming in and will break over the PC's part of the world within a day."
+  }
+}

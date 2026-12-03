@@ -1182,6 +1182,8 @@ const Idea = World.omit({ save: true, opening: true }).extend({
     artStyle: z.string().optional(),
     // The PC's boxes the player wrote, such as only a name; Pick for me writes the rest.
     pc: z.object({ name: z.string(), background: z.string(), physicalTraits: z.string(), inventory: z.string() }).partial().optional(),
+    // Important Characters added after Pick for me, each written by Enhance from an empty row.
+    characters: z.number().int().min(0).max(10).optional(),
   }),
 });
 

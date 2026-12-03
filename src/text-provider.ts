@@ -516,7 +516,8 @@ export function textProvider(
         }
         // A budget the model can't take is kept here by time alone, as reviewers without one thought 12,000 characters and more
         // and never answered, and a stop by length cut fixes at 9 to 12 s that had time left to answer.
-        const ms = thoughtFrom === undefined ? 0 : Date.now() - thoughtFrom;
+        // A time given alone is from the ask, as it is the caller's deadline for a second try, which a slow first thought eats into.
+        const ms = thoughtFrom === undefined ? 0 : Date.now() - (thinkingBudget ? thoughtFrom : (asked ?? started));
         // Not a call asked to think not at all of a model that must, as it is then the last try, and the same budget stopped it
         // again on the bench: it has only its caller's time limit.
         const mustThink = thinkingOff && withThinking && !off;
@@ -528,6 +529,8 @@ export function textProvider(
         const fromStart = thoughtFrom !== undefined && Date.now() - (asked ?? started) > 2 * (thinkingMs ?? 0) && ms <= (thinkingMs ?? 0);
         // A call sent thinking off sends no budget, so one that thinks anyway is stopped by time as well. One given a time alone
         // only where its next try can go without thinking, as a model that must think would think it all again and run out of time.
+        // shortcut: a model that must think is known so only once it refuses thinking off, so its first stopped call is lost, and
+        // one sent no level (Thinking at Default) is never stopped; learn it from the model list if moves are lost that way.
         const thinksAgain = !thinkingBudget && !(withThinking && !offRefused.has(modelKey));
         if ((!budget || off) && thinkingMs && !reply && (ms > thinkingMs || fromStart) && !mustThink && !thinksAgain) {
           log.info("text", "Thinking budget reached", {

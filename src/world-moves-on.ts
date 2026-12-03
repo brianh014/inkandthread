@@ -40,7 +40,7 @@ export const MOVE_LIMIT = { ms: 120_000 };
 // shortcut: a model that refuses to stop thinking thinks through it to the limit each time; keep the half-limit rule for such a
 // model if its moves start running to the limit.
 export const NOWS_REASK = { ms: 20_000 };
-// How long a move may think, from its first thinking token, before it is asked again without thinking, which took 13 to 15 s, as
+// How long from its ask a move may think before it is asked again without thinking, which took 13 to 15 s, as
 // one thinking to the limit was lost whole. DeepSeek's longest moves that answered in time thought about 87 s.
 export const MOVE_THINKING_MS = MOVE_LIMIT.ms - NOWS_REASK.ms - 10_000;
 

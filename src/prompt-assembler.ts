@@ -479,23 +479,34 @@ function segmentNote({ full, parts, gone = {} }: Shown): Prompt[number] | null {
   };
 }
 
+// The most what later Turns added may grow to before a segment starts again, as notes kept for what is no longer chosen made a
+// prompt about 40% longer by the next Scene Memory (ticket 146). Starting again costs one Turn's cache of the Messages.
+export const SEGMENT_NOTES_TOKENS = 6000;
+
 /**
  * The Messages with what each Turn added to the segment before its move, from the latest Turn in the window that started one, and
- * what was shown since. With none in the window, or one from before the latest Scene Memory, which changed the front and so the
- * cache anyway, this Turn starts one: that also covers a Save from before segments.
+ * what was shown since. With none in the window, one from before the latest Scene Memory, which changed the front and so the
+ * cache anyway, or later notes past SEGMENT_NOTES_TOKENS, this Turn starts one: that also covers a Save from before segments.
  */
 function segment(recent: Message[], shownBefore: Map<number, Shown>, memories: number, toMessage: (message: Message) => Prompt[number]) {
   const latest = recent.findLastIndex(({ id, role }) => role === "player" && shownBefore.get(id)?.full);
   const start = latest !== -1 && shownBefore.get(recent[latest]!.id)!.memories === memories ? latest : -1;
+  const notes = new Map(
+    recent.flatMap((message, at) => {
+      const shown = start !== -1 && at >= start ? shownBefore.get(message.id) : undefined;
+      return shown ? [[message.id, { shown, note: segmentNote(shown) }] as const] : [];
+    }),
+  );
+  const added = [...notes.values()].filter(({ shown }) => !shown.full).reduce((sum, { note }) => sum + estimateTokens(note?.content ?? ""), 0);
+  if (start === -1 || added > SEGMENT_NOTES_TOKENS) return { messages: recent.map(toMessage), seen: null };
   const seen: Shown["parts"] = {};
-  const messages = recent.flatMap((message, at) => {
-    const shown = start !== -1 && at >= start ? shownBefore.get(message.id) : undefined;
-    if (!shown) return [toMessage(message)];
-    fold(seen, shown);
-    const note = segmentNote(shown);
-    return note ? [note, toMessage(message)] : [toMessage(message)];
+  const messages = recent.flatMap((message) => {
+    const kept = notes.get(message.id);
+    if (!kept) return [toMessage(message)];
+    fold(seen, kept.shown);
+    return kept.note ? [kept.note, toMessage(message)] : [toMessage(message)];
   });
-  return { messages, seen: start === -1 ? null : seen };
+  return { messages, seen };
 }
 
 /** The prompt for a Turn, and what it adds to its segment, which is stored with the move so the next prompt is rebuilt the same. */

@@ -109,3 +109,14 @@ test("a new Scene Memory starts a new segment, as it changes the front anyway", 
   const sent = play(5, state, memories);
   expect(sent.map(({ shown }) => !!shown.full)).toEqual([true, false, false, true, false]);
 });
+
+test("a segment starts again once what later Turns added passes its cap", () => {
+  // One entry of about 1,000 tokens, rewritten every Turn, so the notes pass the cap within a few Turns.
+  const state = (turn: number): State => ({ ...structuredClone(openingState), worldBible: [entry("Message", `${"x".repeat(4000)} ${turn}`)] });
+  const sent = play(10, state);
+  const starts = sent.map(({ shown }) => !!shown.full);
+  expect(starts[0]).toBe(true);
+  expect(starts.slice(1).some(Boolean)).toBe(true);
+  // Never two in a row: each start is followed by Turns that add to it.
+  expect(starts.some((full, at) => full && starts[at + 1])).toBe(false);
+});

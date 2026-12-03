@@ -1394,12 +1394,16 @@ const fitsWorld = (state: State, mayKeep: boolean, sign = false) => {
 
 /**
  * The change without looks and Journal summaries for anyone not yet in the story, which have nowhere to go, and without a new
- * person whose name, or given name, someone already has, as two people with one can't be told apart.
+ * person whose name, or given name, someone already has, as two people with one can't be told apart. A thread "removed" with a
+ * plan keeps its truth, as a removed thread has none: a Rewrite's direction to slow down retimed one that way and lost it. Not in a
+ * change that adds a thread, which is more likely swapping it out, so a kept truth never adds to the threads.
  */
 const known = <T extends z.infer<typeof WorldChange>>({ pcKnown, npcs }: State, change: T): T => {
   const taken = new Set(npcs.map(({ name }) => givenName(name)).filter(Boolean));
+  const swaps = change.plot_threads.some(({ old, new: truth }) => old === null && truth !== null);
   return {
     ...change,
+    plot_threads: change.plot_threads.map((thread) => (!swaps && keepsTruth(thread) ? { ...thread, new: thread.old } : thread)),
     npc_summaries: change.npc_summaries.filter(({ name }) => pcKnown.npcs.includes(name)),
     npc_looks: change.npc_looks.filter(({ name }) => npcs.some((npc) => npc.name === name)),
     new_npcs: change.new_npcs.filter(({ name }) => {
@@ -1411,12 +1415,17 @@ const known = <T extends z.infer<typeof WorldChange>>({ pcKnown, npcs }: State, 
   };
 };
 
+// Not a now alone, which can tell how a thread ended.
+const keepsTruth = ({ old, new: truth, plan }: z.infer<typeof WorldChange>["plot_threads"][number]) => old !== null && truth === null && plan !== null;
+
 // Left out rather than refused, as refusing the whole change for them cost players changes that were otherwise right. Logs the count only.
 function withoutStrangers<T extends z.infer<typeof WorldChange>>(state: State, change: T): T {
   const kept = known(state, change);
   const count = ({ npc_summaries, npc_looks, new_npcs }: T) => npc_summaries.length + npc_looks.length + new_npcs.length;
   const dropped = count(change) - count(kept);
   if (dropped > 0) log.info("world", "World Change left out people not in the story", { dropped });
+  const threads = kept.plot_threads.filter((thread, at) => thread.new !== change.plot_threads[at]?.new).length;
+  if (threads > 0) log.info("world", "World Change kept threads it gave a plan but no truth", { threads });
   return kept;
 }
 
@@ -1529,15 +1538,16 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(reply))
   return reviewed(context, "World Change", proposed, signal, async (reviewer) => {
     const { fixed, change: corrected } = await askForJson(reviewer, prompt, reply, REFUSAL, signal, { call: "worldChangeReview", reviewer: true });
     if (!corrected) return { result: proposed, reasons: [] };
+    const kept = withoutStrangers(state, corrected);
     // A review left out the plan hours, which default to null, so its plan never fell due: a plan kept as proposed keeps its hours.
-    const plot_threads = corrected.plot_threads.map((thread) => ({
+    const plot_threads = kept.plot_threads.map((thread) => ({
       ...thread,
       plan_in_hours:
         thread.plan_in_hours ??
         proposed.plot_threads.find(({ old, new: truth, plan }) => old === thread.old && truth === thread.new && plan === thread.plan)?.plan_in_hours ??
         null,
     }));
-    return { result: withoutStrangers(state, { ...corrected, plot_threads }), reasons: fixed };
+    return { result: { ...kept, plot_threads }, reasons: fixed };
   });
 }
 

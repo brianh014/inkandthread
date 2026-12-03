@@ -152,6 +152,32 @@ test("a review must give a proposed first sign, mended where it has a fault, and
   expect(mended.schema).toMatch(/"first_sign":\{"type":"string"/);
 });
 
+test("a thread 'removed' with a plan keeps its truth, through the review too, but not one removed with only a now or swapped out", async () => {
+  const truth = "The tide is rising.";
+  const ask = async (proposed: object | object[], review: object = { fixed: [], change: null }) => {
+    const narrator = scriptedTextProvider(JSON.stringify({ ...change("No magic."), world_rules: [], plot_threads: [proposed].flat() }));
+    const reviewer = scriptedTextProvider(JSON.stringify(review));
+    const context = { textProvider: narrator.textProvider, reviewProvider: reviewer.textProvider, settings: settings() };
+    let result: Awaited<ReturnType<typeof changeWorld>> | undefined;
+    const log = await logOf(async () => (result = await changeWorld(context, STATE, "slow down", signal(), true)));
+    return { threads: result!.plot_threads, log };
+  };
+  const retimed = { old: truth, new: null, now: "The water waits.", plan: "The tide floods the square.", plan_in_hours: 2 };
+  const kept = await ask(retimed);
+  expect(kept.threads).toEqual([{ ...retimed, new: truth }]);
+  expect(kept.log).toContain('"threads":1');
+  // The review echoing the null keeps the truth and the proposed hours.
+  const echoed = await ask(retimed, {
+    fixed: ["contradiction"],
+    change: { ...change("No magic."), world_rules: [], plot_threads: [{ ...retimed, plan_in_hours: null }] },
+  });
+  expect(echoed.threads).toEqual([{ ...retimed, new: truth }]);
+  const ended = { old: truth, new: null, now: "The tide has fallen.", plan: null, plan_in_hours: null };
+  expect((await ask(ended)).threads).toEqual([ended]);
+  const added = { old: null, new: "A plague spreads.", now: "A sailor coughs.", plan: null, plan_in_hours: null };
+  expect((await ask([retimed, added])).threads).toEqual([retimed, added]);
+});
+
 test("an empty change isn't reviewed, nor is any change when the reviewer has no model", async () => {
   const store = settings();
   const ask = (proposed: object, mayKeep: boolean) => {

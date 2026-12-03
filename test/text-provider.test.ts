@@ -721,6 +721,27 @@ test("a model that can't take a thinking budget is stopped by time alone, from i
   expect(log).toContain('"budget":100');
 });
 
+test("a call given a thinking time and no budget is stopped by time, even on a model that could take a budget, but not one whose next try can't go without thinking", async () => {
+  const listing = { data: [{ id: "fake/model", supported_parameters: ["reasoning"], reasoning: { supports_max_tokens: true } }] };
+  const hmm = `data: ${JSON.stringify({ choices: [{ delta: { reasoning: "Hmm. " } }] })}\n\n`;
+  const slow = async function* () {
+    yield hmm;
+    await Bun.sleep(150);
+    yield hmm;
+    yield* [delta("Done."), "data: [DONE]\n\n"];
+  };
+  play([slow, slow], listing, scriptedDice(), true);
+  const settings = settingsStore(join(folder.path, "settings.json"));
+  settings.update({ textThinking: "low", textModel: "fake/model" });
+  const send = () => textProvider(settings)([{ role: "user", content: "Hi" }], { thinkingMs: 100, onText: () => {}, signal: new AbortController().signal });
+
+  await expect(send()).rejects.toBeInstanceOf(ThinkingBudgetReached);
+  expect(provider.requests[0]!.body.reasoning).toEqual({ effort: "low" });
+  // Sent no level, it can't be asked to think not at all, so a second try would think it all again.
+  settings.update({ textThinking: "default" });
+  expect(await send()).toBe("Done.");
+});
+
 test("a reply cut by its caller's time limit is logged as a time limit, not as the client leaving", async () => {
   play([
     async function* () {

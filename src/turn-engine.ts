@@ -444,7 +444,7 @@ const ResponseShape = z.object({
     difficulty: z
       .enum([NONE, ...CheckRequest.shape.difficulty.options])
       .describe(
-        "from the stakes: None when it can't fail and nothing rides on it, Easy when it almost always works, Moderate when it's about even, Hard when it usually fails or would rarely be welcomed, Very Hard when only rare luck makes it work or welcome. None and Easy are narrated at once",
+        "from the stakes: None when it can't fail and nothing rides on it, Easy when it almost always works, Moderate when it usually works but might not, Hard when it usually fails or would rarely be welcomed, Very Hard when only rare luck makes it work or welcome. None and Easy are narrated at once",
       ),
   }),
   // Before the narration, as a reply is written in order: each person commits to an aim of their own before the scene is, as people

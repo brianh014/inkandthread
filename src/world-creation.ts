@@ -1395,15 +1395,15 @@ const fitsWorld = (state: State, mayKeep: boolean, sign = false) => {
 /**
  * The change without looks and Journal summaries for anyone not yet in the story, which have nowhere to go, and without a new
  * person whose name, or given name, someone already has, as two people with one can't be told apart. A thread "removed" with a
- * plan keeps its truth, as a removed thread has none: a Rewrite's direction to slow down retimed one that way and lost it. Not when
- * keeping it would pass the thread limit, as a change that adds one then is more likely swapping it out.
+ * plan keeps its truth, as a removed thread has none: a Rewrite's direction to slow down retimed one that way and lost it. Not in a
+ * change that adds a thread, which is more likely swapping it out, so a kept truth never adds to the threads.
  */
-const known = <T extends z.infer<typeof WorldChange>>({ pcKnown, npcs, plotThreads }: State, change: T): T => {
+const known = <T extends z.infer<typeof WorldChange>>({ pcKnown, npcs }: State, change: T): T => {
   const taken = new Set(npcs.map(({ name }) => givenName(name)).filter(Boolean));
-  const kept = change.plot_threads.map((thread) => (keepsTruth(thread) ? { ...thread, new: thread.old } : thread));
+  const swaps = change.plot_threads.some(({ old, new: truth }) => old === null && truth !== null);
   return {
     ...change,
-    plot_threads: kept.reduce(changeList, plotThreads).length <= Math.max(MAX_PLOT_THREADS, plotThreads.length) ? kept : change.plot_threads,
+    plot_threads: change.plot_threads.map((thread) => (!swaps && keepsTruth(thread) ? { ...thread, new: thread.old } : thread)),
     npc_summaries: change.npc_summaries.filter(({ name }) => pcKnown.npcs.includes(name)),
     npc_looks: change.npc_looks.filter(({ name }) => npcs.some((npc) => npc.name === name)),
     new_npcs: change.new_npcs.filter(({ name }) => {
@@ -1416,8 +1416,7 @@ const known = <T extends z.infer<typeof WorldChange>>({ pcKnown, npcs, plotThrea
 };
 
 // Not a now alone, which can tell how a thread ended.
-const keepsTruth = ({ old, new: truth, plan, plan_in_hours }: z.infer<typeof WorldChange>["plot_threads"][number]) =>
-  old !== null && truth === null && (plan !== null || plan_in_hours !== null);
+const keepsTruth = ({ old, new: truth, plan }: z.infer<typeof WorldChange>["plot_threads"][number]) => old !== null && truth === null && plan !== null;
 
 // Left out rather than refused, as refusing the whole change for them cost players changes that were otherwise right. Logs the count only.
 function withoutStrangers<T extends z.infer<typeof WorldChange>>(state: State, change: T): T {

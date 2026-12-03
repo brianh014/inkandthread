@@ -721,6 +721,34 @@ test("a model that can't take a thinking budget is stopped by time alone, from i
   expect(log).toContain('"budget":100');
 });
 
+test("a call given a thinking time and no budget is stopped by time, even at Default or on a model that could take a budget, but not one that takes no thinking level", async () => {
+  const listing = { data: [{ id: "fake/model", supported_parameters: ["reasoning"], reasoning: { supports_max_tokens: true } }] };
+  const hmm = `data: ${JSON.stringify({ choices: [{ delta: { reasoning: "Hmm. " } }] })}\n\n`;
+  const slow = async function* () {
+    yield hmm;
+    await Bun.sleep(150);
+    yield hmm;
+    yield* [delta("Done."), "data: [DONE]\n\n"];
+  };
+  play([slow, slow, slow, slow], { data: [...listing.data, { id: "plain/model" }] }, scriptedDice(), true);
+  const settings = settingsStore(join(folder.path, "settings.json"));
+  settings.update({ textThinking: "low", textModel: "fake/model" });
+  const send = (thinkingOff = false) =>
+    textProvider(settings)([{ role: "user", content: "Hi" }], { thinkingMs: 100, thinkingOff, onText: () => {}, signal: new AbortController().signal });
+
+  await expect(send()).rejects.toBeInstanceOf(ThinkingBudgetReached);
+  expect(provider.requests[0]!.body.reasoning).toEqual({ effort: "low" });
+  // At Default too, as its second try is sent thinking off, which at Default goes with a level.
+  settings.update({ textThinking: "default" });
+  await expect(send()).rejects.toBeInstanceOf(ThinkingBudgetReached);
+  expect(provider.requests[1]!.body.reasoning).toBeUndefined();
+  await expect(send(true)).rejects.toBeInstanceOf(ThinkingBudgetReached);
+  expect(provider.requests[2]!.body.reasoning).toEqual({ enabled: false });
+  // A model that takes no thinking level can't be asked to think not at all, so a second try would think it all again.
+  settings.update({ textModel: "plain/model" });
+  expect(await send()).toBe("Done.");
+});
+
 test("a reply cut by its caller's time limit is logged as a time limit, not as the client leaving", async () => {
   play([
     async function* () {

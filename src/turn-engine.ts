@@ -95,7 +95,7 @@ export type TextProvider = (
     /**
      * Tokens of thinking, sent in place of the level to a model whose provider takes a budget, for a call with a hard time limit.
      * For any other model, the stream is stopped with ThinkingBudgetReached once it has thought for `thinkingMs` from its first thinking token,
-     * or, once thinking, for twice that from the ask.
+     * or, once thinking, for twice that from the ask. `thinkingMs` without a budget stops by time alone, from the ask, a model whose next try can go without thinking.
      */
     thinkingBudget?: number;
     thinkingMs?: number;

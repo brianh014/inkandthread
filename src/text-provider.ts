@@ -303,7 +303,9 @@ export function textProvider(
     if (!textModel) throw new SettingsFault("No text model is set, so choose one in Settings");
     const url = textBaseUrl.replace(/\/$/, "");
     const modelKey = `${url} ${textModel}`;
-    const lowered = lessThinking ? lowerThinking(chosenThinking, lessThinking) : chosenThinking;
+    // A call with a time alone asked to think not at all is sent a level at Default too, as thinking off goes only with one, and a
+    // model that won't take it off then thinks at that level. Not one with a budget, which at Default is stopped by time instead.
+    const lowered = lessThinking || (thinkingOff && thinkingMs && !thinkingBudget) ? lowerThinking(chosenThinking, lessThinking) : chosenThinking;
     let textThinking = LEVELS.includes(lowered) ? LEVELS[Math.max(LEVELS.indexOf(lowered), lowestTaken.get(modelKey) ?? 0)]! : lowered;
     const openRouter = url.includes("openrouter.ai");
     // shortcut: https stands for a hosted API, as local servers run on http; a self-hosted server behind https that loads models
@@ -371,6 +373,7 @@ export function textProvider(
     };
 
     let withThinking = false;
+    let offable = false;
     let budget: number | undefined;
     let off = thinkingOff && !offRefused.has(modelKey);
     const send = async (useSchema: boolean, askUsage: boolean) => {
@@ -416,6 +419,8 @@ export function textProvider(
     try {
       const useSchema = schema !== undefined && (await supportsSchema(url, textModel, headers, signal));
       withThinking = textThinking !== "default" && (await takesReasoning(url, textModel, textApiKey, headers, signal, schema !== undefined));
+      // Whether a try stopped by a time given alone can be asked again without thinking, which at Default is sent a level.
+      offable = withThinking || (!!thinkingMs && !thinkingBudget && (await takesReasoning(url, textModel, textApiKey, headers, signal, schema !== undefined)));
       // shortcut: a refused budget goes down the level path below still sending it; drop it there if a host refuses one.
       if (withThinking && thinkingBudget && budgets.get(modelKey)) budget = seen.thinkingBudget = thinkingBudget;
       seen.schema = useSchema;
@@ -516,7 +521,8 @@ export function textProvider(
         }
         // A budget the model can't take is kept here by time alone, as reviewers without one thought 12,000 characters and more
         // and never answered, and a stop by length cut fixes at 9 to 12 s that had time left to answer.
-        const ms = thoughtFrom === undefined ? 0 : Date.now() - thoughtFrom;
+        // A time given alone is from the ask, as it is the caller's deadline for a second try, which a slow first thought eats into.
+        const ms = thoughtFrom === undefined ? 0 : Date.now() - (thinkingBudget ? thoughtFrom : (asked ?? started));
         // Not a call asked to think not at all of a model that must, as it is then the last try, and the same budget stopped it
         // again on the bench: it has only its caller's time limit.
         const mustThink = thinkingOff && withThinking && !off;
@@ -526,8 +532,12 @@ export function textProvider(
         }
         // Or twice that from the ask, once it thinks, as a model slow to start thought until its retry had no time left.
         const fromStart = thoughtFrom !== undefined && Date.now() - (asked ?? started) > 2 * (thinkingMs ?? 0) && ms <= (thinkingMs ?? 0);
-        // A call sent thinking off sends no budget, so one that thinks anyway is stopped by time as well.
-        if (thinkingBudget && (!budget || off) && thinkingMs && !reply && (ms > thinkingMs || fromStart) && !mustThink) {
+        // A call sent thinking off sends no budget, so one that thinks anyway is stopped by time as well. One given a time alone
+        // only where its next try can go without thinking, as a model that must think would think it all again and run out of time.
+        // shortcut: a model that must think is known so only once it refuses thinking off, so its first stopped call is lost;
+        // learn it from the model list if moves are lost that way.
+        const thinksAgain = !thinkingBudget && !(offable && !offRefused.has(modelKey));
+        if ((!budget || off) && thinkingMs && !reply && (ms > thinkingMs || fromStart) && !mustThink && !thinksAgain) {
           log.info("text", "Thinking budget reached", {
             ...named,
             model: textModel,

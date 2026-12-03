@@ -40,6 +40,10 @@ export const MOVE_LIMIT = { ms: 120_000 };
 // shortcut: a model that refuses to stop thinking thinks through it to the limit each time; keep the half-limit rule for such a
 // model if its moves start running to the limit.
 export const NOWS_REASK = { ms: 20_000 };
+// How long from its ask a move may think before it is asked again without thinking, in what a re-ask without thinking needs, as
+// one thinking to the limit was lost whole. Not sooner, as DeepSeek's moves that answered in time thought up to about 90 s, and a
+// cut move's answers go untaken.
+export const MOVE_THINKING_MS = MOVE_LIMIT.ms - NOWS_REASK.ms;
 
 // Story hours a Turn must skip to be a pause, as a move on every change of place, room to room, ran 15 times in one afternoon.
 const MOVE_HOURS = 3;
@@ -666,11 +670,14 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
   let again: ReturnType<typeof sorted> | undefined;
   try {
     // No thinking budget, as one cut 16 of 19 moves on a provider that takes none. One that thinks past the limit is asked again
-    // with no thinking, as a level lower still thought through all the time left, and the move was lost, 7 moves of 19.
+    // with no thinking, as a level lower still thought through all the time left, and the move was lost, 7 moves of 19. So is one
+    // still thinking at MOVE_THINKING_MS, as DeepSeek thought 64,500 characters, under the limit in tokens, until the move was cut.
     const reply = await askForJson(textProvider, prompt, Reply, "The Narrator refused to move the world on.", signal, {
       call: "moveWorld",
       thinkingScale: MOVE_THINKING,
+      thinkingMs: MOVE_THINKING_MS,
       onOverthought: () => (overthought = true),
+      onOverBudget: () => (overthought = true),
       // Only the re-ask for nows, which takes no more than its faulted threads, never one for parts, which takes the whole move.
       retryUnthinking: () => nowsSent && !partsSent,
     });
@@ -851,10 +858,13 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     const withoutParts = partsMissing(kept);
     const namedPlans = Object.values(plan).filter((text) => doersNamed.has(text)).length;
     const removed = kept.filter(({ now }) => now === null);
+    const unchanged = kept.filter(({ thread, now }) => thread !== null && now !== null && now.trim() === threadsNow[thread]?.trim()).length;
     log.info("world", "World moved on", () => ({
       save: id,
       threads: kept.length,
-      rewritten: kept.filter(({ thread, now }) => thread !== null && now !== null).length,
+      // Only nows the move changed, as one that gave every now back as it was still counted them all.
+      rewritten: kept.filter(({ thread, now }) => thread !== null && now !== null).length - unchanged,
+      ...(unchanged > 0 && { nowsUnchanged: unchanged }),
       added: kept.filter(adds).length,
       removed: removed.length,
       knows: Object.values(knows).flat().length,

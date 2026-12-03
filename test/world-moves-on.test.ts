@@ -8,7 +8,7 @@ import { applyEdit, applyOperations, MAX_NPC_KNOWS, openingState, type State, ty
 import { journalChange } from "../src/prompt-assembler";
 import { hoursPerReply, MOVE_EVERY, MOVE_LIMIT, moveDue, NOWS_REASK, sameDeed, turnThreadChanges } from "../src/world-moves-on";
 import { threadPeople } from "../src/thread-people";
-import { ThoughtTooLong } from "../src/turn-engine";
+import { ThinkingBudgetReached, ThoughtTooLong } from "../src/turn-engine";
 import { logOf, narration, scriptedDice, scriptedImages, scriptedTextProvider, tempFolder } from "./support";
 
 let folder: ReturnType<typeof tempFolder>;
@@ -1137,6 +1137,41 @@ test("a move that thinks too long is written again with no thinking, and stands,
   expect(store().latestState(id).threadsNow[PELL]).toBe("Mr Pell buys oil.");
   expect(log).toContain('"overthought":true');
   expect(log).toContain('"answersUntaken":1');
+});
+
+test("a move still thinking near the limit is written again with no thinking, so the world still moves on", async () => {
+  const PELL = "Mr Pell means to burn the mill.";
+  const others = ["The tide is wrong.", "The gulls are omens.", "The bells ring wrong."];
+  const told = play(
+    narration("Ash sees Mr Pell at the quay.", nextDay()),
+    new ThinkingBudgetReached("thought too long"),
+    JSON.stringify({ left: [], plot_threads: [change(PELL, "Mr Pell buys oil."), change(others[0]!, "The tide turns at dusk.")] }),
+    narration("Ash goes home."),
+  );
+  const id = store().create({
+    worldBrief: "A drowned city",
+    pc: { name: "Ash" },
+    opening: {
+      inventory: { wearing: [], carrying: [] },
+      scene: { location: "The library", visibleCast: [] },
+      summary: "",
+      worldRules: [],
+      plotThreads: [PELL, ...others],
+      threadsNow: { [others[0]!]: "The tide turns at dusk." },
+      worldBible: [{ title: "The miller", keywords: ["Mr Pell"], content: "", alwaysOn: false }],
+    },
+  });
+
+  const log = await logOf(async () => {
+    for (const input of ["I walk to the quay.", "I go home."]) expect((await turn(id, input)).ok).toBe(true);
+  }, "info");
+
+  expect(told.thinkingOff.slice(1, 3)).toEqual([false, true]);
+  expect(store().latestState(id).threadsNow[PELL]).toBe("Mr Pell buys oil.");
+  expect(log).toContain('"overthought":true');
+  // The now given back as it was isn't counted as rewritten.
+  expect(log).toContain('"rewritten":1,');
+  expect(log).toContain('"nowsUnchanged":1');
 });
 
 test("a deed counts as put off by its own words, never by the names and places another deed shares", () => {

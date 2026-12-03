@@ -569,8 +569,8 @@ test("an answer for a thread with no question yet closes nothing, as a greeting 
   const [TIDE, GULLS, BELLS] = ["The tide is wrong.", "The gulls are omens.", "The bells ring wrong."];
   play(
     narration("Ash greets Mr Pell.", nextDay()),
-    JSON.stringify({ left: [{ thread: PELL, answer: "He greeted Ash." }], plot_threads: [] }),
     JSON.stringify({ questions: [{ truth: PELL, question: "Whether the mill burns." }] }),
+    JSON.stringify({ left: [{ thread: PELL, answer: "He greeted Ash." }], plot_threads: [] }),
     narration("Ash goes home."),
   );
   const id = store().create({
@@ -583,6 +583,25 @@ test("an answer for a thread with no question yet closes nothing, as a greeting 
 
   expect(store().latestState(id).plotThreads).toContain(PELL);
   expect(store().latestState(id).threadsQuestion[PELL]).toBe("Whether the mill burns.");
+});
+
+test("a thread a move adds is asked its question after the move, from its truth alone", async () => {
+  const MILL = "The mill burns anyway.";
+  const told = play(
+    narration("Ash walks to the dock.", nextDay()),
+    moved(change(THIEF, "The thief waits."), change(null, "Smoke rises.", MILL)),
+    JSON.stringify({ questions: [{ truth: MILL, question: "Whether the miller is ruined." }] }),
+    narration("Ash goes home."),
+  );
+  const id = createSave();
+
+  for (const input of ["I walk.", "I go home."]) expect((await turn(id, input)).ok).toBe(true);
+
+  const state = store().latestState(id);
+  expect(state.threadsNow[THIEF]).toBe("The thief waits.");
+  expect(state.threadsQuestion).toEqual({ [MILL]: "Whether the miller is ruined." });
+  const asked = told.prompts.filter((prompt) => prompt[0]!.content.includes("write its question"));
+  expect(asked.map((prompt) => JSON.parse(prompt.at(-1)!.content).truths)).toEqual([[MILL]]);
 });
 
 test("a move after a failed one reads the replies the failed one never read, as they had overtaken a plan", async () => {
@@ -795,11 +814,12 @@ test("a thread's question is asked from its truth alone and kept, and a plan who
   const TIDE = "The harbourmaster floods the lower town.";
   const told = play(
     narration("Ash watches the harbourmaster at the sluice.", { ...nextDay(), hours_passed: 20 }),
+    // Asked beside the move.
+    JSON.stringify({ questions: [{ truth: TIDE, question: "Whether the lower town floods." }] }),
     JSON.stringify({
       left: [{ thread: TIDE, answer: null }],
       plot_threads: [{ thread: TIDE, truth: null, now: "He oils the sluice gate.", plan: "He opens the sluice at dusk.", plan_in_hours: 2 }],
     }),
-    JSON.stringify({ questions: [{ truth: TIDE, question: "Whether the lower town floods." }] }),
     narration("Night falls on the quay.", { ...nextDay("3rd of Thaw"), hours_passed: 24 }),
     JSON.stringify({ left: [{ thread: TIDE, answer: null, question: "Whether he is caught." }], plot_threads: [] }),
     narration("Ash goes home."),

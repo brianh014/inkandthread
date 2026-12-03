@@ -33,6 +33,14 @@ export const narration = (text: string, ...parts: object[]) =>
   JSON.stringify({ narration: text, state_operations: parts.filter((part) => "op" in part), ...Object.assign({}, ...parts.filter((part) => !("op" in part))) });
 
 /** Replies with each entry in turn, throwing Errors, and records every prompt. */
+const scriptedQuestions = (reply: unknown) => {
+  try {
+    return typeof reply === "string" && "questions" in JSON.parse(reply);
+  } catch {
+    return false;
+  }
+};
+
 export function scriptedTextProvider(...replies: (string | Error | Promise<string>)[]) {
   const prompts: Prompt[] = [];
   const schemas: unknown[] = [];
@@ -40,8 +48,7 @@ export function scriptedTextProvider(...replies: (string | Error | Promise<strin
   const thinkingOff: boolean[] = [];
   const textProvider: TextProvider = async (prompt, request) => {
     // The threads' questions are none unless scripted, so the scripts of moves before them need no reply for it.
-    const next = replies[0];
-    if (request.call === "threadQuestions" && !(typeof next === "string" && next.startsWith('{"questions"'))) return '{"questions":[]}';
+    if (request.call === "threadQuestions" && !scriptedQuestions(replies[0])) return '{"questions":[]}';
     prompts.push(prompt);
     schemas.push(request.schema);
     budgets.push(request.thinkingBudget);

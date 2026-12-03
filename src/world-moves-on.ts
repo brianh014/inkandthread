@@ -221,7 +221,9 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     log.info("world", "Thread questions asked", { save: id, threads: truths.length, questions: Object.keys(asked).length, ms: Date.now() - started });
     return asked;
   } catch (error) {
-    log.warning("world", "Thread questions not asked", { save: id, threads: truths.length, ...errorType(error) });
+    // Not one a Revert stopped, which is no fault.
+    if ((signal.reason as Error | undefined)?.name !== "AbortError")
+      log.warning("world", "Thread questions not asked", { save: id, threads: truths.length, ...errorType(error) });
     return {};
   }
 }
@@ -653,6 +655,13 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       }),
     },
   ];
+  // Beside the move, so the next Turn waits for at most a thread the move adds to be asked after it.
+  const asking = questionsFor(
+    textProvider,
+    plotThreads.filter((truth) => !threadsQuestion[truth]),
+    id,
+    signal,
+  );
   const started = Date.now();
   let again: ReturnType<typeof sorted> | undefined;
   try {
@@ -768,13 +777,17 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       }),
     );
     const removedThreads = kept.flatMap(({ thread, now }) => (thread !== null && now === null ? [thread] : []));
-    const unasked = [
-      ...plotThreads.filter((truth) => !threadsQuestion[truth] && !removedThreads.includes(truth)),
-      ...kept.flatMap(({ thread, truth, now }) => (thread === null && now !== null ? [truth!] : [])),
-    ];
-    const question = await questionsFor(textProvider, unasked, id, signal);
-    // A Revert during the ask stops the move, as its replies are gone.
-    signal.throwIfAborted();
+    const question = {
+      ...Object.fromEntries(Object.entries(await asking).filter(([truth]) => !removedThreads.includes(truth))),
+      ...(await questionsFor(
+        textProvider,
+        kept.flatMap(({ thread, truth, now }) => (thread === null && now !== null ? [truth!] : [])),
+        id,
+        signal,
+      )),
+    };
+    // A Revert during the ask stops the move, as its replies are gone; a move out of time keeps it, with no questions.
+    if ((signal.reason as Error | undefined)?.name === "AbortError") signal.throwIfAborted();
     // On the clock, so the next move knows which plans are due, a time with no clock yet counting from its words (clockOf).
     const due = Object.fromEntries(
       kept.flatMap((change) =>

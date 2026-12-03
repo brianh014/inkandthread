@@ -398,7 +398,7 @@ The player pastes a workflow from ComfyUI's Export (API) into Settings. It's per
 | `{{seed}}` | A new random number per image |
 | `{{npc_1}}`, `{{npc_2}}`, ... | Portraits of NPCs marked in this image who have one, in the order they're marked, so a number is a position and not a set person |
 | `{{previous_scene}}`, `{{pc}}` | The previous Scene Image, and the PC's portrait when the PC is marked in this image |
-| `{{reference_1}}`, `{{reference_2}}`, ... | Every portrait in the order the prompt describes its person, which is the order of its "image 1", "image 2", ... |
+| `{{reference_1}}`, `{{reference_2}}`, ... | Every reference in priority order: NPCs, previous Scene, PC |
 | `{{has_npc_1}}`, `{{has_previous_scene}}`, `{{has_reference_1}}`, ... | 1 if that reference exists for this image, otherwise 0 |
 
 * A placeholder that is a whole input value keeps its type, and one inside longer text joins it. Values are filled into the parsed JSON, in `inputs` only, so story text can't alter the graph.

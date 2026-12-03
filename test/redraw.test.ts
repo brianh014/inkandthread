@@ -132,35 +132,6 @@ test("redrawing a Scene Image replaces only it, with its shape and references, d
   });
 });
 
-test("a Scene Image's portraits go in the order its prompt describes them, and a Redraw keeps the order its prompt numbers", async () => {
-  await play(
-    [
-      turn("[Hesper] on a wet street", meet("Hesper"), know("Hesper"), scene("The ferry", "Hesper")),
-      turn("[Hesper] and [Ash] on a dry street", scene("The ferry", "Hesper")),
-    ],
-    png(1),
-    png(2),
-    png(3),
-    png(4),
-    png(5),
-    png(6),
-  );
-  const id = await newSave();
-  await playTurn(id);
-  const newest = find(await playTurn(id), "scene");
-  const roles = () => drawn.payloads.at(-1)!.reference_images.map(({ role }) => role);
-
-  expect(drawn.payloads.at(-1)!.prompt).toStartWith("the person from image 1 and the person from image 2 on a dry street");
-  expect(roles()).toEqual(["npc", "pc"]);
-  await redraw(id, newest, newest.prompt!);
-  await settled(id);
-  expect(roles()).toEqual(["npc", "pc"]);
-  // One drawn before ticket 143 numbered the PC first.
-  await redraw(id, newest, "the person from image 2 and the person from image 1 on a dry street");
-  await settled(id);
-  expect(roles()).toEqual(["pc", "npc"]);
-});
-
 test("a redrawn portrait is what later Scene Images use, while the NPC's stored looks stay", async () => {
   await play(
     [

@@ -74,7 +74,7 @@ export function parseWorkflow(text: string) {
   return workflow as Graph;
 }
 
-/** A slot's image, if this request has one. References arrive in the order the prompt describes their people, as it numbers them. */
+/** A slot's image, if this request has one. References arrive with NPCs first, then the previous Scene, then the PC. */
 function referenceAt(slot: string, references: ImagePayload["reference_images"]) {
   const [, kind, position] = /^(reference|npc)_(\d+)$/.exec(slot) ?? [];
   if (kind) return references.filter(({ role }) => kind === "reference" || role === "npc")[Number(position) - 1];

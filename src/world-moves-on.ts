@@ -205,6 +205,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     },
     { role: "user", content: JSON.stringify({ truths }) },
   ];
+  const started = Date.now();
   try {
     // No thinking, as it is a sentence a truth, and the next Turn can wait on the move.
     const { questions } = await askForJson(textProvider, prompt, Reply, "The Narrator refused to ask the threads' questions.", signal, {
@@ -217,7 +218,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
         return truth ? [[truth, each.question] as const] : [];
       }),
     );
-    log.info("world", "Thread questions asked", { save: id, threads: truths.length, questions: Object.keys(asked).length });
+    log.info("world", "Thread questions asked", { save: id, threads: truths.length, questions: Object.keys(asked).length, ms: Date.now() - started });
     return asked;
   } catch (error) {
     log.warning("world", "Thread questions not asked", { save: id, threads: truths.length, ...errorType(error) });

@@ -4,6 +4,7 @@ import type { Message, Save } from "./save-store";
 import { findPerson, MAX_PLOT_THREADS, memoriesSent, nameForms, playersOwn, type SceneMemory, type State, type WorldEdit } from "./state-applier";
 import type { PromptStyle } from "./graph-builder";
 import { SCENE_PEOPLE } from "./limits";
+import { z } from "zod";
 
 export type Prompt = { role: "system" | "user" | "assistant"; content: string }[];
 
@@ -391,7 +392,86 @@ export function knowsOfPresent(state: Pick<State, "scene" | "npcs" | "npcKnows">
   return Object.fromEntries(Object.entries(npcKnows).filter(([name]) => present.has(name)));
 }
 
-export function assemblePrompt({
+const SEGMENT_PARTS = ["lore", "npcs", "facts", "known", "summaries", "world_rules", "summary"] as const;
+type SegmentPart = (typeof SEGMENT_PARTS)[number];
+// Each part by key: an entry's title, a person's name, a fact itself. "" is a key alone, such as a person by name with no looks.
+type View = Record<SegmentPart, Record<string, string>>;
+
+/** What a Turn's prompt added to its segment: the whole view where a segment starts, otherwise what changed since. */
+export const Shown = z.object({
+  full: z.boolean().optional(),
+  parts: z.partialRecord(z.enum(SEGMENT_PARTS), z.record(z.string(), z.string())),
+});
+export type Shown = z.infer<typeof Shown>;
+
+/**
+ * What the view holds that the segment hasn't shown as it now is. Never a removal: what drops out of the view stays where it
+ * was shown, as it was true then, and a key alone adds nothing to one already shown.
+ */
+export function changesSince(seen: Shown["parts"], view: View): Shown["parts"] {
+  const parts: Shown["parts"] = {};
+  for (const part of SEGMENT_PARTS) {
+    const before = seen[part] ?? {};
+    const changed = Object.entries(view[part]).filter(([key, value]) => (value === "" ? !(key in before) : before[key] !== value));
+    if (changed.length > 0) parts[part] = Object.fromEntries(changed);
+  }
+  return parts;
+}
+
+const fold = (seen: Shown["parts"], { parts }: Shown) => {
+  for (const part of SEGMENT_PARTS) if (parts[part]) seen[part] = { ...seen[part], ...parts[part] };
+};
+
+const keys = (items: Record<string, string> = {}) => Object.keys(items);
+
+/** A Turn's addition as the Narrator reads it, or null for none. */
+function segmentNote({ full, parts }: Shown): Prompt[number] | null {
+  const { lore, npcs, facts, known, summaries, world_rules: rules, summary } = parts;
+  const pcKnown = {
+    ...(facts && { facts: keys(facts) }),
+    ...(known && { npcs: keys(known) }),
+    ...(summaries && { summaries }),
+  };
+  const lines = [
+    lore && `Lore Entries: [${Object.values(lore).join(",")}]`,
+    npcs &&
+      `npcs: [${Object.entries(npcs)
+        .map(([name, npc]) => npc || JSON.stringify({ name }))
+        .join(",")}]`,
+    Object.keys(pcKnown).length > 0 && `pcKnown: ${JSON.stringify(pcKnown)}`,
+    rules && `world_rules: ${rules[""]}`,
+    summary && `Summary of the story up to a recent reply, which the Messages after it may carry on past: ${summary[""]}`,
+  ].filter(Boolean);
+  if (lines.length === 0) return null;
+  return {
+    role: "system",
+    content: full
+      ? `Part of the current state, kept up to date by notes like this further on:\n${lines.join("\n")}`
+      : `Changed since the notes above, each replacing any of the same title or name there, and adding to the known facts:\n${lines.join("\n")}`,
+  };
+}
+
+/**
+ * The Messages with what each Turn added to the segment before its move, from the latest Turn in the window that started one, and
+ * what was shown since. With none in the window, the window moved or the Save is from before segments, so this Turn starts one.
+ */
+function segment(recent: Message[], shownBefore: Map<number, Shown>, toMessage: (message: Message) => Prompt[number]) {
+  const start = recent.findLastIndex(({ id, role }) => role === "player" && shownBefore.get(id)?.full);
+  const seen: Shown["parts"] = {};
+  const messages = recent.flatMap((message, at) => {
+    const shown = at >= start && start !== -1 ? shownBefore.get(message.id) : undefined;
+    if (!shown) return [toMessage(message)];
+    fold(seen, shown);
+    const note = segmentNote(shown);
+    return note ? [note, toMessage(message)] : [toMessage(message)];
+  });
+  return { messages, seen: start === -1 ? null : seen };
+}
+
+/** The prompt for a Turn, and what it adds to its segment, which is stored with the move so the next prompt is rebuilt the same. */
+export const assemblePrompt = (args: Parameters<typeof assembleTurn>[0]) => assembleTurn(args).prompt;
+
+export function assembleTurn({
   save: { worldBrief, pc, startingHook, artStyle = "", theme = "", importantCharacters = [] },
   // Director's Notes are taken out so that any left in a Save can't steer the story now the player can't see them.
   state: {
@@ -431,6 +511,7 @@ export function assemblePrompt({
   responseSchema,
   promptStyle,
   scenePeople = SCENE_PEOPLE.usual,
+  shownBefore = new Map(),
 }: {
   save: Save & { startingHook: string; artStyle?: string; theme?: string; importantCharacters?: Character[] };
   state: State;
@@ -455,7 +536,9 @@ export function assemblePrompt({
   promptStyle: PromptStyle | null;
   /** The most people a scene picture shows, from Settings. */
   scenePeople?: number;
-}): Prompt {
+  /** What each earlier Turn added to its segment, by its player Message. */
+  shownBefore?: Map<number, Shown>;
+}): { prompt: Prompt; shown: Shown } {
   // A Save from before the limit can hold far more, which would crowd the prompt.
   const truths = allThreads.slice(0, MAX_PLOT_THREADS);
   // By label, never the truth, as people told what only the truth held (ticket 113): it comes only with a result that earns it.
@@ -495,7 +578,21 @@ export function assemblePrompt({
     // Plot Threads and world_rules are always-on too, so they spend the budget before any Lore Entry.
     LORE_TOKEN_BUDGET - estimateTokens(JSON.stringify([plotThreads, worldRules])),
   );
-  return [
+  // Only added to or rewritten, never taken back, so they go in the segment, which a provider's cache keeps from Turn to Turn.
+  const { npcs: _npcs, pcKnown, ...tailState } = restOfState;
+  const view: View = {
+    lore: Object.fromEntries(activeEntries.map(({ title, content, hidden }) => [title, JSON.stringify({ title, content, ...(hidden && { secret: true }) })])),
+    npcs: Object.fromEntries(lookedNpcs.map((npc) => [npc.name, Object.keys(npc).length > 1 ? JSON.stringify(npc) : ""])),
+    facts: Object.fromEntries(pcKnown.facts.map((fact) => [fact, ""])),
+    known: Object.fromEntries(pcKnown.npcs.map((name) => [name, ""])),
+    summaries: pcKnown.summaries ?? {},
+    world_rules: { "": JSON.stringify(worldRules) },
+    summary: { "": summary },
+  };
+  const { messages: story, seen } = segment(recent, shownBefore, toPrompt(pc.name, currentState.npcs));
+  const shown: Shown = seen ? { parts: changesSince(seen, view) } : { full: true, parts: changesSince({}, view) };
+  const note = segmentNote(shown);
+  const prompt: Prompt = [
     {
       role: "system",
       content: `You are the Narrator of an interactive novel. The player writes the PC and you write everything else, so that your replies, with the player's turns between them, read as one continuous novel: each picks up where the last left off, as the next passage of the same book, in the same tense and point of view as the replies above, and with none above yet, in the third person, naming the PC, unless the Model Instructions ask for another. World Brief: ${worldBrief}
@@ -516,16 +613,14 @@ ${imageInstruction(promptStyle, { artStyle, theme, worldBrief: currentBrief }, i
 Model Instructions, which are the player's out-of-character guidance to follow: ${modelInstructions}
 Scene Memories of the story so far, oldest first, each opening with the date and time its scene began where the story had one: ${JSON.stringify(memoriesSent(sceneMemories).map(({ firstMessage, text }) => (memoryTimes[firstMessage] ? `${memoryTimes[firstMessage]}: ${text}` : text)))}`,
     },
-    ...recent.map(toPrompt(pc.name, currentState.npcs)),
+    ...story,
+    ...(note ? [note] : []),
     {
       role: "system",
-      // Everything that changes from Turn to Turn stays down here, as the provider's cache only covers an unchanged start: the Plot
-      // Threads first, as World Moves On changes them often and above the Messages they uncached them all, but kept far from the end.
+      // Sent fresh each Turn and never kept, after the segment, as the provider's cache only covers an unchanged start: the Plot
+      // Threads first, whole, as their labels are positional and shift when one is removed, but kept far from the end.
       content: `Plot Threads: ${JSON.stringify(plotThreads)}
-Lore Entries: ${JSON.stringify(activeEntries.map(({ title, content, hidden }) => ({ title, content, ...(hidden && { secret: true }) })))}
-Current state, apart from its inventory, scene and storyTime, which come last: ${JSON.stringify({ ...restOfState, npcs: lookedNpcs, npcKnows })}
-Summary of the story up to a recent reply, which the Messages above may carry on past: ${summary}${startInstruction(startingHook, messages, importantCharacters)}
-world_rules: ${JSON.stringify(worldRules)}
+Current state, apart from its npcs and pcKnown, given above, and its inventory, scene and storyTime, which come last: ${JSON.stringify({ ...tailState, npcKnows })}${startInstruction(startingHook, messages, importantCharacters)}
 An action that breaks world_rules is None, as no roll can make it work: narrate its failure in character.
 The player alone decides what the PC says, chooses and does. Narrate the action they gave and how the world answers it, telling what the PC says in the narration's own words, never as a spoken line under any name, and add no decision, words or change of plan for the PC, though what the PC senses and how their body answers, such as breath, heat or the ache of a wound, decides nothing and belongs in. What the player says the PC thinks, such as a line ending in "I think", stays unspoken. Never repeat the player's words back, in the narration, as the PC's line or in anyone's answer: go straight on to how the world answers. If the player's words assume something that isn't so, even in passing, such as a misread sign, someone who isn't there or a deed already done as if still to do, make what is true clear in this reply through what the PC sees, hears or is told, keeping every secret.
 Keep the scene moving: the people in it act, talk, want things and make plans of their own unasked, leading as well as following, in close action too, but while one matter waits on the PC no one brings up another. Their goals and limits are their own and can conflict with the PC's: they feel what the PC does to them as they truly would, in body and mind, and correct, refuse, stop or confront a PC who is wrong, makes a mistake or goes too far, as fits who they are and only as strongly as what is at stake for them and how well they know the PC warrant, so everyday matters get everyday reactions, and those against the PC work as ably as they would, by guile as readily as force. People stay true to what they have said, intend and feel, and let rest what the PC has answered, refused, put off or ended, until something new gives them reason.
@@ -551,6 +646,7 @@ Right now, from the current state: ${JSON.stringify({ inventory, scene, looks_in
     },
     { role: "user", content: playerWords(pc.name, input) },
   ];
+  return { prompt, shown };
 }
 
 /**

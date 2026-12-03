@@ -13,7 +13,7 @@ flowchart TD
   route["turn-routes: Zod check, turns.begin<br/>one Turn per Save, outlives the request"]
   settle["settleJournal: wait for World Moves On,<br/>then a World Change for Journal edits"]
   prep["turnPrompt: read Settings once, state, Messages,<br/>due plan; start Scene Memory + gist calls"]
-  build["assemblePrompt<br/>cached rules + Scene Memories | recent Messages |<br/>late block: Plot Threads, Lore, state, Right now | the move"]
+  build["assembleTurn<br/>segment: rules + Scene Memories, recent Messages with what<br/>each Turn added | fresh tail: Plot Threads, state, Right now | the move"]
   ask["Narrator call, streamed<br/>json_schema strict, check field first"]:::narrator
   rated{"check rated?"}
   stream["narration events stream to the player"]:::browser
@@ -65,13 +65,14 @@ The `[lane]` says who does the work: `browser`, `server` (code only), `narrator`
 2. `[server]` `src/turn-routes.ts`: `NewTurnRequest` (Zod), `turns.begin()` (refuses a second Turn on the Save), log "Choice picked" by number, then `turnResponse()` runs `playTurn()` and opens the stream. The Turn carries on if the client leaves; Stop is `DELETE /saves/:id/turn`.
 3. `[server]` `settleJournal()` in `src/turn-engine.ts`: `worldMoved()` waits for a World Moves On still running, then `applyWorldChange()` settles the player's Journal edits. A Rewrite runs `directWorld()` instead. A failure only logs.
 4. `[server]` `turnPrompt()`: reads Settings once, the latest state and Messages, `duePlan()` (`src/due-plans.ts`), and starts `nextMemory()` and `nextGist()` beside the Narrator. Gathers the clock six replies back and the last four moves for the Choices.
-5. `[server]` `assemblePrompt()` in `src/prompt-assembler.ts` builds the messages:
+5. `[server]` `assembleTurn()` in `src/prompt-assembler.ts` builds the messages. The **segment** only grows from Turn to Turn, so a provider caches it (ticket 146); the **tail** is sent fresh and never kept:
    - `system`, cached front: the Narrator's rules, World Brief, PC as JSON, the response schema, image instructions (pictures on), Model Instructions, Scene Memories (the oldest as gists).
    - `user`/`assistant`: the recent Messages, up to `textRecentMessages` (80); the player's as `{"pc","in_character"}`.
-   - `system`, late block, changes every Turn: Plot Threads by label with `now` and `plan` (truth left out), Lore from `activateLore()` within `LORE_TOKEN_BUDGET`, the rest of the state, summary, `world_rules`, agency and prose rules, the due plan, Rewrite directions, then "Right now" (inventory, scene, looks in view, how they speak, story time).
+   - `system` notes in the segment, each before the move of the Turn that sent it (`saves.shown()`, stored on the player Message by `commitTurn` and `replaceTurn`): Lore from `activateLore()` within `LORE_TOKEN_BUDGET`, `npcs`, `pcKnown`, `world_rules` and the summary. The Turn that starts a segment sends them whole; each later one only what was added or rewritten since (`changesSince()`), and what drops out stays where it was shown. A segment starts when no Turn in the window started one: a Scene Memory moved the window, or the Save is older.
+   - `system`, tail: Plot Threads by label with `now` and `plan` (truth left out), the rest of the state, agency and prose rules, the due plan, Rewrite directions, then "Right now" (inventory, scene, looks in view, how they speak, story time).
    - `user`: the move, `{"pc": name, "in_character": input}`.
    - Added at the end only when needed: a Check's result and any truth it handed over, the reason a retry was asked for, a Rewrite's direction.
-   - Logs "Prompt size" by part, counts only.
+   - Logs "Prompt size" by part, counts only, with the segment's size, what this Turn added and whether it started a new one.
 6. `[narrator]` `narrate()` calls `askNarrator()`, which calls the text provider (`src/text-provider.ts`): `POST {url}/chat/completions`, `stream: true`, `response_format` json_schema strict (forms: any, noCheck, edit, each holding the thread labels), thinking level, OpenRouter routing. A silent stream is asked once more; refusal fails the Turn.
 7. `[server]` `onText` strips thinking and reads the opening `check` with `openingCheck()`:
    - null, None or Easy: the narration streams as `narration` events.

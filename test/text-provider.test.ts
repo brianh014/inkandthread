@@ -172,10 +172,10 @@ test("a Check request shows no narration, and the result narration streams after
   expect(events[0]!.data).toEqual({ text: "You land." });
   const messages: { role: string; content: string }[] = provider.requests[1]!.body.messages;
   // The Check result is sent as a user message, as a system one after the story would be moved to the front by some chat templates.
-  expect(messages.map(({ role }) => role)).toEqual(["system", "system", "user", "user"]);
+  expect(messages.map(({ role }) => role)).toEqual(["system", "system", "system", "user", "user"]);
   expect(messages[1]!.content).toContain("world_rules:");
-  expect(messages[2]!.content).toContain("I leap the gap.");
-  expect(messages[3]!.content).toStartWith("The Check is resolved");
+  expect(messages[3]!.content).toContain("I leap the gap.");
+  expect(messages[4]!.content).toStartWith("The Check is resolved");
 });
 
 test("narration written before the reply shows it is not a Check request is never shown early", async () => {

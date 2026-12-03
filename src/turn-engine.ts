@@ -560,12 +560,13 @@ const isNoteAboutTurn = (narration: string) => {
 };
 // A reply once left a bare "state_operations:[]" line in its narration, which was saved as the story. The fields come after the
 // narration, so such a line starts a tail that isn't story, and the narration ends before it. A line that starts with a field
-// whose name no prose has, as "state_operations has more ops" did, needs no colon.
+// whose name no prose has, as "state_operations has more ops" did, needs no colon, nor a word's end, as one ran on into
+// "state_operationsotechnologies_dne:[],".
 // With what some models still send.
 // Wants comes before the narration, so only its quoted form is taken for a field's tail, never a story line opening "wants:".
 const FIELDS = [...Object.keys(ResponseShape.shape).filter((field) => field !== "wants"), "choices", "summary"];
 const FIELD_LINE = new RegExp(
-  String.raw`^\s*(?:"wants"\s*:|"?(?:(?:${FIELDS.join("|")})"?\s*:|(?:${FIELDS.filter((field) => field.includes("_")).join("|")})\b))`,
+  String.raw`^\s*(?:"wants"\s*:|"?(?:(?:${FIELDS.join("|")})"?\s*:|(?:${FIELDS.filter((field) => field.includes("_")).join("|")})))`,
   "m",
 );
 // A reply also once ended its narration with its JSON's closing brace and a tool-call tag, as "}</arg_value>".

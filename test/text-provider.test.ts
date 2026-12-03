@@ -1031,14 +1031,20 @@ test("a reply that leaves one of its fields in the narration, or ends on a line 
     narrated("He sits.\n\nstate_operations:[]\nsummary: He sat."),
     narrated("He sits.\n\nstate_operations has more ops"),
     narrated("She keeps the boy by her.\n\n[Lieutenant Rennie]:"),
+    narrated("He nods.\nstate_operationsotechnologies_dne:[],"),
   ]);
   const id = await app.createSave();
 
-  for (let turn = 0; turn < 3; turn++) expect((await app.post(`/saves/${id}/turns`, { input: "I wait." })).status).toBe(201);
+  for (let turn = 0; turn < 4; turn++) expect((await app.post(`/saves/${id}/turns`, { input: "I wait." })).status).toBe(201);
 
   // Kept, not written again.
-  expect(provider.requests).toHaveLength(3);
-  expect((await storedMessages(id)).filter((_, at) => at % 2).map(({ text }) => text)).toEqual(["He sits.", "He sits.", "She keeps the boy by her."]);
+  expect(provider.requests).toHaveLength(4);
+  expect((await storedMessages(id)).filter((_, at) => at % 2).map(({ text }) => text)).toEqual([
+    "He sits.",
+    "He sits.",
+    "She keeps the boy by her.",
+    "He nods.",
+  ]);
 });
 
 test("a reply whose narration ends on its wants, quoted as JSON, is saved without them, while a story line opening on wants stands", async () => {

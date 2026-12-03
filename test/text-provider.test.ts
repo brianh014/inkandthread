@@ -738,6 +738,40 @@ test("a reply cut by its caller's time limit is logged as a time limit, not as t
   expect(log).toContain('"failed":"time limit"');
 });
 
+test("a reply its caller cuts off before its usage logs the cost OpenRouter keeps for it, or says it found none and why", async () => {
+  const cut = async (generation: unknown) => {
+    play([[`data: ${JSON.stringify({ id: "gen-1", choices: [{ delta: { content: "{" } }] })}\n\n`, ...narrated("Never read.")]], undefined, undefined, true);
+    provider.setGeneration(generation);
+    const stop = new AbortController();
+    let found: unknown;
+    const log = await logOf(async () => {
+      await textProvider(settingsStore(join(folder.path, "settings.json")))([{ role: "user", content: "Hi" }], {
+        onText: () => stop.abort("rated for a Check"),
+        onUsage: (usage) => {
+          found = usage;
+        },
+        signal: stop.signal,
+      }).catch(() => {});
+      // Under test the lookup waits 20 ms between its three tries.
+      await Bun.sleep(300);
+    }, "info");
+    await app.stop();
+    provider.stop();
+    return { log, found };
+  };
+
+  const { log, found } = await cut({ total_cost: 0.002, native_tokens_prompt: 900, native_tokens_completion: 40, native_tokens_cached: 800 });
+  expect(found).toMatchObject({ cost: 0.002, prompt_tokens: 900 });
+  expect(log).toContain("Reply usage found");
+  expect(log).toContain('"generation":"gen-1"');
+  expect(log).toContain('"cost":0.002');
+
+  const lost = await cut(undefined);
+  expect(lost.found).toBeUndefined();
+  expect(lost.log).toContain("Reply usage not found");
+  expect(lost.log).toContain('"why":"status 404"');
+});
+
 test("a model that refuses Low is sent the next level up instead, and isn't sent Low again", async () => {
   const thinking = { data: [{ id: "fake/model", supported_parameters: ["reasoning"] }] };
   const said = [delta("Hello."), "data: [DONE]\n\n"];

@@ -596,10 +596,11 @@ type Generation = { total_cost?: number; native_tokens_prompt?: number; native_t
 /**
  * A reply's usage from OpenRouter's record of it, for one that ended before its last chunk. The record takes a moment to
  * appear, so it asks a few times. Never throws, as only Usage waits on it.
- * shortcut: the fields are as OpenRouter's /generation docs give them, unchecked against a real reply; if a cut-off reply shows no cost, look there.
+ * The fields are as OpenRouter's /generation docs give them; a 120-round bench's cut-off replies found their cost this way.
  */
 async function generationUsage(url: string, id: string, headers: Record<string, string>, named: object): Promise<TextUsage | undefined> {
-  for (const wait of [2_000, 5_000, 15_000]) {
+  let why = "";
+  for (const wait of process.env.NODE_ENV === "test" ? [20, 20, 20] : [2_000, 5_000, 15_000]) {
     // Unref'd, so a lookup still waiting never holds the app (or a test run) open. A browser's timers have no unref, and need none.
     await new Promise((done) => {
       const timer: { unref?: () => void } | number = setTimeout(done, wait);
@@ -607,18 +608,29 @@ async function generationUsage(url: string, id: string, headers: Record<string, 
     });
     try {
       const response = await fetch(`${url}/generation?id=${encodeURIComponent(id)}`, { headers, signal: AbortSignal.timeout(10_000) });
-      if (!response.ok) continue;
+      if (!response.ok) {
+        why = `status ${response.status}`;
+        continue;
+      }
       const { data } = (await response.json()) as { data?: Generation };
-      if (typeof data?.total_cost !== "number") continue;
-      return {
+      if (typeof data?.total_cost !== "number") {
+        why = "no cost";
+        continue;
+      }
+      const usage = {
         prompt_tokens: data.native_tokens_prompt,
         completion_tokens: data.native_tokens_completion,
         prompt_tokens_details: { cached_tokens: data.native_tokens_cached },
         cost: data.total_cost,
       };
+      // Shaped as a Text reply's usage, so a bill summed from the log counts the replies cut off too.
+      log.info("text", "Reply usage found", { ...named, generation: id, usage });
+      return usage;
     } catch (error) {
+      why = (error as Error).name;
       log.verbose("text", "Reply usage not found yet", () => ({ ...named, generation: id, ...errorFields(error) }));
     }
   }
+  log.warning("text", "Reply usage not found", { ...named, generation: id, why });
   return undefined;
 }

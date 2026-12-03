@@ -188,6 +188,7 @@ const NANOGPT_PATH = "/api.nano-gpt.com/api/v1";
 
 export function fakeOpenAi(replies: FakeReply[], initialModels: unknown = { data: [] }) {
   let models = initialModels;
+  let generation: unknown;
   const requests: { body: any; authorization: string | null }[] = [];
   const server = Bun.serve({
     port: 0,
@@ -199,6 +200,8 @@ export function fakeOpenAi(replies: FakeReply[], initialModels: unknown = { data
         `${GOOGLE_PATH}/models/:model`,
         (req: Bun.BunRequest<`${typeof GOOGLE_PATH}/models/:model`>) => Response.json({ thinking: req.params.model.includes("thinking") }),
       ],
+      // OpenRouter's record of a reply by its id, which a reply cut off before its usage is looked up in.
+      [`${OPENROUTER_PATH}/generation`, () => (generation ? Response.json({ data: generation }) : new Response("Not found", { status: 404 }))],
       ...["/v1", OPENROUTER_PATH, NANOGPT_PATH, `${GOOGLE_PATH}/openai`].flatMap((base) => [
         [`${base}/models`, () => (models ? Response.json(models) : new Response("Not found", { status: 404 }))],
         [
@@ -227,6 +230,9 @@ export function fakeOpenAi(replies: FakeReply[], initialModels: unknown = { data
     nanoGptUrl: new URL(NANOGPT_PATH, server.url).href,
     setModels: (next: unknown) => {
       models = next;
+    },
+    setGeneration: (next: unknown) => {
+      generation = next;
     },
     stop: () => server.stop(true),
   };

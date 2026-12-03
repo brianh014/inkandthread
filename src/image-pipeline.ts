@@ -138,6 +138,17 @@ const sameWords = (one: string, other: string) => {
 const FEATURE = /\b(?:skin|skinned|complexion|hair|haired|beard|bearded|mo?ustached?|bald|freckles|freckled)\b/i;
 const FILLER = new Set(["a", "an", "the", "his", "her", "their", "of"]);
 
+export const SHAVEN =
+  /\b(?:no|without an?|without) (?:\p{L}+ )?(?:beard|mo?ustache|whiskers|goatee)\b|\b(?:beard|mo?ustache|whiskers|goatee) (?:\p{L}+ ){0,2}(?:shaved|shaven|gone)\b/giu;
+const BEARD = /\b(?:bearded|beard|goatee|whiskers|stubble|stubbled)\b/i;
+const BARE_CHIN = " over a bare, clean-shaven chin";
+// Not one already given its chin, as an Update's edit may copy the old prompt's words.
+const MOUSTACHE = new RegExp(`(?<![\\p{L}-])mo?ustache(?![\\p{L}-])(?!${BARE_CHIN})`, "iu");
+
+/** A moustache with no beard given a bare chin, as FLUX.2 Klein drew one alone as a full beard, at fixed seeds (ticket 141). */
+export const bareChin = (text: string, looks: string) =>
+  BEARD.test(looks.replace(SHAVEN, "")) || BEARD.test(text.replace(SHAVEN, "")) ? text : text.replace(MOUSTACHE, (moustache) => `${moustache}${BARE_CHIN}`);
+
 /**
  * The parts of someone's looks that give their skin, hair or beard and that `phrase` leaves out, as a fair-bearded man was drawn
  * dark-bearded from "a gaunt bearded man" though his portrait went in. Only these, as adding the whole looks nearly doubled prompts.
@@ -188,7 +199,7 @@ export function expandMarks(text: string, npcs: Npc[], pcName: string, reference
       const first = !pictured.includes(person);
       if (first) pictured.push(person);
       const stored = npc ? npc.appearance : pcAppearance;
-      const looks = [brief, ...(first ? missingFeatures(stored, brief) : [])].filter(Boolean).join(", ");
+      const looks = bareChin([brief, ...(first ? missingFeatures(stored, brief) : [])].filter(Boolean).join(", "), stored);
       if (!image) return looks || "a person";
       // A comma closes the phrase only when the sentence reads on, as in "the person from image 1, a tall woman, kneels".
       const readsOn = /^\s*[a-z]/i.test(whole.slice(at + _.length));
@@ -296,16 +307,29 @@ export function markNames(text: string, npcs: Npc[], pcName: string) {
 }
 
 // What a head and shoulders frame can't show, as an image model squeezes the whole body in to fit a mention of feet.
+// Whole words only, as "man-at-arms" names no arm.
 const BELOW_THE_FRAME =
-  /\b(?:hands?|wrists?|fingers?|arms?|legs?|knees?|feet|foot|barefoot|toes?|boots?|shoes?|sandals?|hose|breeches|trousers|pants|skirt|holding|carrying|clutching|gripping)\b/i;
+  /(?<![\p{L}-])(?:hands?|wrists?|fingers?|arms?|legs?|knees?|feet|foot|barefoot|toes?|boots?|shoes?|sandals?|hose|breeches|trousers|pants|skirt|holding|carrying|clutching|gripping)(?![\p{L}-])/iu;
+const BAREFOOT = /(?<![\p{L}-])barefoot(?![\p{L}-])\s*/giu;
+// What's left dangling where the first clause is cut, as "a man in boots" is cut to "a man in".
+const DANGLING = /(?:\s+(?:in|on|with|and|a|an|the|his|her|their|bare|long))+\s*$/iu;
 
-/** shortcut: drops whole comma clauses, so a clause naming hair and feet together loses the hair, split finer if fallbacks get common. */
-export const chestUp = (looks: string) =>
-  looks
-    .split(",")
-    .filter((clause) => !BELOW_THE_FRAME.test(clause))
+/**
+ * Only the looks a head and shoulders frame shows. The first clause gives their age and sex, as looks start "a boy of about
+ * fourteen", so it is cut only at what the frame can't show, as "a gangly barefoot boy" lost his age, sex and red hair.
+ * shortcut: drops whole later comma clauses, so one naming hair and feet together loses the hair; split by phrase if that shows.
+ */
+export const chestUp = (looks: string) => {
+  const [head = "", ...rest] = looks.split(",");
+  const [who = "", ...parts] = head.replace(BAREFOOT, "").split(/(?=\s+(?:with|and)\s)/);
+  const below = BELOW_THE_FRAME.exec(who);
+  const kept = below ? who.slice(0, below.index).replace(DANGLING, "").trimEnd() : who;
+  const first = [kept, ...parts.filter((part) => !BELOW_THE_FRAME.test(part))].join("");
+  return [first, ...rest.filter((clause) => !BELOW_THE_FRAME.test(clause))]
+    .filter((clause) => clause.trim())
     .join(",")
     .trim();
+};
 
 const portraitPrompt = (looks: string, style: PromptStyle) =>
   style === "keywords"
@@ -571,6 +595,8 @@ export function imagePipeline(
     const likeness = portraits.length === 0 || /\{(?![^{}]*"\s*:)/.test(ended) ? "" : `${/[.!?]$/.test(ended) ? "" : "."} {${LIKENESS}}`;
     const { prompt: expanded } = expandMarks(`${ended}${likeness}`, npcs, pcName, portraits, pcAppearance);
     const prompt = electricTorches(expanded, saves.latestState(id).era);
+    const bareChins = prompt.split(BARE_CHIN).length - description.split(BARE_CHIN).length;
+    if (bareChins > 0) log.info("images", "Scene prompt given bare chins for the image model", { bareChins });
     const bytes = await adapter(scenePayload(id, prompt, pictured), signal);
     // Counted before storing, as the player has paid for it whether or not its Message is still there.
     session++;

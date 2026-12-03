@@ -3,6 +3,7 @@ import { promptStyle } from "../src/graph-builder";
 import { chestUp, expandMarks, flashlights, markNames, pcLooks, portraitsDue, restyledBy, unnamed } from "../src/image-pipeline";
 import { assemblePrompt, IN_ITS_WORLD_AND_STYLE, requestedImagePrompt } from "../src/prompt-assembler";
 import { applyOperations, openingState } from "../src/state-applier";
+import { drawnAsMeant } from "../src/world-creation";
 
 const npcs = [
   { name: "Hesper", appearance: "a tall woman in oilskins" },
@@ -18,6 +19,11 @@ test("a mark gets the skin, hair and beard of someone's looks that its phrase le
   );
   expect(expandMarks("[Vik: a man with fair skin and a ragged blond beard] stops.", [vik], pc).prompt).toBe(
     "a man with fair skin and a ragged blond beard stops.",
+  );
+  // A moustache with no beard gets a bare chin, as it was drawn a full beard.
+  const ossian = { name: "Ossian", appearance: "a thin man in his fifties with a long grey moustache" };
+  expect(expandMarks("[Ossian: a thin man with a long grey moustache] waits.", [ossian], pc).prompt).toBe(
+    "a thin man with a long grey moustache over a bare, clean-shaven chin waits.",
   );
 });
 
@@ -197,6 +203,63 @@ test("a portrait's template keeps only what a head and shoulders frame shows", (
     "a woman in her late twenties, gaunt and hollow-cheeked, with long dark hair, pale bare feet streaked with mud, swallowed in a hooded brown wool cloak, her wrists bound behind her back";
   expect(chestUp(seren)).toBe("a woman in her late twenties, gaunt and hollow-cheeked, with long dark hair, swallowed in a hooded brown wool cloak");
   expect(chestUp("a man with charms on a thong, in those clothes")).toBe("a man with charms on a thong, in those clothes");
+  // The first clause gives their age and sex, so only what the frame can't show goes from it.
+  expect(chestUp("a gangly barefoot boy of about fourteen with red curly hair, freckles, in a green tunic")).toBe(
+    "a gangly boy of about fourteen with red curly hair, freckles, in a green tunic",
+  );
+  expect(chestUp("a lanky stooped man of about forty with long thin arms, a bald head, in a smock")).toBe(
+    "a lanky stooped man of about forty, a bald head, in a smock",
+  );
+  expect(chestUp("a grizzled man-at-arms of about forty, in a mail shirt")).toBe("a grizzled man-at-arms of about forty, in a mail shirt");
+  expect(chestUp("a woman holding a lantern, with grey hair")).toBe("a woman, with grey hair");
+  expect(chestUp("a man in boots, grey hair")).toBe("a man, grey hair");
+  expect(chestUp("barefoot, a boy of ten")).toBe("a boy of ten");
+  expect(chestUp("a boy of ten with red hair and bare feet, in a tunic")).toBe("a boy of ten with red hair, in a tunic");
+});
+
+test("a portrait's scar is said to be long healed, and a moustache with no beard gets a bare chin", () => {
+  // A scar below the face goes last in a sentence of its own, as one among the face's features was drawn on the cheek.
+  expect(drawnAsMeant("He has a shaved head, a black beard and a burn scar down the left side of his neck. He wears a coat.", "")).toBe(
+    "He has a shaved head, a black beard. He wears a coat. A burn scar down the left side of his neck, old and long healed to smooth, pale skin. The face and cheeks are clear and unmarked.",
+  );
+  expect(drawnAsMeant("His beard is trimmed; a burn scar runs down his neck.", "")).toBe(
+    "His beard is trimmed. A burn scar runs down his neck, old and long healed to smooth, pale skin. The face and cheeks are clear and unmarked.",
+  );
+  // A sentence of its own moves whole, at the start too, and one that would leave its sentence broken stays.
+  expect(drawnAsMeant("A burn scar runs down his neck. He wears a coat.", "")).toBe(
+    "He wears a coat. A burn scar runs down his neck, old and long healed to smooth, pale skin. The face and cheeks are clear and unmarked.",
+  );
+  expect(drawnAsMeant("He has a scar on his neck from an old fight, and a grey beard.", "")).toBe(
+    "He has a scar, old and long healed to smooth, pale skin, on his neck from an old fight, and a grey beard.",
+  );
+  // The face isn't said to be clear where the prompt marks it.
+  expect(drawnAsMeant("She has red hair and a scar on her neck. Freckles cross her cheeks.", "")).toBe(
+    "She has red hair. Freckles cross her cheeks. A scar on her neck, old and long healed to smooth, pale skin.",
+  );
+  // One on the face stays where it is.
+  expect(drawnAsMeant("A man has a burn scar running down his left cheek.", "a man with a burn scar")).toBe(
+    "A man has a burn scar, old and long healed to smooth, pale skin, running down his left cheek.",
+  );
+  // A scar the words already date is left as it is, as is a scarf or anything scarred.
+  expect(drawnAsMeant("a fresh red scar on her cheek, a scarf and a scarred jaw", "")).toBe("a fresh red scar on her cheek, a scarf and a scarred jaw");
+  expect(drawnAsMeant("an old healed scar", "")).toBe("an old healed scar");
+  expect(drawnAsMeant("She has a pale scar.", "")).toBe("She has a pale scar, old and long healed to smooth, pale skin.");
+  expect(drawnAsMeant("He has a long grey moustache and grey hair.", "a thin man with a long grey moustache")).toBe(
+    "He has a long grey moustache over a bare, clean-shaven chin and grey hair.",
+  );
+  expect(drawnAsMeant("He has a grey moustache.", "a man with a grey beard and moustache")).toBe("He has a grey moustache.");
+  // An edit that copies the old prompt's reworded words isn't reworded twice.
+  const once = drawnAsMeant("He has a scar on his cheek and a moustache.", "a man with a moustache");
+  expect(drawnAsMeant(once, "a man with a moustache")).toBe(once);
+  // Only the words joined to a scar date it, and a word joined to another isn't one.
+  expect(drawnAsMeant("He wears a red cloak. A scar crosses his cheek.", "")).toBe(
+    "He wears a red cloak. A scar, old and long healed to smooth, pale skin, crosses his cheek.",
+  );
+  expect(drawnAsMeant("A scar-faced man.", "")).toBe("A scar-faced man.");
+  // "No beard" spelled out is no beard.
+  expect(drawnAsMeant("He has a thin moustache and no beard.", "a man with a thin moustache and no beard")).toBe(
+    "He has a thin moustache over a bare, clean-shaven chin and no beard.",
+  );
 });
 
 test("someone's looks keep what lasts, not what they hold or where they are, and only a change a portrait shows redraws it", () => {

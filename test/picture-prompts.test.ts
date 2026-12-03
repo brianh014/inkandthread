@@ -322,6 +322,13 @@ test("an Update's portrait prompt is written again when it adds a mark the looks
   expect(JSON.stringify(red.prompts[1])).toContain("a mark the looks don't have: mark");
 });
 
+test("an Update's portrait gives a moustache with no beard a bare chin, though it comes in with the features", async () => {
+  const keep = "The same man with his face preserved.";
+  const ask = { ...portrait, looks: "a thin man in his fifties with a long grey moustache, in a blue coat", was: "A man." };
+  const { written } = write(ask, "prose", JSON.stringify({ keep, changes: "He wears a blue coat." }));
+  expect(await written).toContain("long grey moustache over a bare, clean-shaven chin");
+});
+
 test("an Update's portrait keeps a scarf, a wrap wound close, a low-cut sweater and a named scar's verb, which are no new marks", async () => {
   const keep = "The same woman with her face preserved.";
   const ask = { ...portrait, looks: "a woman with a scarred jaw, ash on her cheek, blood on her collar and a bolt wound in her shoulder", was: "A woman." };
@@ -331,7 +338,8 @@ test("an Update's portrait keeps a scarf, a wrap wound close, a low-cut sweater 
     "A scar marks her jaw. Ash smudges her cheek. A bolt wound shows high in her shoulder. Her collar is bloodied.",
   ]) {
     const { written, prompts } = write(ask, "prose", JSON.stringify({ keep, changes }));
-    expect(await written).toBe(`${keep} ${changes} ${setting.artStyle}`);
+    // A scar is said to be long healed, as the image model draws a plain one fresh.
+    expect(await written).toBe(`${keep} ${changes.replace("A scar", "A scar, old and long healed to smooth, pale skin,")} ${setting.artStyle}`);
     expect(prompts).toHaveLength(1);
   }
   // A mark the looks don't name is still refused, its verb or not.

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { PromptStyle } from "./graph-builder";
-import { type ImagePipeline, missingFeatures, pcLooks, pcNow, restyledBy, visibleNpcs } from "./image-pipeline";
+import { bareChin, type ImagePipeline, missingFeatures, SHAVEN, pcLooks, pcNow, restyledBy, visibleNpcs } from "./image-pipeline";
 import { countWords, LONG_TEXT, WORLD_THINKING, withinLimit } from "./limits";
 import { errorType, log } from "./logger";
 import { activateLore } from "./lore-activation";
@@ -1023,9 +1023,59 @@ const SKIN = /\b(?:skin|skinned|complexion|freckles|freckled)\b/i;
 // Dark skin by its own words, as "fair skin under a black beard" is not.
 const DARK_SKIN = /\b(?:(?:very|deep|rich|warm) )?(?:dark|brown|black|ebony|umber)(?:[ -]\p{L}+)?[ -](?:skin|complexion)\b|\b(?:dark|brown|black)-skinned\b/iu;
 
-const SHAVEN =
-  /\b(?:no|without an?|without) (?:\p{L}+ )?(?:beard|mo?ustache|whiskers|goatee)\b|\b(?:beard|mo?ustache|whiskers|goatee) (?:\p{L}+ ){0,2}(?:shaved|shaven|gone)\b/giu;
 const FACIAL_HAIR = /\b(?:bearded|beard|mo?ustached?|goatee|whiskers)\b/i;
+// Words that already say how old a scar is, in the words just before it, as "a fresh red scar", not "a red cloak. A scar".
+const DATED = /\b(?:healed|healing|fresh|new|raw|red|livid|recent|bleeding|scabbed)(?:[\s-]+[\p{L}-]+){0,2}\s+$/iu;
+const HEALED = ", old and long healed to smooth, pale skin";
+// Not one already reworded, as an Update's edit may copy the old prompt's words, nor a word joined to another, as scar-faced.
+const SCAR = new RegExp(`(?<![\\p{L}-])scars?(?![\\p{L}-])(?![^,.;]*${HEALED})`, "giu");
+// A scar's phrase from its own article, as "a black beard and a burn scar" is two things, to its first comma or full stop.
+const PHRASE = String.raw`((?:an?|one)\s+(?:(?!\s(?:and|an?|one)\s)[^,.;])*?(?<![\p{L}-])scars?(?![\p{L}-])[^,.;]*)`;
+// Only where taking it out leaves its sentence whole: a later item of a list with what joins it, or a sentence of its own,
+// as "He has a scar on his neck." would leave "He has."
+const SCAR_ITEM = new RegExp(String.raw`(?:[,;]\s*and|[,;]|\s+and)\s+${PHRASE}`, "iu");
+const SCAR_SENTENCE = new RegExp(String.raw`(?:^|(?<=[.!?])\s+)${PHRASE}\.(?=\s|$)`, "iu");
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+// A mark left on the face, which "the face is clear" would deny.
+const OTHER_MARK = /(?<![\p{L}-])(?:scars?|tattoo\w*|freckle\w*|paint\w*|birthmarks?|moles?|wounds?|cuts?|burns?|bruis\w*|blood\w*)(?![\p{L}-])/iu;
+const FACE = /(?<![\p{L}-])(?:face|cheeks?|brows?|eyebrows?|forehead|jaw|jawline|chin|lips?|mouth|nose|temples?|eyes?|eyelids?)(?![\p{L}-])/iu;
+// A place below the face a portrait shows, as a scar with no place named stays where it is.
+const BELOW_FACE = /(?<![\p{L}-])(?:neck|throat|nape|collarbones?|chest|breast|shoulders?|scalp|ears?)(?![\p{L}-])/iu;
+const CLEAR_FACE = " The face and cheeks are clear and unmarked.";
+
+/**
+ * A portrait prompt reworded where FLUX.2 Klein draws the words otherwise, as tried at fixed seeds (ticket 141). A scar said
+ * plainly was drawn as a fresh bloody cut, and one below the face named among its features was drawn on the cheek whatever its
+ * words, so it goes last in a sentence of its own with the face said to be clear, and every scar is said to be long healed.
+ * A moustache with no beard was drawn as a full beard, and with a bare chin as a moustache.
+ * shortcut: looks at only the first scar of each kind, and its phrase runs to a comma, so "a scar on his neck and a scar across
+ * his cheek" stays put; move each if looks like those show up. A whole prompt's Art Style, when the text model puts it last,
+ * comes before the moved scar.
+ */
+export function drawnAsMeant(prompt: string, looks: string) {
+  const below = [SCAR_ITEM.exec(prompt), SCAR_SENTENCE.exec(prompt)].filter((found) => found !== null).sort((a, b) => a.index - b.index)[0];
+  const lift =
+    below &&
+    BELOW_FACE.test(below[1]!) &&
+    !FACE.test(below[1]!) &&
+    !DATED.test(below[1]!.replace(/scars?[\s\S]*$/i, "")) &&
+    !prompt.startsWith(HEALED, below.index + below[0].length);
+  const rest = lift ? `${prompt.slice(0, below.index)}${prompt.slice(below.index + below[0].length)}`.trim() : prompt;
+  const moved = lift ? ` ${capitalized(below[1]!.trim())}${HEALED}.${OTHER_MARK.test(rest) ? "" : CLEAR_FACE}` : "";
+  const healed =
+    rest.replace(SCAR, (scar: string, at: number, whole: string) => {
+      if (DATED.test(whole.slice(0, at))) return scar;
+      // A comma closes the words only when the sentence reads on.
+      const readsOn = /^\s*\p{L}/u.test(whole.slice(at + scar.length));
+      return `${scar}${HEALED}${readsOn ? "," : ""}`;
+    }) + moved;
+  const reworded = bareChin(healed, looks);
+  if (reworded !== prompt) {
+    const scars = healed.split(HEALED).length - prompt.split(HEALED).length;
+    log.info("images", "Portrait prompt reworded for the image model", { healedScars: scars, scarMoved: !!lift, bareChin: reworded !== healed });
+  }
+  return reworded;
+}
 
 // The scene rules' limits, and a review may keep one already over them, as it changes only what fails.
 const SCENE_WORDS: Record<PromptStyle, number> = { prose: 150, keywords: 80 };
@@ -1169,7 +1219,10 @@ ${imageInstructions(context)}`,
   ];
   try {
     const call = `${ask.kind}Prompt`;
-    if (!edit) return (await askForJson(context.textProvider, prompt, whole, REFUSAL, signal, { call, picture: true })).text;
+    if (!edit) {
+      const { text } = await askForJson(context.textProvider, prompt, whole, REFUSAL, signal, { call, picture: true });
+      return ask.kind === "portrait" ? drawnAsMeant(text, ask.looks) : text;
+    }
     const { keep, changes } = await askForJson(context.textProvider, prompt, edited, REFUSAL, signal, { call, picture: true });
     // With the skin where facial hair has gone, as the face is drawn anew there: a dark man shaven was drawn fair.
     const bearded = (looks = "") => FACIAL_HAIR.test(looks.replace(SHAVEN, ""));
@@ -1181,10 +1234,15 @@ ${imageInstructions(context)}`,
     if (skin) left.unshift(skin.replace(/-skinned$/i, " skin"));
     const features = left.length > 0 ? `With ${left.join(" and ")}.` : "";
     // The Art Style in code, last so the face stays up front, as edits without it came out as photographs.
-    return [keep, features, changes, ask.artStyle]
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .join(" ");
+    // Reworded before the Art Style, so a scar moved to a sentence of its own stays among the person's looks, and the bare chin
+    // over the whole, as the moustache mostly comes in with the features.
+    return bareChin(
+      [keep, features, drawnAsMeant(changes, ask.looks), ask.artStyle]
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .join(" "),
+      ask.looks,
+    );
   } catch (error) {
     if (signal.aborted) throw error;
     // No template drawn in its place, as one drew a poor picture the player paid for. They can try again instead.

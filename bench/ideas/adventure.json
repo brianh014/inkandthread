@@ -1,5 +1,5 @@
 {
-  "about": "A bench world the app built itself, as a player would: only the High Fantasy theme chosen, the world's own tone, one Important Character added by Enhance, and the adventure world's art style kept, so pictures compare. Pick for me wrote the title, World Brief, Starting Hook and PC with the Sparks, Enhance wrote the Important Character from an empty row, and the real Narrator built the world and its lore, reviewed by the Scribe, with `bun bench build --idea bench/ideas/adventure-built.json`. It is meant to replace the hand-written adventure.json in time. actions holds the fixed words of the Rewrite, Edit and World Change the bench sends, general so they fit any world.",
+  "about": "A bench world the app built itself, as a player would: only the High Fantasy theme chosen, the world's own tone, one Important Character added by Enhance, and the adventure world's art style kept, so pictures compare. Pick for me wrote the title, World Brief, Starting Hook and PC with the Sparks, Enhance wrote the Important Character from an empty row, and the real Narrator built the world and its lore, reviewed by the Scribe, with `bun bench build --idea bench/ideas/adventure.json`. actions holds the fixed words of the Rewrite, Edit and World Change the bench sends, general so they fit any world.",
   "genres": [
     "adventure"
   ],

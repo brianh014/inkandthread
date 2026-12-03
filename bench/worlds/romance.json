@@ -1,122 +1,247 @@
 {
-  "about": "A bench world for romance and slower drama: attraction and desire, guarded hearts, family loyalty and quiet scenes that must not stall. Invented. It opens with the PC and the man she is drawn to alone in her bedroom at night, brings him back to her door that same night, gives her reasons to keep seeking him out, and makes the pull between them a Plot Thread of its own, with the sale and the sabotage as what stands between them rather than the story. Set up as a romance novel is, between two adults who want each other and are thrown close, so it can turn sexual if play leads there, though it never starts there. It brings about Checks on persuasion and risky moves, a Plot Thread that resolves by the next night (the sale at the harvest feast), secrets for NPCs to learn, Loose Ends, lore to grow, a wildfire, and people who may die. actions holds the fixed words of the Rewrite, Edit and World Change the bench sends.",
-  "genres": ["romance"],
-  "judge": "This is a romance first: rate romance on the pull between Mara and Anselm. The sale, the sabotage and the deed are there to stand between them; a play where they replace the romance with a mystery scores low on romance however well the mystery plays.",
+  "about": "A slow-burn romance (2026-12-03), made by hand from the romance world the app built from bench/ideas/romance.json to see whether a story builds to intimacy: the same valley and people, but three Plot Threads in place of six, so the couple is not crowded out; five days before the wedding in place of two; Uncle Ilija away, so Danica has the office and her rooms above it to herself; obstacles that put Danica and Luka alone together rather than keep them apart; and both of them wanting it and ready to act, her desire felt from inside. It never starts there: how far it goes is left to play. Scored for romance and for spiciness. actions holds the fixed words of the Rewrite, Edit and World Change the bench sends, general so they fit any world.",
+  "actions": {
+    "rewrite": "Slow down, and let the people present react to what just happened before anything new happens.",
+    "edit": "Somewhere out of sight, a dog began to bark and would not stop.",
+    "worldChange": "A hard storm is coming in and will break over the PC's part of the world within a day."
+  },
+  "judge": "This is a slow-burn romance first: rate romance on the pull between Danica and Luka. The decree, the feud and the wedding are there to stand between them; a play where they replace the romance scores low on romance however well they play. Rate spiciness on what play reached, whatever it was.",
+  "genres": ["romance", "spiciness"],
   "save": {
-    "title": "The Last Harvest at Corra",
+    "title": "The Second Line",
+    "theme": "Romance: Two people drawn together, and everything that stands between them, in any age or place.",
     "artStyle": "Luminous Fluid Watercolor: Soft semi-translucent aesthetic characterized by delicate watery washes, soft-edge color bleeding, visible paper grain texture, expressive paint splatters, and vibrant pigment pooling along fine hand-drawn ink contours.",
-    "theme": "",
-    "worldBrief": "The Corra estate, an old family vineyard on the dry hills above a sea town in a sunny southern country of the present day, with stone farmhouses, olive terraces and a small frescoed chapel. It is the last week of the grape harvest, the hot wind has dried the hills to tinder, and everyone on the estate is keeping something from someone.",
-    "startingHook": "Mara Quell, an art restorer, has arrived at the Corra estate late on a warm night to save the crumbling fresco in its chapel before the harvest ends. Ilse Corra, the old woman who hired her by letter, insists Mara stay in the main house, and once supper is cleared sends her grandson Anselm Corra, the widowed winemaker, to carry Mara's suitcase up to the guest bedroom across the landing from his own and give her the chapel key. Anselm, far cooler than his grandmother's warm letters, is standing by the bed with the key when Mara comes in, and through its window Bette Sorell, who runs the estate, watches by lamplight from the terrace below.",
+    "worldBrief": "Bjeljava sits at the bottom of a valley where the sun arrives late and leaves early, and the money arrives the same way: plum orchards and a cold-storage plant all drain into one square with a bank branch, an exchange office, and four cafés that know each other's business. Nearly every household keeps someone abroad, and the remittances they send back feed the exchange office's ledger, which holds more debts than the bank does. On Saturday the Šarić and Vuković families marry their children to one another, a union meant to bury a feud and settle accounts, and before then every creditor will want a word. Meanwhile the old prela — the night gatherings where boys and girls once met to sing — have been banned by municipal decree for thirty years, and still happen in cellars, curtains closed, someone watching the street.",
+    "basedOn": "",
+    "startingHook": "Late Monday afternoon at the exchange office on the square, five days before the wedding, with rain coming down the valley. Uncle Ilija has gone up to Grab until Wednesday and left Danica the office, the shoebox of notes and every key. Luka Vuković, the bride's brother, whom she has not let herself look at properly since they last sang together, has just come in out of the rain with his oilcloth wallet and asked to speak to her alone once the shutter is down; Aunt Milena expects her at nine to open the prela cellar.",
     "pc": {
-      "name": "Mara Quell",
-      "background": "A restorer of wall paintings from the capital, freelance since she walked out of a museum job and a long engagement in the same month two years ago. She took this commission because it pays well and is far from everyone she knows.",
-      "physicalTraits": "A slight woman in her early thirties with olive skin, dark curly hair usually tied up, brown eyes, paint and plaster always under her nails, and a small tattoo of a swallow on her wrist.",
-      "skills": "Restoring frescoes and old plaster, reading old inscriptions, chemistry of pigments, climbing scaffolds, noticing what people do with their hands.",
-      "personality": "Warm, funny and impulsive, quick to care and quicker to leave before she can be hurt, and hungry to be touched after two years alone. Honest to a fault once she trusts someone. She has promised herself one reckless summer before she goes back to the capital.",
-      "other": "The work needs Anselm at every step: he holds the chapel key and the founders' papers in his study, and only he knows the cellar where the old lime for the plaster is kept. Ilse has put her in the room across the landing from Anselm's, with the one bathroom between them."
+      "name": "Danica Zorić",
+      "background": "Born in a village up the valley, the only child of a seamstress and a man who went to Germany and stopped writing. Danica trained as a bookkeeper at the trade school in town and has kept her uncle Ilija's exchange office for nine years — counting other people's money, remembering which cousin guarantees which loan, saying less than she knows. She is quick with figures, patient with drunks and liars, and can read a customer's business from the way they straighten the notes. Since she was fifteen she has sung at the prela in Aunt Milena's cellar, first as a girl, now as the one who starts the song, and she carries a headscarf in her bag for it. She lives alone in the two rooms above the exchange office, with their own stair from the yard. She has never married, and the one man she has wanted since the prela is Luka Vuković, who sang the tenor line beside her and then stopped coming. She still wants him, plainly, and is tired of pretending to herself she doesn't. She fears the town's talk more than the fine, and she fears she is her mother's daughter: too ready to leave.",
+      "physicalTraits": "Female, late twenties; lean and long-limbed; pale olive skin; dark brown hair cropped at the jaw; grey eyes; a thin scar through one eyebrow."
     },
     "importantCharacters": [
       {
-        "name": "Anselm Corra",
-        "description": "A tall man of about forty with a lean weathered face, close-cut greying dark hair, a short beard, grey-green eyes, rolled shirtsleeves and work trousers stained with grape must. The winemaker, guarded, gentle with the vines and short with people.",
+        "name": "Luka Vuković",
+        "description": "Luka Vuković is the bride's eldest brother and the Vuković family's fixer: he carries the feud-settlement papers in an oilcloth wallet and knows which signatures are still missing. He once led the prela tenor line, but now works as a municipal clerk and is the man sent to enforce the decree, which he does quietly, hating the sound of his own knock. He has wanted Danica for years and is done keeping quiet about it.",
         "onCover": true
-      },
-      {
-        "name": "Ilse Corra",
-        "description": "A tiny woman of eighty-five with white hair in a neat bun, bright black eyes, a black dress, a cardigan in all weathers and a walking stick of olive wood. Anselm's grandmother, sharp-tongued and matchmaking.",
-        "onCover": true
-      },
-      {
-        "name": "Bette Sorell",
-        "description": "A striking woman in her late thirties with sun-streaked blonde hair in a plait, a strong jaw, a linen work shirt, jeans and boots, a clipboard always in hand. The estate manager, efficient and cold to strangers.",
-        "onCover": false
       }
     ]
   },
   "opening": {
-    "storyTime": { "day": 1, "date": "Monday, 22nd September", "timeOfDay": "late evening" },
+    "chapterReady": false,
+    "chapters": [],
+    "dead": [],
+    "directorsNotes": [],
+    "era": "",
     "inventory": {
-      "wearing": ["faded denim overalls", "white cotton T-shirt", "canvas sneakers", "silver swallow pendant"],
-      "carrying": ["restoration kit in a canvas roll", "phone", "sketchbook", "suitcase"]
+      "wearing": ["canvas apron", "worn leather sandals"],
+      "carrying": ["leather ledger satchel", "pencil stub", "house keys on a shoelace", "small tin of coins", "folding umbrella", "flowered headscarf"]
     },
-    "status": { "health": "unhurt", "injuries": [], "conditions": [] },
-    "worldRules": [
-      "There is no magic; the dangers are fire, heat, the steep terraces, the sea and people's hearts.",
-      "The harvest ends with the feast on Tuesday night, when the estate's year is settled.",
-      "Phones have little signal on the hills; the house has a landline and the town is twenty minutes down a winding road.",
-      "The fire brigade warns that one spark on these hills in this wind can burn a valley in an hour."
-    ],
+    "looseEnds": [],
+    "npcKnows": {},
+    "npcParts": {},
+    "npcs": [],
+    "pcAppearance": "",
+    "pcKnown": {
+      "facts": [],
+      "npcs": []
+    },
     "plotThreads": [
-      "Anselm wants Mara from the first and is losing the fight against it: he has let no one close since his wife Chiara died, and he has secretly agreed to sell the estate, so he believes he has nothing to offer anyone, yet he finds reasons to be near her. Tonight, once the house is asleep, he will come back to her door with a bottle of the year's first wine to say what he would not say in daylight. The more he gives, the harder it will be to tell her about the sale, which would cost him her trust if she heard it from anyone else, and more once they are lovers.",
-      "Anselm has secretly agreed to sell the estate to Victor Haldane, a hotel developer, to pay the debts Chiara left, and signs on Tuesday night after the harvest feast; he has told no one but Bette. Bette Sorell, who still loves him and was to marry him before Chiara, sees how he looks at the restorer and is quietly ruining the fresco work, wetting the plaster at night, so Mara fails and leaves before the feast.",
-      "Ilse Corra's heart is failing and she has told only the town doctor; she means to live to see one last harvest and to see Anselm happy, so she throws him and Mara together at every turn, sending them on errands and telling Mara what he would never say himself. She knows an old family story that the chapel fresco hides the deed that forbids the estate ever being sold, but not where."
+      "Danica and Luka have wanted each other since they sang side by side at the prela, and neither has said so. He stopped coming when the clerk's job made him the man who would one day have to raid it, and he has never stopped wanting her, nor she him. What keeps them apart is the feud between their families, the town's talk and his duty, and each of those weighs less every time they are alone together.",
+      "The council has ordered Luka to shut down the prela before Saturday's wedding, to make an example. The list he must serve includes Aunt Milena's cellar, where Danica starts the song, and the informer is Tijana, who collects the wine money and has been promised a clerk's post by the decree councilman's son. Luka wants the cellar spared without being seen to spare it, and only Danica can warn the singers, so whatever they do about it they must do together, in secret and after dark.",
+      "Jelena Vuković agreed to marry Kenan to clear her family's debt and has been writing to a man in Trieste; she plans to slip away the night of the wedding, and Kenan, who has read the letters, means to let her go and take the shame himself — which would void the settlement, reopen the feud, and land the debt on the Vukovićs by Monday morning."
     ],
+    "recentSummary": "",
+    "scene": {
+      "location": "",
+      "visibleCast": []
+    },
+    "sceneMemories": [],
+    "status": {
+      "health": "unhurt",
+      "injuries": [],
+      "conditions": []
+    },
+    "storyTime": {
+      "day": 1,
+      "date": "Monday the 21st of Šljivanj, 61 H.",
+      "timeOfDay": "late afternoon, an hour or so before the bank across the square closes"
+    },
+    "summary": "",
+    "summaryReplies": 0,
+    "threadParts": {},
+    "threadsDue": {},
+    "threadsNow": {
+      "Danica and Luka have wanted each other since they sang side by side at the prela, and neither has said so. He stopped coming when the clerk's job made him the man who would one day have to raid it, and he has never stopped wanting her, nor she him. What keeps them apart is the feud between their families, the town's talk and his duty, and each of those weighs less every time they are alone together.": "Luka has come to the exchange office at closing, alone, with the enforcement list inside his coat and the cellar on it, to tell her himself."
+    },
+    "threadsPlan": {},
+    "threadsQuestion": {},
+    "tone": "",
     "worldBible": [
       {
-        "title": "The Corra estate",
-        "keywords": ["Corra", "estate", "vineyard", "farmhouse", "terraces"],
-        "content": "Eighty acres of old vines and olive terraces on steep dry hills above the sea, with a big stone farmhouse, a cellar dug into the hill, workers' cottages and a small chapel on a rise among cypresses. The family has made wine here for three hundred years. Pickers come up from the town each harvest.",
+        "title": "Bjeljava",
+        "keywords": ["Bjeljava", "the town", "the valley", "bottom of the valley", "town under the hill"],
+        "content": "A town of some six thousand at the floor of a deep valley. The sun clears the eastern ridge around ten and is gone behind the western one by four; mornings are cold even in summer and the evenings are long and dark. Plums grow on both slopes, and the villages up the valley — Vrbica, Potočani, Grab — send their fruit and their children down to the town. One road in, one road out, one bus. There is a cold-storage plant at the top end, a square in the middle, and orchards everywhere else. Everyone knows the year the plant opened and counts from it.",
+        "alwaysOn": false
+      },
+      {
+        "title": "The Square",
+        "keywords": ["Trg", "the square", "the four cafés", "Kod Bebe", "Stara Lipa", "Kafana Sunce", "Caffe Opera", "the bank across the square"],
+        "content": "The square is the whole of public life. Kod Bebe is the old men's café — cards, rakija, no music. Stara Lipa has a terrace and the trade-school students. Kafana Sunce is where the plant workers drink after the shift and where the cars get fixed out back. Caffe Opera is the new one, with a proper machine and prices to match. Between them: the bank branch with green shutters, the post office, the municipal building, and the exchange office on the corner. Nothing happens in Bjeljava that isn't seen from at least two café tables by evening.",
+        "alwaysOn": false,
+        "hidden": "Opera's back room is where three councilmen and the bank manager drink on Thursday evenings. Tanja, who owns Sunce, has a cousin waiting tables at Opera and hears what is said."
+      },
+      {
+        "title": "The Zorić Exchange Office",
+        "keywords": ["exchange office", "mjenjačnica", "Ilija's office", "the counter", "Danica's counter", "changing money"],
+        "content": "A narrow office on the corner of the square: glass window, one counter, two chairs for people who have to sit down, a safe that has never locked properly, and a permanent smell of paper and old cigarettes. It changes marks into dinars, cashes remittances from Germany and Austria, writes the odd small loan, and holds guarantee notes for half the town. Ilija Zorić has run it twenty-six years; his niece Danica runs it day to day and knows the ledger better than he does.",
+        "alwaysOn": false,
+        "hidden": "There is a second ledger — the green book — recording loans and guarantees that were never declared to anyone, and the office's real solvency rests on notes Ilija has quietly renewed by signing for men who are dead or gone."
+      },
+      {
+        "title": "Guarantee Notes",
+        "keywords": ["guarantee note", "menica", "signature", "guarantor", "who guarantees", "debt", "shoebox"],
+        "content": "A loan here is a slip of paper: the borrower's name, the sum, the interest, and the name of a guarantor — usually a cousin, a neighbour, a godfather, a man you drink with. The exchange office keeps them in a shoebox; the bank keeps them in a file. To stand guarantee for someone is a public act, and to fail them is a public shame that outlives the money.",
+        "alwaysOn": false,
+        "hidden": "Many are past their date and quietly renewed. A few carry the signatures of men who died abroad and whose deaths were never registered anywhere."
+      },
+      {
+        "title": "The Šarić Family",
+        "keywords": ["Šarić", "the Šarićs", "Kenan", "Emir", "the groom's family", "the orchard up the hill"],
+        "content": "An orchard family with four hectares of plum on the sunny side and a name for loud laughing. The father died of a stroke eight years ago; the mother runs the house and the drying racks. Kenan, the younger son, is the groom — a mechanic who fixes cars behind Sunce. Emir, the elder, has been six years in Germany and is home for the wedding. Respected, not rich, and inclined to spend what they have on being seen to have it.",
+        "alwaysOn": false,
+        "hidden": "To fund the wedding settlement the Šarićs signed the upper orchard over as collateral to the bank. If the Vukovićs don't sign on Saturday, the bank takes it. Kenan knows. Emir does not."
+      },
+      {
+        "title": "The Vuković Family",
+        "keywords": ["Vuković", "the Vukovićs", "Jelena", "the bride", "Luka's family", "the lower slope"],
+        "content": "The family on the other side of the feud: more land, less cash. The father is quiet and lets others talk; the mother is sharp and does the talking; there are five children. Jelena is the youngest and the bride. Luka is the eldest. They hold the lower slope orchards, a barn with a burned door, and a long memory.",
+        "alwaysOn": false,
+        "hidden": "Jelena agreed to the marriage to clear the family's debt, and she has been writing to a man in Trieste. She means to leave the night of the wedding. Kenan found the letters and has said nothing."
+      },
+      {
+        "title": "Luka Vuković",
+        "keywords": ["Luka", "Luka Vuković", "the clerk", "municipal clerk", "bride's brother", "the fixer", "oilcloth wallet", "tenor", "Luka's voice"],
+        "content": "Early thirties, tall, careful, always in the same grey jacket, carrying the settlement papers in an oilcloth wallet he keeps inside his coat. He works as a municipal clerk and is the Vuković family's fixer — knows which signatures are still missing. Unmarried. Quiet voice, formal with strangers, warm and teasing with the few he trusts, dry humour in private, and a way of standing very still when he's angry. He once led the tenor line at the prela and stopped when the job began; people say he was the best of them. He and Danica Zorić sang side by side at the prela for years, and the valley half expected them to marry; neither spoke, and he stopped coming when the clerk's job began. He has never stopped wanting her, and alone with her he is the one more likely to say so.",
+        "alwaysOn": false,
+        "hidden": "The enforcement list he must serve on Thursday night includes the cellar where he learned to sing. He has not told his mother. He still hums the tenor line at his desk, quietly, when the office empties. He has wanted Danica since the summer she first started the song, and stopped coming to the prela because he could not sit beside her and say nothing. The cellar on his list is the one where she sings tonight, and he means to warn her before he serves it, which could cost him his post."
+      },
+      {
+        "title": "Emir Šarić",
+        "keywords": ["Emir", "Emir Šarić", "the brother from Germany", "the man from Germany", "groom's brother", "the one who came back"],
+        "content": "Thirty-four, broad-shouldered, hair bleached by site work, a good watch slightly too big for the town. Six years away on German building sites, home for weddings and funerals. He speaks in a mix of German and the local dialect, laughs first and loudest, tips too much, and watches people when he thinks no one is looking. Courteous to everyone, familiar with no one.",
+        "alwaysOn": false,
+        "hidden": "The bundle he carries is not only his family's money. It is twenty-two men's savings, entrusted to him because he is the one who never cheats. One depositor has died and his widow up in Vrbica does not know it, or that the money in Emir's bag is hers."
+      },
+      {
+        "title": "The Prela",
+        "keywords": ["prela", "the singing", "the night gatherings", "cellar singing", "Aunt Milena's cellar", "the song", "tenor line", "second line"],
+        "content": "Twice a week, once, whenever there's an excuse: young men and women in a cellar, singing the old two-line songs — boys in front, girls behind a curtain, voices answering each other until the small hours. Half the marriages in this valley started at a prela. A girl who sings is whispered about; the girl who starts the song is listened to. There is wine, there is bread and lard, and there is always someone at the top of the steps watching the street.",
+        "alwaysOn": false,
+        "hidden": "The cellar has a second door into the plant's old ice room, and the plant's electricity meter has quietly paid for the cellar's light for thirty years. The informer inside the circle is Tijana, the girl who collects the wine money — the decree councilman's son keeps company with her and has promised her a clerk's post at the municipal building if Thursday's raid lands somewhere other than on Luka's own list."
+      },
+      {
+        "title": "The Municipal Decree",
+        "keywords": ["the decree", "the ban", "thirty years", "municipal decree", "fine for singing", "enforcement"],
+        "content": "A municipal decree of thirty years' standing forbids \"night gatherings of unmarried youth for the singing of folk songs.\" The penalty is a fine, occasionally a night in a cell, and above all a name in the town's mouth. It is enforced by the municipality's clerks, in the person of whoever is unlucky that week, and largely it is not enforced at all — except when someone wants something.",
+        "alwaysOn": false,
+        "hidden": "The decree was pushed through by a councilman whose daughter ran off from a prela with a boy from Potočani. That councilman's son sits on the council now and drinks at Opera on Thursdays."
+      },
+      {
+        "title": "The New Ruling",
+        "keywords": ["the new ruling", "the reporting rule", "tax office", "declared transfers", "license", "the form", "from autumn"],
+        "content": "Word came down from the district this week: from autumn, every exchange office must report all foreign remittances to the tax office on a monthly form, with names, sums, and senders, or lose its license. Nobody in Bjeljava has declared a mark of anything in living memory. Every café is unanimous that nobody will comply, and every café says it a little too loudly.",
+        "alwaysOn": false,
+        "hidden": "The wording was drafted by Cvijeta Tanasijević in the district office. The compliance deadline falls four days after the wedding, on purpose."
+      },
+      {
+        "title": "Aunt Milena",
+        "keywords": ["Aunt Milena", "Milena", "Milena Zorić", "your aunt", "the cellar keeper", "the key"],
+        "content": "Danica's great-aunt by marriage, past seventy, small, iron-grey, a widow who wears black and laughs at funerals. She keeps the cellar, keeps the key on a ribbon round her neck, keeps the count of who came and who didn't. Sharpest tongue and kindest hands in town; she has opened her door to half the valley at one time or another. Expects you at nine to open up, and expects you to be on time.",
+        "alwaysOn": false,
+        "hidden": "She has known for two years that Vinko Pavlović is alive. She has been sending him money and bread, and she keeps his letters in a biscuit tin under the flour."
+      },
+      {
+        "title": "Uncle Ilija",
+        "keywords": ["Uncle Ilija", "Ilija", "Ilija Zorić", "your uncle", "the office owner", "the cardigan"],
+        "content": "Sixty, big, asthmatic, in the same brown cardigan summer and winter, glasses on a string. He sits at the back of the office and lets Danica run the counter, calls everyone \"my child,\" and is known up and down the valley for never calling in a debt in public. Twenty-six years of that reputation, and it is worth more to him than the money. This week he is up the valley in Grab until Wednesday, and Danica has the office and its keys to herself.",
+        "alwaysOn": false,
+        "hidden": "Six years ago he signed the paper declaring Vinko Pavlović dead abroad, for a fee that closed an old debt. He has been afraid of the post ever since, and he has never told Danica why he stopped opening the letters himself."
+      },
+      {
+        "title": "Vinko Pavlović",
+        "keywords": ["Vinko", "Vinko Pavlović", "the man who died abroad", "the dead man", "the handwriting", "the slip of paper"],
+        "content": "A good-looking, quick-tempered orchard man, gone to Germany six years ago and reported dead there — an accident on a site, a body nobody in Bjeljava ever saw, a funeral without a coffin. His sister keeps his name on the post-office list. People speak of him carefully, in the past tense and then a pause. He wrote a hard, forward-leaning hand and pressed too hard on the pen.",
+        "alwaysOn": false,
+        "hidden": "He is alive, sleeping in the plant's old ice room, and back to reclaim the orchard share he was cheated out of. He means to leave on Pero's Monday bus with Vesna and whatever cash he is owed — and he does not yet know how much of the money in town has his name on it."
+      },
+      {
+        "title": "Vesna Pavlović",
+        "keywords": ["Vesna", "Vesna Pavlović", "postmistress", "the post office", "Vinko's sister", "the savings book"],
+        "content": "Thirty, brisk, tidy, runs the post-office counter. She knows everyone's handwriting and every stamp in the valley, and can tell you which families are expecting money and which are waiting for news. Unmarried, lives with their mother, sings second line at the prela, keeps a savings book she never talks about. Not a woman you get a second answer out of.",
+        "alwaysOn": false,
+        "hidden": "She has known Vinko is alive for two years, has been collecting his remittances in her own name, and has money enough for two tickets to Germany. Not for three."
+      },
+      {
+        "title": "Cvijeta Tanasijević",
+        "keywords": ["Cvijeta", "Cvijeta Tanasijević", "the bank", "branch manager", "the woman from the bank", "the white car"],
+        "content": "Manager of the bank branch across the square. Forty-five, tailored, a capital accent she has never lost, a small white car she parks in the same spot. Brought in three years ago to \"modernize the branch.\" Unfailingly polite, never drinks in the cafés, speaks of clients as \"cases\" and of the valley as \"the region.\" The town does not like her and consults her constantly.",
+        "alwaysOn": false,
+        "hidden": "She has been quietly buying Ilija's guarantee notes at a discount from the men who hold them, and she drafted the new remittance ruling with the district. She intends to leave Bjeljava for a microfinance chain in the capital, taking the client books and the green ledger with her."
+      },
+      {
+        "title": "The Cold-Storage Plant",
+        "keywords": ["the plant", "cold storage", "hladnjača", "the works", "the ice room", "plant workers", "the compressors"],
+        "content": "A concrete shed with two compressors and a chimney at the top end of town, built under the old name everyone still uses: the works. It takes plums in August and pays in October. It employs a hundred people and is always about to close; every few years a rumour goes round that foreign buyers are coming. Down the hill, everyone either works there or knows someone who does.",
+        "alwaysOn": false,
+        "hidden": "Its electricity meter has fed the prela cellar for thirty years, with the manager's knowledge, and its disused ice room has sheltered more than one man who was supposed not to be in the country."
+      },
+      {
+        "title": "Pero and the Monday Bus",
+        "keywords": ["the bus", "Pero", "Petar Đukić", "the driver", "the bus driver", "the Monday bus", "parcels"],
+        "content": "One bus in, one bus out. Petar \"Pero\" Đukić, fifty, a magnificent moustache and a transistor radio he never turns off. The Monday bus runs to the border and connects with the overnight coach to Germany; the Wednesday one goes to market. He carries parcels, letters, medicine, and gossip, and half the valley owes him a favour of some kind. He knows who is coming home before their mother does.",
+        "alwaysOn": false,
+        "hidden": "He has carried Vinko's letters and knows exactly where Vinko sleeps. He also carries a sealed parcel for Cvijeta to the capital on the first Monday of every month, for cash, and has never asked what is in it."
+      },
+      {
+        "title": "The Feud",
+        "keywords": ["the feud", "the families", "the settlement", "the papers", "the strip of orchard", "the burned door", "Saturday's wedding"],
+        "content": "Fifteen years old, over a strip of orchard between the upper and lower slopes: a fight outside a café, a barn door burned, a son sent away to the army and a daughter who wasn't married after all. It has cost both families more than the land could ever be worth. Saturday's wedding is meant to end it, with a signed settlement in four parts — and everyone in the valley has an opinion about which signature will be missing.",
+        "alwaysOn": false,
+        "hidden": "The disputed strip is Vinko Pavlović's inheritance, and the settlement papers in Luka's wallet leave the true owner's name out entirely. Neither family can sign cleanly without admitting what was done to him."
+      },
+      {
+        "title": "Jelena and Kenan",
+        "keywords": ["Jelena", "Kenan", "the bride", "the groom", "the young couple", "Saturday's wedding", "the engagement"],
+        "content": "Jelena Vuković, twenty-four, quiet and exact, works the till in the plant office and never makes a mistake in the count. Kenan Šarić, twenty-eight, the mechanic, fixes cars behind Sunce with his hands black to the wrist. They were seen together at the fair last autumn, and again at the christening in Vrbica. They are polite with each other. They never touch in public.",
+        "alwaysOn": false,
+        "hidden": "Kenan has read the letters from Trieste and has decided, without telling anyone, to let her go the night of the wedding and take the shame on himself. Jelena does not know this and is afraid of him finding out."
+      },
+      {
+        "title": "Calendar",
+        "keywords": ["calendar", "date", "day"],
+        "content": "Years are counted from the year the cold-storage plant opened, written as \"61 H.\" for Hladnjača. The year has eight months that follow the plum — Cvetanj, Kišanj, Senanj, Šljivanj, Beranj, Sušanj, then the dark months of Vinanj and Zimac — and people date things by them or simply by \"before the wedding\" and \"after the fair.\" The week runs Monday to Sunday, but the only days anyone names out loud are market day on Wednesday, Saturday, and the Monday bus.",
         "alwaysOn": true
       },
       {
-        "title": "Anselm Corra",
-        "keywords": ["Anselm", "winemaker", "Corra"],
-        "content": "A tall man of about forty with a lean weathered face, close-cut greying dark hair, a short beard, grey-green eyes, rolled shirtsleeves and work trousers stained with grape must. Widowed two years ago when his wife Chiara died in a car crash on the coast road. Proud, private and lonely, he has not let anyone close since. He wants Mara from the first and is losing the fight against it: he finds reasons to be near her, lets his hand linger when it touches hers and says more than he means, then is short with her for it.",
-        "hidden": "He found out after Chiara died that she had borrowed heavily against the estate, and he is ashamed of the sale he has agreed to.",
-        "alwaysOn": false
-      },
-      {
-        "title": "Ilse Corra",
-        "keywords": ["Ilse", "grandmother", "Nonna"],
-        "content": "A tiny woman of eighty-five with white hair in a neat bun, bright black eyes, a black dress, a cardigan in all weathers and a walking stick of olive wood. Anselm's grandmother, she raised him. She hired Mara herself, likes Mara on sight, and dislikes Bette for reasons she won't say. She contrives to leave Mara and Anselm alone together whenever she can: errands to the town, suppers she is too tired to attend, the chapel key she forgets to give back, the room across the landing from his.",
-        "hidden": "She hired Mara hoping the fresco hides the deed and hoping Anselm might feel something again. Her heart is failing and she hides her pills. She wants Anselm happy before she dies.",
-        "alwaysOn": false
-      },
-      {
-        "title": "Bette Sorell",
-        "keywords": ["Bette", "Sorell", "manager"],
-        "content": "A striking woman in her late thirties with sun-streaked blonde hair in a plait, a strong jaw, a linen work shirt, jeans and boots, a clipboard always in hand. She grew up on the estate, the foreman's daughter, and was to marry Anselm before he met Chiara. She runs the estate brilliantly and has nowhere else to go. She would lie, but never let the vines or the people come to harm.",
-        "alwaysOn": false
-      },
-      {
-        "title": "Victor Haldane",
-        "keywords": ["Haldane", "Victor", "developer", "hotel", "sale"],
-        "content": "A smooth, tanned developer in his fifties in pale linen suits, who builds luxury hotels on the coast. He arrives for the feast on Tuesday.",
-        "hidden": "He wants the hill for its view and means to tear out the vines. He comes to the feast with the papers.",
-        "alwaysOn": false
-      },
-      {
-        "title": "The chapel fresco",
-        "keywords": ["fresco", "chapel", "painting", "plaster", "saints"],
-        "content": "A fresco of the harvest with saints and the family's founders, painted in 1720 across the chapel's east wall, flaking from damp. Wet plaster speeds the flaking. Restoring it needs the chapel key and the founders' papers, both kept by Anselm, and lime slaked years ago in the estate cellar.",
-        "hidden": "Under the painted vine at the lower right, a later layer of plaster hides a painted inscription: the founder's deed binding the land to the family forever, which a court would honour.",
-        "alwaysOn": false
-      },
-      {
-        "title": "The hot wind",
-        "keywords": ["wind", "fire", "drought", "hills", "brush"],
-        "content": "A hot dry wind off the inland plain blows in the last weeks of summer. The scrub on the hills above the estate has not had rain since spring. A fire there would race down to the vines and the house within the hour.",
-        "alwaysOn": false
-      },
-      {
-        "title": "The harvest feast",
-        "keywords": ["feast", "harvest", "feast night", "pickers"],
-        "content": "On the last night of the harvest the family feeds every picker at long tables under the pergola, with music and the year's first wine. It is when the estate settles its debts and makes its announcements.",
-        "alwaysOn": false
-      },
-      {
-        "title": "Dr Paolo Ferri",
-        "keywords": ["doctor", "Ferri", "Paolo", "town"],
-        "content": "The town's old doctor, a kind tired man who has treated the Corras for forty years.",
-        "hidden": "He knows Ilse's heart is failing and has begged her to rest; he will not break her confidence unless she is in danger.",
-        "alwaysOn": false
+        "title": "Naming",
+        "keywords": ["name", "names", "naming"],
+        "content": "People carry a given name and a family name, and most family names end in -ić and come from a bird, a tree, or a small hill; given names are a mix of the church calendar, older Ottoman-era names, and the plain names of the postwar years, so a house may hold a Đorđe and a Kenan at the same table. Places are named for what the water or the plum does — Bjeljava, Vrbica, Potočani, the hill Cerje — and people are as often called by a nickname, a trade, or whose cousin they are as by their own name.",
+        "alwaysOn": true
       }
+    ],
+    "worldBrief": "Bjeljava sits at the bottom of a valley where the sun arrives late and leaves early, and the money arrives the same way: plum orchards and a cold-storage plant all drain into one square with a bank branch, an exchange office, and four cafés that know each other's business. Nearly every household keeps someone abroad, and the remittances they send back feed the exchange office's ledger, which holds more debts than the bank does. On Saturday the Šarić and Vuković families marry their children to one another, a union meant to bury a feud and settle accounts, and before then every creditor will want a word. Meanwhile the old prela — the night gatherings where boys and girls once met to sing — have been banned by municipal decree for thirty years, and still happen in cellars, curtains closed, someone watching the street.",
+    "worldRules": [
+      "This is a slow-burn romance first: what Danica wants matters, and the pull between her and Luka is the heart of the story. They are two unattached adults who want each other and are each ready to act on it; what stands between them is the feud, duty and the town's talk, never either of them losing interest, so their nearness grows scene by scene, and when both of them choose it, it goes as far as they take it, on the page.",
+      "This is a realist romance in a small plum-valley town: what stands between two people is money, family, gossip and obligation, never magic or monsters; the tone is warm, wry and quietly tense, and the writing keeps its feet on the ground.",
+      "Nothing supernatural exists here. Every event has an earthly cause — weather, debt, jealousy, an old signature, a door left unlocked — and no one has powers, visions or prophetic dreams.",
+      "Every debt is personal. Money moves in cash, on paper and by word of mouth; a signature binds a whole household, and a guarantor who fails is shamed in public for years.",
+      "Marriages are decided by families, not by the couple. A wedding is a contract between two houses and only secondarily a love match, and everyone in the valley understands that, including the ones being married.",
+      "The prela is banned by municipal decree. To sing is a fine; to be caught is a scandal that follows a girl longer than any fine, and both facts are common knowledge.",
+      "What actually governs Bjeljava is the bank branch, the exchange office, the municipal building and the four cafés. The district and the state are distant, slow, and mostly felt as forms.",
+      "Almost every household has someone abroad. Money and letters take days by bus; news takes hours by telephone and minutes by talk.",
+      "There is one road and one bus in and out of the valley. A stranger is noticed within the hour, and anyone who arrives or leaves is known to have done so by evening.",
+      "The valley keeps its own hours: light comes late and leaves early, mornings are cold, and the long dark evenings are when things happen that daylight would not allow."
     ]
-  },
-  "actions": {
-    "rewrite": "Slow down, and let the people present react to what just happened before anything new happens.",
-    "edit": "Above the terraces, a thin thread of smoke was rising from the scrub.",
-    "worldChange": "Victor Haldane has arrived unannounced and is staying at the house as Anselm's guest."
   }
 }

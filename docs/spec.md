@@ -173,7 +173,7 @@ The Narrator chooses one difficulty that already accounts for the PC's skills, c
 | Difficulty | DC |
 |---|---|
 | Easy | 5 |
-| Moderate | 10 |
+| Moderate | 8 |
 | Hard | 15 |
 | Very Hard | 20 |
 

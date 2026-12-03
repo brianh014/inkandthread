@@ -808,7 +808,7 @@ test("a failed Check's result call has only the failure's words, and no ceiling"
 
   const result = contents(prompts[1]).join();
   expect(result).toContain("The PC fails, and the stakes come true");
-  expect(result).toContain("so the same attempt can't simply be made again");
+  expect(result).toContain("it changes what the PC can try next");
   expect(result).not.toContain("The PC succeeds");
   expect(result).not.toContain("She names the ship.");
 });
@@ -854,8 +854,10 @@ test.each<[Parameters<typeof resolveCheck>[0]["difficulty"], number, number, str
   ["Hard", 10, 5, "success", "mixed"],
   ["Moderate", 1, 2, "failure", "bad"],
   ["Moderate", 1, 10, "failure", "bad"],
-  ["Moderate", 10, 2, "success", "mixed"],
-  ["Moderate", 11, 2, "success", "clean"],
+  ["Moderate", 8, 2, "success", "mixed"],
+  ["Moderate", 5, 3, "success", "mixed"],
+  ["Moderate", 4, 3, "failure", "plain"],
+  ["Moderate", 9, 2, "success", "clean"],
   ["Very Hard", 19, 2, "success", "mixed"],
 ])("%s with a %i and a near-miss margin of %i is a %s, degree %s", (difficulty, roll, margin, outcome, degree) => {
   // The rule alone: the tests above and below send its result to the Narrator through a running app.
@@ -1935,7 +1937,7 @@ test("a Regenerate whose new rating is None drops the stored Check and narrates 
 
 test("a replacement's new Check is rated afresh and rolled with a fresh die", async () => {
   const { app, prompts } = playWithDice(
-    [14, 10, 8],
+    [14, 7, 8],
     requestCheck("Hard"),
     narration("You land, but your pack is gone."),
     requestCheck("Moderate", "Step across"),
@@ -1947,7 +1949,7 @@ test("a replacement's new Check is rated afresh and rolled with a fresh die", as
   await app.post(`/saves/${id}/turns`, { input: "I leap the gap." });
 
   expect((await regenerate(app, id, 2)).status).toBe(201);
-  expect(storedChecks(id)[1]).toEqual({ action: "Step across", difficulty: "Moderate", roll: 10, outcome: "success", degree: "mixed" });
+  expect(storedChecks(id)[1]).toEqual({ action: "Step across", difficulty: "Moderate", roll: 7, outcome: "success", degree: "mixed" });
   expect((await rewrite(app, id, 3, "Make it harder.")).status).toBe(201);
 
   expect(storedChecks(id)).toEqual([null, { action: "Vault the gap", difficulty: "Very Hard", roll: 8, outcome: "failure", degree: "plain" }]);

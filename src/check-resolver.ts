@@ -3,7 +3,7 @@ import { z } from "zod";
 /** Returns a d20 result, from 1 to 20. */
 export type Dice = () => number;
 
-const DC = { Easy: 5, Moderate: 10, Hard: 15, "Very Hard": 20 };
+const DC = { Easy: 5, Moderate: 8, Hard: 15, "Very Hard": 20 };
 
 export const CheckRequest = z.object({
   action: z.string().min(1),

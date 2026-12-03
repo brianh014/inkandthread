@@ -13,7 +13,7 @@ const view = (lore: Record<string, string> = {}, facts: string[] = []) => ({
   summary: { "": "" },
 });
 
-const ALL = ["Harbour", "Chapel", "Mill"];
+const ALL = { lore: { Harbour: "old", Chapel: "same", Mill: "added" } };
 
 test("only what was added or rewritten is sent again, and Lore no longer chosen stays where it was shown", () => {
   const { parts: seen } = changesSince({}, view({ Harbour: "old", Chapel: "same" }, ["The tide turns at six."]), ALL);
@@ -26,10 +26,16 @@ test("only what was added or rewritten is sent again, and Lore no longer chosen 
 
 test("what is no longer so is named, such as a replaced fact or a deleted Lore Entry", () => {
   const { parts: seen } = changesSince({}, view({ Harbour: "old", Chapel: "same" }, ["The bridge stands."]), ALL);
-  expect(changesSince(seen, view({ Harbour: "old" }, ["The bridge has fallen."]), ["Harbour"])).toEqual({
+  expect(changesSince(seen, view({ Harbour: "old" }, ["The bridge has fallen."]), { lore: { Harbour: "old" } })).toEqual({
     parts: { facts: { "The bridge has fallen.": "" } },
     gone: { lore: ["Chapel"], facts: ["The bridge stands."] },
   });
+});
+
+test("a Lore Entry rewritten while not chosen is sent again, and a person's looks changed out of view too", () => {
+  const { parts: seen } = changesSince({}, { ...view({ Harbour: "busy docks" }), npcs: { Thorne: '{"appearance":"tall"}' } });
+  const now = changesSince(seen, { ...view(), npcs: { Thorne: "" } }, { lore: { Harbour: "burned" }, npcs: { Thorne: '{"appearance":"tall, scarred"}' } });
+  expect(now.parts).toEqual({ lore: { Harbour: "burned" }, npcs: { Thorne: '{"appearance":"tall, scarred"}' } });
 });
 
 test("a person by name alone adds nothing once their looks were shown, but a cleared summary is a change", () => {

@@ -1094,7 +1094,7 @@ test("a prompt holds in order the Messages that no Scene Memory covers yet", asy
 
   for (let turn = 0; turn < 22; turn++) await app.post(`/saves/${id}/turns`, { input: `Action ${turn}.` });
 
-  expect(prompts[1]!.map(({ role }) => role)).toEqual(["system", "system", "user", "assistant", "system", "user"]);
+  expect(prompts[1]!.map(({ role }) => role)).toEqual(["system", "user", "assistant", "system", "user"]);
   const prompt = contents(prompts.at(-1)).join();
   expect(prompt).not.toContain("Action 0.");
   expect(prompt).not.toContain("Reply 9.");

@@ -764,7 +764,8 @@ function turnPrompt(
     responseSchema: JSON.stringify(SCHEMAS.any),
     promptStyle: picture ? promptStyle(current) : null,
     scenePeople: current.scenePeople,
-    shownBefore: saves.shown(id),
+    // Only the window's are read, and it starts after the latest Scene Memory, if any.
+    shownBefore: saves.shown(id, state.sceneMemories.at(-1)?.lastMessage ?? 0),
   });
   // Tokens by part, counts only, so a long story's log shows which part of the prompt grew.
   log.info("turn", "Prompt size", () => {
@@ -778,7 +779,8 @@ function turnPrompt(
       // Whether earlier lines were sent for how anyone in view talks, as only long stories have them.
       voices: rest.some(({ role, content }) => role === "system" && content.includes('"how_they_speak"')),
       recent: tokens(rest.filter(({ role }) => role !== "system").map(({ content }) => content)),
-      latest: tokens(rest.filter(({ role }) => role === "system").map(({ content }) => content)),
+      // The fresh tail alone: the segment's notes are system messages too, and come under segment.
+      latest: tokens(prompt.at(-2)?.content),
       // What is sent: the Scene Memories that go whole, and the gists that stand in for the oldest.
       sceneMemories: tokens(
         memoriesSent(state.sceneMemories)
@@ -798,6 +800,7 @@ function turnPrompt(
       lore: tokens(state.worldBible),
       // The part a provider's cache can keep from the last Turn: the front and the Messages with what earlier Turns added to them.
       segment: tokens(prompt.slice(0, prompt.length - 2).map(({ content }) => content)),
+      // What this Turn added to a segment it carries on, or the whole view when it starts one (newSegment).
       added: tokens(shown.parts),
       newSegment: !!shown.full,
     };

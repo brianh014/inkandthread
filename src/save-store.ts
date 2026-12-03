@@ -1083,9 +1083,9 @@ export function saveStore(savesDir: string) {
     },
 
     /** What each Turn's prompt added to its segment, by its player Message. Never sent to the page, as it holds Lore. One that won't read is left out. */
-    shown(id: string) {
+    shown(id: string, after = 0) {
       using db = open(id);
-      const rows = db.query<{ id: number; shown: string }, []>("SELECT id, shown FROM messages WHERE shown IS NOT NULL").all();
+      const rows = db.query<{ id: number; shown: string }, [number]>("SELECT id, shown FROM messages WHERE shown IS NOT NULL AND id > ?").all(after);
       return new Map(
         rows.flatMap(({ id: messageId, shown }) => {
           const parsed = jsonText(Shown).safeParse(shown);

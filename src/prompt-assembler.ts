@@ -1,7 +1,17 @@
 import type { Check } from "./check-resolver";
 import { activateLore, estimateTokens, wholeWord } from "./lore-activation";
 import type { Message, Save } from "./save-store";
-import { findPerson, MAX_PLOT_THREADS, memoriesSent, nameForms, playersOwn, type SceneMemory, type State, type WorldEdit } from "./state-applier";
+import {
+  findPerson,
+  type LoreEntry,
+  MAX_PLOT_THREADS,
+  memoriesSent,
+  nameForms,
+  playersOwn,
+  type SceneMemory,
+  type State,
+  type WorldEdit,
+} from "./state-applier";
 import type { PromptStyle } from "./graph-builder";
 import { SCENE_PEOPLE } from "./limits";
 import { z } from "zod";
@@ -411,20 +421,24 @@ export const Shown = z.object({
 export type Shown = z.infer<typeof Shown>;
 
 /**
- * What the view holds that the segment hasn't shown as it now is, and what it showed that no longer exists. A Lore Entry only not
- * chosen this Turn still exists (`loreTitles`), so it stays where it was shown, as do the looks of someone who left the scene.
- * shortcut: Lore no longer chosen stays shown until the segment starts again at the next Scene Memory; fine while plays show no drift.
+ * What the view holds that the segment hasn't shown as it now is, what it showed that has changed out of view, and what it showed
+ * that no longer exists. `whole` is every key as it now is, beyond the view: a Lore Entry only not chosen this Turn, or someone not
+ * near, stays where it was shown, but one rewritten meanwhile is sent again, and one that no longer exists is named as gone.
+ * shortcut: Lore no longer chosen stays shown until the segment starts again; fine while plays show no drift.
  */
-export function changesSince(seen: Shown["parts"], view: View, loreTitles: string[] = Object.keys(view.lore)): Pick<Shown, "parts" | "gone"> {
+export function changesSince(seen: Shown["parts"], view: View, whole: Partial<View> = {}): Pick<Shown, "parts" | "gone"> {
   const parts: Shown["parts"] = {};
   const gone: NonNullable<Shown["gone"]> = {};
   for (const part of SEGMENT_PARTS) {
     const before = seen[part] ?? {};
+    const all = whole[part] ?? view[part];
     const bare = BARE_KEYS.includes(part);
     const changed = Object.entries(view[part]).filter(([key, value]) => (bare && value === "" ? !(key in before) : before[key] !== value));
-    if (changed.length > 0) parts[part] = Object.fromEntries(changed);
-    const exists = part === "lore" ? new Set(loreTitles) : new Set(Object.keys(view[part]));
-    const missing = Object.keys(before).filter((key) => !exists.has(key));
+    const outOfView = Object.entries(before).flatMap(([key, value]) =>
+      value !== "" && (view[part][key] ?? "") === "" && all[key] && all[key] !== value ? [[key, all[key]] as const] : [],
+    );
+    if (changed.length + outOfView.length > 0) parts[part] = Object.fromEntries([...changed, ...outOfView]);
+    const missing = Object.keys(before).filter((key) => !(key in all) && !(key in view[part]));
     if (missing.length > 0) gone[part] = missing;
   }
   return { parts, ...(Object.keys(gone).length > 0 && { gone }) };
@@ -468,7 +482,7 @@ function segmentNote({ full, parts, gone = {} }: Shown): Prompt[number] | null {
     Object.keys(pcKnown).length > 0 && `pcKnown: ${JSON.stringify(pcKnown)}`,
     Object.keys(ended).length > 0 && `No longer so, so set these aside: ${JSON.stringify(ended)}`,
     rules && `world_rules: ${rules[""]}`,
-    summary && `Summary of the story up to a recent reply, which the Messages after it may carry on past: ${summary[""]}`,
+    summary && `Summary of the story up to a recent reply, which the Messages since that reply may carry on past: ${summary[""]}`,
   ].filter(Boolean);
   if (lines.length === 0) return null;
   return {
@@ -621,18 +635,25 @@ export function assembleTurn({
   );
   // Only added to or rewritten, never taken back, so they go in the segment, which a provider's cache keeps from Turn to Turn.
   const { npcs: _npcs, pcKnown, ...tailState } = restOfState;
+  const loreLine = ({ title, content, hidden }: LoreEntry) => JSON.stringify({ title, content, ...(hidden && { secret: true }) });
   const view: View = {
-    lore: Object.fromEntries(activeEntries.map(({ title, content, hidden }) => [title, JSON.stringify({ title, content, ...(hidden && { secret: true }) })])),
+    lore: Object.fromEntries(activeEntries.map((entry) => [entry.title, loreLine(entry)])),
     npcs: Object.fromEntries(lookedNpcs.map((npc) => [npc.name, Object.keys(npc).length > 1 ? JSON.stringify(npc) : ""])),
     facts: Object.fromEntries(pcKnown.facts.map((fact) => [fact, ""])),
     known: Object.fromEntries(pcKnown.npcs.map((name) => [name, ""])),
     summaries: pcKnown.summaries ?? {},
-    world_rules: { "": JSON.stringify(worldRules) },
-    summary: { "": summary },
+    // Left out while empty, as a line with nothing after it only confuses.
+    world_rules: worldRules.length > 0 ? { "": JSON.stringify(worldRules) } : {},
+    summary: summary ? { "": summary } : {},
+  };
+  // Every entry and person as they now are, so one changed out of view is sent again. A secret entry no longer chosen goes, as its
+  // hint at a culprit should last only while a thread still chooses it.
+  const whole: Partial<View> = {
+    lore: { ...Object.fromEntries(worldBible.filter(({ hidden }) => !hidden).map((entry) => [entry.title, loreLine(entry)])), ...view.lore },
+    npcs: Object.fromEntries(currentState.npcs.map((npc) => [npc.name, JSON.stringify(npc)])),
   };
   const { messages: story, seen } = segment(recent, shownBefore, sceneMemories.length, toPrompt(pc.name, currentState.npcs));
-  const titles = worldBible.map(({ title }) => title);
-  const shown: Shown = seen ? changesSince(seen, view, titles) : { full: true, memories: sceneMemories.length, parts: changesSince({}, view).parts };
+  const shown: Shown = seen ? changesSince(seen, view, whole) : { full: true, memories: sceneMemories.length, parts: changesSince({}, view).parts };
   const note = segmentNote(shown);
   const prompt: Prompt = [
     {

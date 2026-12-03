@@ -39,6 +39,9 @@ export function scriptedTextProvider(...replies: (string | Error | Promise<strin
   const budgets: (number | undefined)[] = [];
   const thinkingOff: boolean[] = [];
   const textProvider: TextProvider = async (prompt, request) => {
+    // The threads' questions are none unless scripted, so the scripts of moves before them need no reply for it.
+    const next = replies[0];
+    if (request.call === "threadQuestions" && !(typeof next === "string" && next.startsWith('{"questions"'))) return '{"questions":[]}';
     prompts.push(prompt);
     schemas.push(request.schema);
     budgets.push(request.thinkingBudget);

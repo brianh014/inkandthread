@@ -569,7 +569,8 @@ test("an answer for a thread with no question yet closes nothing, as a greeting 
   const [TIDE, GULLS, BELLS] = ["The tide is wrong.", "The gulls are omens.", "The bells ring wrong."];
   play(
     narration("Ash greets Mr Pell.", nextDay()),
-    JSON.stringify({ left: [{ thread: PELL, answer: "He greeted Ash.", question: "Whether the mill burns." }], plot_threads: [] }),
+    JSON.stringify({ left: [{ thread: PELL, answer: "He greeted Ash." }], plot_threads: [] }),
+    JSON.stringify({ questions: [{ truth: PELL, question: "Whether the mill burns." }] }),
     narration("Ash goes home."),
   );
   const id = store().create({
@@ -790,14 +791,15 @@ test("a plan on the PC whose hour a reply skipped past is held for the page, not
   expect(JSON.stringify(turns.at(-1))).toContain(`Due now, out of the PC's sight so far: ${JSON.stringify(PLAN)}`.replaceAll('"', '\\"'));
 });
 
-test("a thread keeps the question it began with, and a plan whose hour the clock has reached is marked due at the next move", async () => {
+test("a thread's question is asked from its truth alone and kept, and a plan whose hour the clock has reached is marked due at the next move", async () => {
   const TIDE = "The harbourmaster floods the lower town.";
   const told = play(
     narration("Ash watches the harbourmaster at the sluice.", { ...nextDay(), hours_passed: 20 }),
     JSON.stringify({
-      left: [{ thread: TIDE, answer: null, question: "Whether the lower town floods." }],
+      left: [{ thread: TIDE, answer: null }],
       plot_threads: [{ thread: TIDE, truth: null, now: "He oils the sluice gate.", plan: "He opens the sluice at dusk.", plan_in_hours: 2 }],
     }),
+    JSON.stringify({ questions: [{ truth: TIDE, question: "Whether the lower town floods." }] }),
     narration("Night falls on the quay.", { ...nextDay("3rd of Thaw"), hours_passed: 24 }),
     JSON.stringify({ left: [{ thread: TIDE, answer: null, question: "Whether he is caught." }], plot_threads: [] }),
     narration("Ash goes home."),
@@ -820,6 +822,10 @@ test("a thread keeps the question it began with, and a plan whose hour the clock
 
   // The first question stands, never the one a later move gave.
   expect(store().latestState(id).threadsQuestion[TIDE]).toBe("Whether the lower town floods.");
+  // Asked once, of the truth alone, never beside the plan the move was writing, whose next deed it restated.
+  const asked = told.prompts.filter((prompt) => prompt[0]!.content.includes("write its question"));
+  expect(asked).toHaveLength(1);
+  expect(JSON.parse(asked[0]!.at(-1)!.content)).toEqual({ truths: [TIDE] });
   const moves = told.prompts.filter((prompt) => prompt[0]!.content.startsWith("You plot the hidden side"));
   expect(JSON.parse(moves[0]!.at(-1)!.content).plot_threads[0]).not.toHaveProperty("due_deed");
   // A deed whose time has come, not a plan to edit.

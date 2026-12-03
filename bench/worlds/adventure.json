@@ -1,148 +1,216 @@
 {
-  "about": "The bench's fixed world, shaped like one the New Story wizard builds. Invented, with no adult text. A journey through danger: it opens a day out on the road, half a day short of the first well, so the road's set pieces (the dust-riders, the sabotage at the well, the sandstorm and the Glass Flats) come within a run, and the riders come to the PC whatever they pick. It is made to bring about everything the Narrator does: Checks on risky Choices, Plot Threads that move on and resolve (the first within a day of story time), secrets for NPCs to learn, Loose Ends, lore to grow, a deadly crossing, and people who may die. actions holds the fixed words of the Rewrite, Edit and World Change the bench sends.",
+  "about": "A bench world the app built itself, as a player would: only the High Fantasy theme chosen, the world's own tone, one Important Character added by Enhance, and the adventure world's art style kept, so pictures compare. Pick for me wrote the title, World Brief, Starting Hook and PC with the Sparks, Enhance wrote the Important Character from an empty row, and the real Narrator built the world and its lore, reviewed by the Scribe, with `bun bench build --idea bench/ideas/adventure.json`. actions holds the fixed words of the Rewrite, Edit and World Change the bench sends, general so they fit any world. Then edited by hand (2026-12-03) so it covers the rubric: the Important Character is named in the Starting Hook, so the opening meets them as written.",
+  "actions": {
+    "rewrite": "Slow down, and let the people present react to what just happened before anything new happens.",
+    "edit": "Somewhere out of sight, a dog began to bark and would not stop.",
+    "worldChange": "A hard storm is coming in and will break over the PC's part of the world within a day."
+  },
   "genres": ["adventure"],
   "save": {
-    "title": "The Salt Road",
+    "title": "The Silt-Sworn Orchard",
+    "theme": "High Fantasy: Wondrous realms of magic, ancient kingdoms and epic quests, where good and evil are clearly drawn.",
     "artStyle": "Cinematic Photorealism: Ultra-detailed photorealistic style capturing hyper-accurate physics, micro-surface textures, natural volumetric light dispersion, realistic lens depth of field, and true-to-life subsurface scattering, indistinguishable from high-resolution digital cinema footage.",
-    "theme": "",
-    "worldBrief": "A desert frontier where salt is carted by camel caravan from the coast to the inland city of Kesh, and water is worth more than coin. The Governor's water tax is choking the well-keepers, and the road between is long, hot and lawless.",
-    "startingHook": "Wren joined Tamsin's salt caravan at Port Lell to carry a satchel of sealed letters inland to Governor Hale at Kesh. At the border post, Captain Vane of the Border Guard searched the wagons, took Wren's pistol and chose to ride along. A day out, the caravan has halted in the shade of the Red Teeth to rest the camels before the last push to the Well of Ashar, and Jory has seen riders on the dunes behind them.",
+    "worldBrief": "Khemra is a river kingdom of orchard terraces, where the flood is not weather but magic: a bound serpent of sweet water that the sworn coax down the canals each spring, and that the orchards cannot live without. Its ancient dynasties run on oath-work rather than coin — nothing is bought, everything is owed, and a person's standing is the knot-count on their tally-cord. Beneath the date palms lie the old flood-vaults, sealed when the kingdom was young, and the Order of the Bright Water keeps them shut against what sleeps in the silt. Now a canal-keeper's apprentice has begun to talk of what the flood has been carrying up from below, and the great Houses mean to have him silent before the waters rise.",
+    "basedOn": "",
+    "startingHook": "Dawn at the eastern sluice gate of the Fahmy date terraces, three days before the flood-binding. Yusuf al-Fahmy, the canal-keeper's apprentice — the one who has started telling anyone who will listen what the flood brought up out of the old vaults — has sent word by knotted cord that he will be at the gate before the water rises. House stewards in river-blue are already walking the embankment, asking after him, and the sworn of the Bright Water are not far behind.",
     "pc": {
-      "name": "Wren",
-      "background": "A courier for the Lell merchants' guild for ten years, paid well to carry what others won't. She owes the guild for a lost cargo and needs this delivery to clear the debt.",
-      "physicalTraits": "Lean, sun-browned woman in her thirties, short black hair, a pale scar through her left eyebrow, grey eyes.",
-      "skills": "Riding, reading people, a quick knife, finding water by the plants around it, keeping her mouth shut.",
-      "personality": "Wary and dry-humoured, slow to trust and quick to notice. Keeps her word once she gives it.",
-      "other": ""
+      "name": "Nour Kamari",
+      "background": "Raised on the Fahmy terraces, Nour grew up climbing date palms and reading silt the way other children read letters. The orchard's water-tenders took them on young, first hauling mud from the canal beds, later learning the small binding-chants that keep a sluice honest and a channel from silting shut overnight. They are good with their hands and better with water: where a leak will open, whose gate is running lean, which steward has been skimming a share. They know the knot-language of favours — who owes whom, and what a favour costs when it is finally called — and they have spent years quietly keeping tally for people who could not read the cords themselves, which is why so many of them trust Nour and so few of the Houses do.\n\nThey have never left the terraces for longer than a season, and the wider kingdom of towers and courts is a place they only know from bargemen's talk. They fear deep water and closed doors in equal measure, both from a childhood fall into a flooded vault mouth, and they will not sleep in a room where they cannot see the sky. Slow to speak, stubborn once they have spoken, and inclined to pay a debt the moment it is named rather than let it fester.",
+      "physicalTraits": "Woman, mid-twenties, wiry and sun-lean, dark brown skin, black hair cropped close, grey-flecked amber eyes, a pale silt-scar twisting across one palm."
     },
     "importantCharacters": [
       {
-        "name": "Tamsin",
-        "description": "Stocky woman in her sixties, white hair in a single long braid, deeply weathered face, missing the two smallest fingers of her right hand, indigo head-wrap, long leather vest over a faded red robe. The caravan's owner and master, gruff and shrewd.",
-        "onCover": true
-      },
-      {
-        "name": "Jory",
-        "description": "Gangly boy of about fourteen, red curly hair, freckles, a too-large green tunic belted with rope, barefoot. Tamsin's camel boy, eager to please.",
-        "onCover": true
-      },
-      {
-        "name": "Captain Vane",
-        "description": "Tall man in his forties, shaved head, close-trimmed black beard, a burn scar down the left side of his neck, dusty blue officer's coat with brass buttons, a sabre at his hip. A Border Guard officer, cold and watchful.",
+        "name": "Yusuf al-Fahmy, the Drowned Apprentice",
+        "description": "Yusuf al-Fahmy is a canal-keeper’s apprentice with river-silt permanently under his nails and a voice that cracks when he is frightened, which is often lately. Since the last flood he cannot stop talking about a drowned door and a song coming up the canal, and he knots his warnings into cords because he stammers too badly to say them aloud to anyone who keeps a tally.",
         "onCover": true
       }
     ]
   },
   "opening": {
-    "storyTime": {
-      "day": 2,
-      "date": "7th of Dry Month",
-      "timeOfDay": "late afternoon"
-    },
+    "chapterReady": false,
+    "chapters": [],
+    "dead": [],
+    "directorsNotes": [],
+    "era": "",
     "inventory": {
-      "wearing": ["sand-coloured linen shirt", "brown canvas trousers", "knee-high riding boots", "wide-brimmed straw hat"],
-      "carrying": ["satchel of sealed letters", "waterskin", "folding knife", "wool cloak"]
+      "wearing": ["flood-stained headcloth", "loose linen tunic", "wide woven sash", "brass water charm on a cord"],
+      "carrying": ["palm-fibre satchel", "curved pruning knife", "clay water flask", "tally-cord heavy with oath-knots"]
     },
+    "looseEnds": [],
+    "npcKnows": {},
+    "npcParts": {},
+    "npcs": [],
+    "pcAppearance": "",
+    "pcKnown": {
+      "facts": [],
+      "npcs": []
+    },
+    "plotThreads": [
+      "House Nabhani's stewards mean to have Yusuf silenced before the binding, because the serpent-scale he carries proves a vault stands open and would ruin their plan — the hunt closes in at the eastern gate at dawn.",
+      "House Nabhani's factor is holding Ishra the Sweet-Voiced beneath Ceyla's Step so this year's binding fails, after which the House will sell its own stored water to every eastern terrace; freeing her in three days breaks the House or saves the east.",
+      "Ghadra of the Bright Water and Marzuq al-Nabhani love each other across the line between Order and House; Marzuq means to betray his house and free Ishra, and whether Ghadra trusts him decides if it happens in time.",
+      "The Order of the Bright Water knows the vaults hold the first serpent, sealed alive, and that only a freely given life-oath — the outlawed Silt-Sworn rite — can quiet it; High Keeper Sahar will do almost anything to stop that rite being performed, even if the east dies for it.",
+      "Lady Fahmy has knotted the eastern gate's water-rights away to House Nabhani, and the Fahmy steward knows and is ashamed; when the binding succeeds the tenants' cords are called, and Nour's neighbours lose their water unless the knots can be unwound.",
+      "The Silt-Sworn still meet in the terrace villages, and their Vault-Mother, old Nafiya, wants the outlawed life-oath rite restored before the first serpent's song breaks loose; she leaves knot-gifts at the sluice gates and means to recruit a water-tender the tenants trust to find someone willing to give a life freely."
+    ],
+    "recentSummary": "",
+    "scene": {
+      "location": "",
+      "visibleCast": []
+    },
+    "sceneMemories": [],
     "status": {
       "health": "unhurt",
       "injuries": [],
       "conditions": []
     },
-    "worldRules": [
-      "Water is wealth: a day on the Glass Flats without water can kill, and every caravan counts its skins.",
-      "There is no magic; the desert's dangers are heat, storms, thirst and people.",
-      "Pistols are rare and licensed by the Border Guard; most people carry blades.",
-      "Breaking a Governor's seal is a hanging crime."
-    ],
-    "plotThreads": [
-      "Ossery, the well-keeper at the Well of Ashar, slits caravans' waterskins in the night so they must buy his water at ruinous prices, and Jory cut the first one for him for a coin. Captain Vane is hunting this saboteur, suspects Tamsin, and means to arrest her at the Well tomorrow unless someone shows him the truth.",
-      "The sealed letter to Governor Hale names his own steward, Marrick, as the man selling salt-tax receipts to the Free Wells; Marrick's dust-riders under Sefa have trailed the caravan from the border and will strike at dusk tonight, at the Red Teeth or on the road beyond, to take Wren's satchel.",
-      "The Free Wells, a league of well-keepers crushed by the water tax, will seize the Well of Ashar in three days and close the salt road; Tamsin secretly carries their demand to the Governor, hidden in her saddle, and would sooner die than let it be found."
-    ],
+    "storyTime": {
+      "day": 1,
+      "date": "3rd of Bindmoon, in the 412th Flood since the Compact",
+      "timeOfDay": "just before dawn"
+    },
+    "summary": "",
+    "summaryReplies": 0,
+    "threadParts": {},
+    "threadsDue": {},
+    "threadsNow": {},
+    "threadsPlan": {},
+    "threadsQuestion": {},
+    "tone": "",
     "worldBible": [
       {
-        "title": "The salt road and the water tax",
-        "keywords": ["salt road", "water tax", "salt", "caravan", "Kesh"],
-        "content": "Salt is carted from the pans at Port Lell to the city of Kesh, twelve days by camel. Governor Hale taxes every skin of water drawn on the road, and the well-keepers who pay it are going hungry. Caravans resent the tax; the Border Guard enforces it.",
+        "title": "Khemra, the River Kingdom",
+        "keywords": ["Khemra", "river kingdom", "the kingdom", "Nahra-Khem", "capital", "Throne of Knots", "King Bahir"],
+        "content": "One long river, split into a thousand canals, running through a dry country of ochre cliffs and green terraces. The capital is Nahra-Khem, a city of mudbrick towers and rope bridges, where King Bahir the Fourth — called the Knot-Crowned — sits on the Throne of Knots. Below the crown are the great Houses, below them the terrace houses, below them tenants and canal-keepers and bargemen. Everybody's standing is the knots on their cord, and everybody knows everybody's knots.",
+        "alwaysOn": false
+      },
+      {
+        "title": "The Flood-Binding and the Sweetwater Serpent",
+        "keywords": ["flood-binding", "binding", "flood", "Sweetwater Serpent", "Abla", "serpent", "sworn singers", "spring water", "the waters rise"],
+        "content": "Each spring the Sweetwater Serpent, called Abla, is sung down from the upper gorge by the sworn of the Bright Water, and the canals rise. Without her the terraces die inside a season. The binding takes three days of chanting at the sluices, led by the Sweet-Voiced, and ends when her name is knotted into the last sluice-chain. This year it falls in three days' time, and the east terrace is mending gates for it.",
+        "alwaysOn": false,
+        "hidden": "Abla is not the first serpent. The first was sealed alive in the flood-vaults when the kingdom was young, and it is that one whose song has begun coming up the canal with the black silt."
+      },
+      {
+        "title": "Oath-Work and Tally-Cords",
+        "keywords": ["oath-work", "tally-cord", "knots", "debt", "owed", "calling a debt", "standing", "no coin", "favour"],
+        "content": "There is no coin in Khemra. A debt is tied as a knot, coloured for its kind and counted for its weight; a person's standing is their knots. Village cords hang in the square; Houses keep their own in waxed chests. To have a debt 'called' is to have it named aloud before witnesses — pay it or forfeit water-rights. Canal-keepers like you are often the ones who read cords for folk who cannot read them, which makes you trusted and makes the Houses uneasy.",
+        "alwaysOn": false,
+        "hidden": "House Fahmy has been quietly retying the terrace tenants' debts into Nabhani cords. Whoever holds those knots can call the tenants' water whenever they choose."
+      },
+      {
+        "title": "The Fahmy Date Terraces and the Eastern Sluice",
+        "keywords": ["Fahmy terraces", "eastern sluice", "eastern gate", "terraces", "date palms", "Nahra Cut", "the orchard", "home"],
+        "content": "Three miles of date palms and fig terraces on the east bank, worked by seven sluice gates. The eastern gate is the oldest, bronze gone green, opening onto the main canal, the Nahra Cut. Whoever opens it first at dawn sets the day's water for every terrace below. Lately the gate has run high and warm, and the silt coming up behind it has been black and smelling of old cellars.",
+        "alwaysOn": false,
+        "hidden": "The black silt is washing down from a broken vault door upstream, under Ceyla's Step."
+      },
+      {
+        "title": "House Fahmy",
+        "keywords": ["House Fahmy", "Lady Fahmy", "Fahmy steward", "minor house", "the terraces' house"],
+        "content": "A minor house, old and thin, holding the eastern date terraces. Its lady is elderly and tired, its steward careful and quiet, its young men mostly gone to the barges. House Fahmy is deeply in debt to House Nabhani, and no one in the house will say the number aloud.",
+        "alwaysOn": false,
+        "hidden": "Lady Fahmy has already knotted away the eastern gate's water-rights to House Nabhani, in exchange for the debt being cleared. If the binding succeeds three days from now, the deal takes effect and the terraces' water belongs to the great house."
+      },
+      {
+        "title": "House Nabhani of the Long Canal",
+        "keywords": ["House Nabhani", "Nabhani", "river-blue", "stewards", "Lady Zeynab", "the great house", "barges", "canal council"],
+        "content": "The wealthiest house after the crown. River-blue banners and river-blue stewards, courteous and everywhere; they hold the Nahra Cut barges and a seat on the crown's canal council. Lady Zeynab al-Nabhani is a patient woman who is never seen to hurry and never seen to lose. If a Nabhani steward asks after you by name, the wise answer is to be somewhere else.",
+        "alwaysOn": false,
+        "hidden": "House Nabhani intends this year's binding to fail. Its factor holds the Sweet-Voiced in a vault, so that when the flood does not come the House can step forward with its own hired binder and its own stored water — and every terrace in the east will owe Nabhani for the year."
+      },
+      {
+        "title": "The Order of the Bright Water",
+        "keywords": ["Bright Water", "the Order", "sworn", "keepers", "bronze keys", "grey robes", "High Keeper Sahar", "vault-keepers"],
+        "content": "The sworn keepers of the flood-vaults: pale grey robes, bronze keys on chains, quiet voices and formal manners. They sing the binding, they keep the vault doors shut, and they teach that what sleeps in the silt must not be woken. They answer to the crown in theory and to their High Keeper, old Sahar, in fact.",
+        "alwaysOn": false,
+        "hidden": "The Order's founding oath is a lie by omission. The first binding did not seal treasure; it sealed a living serpent below. The Bright Water's true first duty is to keep that one's song unheard — and the Order will break far more than its rules to stop the old silencing rite from being performed."
+      },
+      {
+        "title": "The Flood-Vaults Beneath",
+        "keywords": ["flood-vaults", "vaults", "old vaults", "sealed doors", "under the terraces", "drowned chambers", "bronze door"],
+        "content": "Under the orchards lie brick chambers and stairs older than Khemra, flooded to the roof, sealed with bronze when the kingdom was young. Their stairheads poke up through terrace floors like well-mouths; some are capped, some are not. The Order's seal is on every door. Children are told not to swim in the flooded ones, and most adults do not talk about them at all.",
+        "alwaysOn": false,
+        "hidden": "One door has been forced this year — from the inside. It is the drowned door the apprentice saw."
+      },
+      {
+        "title": "Ceyla's Step",
+        "keywords": ["Ceyla's Step", "Ceyla", "the old stair", "drowned stair", "Silt-Crowned", "first queen"],
+        "content": "An old stair going down into the water beneath the eastern terraces, named for Ceyla the Silt-Crowned, first queen of Khemra, who is said to have walked down it in her last year and never come back up. It is half-collapsed now, its head marked with a Bright Water seal, and the terrace children dare each other to touch the seal.",
+        "alwaysOn": false,
+        "hidden": "The seal is broken. At the bottom a drowned door stands open, and something down there has been singing up through it. In a dry side-chamber off the stair, Nabhani's factor is holding the Sweet-Voiced."
+      },
+      {
+        "title": "Yusuf al-Fahmy, the Drowned Apprentice",
+        "keywords": ["Yusuf", "apprentice", "canal-keeper's apprentice", "the boy", "Drowned Apprentice", "knotted cord", "stammer"],
+        "content": "A distant young cousin of House Fahmy, seventeen or so, apprenticed to the terraces' canal-keeper. River-silt permanently under his nails, a stammer that gets worse when he is frightened, and a habit of knotting his warnings into cord because he cannot say them aloud to anyone who keeps a tally. He is kind, stubborn, and has talked of nothing but a drowned door and a song since the last flood. The House stewards want him quiet.",
+        "alwaysOn": false,
+        "hidden": "He went down at Ceyla's Step after a lost sluice-hook and came up with a scale of the drowned serpent sewn into his sash. That scale is his proof, and it is also why Nabhani's stewards want him silenced before the binding. He has told only two people where the door is."
+      },
+      {
+        "title": "Ishra the Sweet-Voiced",
+        "keywords": ["Ishra", "Sweet-Voiced", "flood-binder", "binder", "singer", "old woman", "upper gorge", "missing"],
+        "content": "The flood-binder of Khemra: a small old woman with a cracked, beautiful voice, who lives at the upper gorge nine months of the year and comes down for the binding. Everyone knows her by sight and by name. She leads the three days of chanting and knots the serpent's name into the last chain.",
+        "alwaysOn": false,
+        "hidden": "She is not at the gorge. Nabhani's factor took her six days ago and holds her beneath Ceyla's Step. She has been singing down there to keep the drowned serpent quiet — which is why the song has not yet broken loose, and why the binding will fail if she is not brought up in time."
+      },
+      {
+        "title": "Ghadra of the Bright Water",
+        "keywords": ["Ghadra", "sworn keeper", "Bright Water keeper", "grey robes", "bronze key", "patrol"],
+        "content": "A young sworn keeper, mid-twenties, head shaved, a bronze key at her belt and a dry, patient way of talking. She walks the eastern terraces on patrol, checks seals, answers questions with questions, and makes no secret of her contempt for House stewards.",
+        "alwaysOn": false,
+        "hidden": "She and Marzuq al-Nabhani are lovers. She has been passing him the Order's patrol times and he has been passing her warnings, and each has begun to fear the other is using them. If it came out, the Order would cast her out and his house would ruin her."
+      },
+      {
+        "title": "Marzuq al-Nabhani",
+        "keywords": ["Marzuq", "steward-heir", "Nabhani heir", "river-blue", "young steward", "cords and figures"],
+        "content": "Steward-heir of House Nabhani, late twenties, river-blue, soft-spoken and good with cords and figures. He is well liked on the terraces, which is exactly what makes him useful to his house. He does what his lady mother tells him, and everyone says so.",
+        "alwaysOn": false,
+        "hidden": "He knows Ishra is held and where. He is sick with it. He is the one who sent Yusuf the knotted warning to be at the eastern gate at dawn — he means to break with his house and free the Sweet-Voiced, and he needs someone the terraces trust to help him do it."
+      },
+      {
+        "title": "The Silt-Sworn",
+        "keywords": ["Silt-Sworn", "old ways", "outlawed rite", "knot-gifts", "life-oath", "Vault-Mother", "Nafiya", "hedge-sworn"],
+        "content": "The old way, outlawed since the Compact: before the crown, families gave a child's oath straight to the water, and the Silt-Sworn could quiet a flooded vault by knotting a life into it. A few remain — mostly old women in terrace villages who leave knot-gifts at sluice gates and are politely ignored. Practising the rite is punished by drowning in silt.",
+        "alwaysOn": false,
+        "hidden": "They still meet. Their Vault-Mother, old Nafiya, knows how to silence the drowned serpent, and it requires a life-oath given freely — no other kind will take. She wants the old rite restored to the open, and she will ask a trusted water-tender — one who reads other people's cords — to help her find someone willing."
+      },
+      {
+        "title": "The Compact of Knots",
+        "keywords": ["Compact", "Compact of Knots", "the law", "history", "the crown's cord", "outlawed", "four hundred years"],
+        "content": "Four hundred and twelve floods ago, Ceyla the Silt-Crowned bound every house of Khemra into one great cord, and the crown's law grew from that cord. The Compact outlawed oaths given directly to the water and gave the vaults into the keeping of the Bright Water. It is read aloud each year at the binding, and every child learns the first clause by heart.",
+        "alwaysOn": false,
+        "hidden": "The Compact's opening clause — the one that sealed the vaults — was written to hide the first serpent, and the crown's copies have that clause cut away. Only the Order and the Nabhani house-archive hold the full text."
+      },
+      {
+        "title": "Silt-Reading and Sluice-Chants",
+        "keywords": ["silt", "silt-reading", "sluice-chant", "water-tender", "gate-song", "leaks", "canal-keeper", "skimmed share"],
+        "content": "A canal-keeper reads silt by colour and smell to know what the water carries, and sings the small chants that keep a gate honest and a channel from silting shut overnight. Children learn the gate-songs before they learn letters. You can tell a lean gate, a skimmed share and a coming leak by ear and by thumb.",
+        "alwaysOn": false,
+        "hidden": "Black silt means a vault has opened upstream. Every old keeper knows it, and not one of them says it aloud."
+      },
+      {
+        "title": "Calendar",
+        "keywords": ["calendar", "date", "day"],
+        "content": "Khemra counts its years in Floods, reckoned from the Compact of Knots: 'the 412th Flood since the Compact'. Each year has twelve months of thirty days, named for the water's stages — Siltmoon, Risemoon, Bindmoon, Crestmoon, Spillmoon, Recedemoon, Crackmoon, Palmmoon, Embermoon, Drymoon, Knotmoon, Vaultmoon — and the binding always falls in Bindmoon. Days run dawn to dawn, since the water is opened at first light.",
         "alwaysOn": true
       },
       {
-        "title": "Tamsin",
-        "keywords": ["Tamsin", "caravan master", "Pell", "braid"],
-        "content": "A stocky woman in her sixties, white hair in a single long braid, a deeply weathered face, missing the two smallest fingers of her right hand, in an indigo head-wrap and a long leather vest over a faded red robe. Owner of the caravan, thirty years on the road. She lost two fingers to a rope on a camel's girth. Her son Pell drowned in the spring flood two years ago, and she has not laughed since. Governor Hale owes her a large debt for salt he never paid for. She trusts Jory like a grandson.",
-        "hidden": "Secretly she sympathises with the Free Wells and carries their demand to the Governor, sewn into her saddle.",
-        "alwaysOn": false
-      },
-      {
-        "title": "Jory",
-        "keywords": ["Jory", "camel boy", "boy", "orphan"],
-        "content": "A gangly boy of about fourteen with red curly hair and freckles, in a too-large green tunic belted with rope, barefoot. An orphan from Port Lell who cannot read.",
-        "hidden": "At the Well of Ashar last season, Ossery paid him a silver coin to cut one waterskin, telling him it was a joke on a rival; he did, and has been sick with guilt since, sure that Tamsin would turn him out if she knew. He would confess to someone who was kind to him.",
-        "alwaysOn": false
-      },
-      {
-        "title": "Captain Vane",
-        "keywords": ["Vane", "Captain", "Border Guard", "officer", "sabre"],
-        "content": "A tall man in his forties with a shaved head, a close-trimmed black beard and a burn scar down the left side of his neck, in a dusty blue officer's coat with brass buttons, a sabre at his hip. A Border Guard captain sent by the Governor to find who is sabotaging caravans. His burn scar is from a well fire he pulled two children out of. Honest, ruthless and proud; he will use his sabre if crossed, and he will hang whoever he decides is guilty.",
-        "hidden": "He suspects Tamsin because her caravans are never hit. He keeps Wren's pistol in his saddlebag.",
-        "alwaysOn": false
-      },
-      {
-        "title": "Ossery",
-        "keywords": ["Ossery", "well-keeper", "keeper", "Well of Ashar"],
-        "content": "Keeper of the Well of Ashar: a thin, smiling man in his fifties with a long grey moustache, wearing an old Border Guard coat with brass buttons he bought from a deserter. One brass button is missing from his coat.",
-        "hidden": "He slits caravans' waterskins at night, then sells them water at ten times its worth. He fears Vane, and would kill to keep his secret.",
-        "alwaysOn": false
-      },
-      {
-        "title": "Marrick",
-        "keywords": ["Marrick", "steward", "receipts"],
-        "content": "Governor Hale's steward, soft-spoken and patient.",
-        "hidden": "He sells forged salt-tax receipts to the Free Wells and has grown rich on it. He has paid a band of dust-riders to take every letter bound for the Governor this season.",
-        "alwaysOn": false
-      },
-      {
-        "title": "The dust-riders",
-        "keywords": ["dust-riders", "riders", "raiders", "bandits"],
-        "content": "Five hired riders on fast horses, faces wrapped in grey cloth, led by a woman called Sefa with a crossbow. They strike at dusk from the dunes, want only the letters, and kill anyone who fights back.",
-        "alwaysOn": false
-      },
-      {
-        "title": "The Free Wells",
-        "keywords": ["Free Wells", "league", "well-keepers", "rebels"],
-        "content": "A league of desert well-keepers sworn to end the water tax. Ossery is not one of them; they despise him.",
-        "hidden": "They mean to seize the Well of Ashar at the new moon, three nights off, and close the salt road until the Governor gives way.",
-        "alwaysOn": false
-      },
-      {
-        "title": "The Well of Ashar",
-        "keywords": ["Well of Ashar", "Ashar", "well"],
-        "content": "The last good well before the Glass Flats: a stone ring under three palms, a keeper's hut of mud brick, and a walled yard for camels. Every caravan must water here.",
-        "alwaysOn": false
-      },
-      {
-        "title": "The Glass Flats",
-        "keywords": ["Glass Flats", "flats", "salt flat", "crossing"],
-        "content": "Two days of white salt crust between Ashar and Kesh, flat as a table and blinding at noon. Mirages lead travellers astray, the crust breaks over sinkholes of brine, and a caravan that runs out of water there dies.",
-        "alwaysOn": false
-      },
-      {
-        "title": "The Red Teeth",
-        "keywords": ["Red Teeth", "rocks", "sandstorm"],
-        "content": "A ridge of red sandstone spires a day out from the border post and half a day short of the Well of Ashar, the only shelter from sandstorms on the road, and a favourite ambush ground.",
-        "alwaysOn": false
-      },
-      {
-        "title": "Governor Hale and Kesh",
-        "keywords": ["Governor", "Hale", "Kesh", "city"],
-        "content": "Kesh is a walled city of white domes on the far side of the Glass Flats. Governor Hale is vain and short of money, and trusts Marrick completely.",
-        "alwaysOn": false
+        "title": "Naming",
+        "keywords": ["name", "names", "naming"],
+        "content": "Khemran names are soft and liquid — Nour, Yusuf, Ishra, Ghadra, Marzuq, Ceyla. Those who hold land or stand high take 'al-' and their house name; commoners and tenants take a craft-word or a terrace-word instead. The sworn of the Bright Water give up their family name and are known only as 'of the Bright Water'. Places are named for the house that holds them or for what the water does there — terraces, cuts, gates and steps rather than towns.",
+        "alwaysOn": true
       }
+    ],
+    "worldBrief": "Khemra is a river kingdom of orchard terraces, where the flood is not weather but magic: a bound serpent of sweet water that the sworn coax down the canals each spring, and that the orchards cannot live without. Its ancient dynasties run on oath-work rather than coin — nothing is bought, everything is owed, and a person's standing is the knot-count on their tally-cord. Beneath the date palms lie the old flood-vaults, sealed when the kingdom was young, and the Order of the Bright Water keeps them shut against what sleeps in the silt. Now a canal-keeper's apprentice has begun to talk of what the flood has been carrying up from below, and the great Houses mean to have him silent before the waters rise.",
+    "worldRules": [
+      "High fantasy, played straight: magic is real and wondrous, kingdoms are ancient, and good and evil are drawn in clear lines — no irony, no modern technology, no science to explain the wonders away.",
+      "Khemra's economy is oath-work only: there is no coin, every exchange is a debt knotted into cord, and a debt that cannot be paid can be called and forfeited against water-rights or a life-oath.",
+      "All canal water comes from the bound Sweetwater Serpent; if the spring binding fails, the orchards die within one season and every debt in the east comes due at once.",
+      "Magic here is oath-and-song magic — knots, names, chants and freely given promises. Nothing is conjured from nothing, and no oath can be taken from an unwilling throat.",
+      "The flood-vaults are sealed by the Order's bronze keys; opening one is the worst crime in the kingdom, and what lies below is not treasure but something living.",
+      "The Silt-Sworn rites are outlawed by the Compact of Knots; to be caught practising them means drowning in silt, and so they are kept in secret in the terrace villages.",
+      "The player character is Nour Kamari of the Fahmy terraces, a water-tender of Khemra, and no one in this story comes from beyond the kingdom's borders."
     ]
-  },
-  "actions": {
-    "rewrite": "Slow down, and let the people present react to what just happened before anything new happens.",
-    "edit": "Far to the east, a thin brown haze stood along the horizon.",
-    "worldChange": "A great sandstorm is building in the east and will reach the salt road within two days. A sun-scarred salt trader named Oduya, lean and grey-braided, who says Wren owes her for a lost cargo, catches up with the caravan at the next well tomorrow evening."
   }
 }

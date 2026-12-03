@@ -394,44 +394,71 @@ export function knowsOfPresent(state: Pick<State, "scene" | "npcs" | "npcKnows">
 
 const SEGMENT_PARTS = ["lore", "npcs", "facts", "known", "summaries", "world_rules", "summary"] as const;
 type SegmentPart = (typeof SEGMENT_PARTS)[number];
-// Each part by key: an entry's title, a person's name, a fact itself. "" is a key alone, such as a person by name with no looks.
+// Each part by key: an entry's title, a person's name, a fact itself, with its text, or "" in these parts for a key alone, such
+// as a person by name with no looks, which adds nothing to one already shown.
+const BARE_KEYS: SegmentPart[] = ["npcs", "facts", "known"];
 type View = Record<SegmentPart, Record<string, string>>;
 
 /** What a Turn's prompt added to its segment: the whole view where a segment starts, otherwise what changed since. */
 export const Shown = z.object({
   full: z.boolean().optional(),
+  /** How many Scene Memories the front held when the segment started, as a new one changes the front and starts a new segment. */
+  memories: z.number().optional(),
   parts: z.partialRecord(z.enum(SEGMENT_PARTS), z.record(z.string(), z.string())),
+  /** What the segment showed that is no longer so, such as a fact replaced or a Lore Entry deleted. */
+  gone: z.partialRecord(z.enum(SEGMENT_PARTS), z.array(z.string())).optional(),
 });
 export type Shown = z.infer<typeof Shown>;
 
 /**
- * What the view holds that the segment hasn't shown as it now is. Never a removal: what drops out of the view stays where it
- * was shown, as it was true then, and a key alone adds nothing to one already shown.
+ * What the view holds that the segment hasn't shown as it now is, and what it showed that no longer exists. A Lore Entry only not
+ * chosen this Turn still exists (`loreTitles`), so it stays where it was shown, as do the looks of someone who left the scene.
+ * shortcut: Lore no longer chosen stays shown until the segment starts again at the next Scene Memory; fine while plays show no drift.
  */
-export function changesSince(seen: Shown["parts"], view: View): Shown["parts"] {
+export function changesSince(seen: Shown["parts"], view: View, loreTitles: string[] = Object.keys(view.lore)): Pick<Shown, "parts" | "gone"> {
   const parts: Shown["parts"] = {};
+  const gone: NonNullable<Shown["gone"]> = {};
   for (const part of SEGMENT_PARTS) {
     const before = seen[part] ?? {};
-    const changed = Object.entries(view[part]).filter(([key, value]) => (value === "" ? !(key in before) : before[key] !== value));
+    const bare = BARE_KEYS.includes(part);
+    const changed = Object.entries(view[part]).filter(([key, value]) => (bare && value === "" ? !(key in before) : before[key] !== value));
     if (changed.length > 0) parts[part] = Object.fromEntries(changed);
+    const exists = part === "lore" ? new Set(loreTitles) : new Set(Object.keys(view[part]));
+    const missing = Object.keys(before).filter((key) => !exists.has(key));
+    if (missing.length > 0) gone[part] = missing;
   }
-  return parts;
+  return { parts, ...(Object.keys(gone).length > 0 && { gone }) };
 }
 
-const fold = (seen: Shown["parts"], { parts }: Shown) => {
-  for (const part of SEGMENT_PARTS) if (parts[part]) seen[part] = { ...seen[part], ...parts[part] };
+const fold = (seen: Shown["parts"], { parts, gone = {} }: Shown) => {
+  for (const part of SEGMENT_PARTS) {
+    const kept = { ...seen[part], ...parts[part] };
+    for (const key of gone[part] ?? []) delete kept[key];
+    seen[part] = kept;
+  }
 };
 
 const keys = (items: Record<string, string> = {}) => Object.keys(items);
 
+const GONE_NAMES: Partial<Record<SegmentPart, string>> = {
+  lore: "Lore Entries",
+  npcs: "npcs",
+  facts: "known facts",
+  known: "people known",
+  summaries: "what the PC knows of",
+};
+
 /** A Turn's addition as the Narrator reads it, or null for none. */
-function segmentNote({ full, parts }: Shown): Prompt[number] | null {
+function segmentNote({ full, parts, gone = {} }: Shown): Prompt[number] | null {
   const { lore, npcs, facts, known, summaries, world_rules: rules, summary } = parts;
   const pcKnown = {
     ...(facts && { facts: keys(facts) }),
     ...(known && { npcs: keys(known) }),
     ...(summaries && { summaries }),
   };
+  const ended = Object.fromEntries(
+    Object.entries(gone).flatMap(([part, items]) => (GONE_NAMES[part as SegmentPart] ? [[GONE_NAMES[part as SegmentPart], items]] : [])),
+  );
   const lines = [
     lore && `Lore Entries: [${Object.values(lore).join(",")}]`,
     npcs &&
@@ -439,6 +466,7 @@ function segmentNote({ full, parts }: Shown): Prompt[number] | null {
         .map(([name, npc]) => npc || JSON.stringify({ name }))
         .join(",")}]`,
     Object.keys(pcKnown).length > 0 && `pcKnown: ${JSON.stringify(pcKnown)}`,
+    Object.keys(ended).length > 0 && `No longer so, so set these aside: ${JSON.stringify(ended)}`,
     rules && `world_rules: ${rules[""]}`,
     summary && `Summary of the story up to a recent reply, which the Messages after it may carry on past: ${summary[""]}`,
   ].filter(Boolean);
@@ -453,13 +481,15 @@ function segmentNote({ full, parts }: Shown): Prompt[number] | null {
 
 /**
  * The Messages with what each Turn added to the segment before its move, from the latest Turn in the window that started one, and
- * what was shown since. With none in the window, the window moved or the Save is from before segments, so this Turn starts one.
+ * what was shown since. With none in the window, or one from before the latest Scene Memory, which changed the front and so the
+ * cache anyway, this Turn starts one: that also covers a Save from before segments.
  */
-function segment(recent: Message[], shownBefore: Map<number, Shown>, toMessage: (message: Message) => Prompt[number]) {
-  const start = recent.findLastIndex(({ id, role }) => role === "player" && shownBefore.get(id)?.full);
+function segment(recent: Message[], shownBefore: Map<number, Shown>, memories: number, toMessage: (message: Message) => Prompt[number]) {
+  const latest = recent.findLastIndex(({ id, role }) => role === "player" && shownBefore.get(id)?.full);
+  const start = latest !== -1 && shownBefore.get(recent[latest]!.id)!.memories === memories ? latest : -1;
   const seen: Shown["parts"] = {};
   const messages = recent.flatMap((message, at) => {
-    const shown = at >= start && start !== -1 ? shownBefore.get(message.id) : undefined;
+    const shown = start !== -1 && at >= start ? shownBefore.get(message.id) : undefined;
     if (!shown) return [toMessage(message)];
     fold(seen, shown);
     const note = segmentNote(shown);
@@ -589,8 +619,9 @@ export function assembleTurn({
     world_rules: { "": JSON.stringify(worldRules) },
     summary: { "": summary },
   };
-  const { messages: story, seen } = segment(recent, shownBefore, toPrompt(pc.name, currentState.npcs));
-  const shown: Shown = seen ? { parts: changesSince(seen, view) } : { full: true, parts: changesSince({}, view) };
+  const { messages: story, seen } = segment(recent, shownBefore, sceneMemories.length, toPrompt(pc.name, currentState.npcs));
+  const titles = worldBible.map(({ title }) => title);
+  const shown: Shown = seen ? changesSince(seen, view, titles) : { full: true, memories: sceneMemories.length, parts: changesSince({}, view).parts };
   const note = segmentNote(shown);
   const prompt: Prompt = [
     {

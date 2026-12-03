@@ -13,18 +13,31 @@ const view = (lore: Record<string, string> = {}, facts: string[] = []) => ({
   summary: { "": "" },
 });
 
-test("only what was added or rewritten is sent again, and what drops out stays where it was shown", () => {
-  const seen = changesSince({}, view({ Harbour: "old", Chapel: "same" }, ["The tide turns at six."]));
-  // Rewritten, added, dropped out (Chapel) and unchanged (the fact).
-  expect(changesSince(seen, view({ Harbour: "new", Mill: "added" }, ["The tide turns at six."]))).toEqual({ lore: { Harbour: "new", Mill: "added" } });
-  expect(changesSince(seen, view({ Harbour: "old" }, ["The tide turns at six."]))).toEqual({});
+const ALL = ["Harbour", "Chapel", "Mill"];
+
+test("only what was added or rewritten is sent again, and Lore no longer chosen stays where it was shown", () => {
+  const { parts: seen } = changesSince({}, view({ Harbour: "old", Chapel: "same" }, ["The tide turns at six."]), ALL);
+  // Rewritten, added, not chosen (Chapel) and unchanged (the fact).
+  expect(changesSince(seen, view({ Harbour: "new", Mill: "added" }, ["The tide turns at six."]), ALL)).toEqual({
+    parts: { lore: { Harbour: "new", Mill: "added" } },
+  });
+  expect(changesSince(seen, view({ Harbour: "old" }, ["The tide turns at six."]), ALL)).toEqual({ parts: {} });
 });
 
-test("a person by name alone adds nothing once their looks were shown", () => {
-  const withLooks = { ...view(), npcs: { Thorne: '{"name":"Thorne","appearance":"tall"}' } };
-  const seen = changesSince({}, withLooks);
-  expect(changesSince(seen, { ...view(), npcs: { Thorne: "" } })).toEqual({});
-  expect(changesSince({}, { ...view(), npcs: { Thorne: "" } }).npcs).toEqual({ Thorne: "" });
+test("what is no longer so is named, such as a replaced fact or a deleted Lore Entry", () => {
+  const { parts: seen } = changesSince({}, view({ Harbour: "old", Chapel: "same" }, ["The bridge stands."]), ALL);
+  expect(changesSince(seen, view({ Harbour: "old" }, ["The bridge has fallen."]), ["Harbour"])).toEqual({
+    parts: { facts: { "The bridge has fallen.": "" } },
+    gone: { lore: ["Chapel"], facts: ["The bridge stands."] },
+  });
+});
+
+test("a person by name alone adds nothing once their looks were shown, but a cleared summary is a change", () => {
+  const withLooks = { ...view(), npcs: { Thorne: '{"name":"Thorne","appearance":"tall"}' }, summaries: { Thorne: "A clerk." } };
+  const { parts: seen } = changesSince({}, withLooks);
+  expect(changesSince(seen, { ...view(), npcs: { Thorne: "" }, summaries: { Thorne: "A clerk." } })).toEqual({ parts: {} });
+  expect(changesSince(seen, { ...view(), npcs: { Thorne: "" }, summaries: { Thorne: "" } }).parts).toEqual({ summaries: { Thorne: "" } });
+  expect(changesSince({}, { ...view(), npcs: { Thorne: "" } }).parts.npcs).toEqual({ Thorne: "" });
 });
 
 const pairs = (count: number): Message[] =>
@@ -82,7 +95,15 @@ test("a rewritten Lore Entry is sent again, replacing the one above", () => {
   expect(later.indexOf("Grey stone.")).toBeLessThan(later.indexOf("Flooded now."));
 });
 
-test("a Scene Memory that moves the window past the segment's start starts a new one", () => {
+test("a removed fact is named in the next note, and stays named only once", () => {
+  const state = (turn: number): State => ({ ...structuredClone(openingState), pcKnown: { facts: turn < 2 ? ["The bridge stands."] : [], npcs: [] } });
+  const sent = play(4, state);
+  expect(sent[2]!.shown.gone).toEqual({ facts: ["The bridge stands."] });
+  expect(text(sent[2]!.prompt)).toContain('No longer so, so set these aside: {"known facts":["The bridge stands."]}');
+  expect(sent[3]!.shown.gone).toBeUndefined();
+});
+
+test("a new Scene Memory starts a new segment, as it changes the front anyway", () => {
   const state = () => ({ ...structuredClone(openingState), worldBible: [entry("Message", "Grey stone.")] });
   const memories = (turn: number) => (turn >= 3 ? [{ firstMessage: 1, lastMessage: 2, text: "Ash arrived." }] : []);
   const sent = play(5, state, memories);

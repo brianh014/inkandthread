@@ -190,8 +190,11 @@ const parsed = (content: string) => {
 function meetImportant(prompt: Parameters<TextProvider>[0], people: { name: string }[]) {
   const asked = prompt.map(({ content }) => parsed(content)?.important_characters).find(Array.isArray) as { name: string }[] | undefined;
   if (asked) important = asked.map(({ name }) => name);
-  const state = prompt.map(({ content }) => content.split("\n").find((line) => line.startsWith("Current state"))).find(Boolean);
-  const known = (state && (parsed(state.slice(state.indexOf("{")))?.pcKnown as { npcs?: string[] } | undefined)?.npcs) ?? undefined;
+  const lines = prompt.flatMap(({ content }) => content.split("\n"));
+  // A Turn's prompt, whose segment notes add to pcKnown Turn by Turn.
+  const known = lines.some((line) => line.startsWith("Current state"))
+    ? lines.filter((line) => line.startsWith("pcKnown: ")).flatMap((line) => (parsed(line.slice(9))?.npcs as string[] | undefined) ?? [])
+    : undefined;
   const stranger = known && important.find((name) => !known.includes(name));
   if (stranger && people[0]) people[0].name = stranger;
 }

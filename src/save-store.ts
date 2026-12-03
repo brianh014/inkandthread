@@ -1088,8 +1088,10 @@ export function saveStore(savesDir: string) {
       const rows = db.query<{ id: number; shown: string }, []>("SELECT id, shown FROM messages WHERE shown IS NOT NULL").all();
       return new Map(
         rows.flatMap(({ id: messageId, shown }) => {
-          const parsed = Shown.safeParse(JSON.parse(shown));
-          return parsed.success ? [[messageId, parsed.data] as const] : [];
+          const parsed = jsonText(Shown).safeParse(shown);
+          if (parsed.success) return [[messageId, parsed.data] as const];
+          log.warning("saves", "A Turn's segment addition won't read, so the next Turn starts a new segment", { save: id, message: messageId });
+          return [];
         }),
       );
     },
@@ -1667,7 +1669,7 @@ export function saveStore(savesDir: string) {
       return db.transaction(() => {
         const { narrator, player, state, edits } = latestTurn(db, messageId, true);
         deleteAfter(db, player.id);
-        db.run("UPDATE messages SET shown = ? WHERE id = ?", [shown ? JSON.stringify(shown) : null, player.id]);
+        if (shown) db.run("UPDATE messages SET shown = ? WHERE id = ?", [JSON.stringify(shown), player.id]);
         const replacement = db
           .query<ChoicesRow, [string, string | null, string | null, string | null, string | null]>(
             `INSERT INTO messages (role, text, hidden_check, edits, direction, choices, created_at) VALUES ('narrator', ?, ?, ?, ?, ?, ${NOW}) RETURNING id, role, text, choices`,

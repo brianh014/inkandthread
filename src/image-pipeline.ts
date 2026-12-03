@@ -521,7 +521,7 @@ export function imagePipeline(
   }
 
   /**
-   * The PC comes first, then the NPCs in the prompt's order, so a model that takes few references, such as Klein, drops an
+   * The PC comes first in choosing whose portraits reach the model, then the NPCs in the prompt's order, so a model that takes few references, such as Klein, drops an
    * NPC rather than the PC. A portrait of someone not in the picture can get pasted into it, so only those pictured go in.
    * No earlier Scene Image goes in, as FLUX.2 copied its people, poses and clothing into the new one whatever the prompt said.
    */
@@ -531,8 +531,10 @@ export function imagePipeline(
     );
 
   /**
-   * Who of `pictured` has a portrait that reaches the image model, in its order. Simple Local keeps a family's first few or none.
-   * shortcut: OpenRouter's model limit and an advanced workflow's slots aren't known here, so all count, number by slot if one drops some.
+   * Who of `pictured` has a portrait that reaches the image model, in `pictured`'s order, which numbers their images and sends them.
+   * Simple Local keeps a family's first few or none.
+   * shortcut: OpenRouter's model limit and an advanced workflow's slots aren't known here, so all count, and an API model that takes
+   * fewer drops the last described rather than an NPC, and a {{pc}} slot may sit elsewhere than its number; pass the limit in if that shows.
    */
   const referenced = (id: string, pictured: Pictured) => {
     const people = references(id, pictured);
@@ -544,11 +546,14 @@ export function imagePipeline(
             people.map(({ image }) => image),
           ).length
         : people.length;
-    return people.slice(0, reaching).map(({ person }) => person);
+    const kept = people.slice(0, reaching).map(({ person }) => person);
+    // In the prompt's order, as FLUX.2 Klein put image 1's face on whoever the prompt described first and drew the two as one (ticket 143).
+    return pictured.filter((person) => kept.includes(person));
   };
 
   const scenePayload = (id: string, prompt: string, pictured: Pictured): ImagePayload => {
-    const reference_images = references(id, pictured).map(({ image }) => image);
+    const people = references(id, pictured);
+    const reference_images = referenced(id, pictured).map((person) => people.find((each) => each.person === person)!.image);
     return { prompt, negative_prompt: AVOID, aspect_ratio: "16:9", reference_images, style_preset: "" };
   };
 
@@ -634,9 +639,11 @@ export function imagePipeline(
   function redrawPayload(id: string, { kind, ref }: ImageTarget, messageId: number, prompt: string, keepFace = false) {
     if (kind === "scene" || kind === "requested") {
       const state = saves.snapshot(id, messageId);
-      // An image from before this kept no record, and was drawn from the cast and the PC.
-      const pictured = saves.pictured(id, { kind, ref }) ?? [...visibleNpcs(state).map(({ name }) => name), null];
-      return scenePayload(id, prompt, pictured);
+      // An image from before this kept no record, and was drawn from the PC and the cast.
+      const pictured = saves.pictured(id, { kind, ref }) ?? [null, ...visibleNpcs(state).map(({ name }) => name)];
+      // One drawn before ticket 143 numbered the PC first, which shows where the prompt names a later image before image 1.
+      const pcFirst = /image (\d+)/.exec(prompt)?.[1] !== "1" && pictured.includes(null);
+      return scenePayload(id, prompt, pcFirst ? [null, ...pictured.filter((person) => person !== null)] : pictured);
     }
     if (kind === "cover") return coverPayload(prompt, reference("pc", saves.portraitOf(id, null)));
     if (!keepFace) return portraitPayload(prompt);

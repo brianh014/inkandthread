@@ -280,7 +280,7 @@ test("an unfinished Local setup makes no portrait calls, and the OpenRouter adap
   expect(images.payloads).toEqual([]);
 });
 
-test("a Scene Image gets the portraits of the PC first, then those marked in it, and the Narrator's phrases without names", async () => {
+test("a Scene Image gets the portraits of those marked in it, numbered in the order it describes them, and the Narrator's phrases without names", async () => {
   const pictured = (visual_description: string, ...state_operations: object[]) =>
     JSON.stringify({ check: null, narration: "The tide rises.", state_operations, scene_changed: true, visual_description });
   play(
@@ -312,12 +312,12 @@ test("a Scene Image gets the portraits of the PC first, then those marked in it,
   const scenes = images.payloads.filter(({ aspect_ratio }) => aspect_ratio === "16:9");
   const second = scenes[1]!;
   expect(second.reference_images).toEqual([
-    { role: "pc", bytes: png(1), mediaType: "image/png" },
     { role: "npc", bytes: png(3), mediaType: "image/png" },
     { role: "npc", bytes: png(4), mediaType: "image/png" },
+    { role: "pc", bytes: png(1), mediaType: "image/png" },
   ]);
   expect(second.prompt).toContain(
-    "the person from image 2, Stooped, red scarf, nods to the person from image 3, Tall, in oilskins, while the person from image 1, wearing",
+    "the person from image 1, Stooped, red scarf, nods to the person from image 2, Tall, in oilskins, while the person from image 3, wearing",
   );
   expect(second.prompt).toContain("wearing a tin badge");
   expect(second.prompt).not.toContain("Orin");

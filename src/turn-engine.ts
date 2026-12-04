@@ -565,15 +565,28 @@ const isNoteAboutTurn = (narration: string) => {
 // With what some models still send.
 // Wants comes before the narration, so only its quoted form is taken for a field's tail, never a story line opening "wants:".
 const FIELDS = [...Object.keys(ResponseShape.shape).filter((field) => field !== "wants"), "choices", "summary"];
+// A line that is only a field's name at any depth, as an opening once began on ">date" and ended on "date", a set_time field,
+// with notes after it. Lowercase as sent, so a story line of one capitalised word stands, and at the end only, with at most three
+// short lines after it, so a lone "now" mid-story never takes the rest with it.
+const keysOf = (schema: unknown): string[] =>
+  typeof schema !== "object" || schema === null
+    ? []
+    : Object.entries(schema).flatMap(([key, value]) => [
+        ...(key === "properties" && value && typeof value === "object" ? Object.keys(value) : []),
+        ...keysOf(value),
+      ]);
+const NAME_LINE = String.raw`[ \t]*>?[ \t]*"?(?:${[...new Set([...keysOf(SCHEMAS.any), ...FIELDS])].join("|")})"?:?[ \t]*(?![^\n])`;
 const FIELD_LINE = new RegExp(
-  String.raw`^\s*(?:"wants"\s*:|"?(?:(?:${FIELDS.join("|")})"?\s*:|(?:${FIELDS.filter((field) => field.includes("_")).join("|")})))`,
+  String.raw`^\s*(?:"wants"\s*:|"?(?:(?:${FIELDS.join("|")})"?\s*:|(?:${FIELDS.filter((field) => field.includes("_")).join("|")}))|${NAME_LINE}(?=(?:\s*\n[^\n]{1,60}){0,3}\s*(?![\s\S])))`,
   "m",
 );
-// A reply also once ended its narration with its JSON's closing brace and a tool-call tag, as "}</arg_value>".
-const JSON_TAIL = /\s*\}?(?:\s*<\/\w+>)*\s*$/;
+const OPENING_NAME = new RegExp(String.raw`^\s*${NAME_LINE}\s*`);
+// A reply also once ended its narration with its JSON's closing brace and a tool-call tag, as "}</arg_value>", and once on an opening one.
+const JSON_TAIL = /\s*[{}]?(?:\s*<\/\w+>)*\s*$/;
 // And once on a speaker tag with no words, which the tidying of marks keeps at the very end, as a tag still streaming.
 const DANGLING_TAG = /\s*\n[ \t]*\[[^[\]\n]+\]:[ \t]*$/;
-const withoutFields = (narration: string) => {
+const withoutFields = (reply: string) => {
+  const narration = reply.replace(OPENING_NAME, "");
   const at = narration.search(FIELD_LINE);
   const story = at < 0 ? narration : narration.slice(0, at);
   // Whole JSON is left for isJsonObject to refuse.

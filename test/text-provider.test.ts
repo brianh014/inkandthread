@@ -1112,6 +1112,19 @@ test("a reply that leaves one of its fields in the narration, or ends on a line 
   ]);
 });
 
+test("a reply that opens and ends its narration on a bare name of a nested field, with notes and an open brace after, is saved with only its story, while such a name mid-story stands", async () => {
+  const story = "He sits.\n\nnow\n\nShe stands.\n\nThe lamp gutters.\n\nThe rain eases.\n\nHe sleeps.";
+  play([narrated(">date\n\nHe sits.\n\nShe stands.\n\ndate\n\nEnd of story.\n\nNothing follows but the state.\n\n{"), narrated(story)]);
+  const id = await app.createSave();
+
+  expect((await app.post(`/saves/${id}/turns`, { input: "I wait." })).status).toBe(201);
+  expect((await app.post(`/saves/${id}/turns`, { input: "I wait." })).status).toBe(201);
+
+  // A lone name with the story going on after it stands.
+  expect(provider.requests).toHaveLength(2);
+  expect((await storedMessages(id)).map(({ text }) => text).slice(-3)).toEqual(["He sits.\n\nShe stands.", "I wait.", story]);
+});
+
 test("a reply whose narration ends on its wants, quoted as JSON, is saved without them, while a story line opening on wants stands", async () => {
   play([narrated('He sits.\n"wants": [{"name": "Mara", "want": "to leave"}]'), narrated("He sits.\nwants: nothing more than sleep, he says.")]);
   const id = await app.createSave();

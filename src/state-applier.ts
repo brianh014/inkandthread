@@ -851,7 +851,7 @@ const FOR_NOW = /\b(?:wet|dusty(?!-)|dust(?!-(?:gr[ae]y|brown|colou?red))|muddie
 // "soaked river-blue tunic" and "mud-caked leather sandals" a man's clothes. Several in a row too, as "soaked, mud-caked boots".
 const SOIL = String.raw`(?:dusty|muddied|soaked|sodden|drenched|dripping|damp|(?:mud|dust|snow|sand|rain)-(?!colou?red)\w+ed)`;
 const SOILED = new RegExp(
-  String.raw`((?:^|,\s*|\b(?:an?|and|his|her|their|the|in|over|under|wearing|with|of|from)\s))${SOIL}(?:(?:,|\s+and)\s+${SOIL})*\s+(?!(?:a|an|the|at|with|from|to|through|in|on|of|by|and|now|up|down|after)\b)(\p{L})`,
+  String.raw`((?:^|,\s*|\b(?:an?|and|his|her|their|the|in|over|under|wearing|with|of|from)\s))${SOIL}(?:(?:,|\s+and)\s+${SOIL})*\s+(?!(?:a|an|the|at|with|from|to|through|in|on|of|by|and|now|up|down|after|about|around|past|into|onto|over|under|along|across|below|above|beneath|behind|still)\b)(\p{L})`,
   "giu",
 );
 // Dirt told after what it is on, up to what the clause says next, as a plait "greyed with ash at the tip" redrew a blonde woman grey.
@@ -1398,6 +1398,6 @@ export const nameForms = (name: string) => [
   ...name
     .split(" ")
     // Without punctuation after it, as "Hamid, keeper of the sluice" was looked for as "Hamid," and never found.
-    .map((part) => part.replace(/\p{P}+$/u, "").replace(/['’]s$/u, ""))
+    .map((part) => part.replace(/[,.;:!?]+$/u, "").replace(/['’]s$/u, ""))
     .filter((part) => part.length > 2 && /^\p{Lu}/u.test(part) && !TITLES.has(part.toLowerCase().replace(/\.$/, ""))),
 ];

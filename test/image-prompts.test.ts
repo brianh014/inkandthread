@@ -366,6 +366,9 @@ test("a clothing clause keeps its clothes when a word in it passes with the scen
     "boots grey with road dust",
     "coat rain-darkened",
     "soaked through",
+    "a collar damp around the edge",
+    "soaked past the ankle",
+    "dripping still",
     "hands tucked into his armpits",
     "hood up",
   ])

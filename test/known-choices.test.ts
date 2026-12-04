@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { UPKEEP_LIMIT } from "../src/state-upkeep";
-import { askedOfDead, knownChoices, unknownWords, withoutTheDead, withoutUnread, writeChoices } from "../src/known-choices";
+import { askedOfDead, CHOICES_BUSY_WAIT, knownChoices, unknownWords, withoutTheDead, withoutUnread, writeChoices } from "../src/known-choices";
 import { openingState, type State } from "../src/state-applier";
 import { narration, scriptedTextProvider, startApp, tempFolder } from "./support";
-import { stillDead } from "../src/turn-engine";
+import { ProviderBusy, stillDead, type TextProvider, TextProviderFailed } from "../src/turn-engine";
 
 const state: State = {
   ...openingState,
@@ -316,4 +316,33 @@ test("a word for fear is never taken for a secret, though the secrets hold it an
   const secret = { ...state, plotThreads: ["Ossery is afraid of the well, and the frightened boy hid the ledger in a chimney."] };
   const choices = ["I tell the frightened boy he is safe.", "I ask why Tamsin is afraid.", "I check the chimney."];
   expect(knownChoices(choices, secret, "Tamsin rides ahead.", "")).toEqual(choices.slice(0, 2));
+});
+
+test("Choices met by a busy provider are asked once more after a wait, and kept without only if it's busy again", async () => {
+  const waited = CHOICES_BUSY_WAIT.ms;
+  CHOICES_BUSY_WAIT.ms = 0;
+  try {
+    let calls = 0;
+    const busyThen =
+      (busyTimes: number): TextProvider =>
+      async () => {
+        if (++calls <= busyTimes) throw new ProviderBusy("busy");
+        return JSON.stringify({ choices: ["Ask Jory.", "Ride on now.", "Wait here."] });
+      };
+    expect(await writeChoices(busyThen(1), "Jory looks away.", new AbortController().signal)).toEqual(["Ask Jory.", "Ride on now.", "Wait here."]);
+    expect(calls).toBe(2);
+    calls = 0;
+    expect(await writeChoices(busyThen(2), "Jory looks away.", new AbortController().signal)).toBeUndefined();
+    expect(calls).toBe(2);
+    // Any other failure isn't asked again.
+    calls = 0;
+    const failing: TextProvider = async () => {
+      calls++;
+      throw new TextProviderFailed("down");
+    };
+    expect(await writeChoices(failing, "Jory looks away.", new AbortController().signal)).toBeUndefined();
+    expect(calls).toBe(1);
+  } finally {
+    CHOICES_BUSY_WAIT.ms = waited;
+  }
 });

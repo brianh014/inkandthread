@@ -1,10 +1,11 @@
+import { setTimeout as wait } from "node:timers/promises";
 import { z } from "zod";
-import { errorType, log } from "./logger";
+import { errorFields, log } from "./logger";
 import { wholeWord } from "./lore-activation";
 import { type Prompt, withClock } from "./prompt-assembler";
 import { loreText, nameForms, type State, type StateOperation } from "./state-applier";
 import { UPKEEP_LIMIT } from "./state-upkeep";
-import { askForJson, CHOICES_RULE, jsonSchemaOf, type TextProvider, usableChoices } from "./turn-engine";
+import { askForJson, CHOICES_RULE, jsonSchemaOf, ProviderBusy, type TextProvider, TurnFailed, usableChoices } from "./turn-engine";
 
 // A capitalised name only as written, so the name Mark isn't "mark the door"; a many-word keyword in any case.
 const mentions = (text: string, word: string) => wholeWord(word, /^\p{Lu}/u.test(word) ? "u" : "iu").test(text);
@@ -197,6 +198,9 @@ const CHOICES_THINKING = 1_000;
 const CHOICES_THINKING_MS = 6_000;
 // A request silent this long is asked once more, as one in eight on a slow host sent nothing in the 25 s Choices have.
 const CHOICES_FIRST_BYTE_MS = 8_000;
+// The wait before Choices are asked again after a 429, mostly while State Upkeep still works. An object so tests can shorten it.
+// shortcut: a fixed wait, not the provider's Retry-After, as OpenRouter's upstream limits sent none and one mid-stream can't.
+export const CHOICES_BUSY_WAIT = { ms: 3_000 };
 
 /**
  * Three Choices for a reply that came without usable ones, asked of the Narrator alone, so the Turn's story isn't lost for them.
@@ -271,13 +275,15 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       }),
     },
   ];
-  try {
-    const { choices } = await askForJson(
+  // One limit for both asks, so waiting out a busy provider never holds the Turn past it.
+  const limit = AbortSignal.any([signal, AbortSignal.timeout(UPKEEP_LIMIT.ms)]);
+  const ask = () =>
+    askForJson(
       provider,
       prompt,
       Reply,
       "The Narrator refused to write the Choices.",
-      AbortSignal.any([signal, AbortSignal.timeout(UPKEEP_LIMIT.ms)]),
+      limit,
       // Thinking off from the first try, as the player waits on the Choices, and DeepSeek and Kimi on DeepInfra thought past
       // 6 s on six Turns in ten, each cut and asked again about 7 s later, while thinking-off Choices scored no worse.
       // A model that must think is sent its level, a level below the player's, with the budget waived. A host that takes
@@ -292,11 +298,21 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
         firstByteMs: CHOICES_FIRST_BYTE_MS,
       },
     );
+  try {
+    // Asked once more after a provider's 429, as 11 Turns of five 120-round bench plays were kept without Choices for one that
+    // came back within a second. After the reply is shown, so the player reads while it waits.
+    const { choices } = await ask().catch(async (error: unknown) => {
+      // Not New Choices, whose player waits on the button and is better told at once that the provider is busy.
+      if (throws || !(error instanceof TurnFailed && error.cause instanceof ProviderBusy) || limit.aborted) throw error;
+      log.info("turn", "Choices asked again after the provider was busy", { waitMs: CHOICES_BUSY_WAIT.ms });
+      await wait(CHOICES_BUSY_WAIT.ms, undefined, { signal: limit });
+      return ask();
+    });
     log.info("turn", "Choices written alone", { sent: choices.length, usable: usableChoices(choices, count)?.length ?? 0 });
     return usableChoices(choices, count);
   } catch (error) {
     if (signal.aborted || throws) throw error;
-    log.warning("turn", "Turn kept without Choices", errorType(error));
+    log.warning("turn", "Turn kept without Choices", errorFields(error));
     return undefined;
   }
 }

@@ -130,6 +130,8 @@ export class SettingsFault extends TextProviderFailed {
     super(message);
   }
 }
+/** A provider limiting how often it's asked (HTTP 429). */
+export class ProviderBusy extends TextProviderFailed {}
 /** A reply that sent nothing at all, neither text nor thinking, before the silence limit. */
 export class SilentFromStart extends TextProviderFailed {}
 /** The reply reached the token limit and was cut off. */
@@ -1324,7 +1326,7 @@ export async function newChoices(
     { throws: true, count: NEW_CHOICES_ASKED },
   ).catch((error) => {
     // Its own line, as the route's failure log alone read as a Turn that failed.
-    if (!signal.aborted) log.warning("turn", "New Choices failed", { save: id, message: messageId, asked: before.asked + 1, ...errorType(error) });
+    if (!signal.aborted) log.warning("turn", "New Choices failed", { save: id, message: messageId, asked: before.asked + 1, ...errorFields(error) });
     throw error;
   });
   const alive = written && withoutTheDead(written, state, storyInLog);

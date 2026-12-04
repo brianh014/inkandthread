@@ -280,10 +280,7 @@ type ThreadMove = z.infer<typeof ThreadMove>;
 const SOMEWHERE_ELSE = "a now puts someone with the PC somewhere else";
 const SECRET = "a now gives someone what only a secret holds";
 const PC_TOLD = "a now has the PC told, or telling, what only a secret holds, which the PC learns only on the page";
-// Faults that fired falsely often, so a re-ask still faulted by these alone keeps its newer now rather than one the page has passed.
-const LOOSE_FAULTS = [SOMEWHERE_ELSE, SECRET, PC_TOLD];
-
-// Of those, the ones never worth a re-ask on their own. A telling to the PC still is, as play took one for known.
+// Faults never worth a re-ask on their own, as most re-asks came back with them still. A telling to the PC still is, as play took one for known.
 const MISFIRES = [SOMEWHERE_ELSE, SECRET];
 
 const countOf = (reasons: string[]) => Object.fromEntries([...new Set(reasons)].map((why) => [why, reasons.filter((each) => each === why).length]));
@@ -751,17 +748,24 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
             ({ thread, now }) => now === null && first!.kept.some((change) => change.thread === thread && change.now !== null && faulted(change)),
           ).length
         : 0;
-    // A thread's now from before the newest reply, which a still-faulted rewrite never brings back for the faults that misfire.
-    const lastReply = messages.findLastIndex(({ role }) => role === "narrator");
-    const prior = messages[lastReply - 1];
-    const nowsBefore = prior ? saves.snapshot(id, prior.id).threadsNow : undefined;
-    const stale = (thread: string) => nowsBefore === undefined || nowsBefore[thread] === threadsNow[thread];
-    const newer = (change: ThreadMove) => stale(change.thread!) && nowFaults([change]).every((why) => LOOSE_FAULTS.includes(why));
-    // A rewrite still faulted once asked again keeps its thread's old now and plan, as kept ones handed a vicar a ledger only a
-    // secret knew of. An add has no old one to keep, so it stands.
-    const stillFaulted = sent.filter((change) => change.thread !== null && change.now !== null && faulted(change));
-    const reverted = stillFaulted.filter((change) => !newer(change));
+    // A rewrite still faulted, asked again or not, keeps its thread's old now and plan, whichever check fired, as kept ones handed a
+    // vicar a ledger only a secret knew of, and on the bench retold unseen scenes at the PC's own place and turned threads back.
+    // An add has no old one to keep, so it stands, as does a thread with no now yet, such as one a World Change just rewrote.
+    const reverted = sent.filter((change) => change.thread !== null && change.now !== null && !!threadsNow[change.thread]?.trim() && faulted(change));
     const kept = sent.filter((change) => !reverted.includes(change));
+    // Yet the parts it gave those its thread owes one stand, as a part is of the truth, not the now, and a re-ask for a part was
+    // thrown away with the faulted now it repeated. Only theirs, as anyone else's could carry the secret the now was faulted for.
+    const partsKept = reverted.map((change) => {
+      const owed = withoutPart(change.thread!, [threadsNow[change.thread!] ?? "", threadsPlan[change.thread!] ?? ""].join("\n"));
+      return { ...change, knows: change.knows.filter(({ name }) => given(name, owed)) };
+    });
+    // Which checks the reverted threads' old nows fail too, as both are wrong then and a thread may stand still move after move.
+    // Against the scene now, so an old now from before the PC moved fails the place check more often than it was wrong.
+    const oldFaults = countOf(
+      reverted.flatMap(({ thread }) =>
+        nowFaults([{ thread, truth: null, now: threadsNow[thread!]!, plan: threadsPlan[thread!] ?? null, plan_in_hours: null, knows: [], mark: null }]),
+      ),
+    );
     if (first) {
       const asked = first.kept.filter(faulted);
       log.info("world", "Faulted nows settled", {
@@ -772,10 +776,17 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
         reverted: reverted.length,
         // The re-ask's, not taken.
         ...(closes > 0 && { closesIgnored: closes }),
-        ...(stillFaulted.length > reverted.length && { newerKept: stillFaulted.length - reverted.length }),
         ...(!again && { reAskFailed: true }),
       });
     }
+    // Outside the re-ask's line, as a re-ask for a part that failed reverts too.
+    if (reverted.length > 0)
+      log.info("world", "Faulted nows reverted", {
+        save: id,
+        threads: reverted.map(({ thread }) => plotThreads.indexOf(thread!)),
+        ...countOf(nowFaults(reverted)),
+        ...(Object.keys(oldFaults).length > 0 && { oldFaults }),
+      });
     // A rewrite's truth is never used, as only play reveals a truth: World Moves On writes one only for a thread it adds.
     const plot_threads = kept.flatMap(({ thread, truth, now }): ListChange[] =>
       thread === null ? [{ old: null, new: truth }] : now === null ? [{ old: thread, new: null }] : [],
@@ -809,14 +820,14 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       const person = findPerson(state.npcs, name)?.name;
       return thread !== null && person !== undefined && state.scene.visibleCast.includes(person);
     };
-    for (const change of kept)
+    for (const change of [...kept, ...partsKept])
       for (const { name, knows: part } of change.now === null ? [] : change.knows)
         if (!/\p{L}/u.test(name) || !/\p{L}/u.test(part)) continue;
         else if (more(change, name)) withPcParts++;
         // Never the dead, who learn nothing more.
         else if (!isBody(state, findPerson(state.npcs, name)?.name ?? name)) knows[name] = [...(knows[name] ?? []), part];
     const parts = Object.fromEntries(
-      kept.flatMap(({ thread, truth, now, knows }) => {
+      [...kept, ...partsKept].flatMap(({ thread, truth, now, knows }) => {
         const names = knows.filter(({ name, knows }) => /\p{L}/u.test(name) && /\p{L}/u.test(knows)).map(({ name }) => name);
         return now === null || names.length === 0 ? [] : [[thread ?? truth!, names] as const];
       }),
@@ -876,7 +887,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       content,
       hidden: null,
     }));
-    if (kept.length > 0 || Object.keys(question).length > 0)
+    if (kept.length > 0 || Object.keys(parts).length > 0 || Object.keys(question).length > 0)
       saves.addWorldChange(id, basedOn, [
         {
           edit: "world",
@@ -893,7 +904,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       ]);
     const holds = first ? firstHeld : { held: heldNow, again: heldAgain };
     if (holds.held.length > 0) heldOnce.set(id, new Set([...heldBefore, ...holds.held]));
-    const withoutParts = partsMissing(kept);
+    const withoutParts = partsMissing([...kept, ...partsKept]);
     const namedPlans = Object.values(plan).filter((text) => doersNamed.has(text)).length;
     const removed = kept.filter(({ now }) => now === null);
     const keptNows = kept.filter(({ thread, now }) => thread !== null && now !== null && now.trim() === threadsNow[thread]?.trim());

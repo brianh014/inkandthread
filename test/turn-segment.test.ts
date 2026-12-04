@@ -148,20 +148,23 @@ test("a secret Lore Entry no longer chosen stays shown, never called untrue, whi
 
 test("a Turn's addition that won't read means no segment up to it is used", async () => {
   const folder = tempFolder();
-  const saves = saveStore(join(folder.path, "Saves"));
-  const id = saves.create({ worldBrief: "A road", pc: { name: "Wren" } });
-  const added: Shown = { parts: {} };
-  for (const input of ["One.", "Two.", "Three."])
-    saves.commitTurn(id, saves.latestMessageId(id), input, "Rain.", undefined, (state) => state, undefined, added);
-  const players = saves
-    .messages(id)
-    .filter(({ role }) => role === "player")
-    .map(({ id: message }) => message);
-  {
-    using db = new Database(join(folder.path, "Saves", `${id}.sqlite`));
-    db.run("UPDATE messages SET shown = 'not json' WHERE id = ?", [players[1]!]);
+  try {
+    const saves = saveStore(join(folder.path, "Saves"));
+    const id = saves.create({ worldBrief: "A road", pc: { name: "Wren" } });
+    const added: Shown = { parts: {} };
+    for (const input of ["One.", "Two.", "Three."])
+      saves.commitTurn(id, saves.latestMessageId(id), input, "Rain.", undefined, (state) => state, undefined, added);
+    const players = saves
+      .messages(id)
+      .filter(({ role }) => role === "player")
+      .map(({ id: message }) => message);
+    {
+      using db = new Database(join(folder.path, "Saves", `${id}.sqlite`));
+      db.run("UPDATE messages SET shown = 'not json' WHERE id = ?", [players[1]!]);
+    }
+    const log = await logOf(async () => expect([...saves.shown(id).keys()]).toEqual([players[2]!]));
+    expect(log).toContain("no segment up to it is used");
+  } finally {
+    folder.remove();
   }
-  const log = await logOf(async () => expect([...saves.shown(id).keys()]).toEqual([players[2]!]));
-  expect(log).toContain("no segment up to it is used");
-  folder.remove();
 });

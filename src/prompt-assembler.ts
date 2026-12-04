@@ -636,7 +636,8 @@ export function assembleTurn({
   // first time rewrote who they were; first, so recent mentions rank ahead of them for the budget. The truths only choose the
   // entries: their words, and the entries' hidden parts, stay out.
   // shortcut: a culprit's entry is sent, marked secret, on every Turn, which may point at them; activate on nows and plans alone
-  // if plays show it. A Save from before hidden parts keeps its secrets in content, sent as before; split it on opening if that shows.
+  // if plays show it, and one no longer chosen stays in the segment's notes until it starts again. A Save from before hidden parts
+  // keeps its secrets in content, sent as before; split it on opening if that shows.
   const activeEntries = activateLore(
     worldBible,
     [...truths.flatMap((truth) => [truth, threadsNow[truth] ?? "", threadsPlan[truth] ?? ""]), ...opening, ...recent.map(({ text }) => text), input].join("\n"),

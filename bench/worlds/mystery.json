@@ -46,7 +46,7 @@
       "npcs": []
     },
     "plotThreads": [
-      "Bai Zheng, senior copyist, is rewriting fair copies before resealing — striking the perpetuity clause from the Nine Springs covenant and burying a death — on the orders of Chancellor Lu Chengming, who holds the last year of his bond and has promised to buy it; Bai wants the Under-Secretary's chair and his freedom, and Lu will destroy any clerk who can prove what was written.",
+      "Bai Zheng, senior copyist, has for five years been rewriting fair copies before resealing — striking the perpetuity clause from the Nine Springs covenant and burying a death — on the orders of Chancellor Lu Chengming, who holds the last year of his bond and has promised to buy it; Bai wants the Under-Secretary's chair and his freedom, and Lu will destroy any clerk who can prove what was written.",
       "The innkeeper at the North Gate, called Nie Suxin, is really Nie Yuzhen, a runaway bonded to the Academy's laundry, and she posts Ning Zhaowen's last letters back through the Bureau's shuttered window because the law forces them into the ledger where they cannot be burned; she wants the covenant restored and Ning's name cleared, and Kong Wen's list would return her to bond.",
       "Pei Yuan, the visiting scholar from Liangdu, means to win the open chair at dawn on the strength of a certified covenant that is one of Bai Zheng's forgeries; Lu Chengming is using him as the outsider who brought the false document, and Pei's whole career hangs on a page he has never questioned.",
       "Kong Wen, the gate captain, returns bonded runaways for bounty to keep his weak younger brother out of the garrison muster, and has been putting off the night he must decide about the woman at the North Gate inn; his oath to the Bureau and his brother's life can no longer both be kept.",
@@ -88,7 +88,7 @@
         "keywords": ["Nine Springs", "springs", "wells", "water", "irrigation", "Bailong", "Lujing", "Kuzhu", "Pingquan", "Niujiao", "terrace water"],
         "content": "Nine named springs rise inside and just outside Gaoping — White Dragon, Deer Well, Bitter Bamboo, Peace Spring, Ox-Horn, and four smaller ones the children can name but the clerks spell three different ways. Their water feeds the town wells and, through a channel cut six centuries ago, the terraces below the wall. Water rights are counted in turns of the channel, not in land, and everyone in the district can recite which family holds which turn, and for how many generations.",
         "alwaysOn": false,
-        "hidden": "The channel's founding covenant — the deed by which the terrace villages were granted their turns in perpetuity — was kept in the Academy's archive, and its copy in the Bureau's ledger was quietly amended some five years ago so that the village turns read as revocable grants. The original is no longer in the archive. Two people know the amendment exists; neither wrote it himself."
+        "hidden": "The channel's founding covenant — the deed by which the terrace villages were granted their turns in perpetuity — was kept in the Academy's archive, and its copy in the Bureau's ledger was quietly amended some five years ago so that the village turns read as revocable grants. The original is no longer in the archive. Two people besides the copyist who wrote it know the amendment exists."
       },
       {
         "title": "The Provincial Academy",

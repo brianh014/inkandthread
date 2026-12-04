@@ -75,38 +75,46 @@ test("the pause closes what the Scribe found settled, asks nothing with few open
   expect(failed.changes).toHaveLength(0);
 });
 
-test("a pause drops at most a tenth of a long list of known facts, in the same call, and only once there are many", async () => {
+test("a pause drops at most a tenth of a long list of known facts, in a call of its own, and only once there are many", async () => {
   const facts = Array.from({ length: CHECK_FACTS }, (_, at) => `Fact ${at}.`);
   const state = { ...structuredClone(openingState), pcKnown: { ...openingState.pcKnown, facts } };
   const checked = savesWith(state);
-  const script = scriptedTextProvider(JSON.stringify({ outdated: why(2, 4, 6, 8, 10) }));
+  const script = scriptedTextProvider(JSON.stringify({ outdated: [2, 4, 6, 8, 10] }));
   await closeLooseEnds(script.textProvider, checked.saves, "save", signal);
 
   const [[edit]] = checked.changes as [[WorldEdit]];
   expect(edit).toMatchObject({ moved: true, outdated: ["Fact 1.", "Fact 3.", "Fact 5."] });
   expect(applyEdit(state, edit).pcKnown.facts).toHaveLength(CHECK_FACTS - 3);
-  // Nothing of the Loose Ends, which are few, and the facts first, for the cache.
+  // Nothing of the Loose Ends, which are few.
   const [system, user] = script.prompts[0]!;
   expect(system!.content).not.toContain("In settled");
   expect(Object.keys(JSON.parse(user!.content))).toEqual(["known_facts", "summary", "latest_replies"]);
 
-  const both = scriptedTextProvider(JSON.stringify({ settled: why(1), outdated: why() }));
-  await closeLooseEnds(both.textProvider, savesWith({ ...state, looseEnds: ends(CHECK_LOOSE_ENDS) }).saves, "save", signal);
-  expect(both.prompts).toHaveLength(1);
-  expect(both.prompts[0]![0]!.content).toContain("In settled");
+  // Both at once, the Loose Ends asked thinking off and the facts not, as a fact dropped unthinking was often a clue, and
+  // one failing still closes the other's.
+  const both = scriptedTextProvider(JSON.stringify({ settled: why(1) }), JSON.stringify({ outdated: [2] }));
+  const bothSaves = savesWith({ ...state, looseEnds: ends(CHECK_LOOSE_ENDS) });
+  await closeLooseEnds(both.textProvider, bothSaves.saves, "save", signal);
+  expect(both.prompts.map(([system]) => system!.content.includes("In settled"))).toEqual([true, false]);
+  expect(both.thinkingOff).toEqual([true, false]);
+  expect((bothSaves.changes as [[WorldEdit]])[0][0]).toMatchObject({ settled: ["Loose end 0."], outdated: ["Fact 1."] });
+  const half = savesWith({ ...state, looseEnds: ends(CHECK_LOOSE_ENDS) });
+  await closeLooseEnds(scriptedTextProvider(new Error("down"), JSON.stringify({ outdated: [2] })).textProvider, half.saves, "save", signal);
+  expect((half.changes as [[WorldEdit]])[0][0]).toMatchObject({ outdated: ["Fact 1."] });
+  expect((half.changes as [[WorldEdit]])[0][0]).not.toHaveProperty("settled");
 
   // Never the player's own, nor both of two that say the same.
   const said = "The brass key opens the old crypt door.";
   const again = "The old crypt door opens with the brass key.";
   const pair = { ...state, pcKnown: { ...state.pcKnown, facts: [said, again, ...facts] } };
   const own = savesWith(pair, [{ edit: "fact", old: null, new: "Fact 1." }]);
-  await closeLooseEnds(scriptedTextProvider(JSON.stringify({ outdated: why(1, 2, 4) })).textProvider, own.saves, "save", signal);
+  await closeLooseEnds(scriptedTextProvider(JSON.stringify({ outdated: [1, 2, 4] })).textProvider, own.saves, "save", signal);
   expect((own.changes as [[WorldEdit]])[0][0]).toMatchObject({ outdated: [said] });
 
   // Nor one the PC learned in the latest replies, which may still be in force.
   const earlier = { ...state, pcKnown: { ...state.pcKnown, facts: facts.slice(0, 4) } };
   const recent = savesWith(state, [], earlier);
-  await closeLooseEnds(scriptedTextProvider(JSON.stringify({ outdated: why(2, 6) })).textProvider, recent.saves, "save", signal);
+  await closeLooseEnds(scriptedTextProvider(JSON.stringify({ outdated: [2, 6] })).textProvider, recent.saves, "save", signal);
   expect((recent.changes as [[WorldEdit]])[0][0]).toMatchObject({ outdated: ["Fact 1."] });
 
   const few = scriptedTextProvider();

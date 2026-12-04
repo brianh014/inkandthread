@@ -596,6 +596,14 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   // end together; a plan still ahead stands, so its thread waits its turn.
   const pressable = ages.map((age, at) => (age >= LONG_THREAD && (fell.has(plotThreads[at]!) || !threadsPlan[plotThreads[at]!]) ? age : -1));
   const runLong = Math.max(...pressable, -1) < 0 ? undefined : plotThreads[pressable.indexOf(Math.max(...pressable))];
+  // How long ago each now was written, for the log, as one kept unchanged over a night is a fault and one kept a minute isn't: a
+  // move after a night gave back every now from the evening before and re-timed its due deeds to the morning. Not sent, as that
+  // move was one in about 150, and the same Turn replayed changed every now.
+  const nowsSince = saves.nowsSince(id, Object.values(threadsNow));
+  const nowAge = (now: string) => {
+    const at = now ? clockOf(nowsSince.get(now)) : undefined;
+    return clock === undefined || at === undefined ? undefined : Math.max(0, Math.round((clock - at) * 10) / 10);
+  };
   const threads = plotThreads.map((truth) => {
     const now = threadsNow[truth] ?? "";
     const plan = threadsPlan[truth] ?? "";
@@ -858,13 +866,19 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     const withoutParts = partsMissing(kept);
     const namedPlans = Object.values(plan).filter((text) => doersNamed.has(text)).length;
     const removed = kept.filter(({ now }) => now === null);
-    const unchanged = kept.filter(({ thread, now }) => thread !== null && now !== null && now.trim() === threadsNow[thread]?.trim()).length;
+    const keptNows = kept.filter(({ thread, now }) => thread !== null && now !== null && now.trim() === threadsNow[thread]?.trim());
+    const unchanged = keptNows.length;
+    const oldestKept = Math.max(-1, ...keptNows.map(({ thread }) => nowAge(threadsNow[thread!] ?? "") ?? -1));
     log.info("world", "World moved on", () => ({
       save: id,
       threads: kept.length,
       // Only nows the move changed, as one that gave every now back as it was still counted them all.
       rewritten: kept.filter(({ thread, now }) => thread !== null && now !== null).length - unchanged,
       ...(unchanged > 0 && { nowsUnchanged: unchanged }),
+      // The story hours since the oldest of those was written, as one kept over a night is the fault and one kept a minute isn't.
+      ...(oldestKept >= 0 && { oldestUnchangedHours: oldestKept }),
+      // Of those, the ones whose deed fell due, which a move must always move into the now.
+      ...(keptNows.some(({ thread }) => fell.has(thread!)) && { dueUnchanged: keptNows.filter(({ thread }) => fell.has(thread!)).length }),
       added: kept.filter(adds).length,
       removed: removed.length,
       knows: Object.values(knows).flat().length,

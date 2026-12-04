@@ -113,6 +113,39 @@ test("on a new day the world moves on out of sight, rewriting a thread's now and
   expect(log).not.toContain("barge");
 });
 
+test("a move logs how many story hours ago the oldest now it gave back unchanged was written, from the move that wrote it", async () => {
+  const BARGE = "The thief hides the books on a barge.";
+  play(
+    narration("Ash sleeps.", nextDay()),
+    moved(change(THIEF, BARGE)),
+    narration("Ash sleeps again.", nextDay("3rd of Thaw")),
+    moved(change(THIEF, BARGE)),
+    narration("Ash wakes."),
+  );
+  const id = store().create({
+    worldBrief: "A drowned city",
+    pc: { name: "Ash" },
+    opening: {
+      inventory: { wearing: [], carrying: [] },
+      scene: { location: "The library", visibleCast: [] },
+      summary: "",
+      worldRules: [],
+      plotThreads: [THIEF],
+      threadsNow: { [THIEF]: "The thief waits for the tide." },
+      storyTime: { day: 1, date: "1st of Thaw", timeOfDay: "evening", hours: 19 },
+      pcKnown: { facts: [], npcs: [] },
+      worldBible: [],
+    },
+  });
+
+  const log = await logOf(async () => {
+    for (const input of ["I sleep.", "I sleep again.", "I wake."]) expect((await turn(id, input)).ok).toBe(true);
+  }, "info");
+
+  // The first move's now, written at the first dawn and kept to the next, never the opening's from the evening before.
+  expect(log).toContain('"nowsUnchanged":1,"oldestUnchangedHours":24');
+});
+
 test("a move can't change what a thread hides: a truth it gives for a rewrite is left out, and its now is kept", async () => {
   play(
     narration("Ash walks to the dock.", { op: "set_scene", location: "The dock", visible_cast: [] }, nextDay()),

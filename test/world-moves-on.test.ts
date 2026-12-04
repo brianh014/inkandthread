@@ -113,9 +113,9 @@ test("on a new day the world moves on out of sight, rewriting a thread's now and
   expect(log).not.toContain("barge");
 });
 
-test("a move is told how many story hours ago each now was written, from the move that wrote it, and logs the oldest it kept", async () => {
+test("a move logs how many story hours ago the oldest now it gave back unchanged was written, from the move that wrote it", async () => {
   const BARGE = "The thief hides the books on a barge.";
-  const told = play(
+  play(
     narration("Ash sleeps.", nextDay()),
     moved(change(THIEF, BARGE)),
     narration("Ash sleeps again.", nextDay("3rd of Thaw")),
@@ -142,11 +142,7 @@ test("a move is told how many story hours ago each now was written, from the mov
     for (const input of ["I sleep.", "I sleep again.", "I wake."]) expect((await turn(id, input)).ok).toBe(true);
   }, "info");
 
-  const ages = told.prompts
-    .filter((prompt) => prompt[0]!.content.startsWith("You plot the hidden side"))
-    .map((prompt) => JSON.parse(prompt.at(-1)!.content).plot_threads[0].now_hours_ago);
-  // The opening's now from the opening's 19:00 to the next dawn; the move's own from that dawn, when it was written, to the next.
-  expect(ages).toEqual([11, 24]);
+  // The first move's now, written at the first dawn and kept to the next, never the opening's from the evening before.
   expect(log).toContain('"nowsUnchanged":1,"oldestUnchangedHours":24');
 });
 
@@ -1346,7 +1342,7 @@ test("a move asks a part of each person a thread names who has none for it, thou
   expect(JSON.parse(told.prompts[1]!.at(-1)!.content).plot_threads).toEqual([{ truth: drowned, now: "", without_part: ["Silas Grout"] }]);
   // The move that gave none was asked again, and the next move asks him no more.
   expect(told.prompts[2]!.at(-1)!.content).toContain("without_part");
-  expect(JSON.parse(told.prompts[4]!.at(-1)!.content).plot_threads).toEqual([{ truth: drowned, now: "Grout digs a grave.", now_hours_ago: 24 }]);
+  expect(JSON.parse(told.prompts[4]!.at(-1)!.content).plot_threads).toEqual([{ truth: drowned, now: "Grout digs a grave." }]);
   expect(store().latestState(id).npcKnows["Silas Grout"]).toEqual(["Ash asked who dug the grave.", part]);
   expect(log).not.toContain('"withoutPart"');
 });
@@ -1562,7 +1558,7 @@ test("a move keeps what a thread's people have done apart from what they plan, a
   expect(next).toContain(JSON.stringify({ thread: "1", now: done, plan }));
   expect(next).toContain("unless play has prevented it");
   // Its hour passed by the next move, which reads it as a deed whose time has come.
-  expect(JSON.parse(told.prompts[3]!.at(-1)!.content).plot_threads).toEqual([{ truth: THIEF, now: done, due_deed: plan, now_hours_ago: 24 }]);
+  expect(JSON.parse(told.prompts[3]!.at(-1)!.content).plot_threads).toEqual([{ truth: THIEF, now: done, due_deed: plan }]);
   // A move that gives no plan leaves none, and an old now with none reads as done.
   expect(store().latestState(id).threadsNow).toEqual({ [THIEF]: "The thief sold the books at noon." });
   expect(store().latestState(id).threadsPlan).toEqual({});

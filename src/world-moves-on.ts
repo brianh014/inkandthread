@@ -598,9 +598,9 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   const runLong = Math.max(...pressable, -1) < 0 ? undefined : plotThreads[pressable.indexOf(Math.max(...pressable))];
   // How long ago each now was written, as a move after a night gave back every now from the evening before and re-timed its due
   // deeds to the morning, with only the clock to tell it time had passed.
-  const nowsSince = saves.nowsSince(id);
+  const nowsSince = saves.nowsSince(id, Object.values(threadsNow));
   const nowAge = (now: string) => {
-    const at = clockOf(nowsSince.get(now));
+    const at = now ? clockOf(nowsSince.get(now)) : undefined;
     return clock === undefined || at === undefined ? undefined : Math.max(0, Math.round((clock - at) * 10) / 10);
   };
   const threads = plotThreads.map((truth) => {

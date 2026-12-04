@@ -1384,13 +1384,13 @@ export function saveStore(savesDir: string) {
     },
 
     /**
-     * The Story Time each Plot Thread now was written at, by its words alone, so a Turn amending a truth doesn't make its now new:
+     * The Story Time each of these Plot Thread nows was written at, by its words alone, so a Turn amending a truth doesn't make its now new:
      * the time before the first Message whose Snapshot holds it, which for a move's now is the clock at the move, and the opening's
      * own for one from the opening.
-     * shortcut: a now a Turn wrote reads from before that Turn, so one that slept the night reads the night older; store each now's
-     * hour if that misleads.
+     * shortcut: a now a Turn wrote reads from before that Turn, so one that slept the night reads the night older, and a now whose
+     * words were held before, by another thread or before a change, reads from then; store each now's hour if that misleads.
      */
-    nowsSince(id: string) {
+    nowsSince(id: string, nows: string[]) {
       using db = open(id);
       const before = db.query<{ content: string }, [number]>(STORY_TIME_BEFORE);
       return new Map(
@@ -1401,6 +1401,7 @@ export function saveStore(savesDir: string) {
              WHERE snapshot_sections.name = 'threadsNow' GROUP BY now.value`,
           )
           .all()
+          .filter(({ now }) => nows.includes(now))
           .map(({ now, since }) => {
             const row = before.get(Math.max(since, OPENING_SNAPSHOT + 1));
             return [now, row ? (JSON.parse(row.content) as State["storyTime"]) : null];

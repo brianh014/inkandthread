@@ -128,7 +128,7 @@ export const EVERYDAY = new Set(
 // hide or a place to hide it, such as a ledger or cellar.
 // shortcut: regular forms and the irregular ones listed, add to it if Story in log shows other ordinary words dropped.
 const COMMON = new Set(
-  `able about above accept account across action active actual actually add address afternoon afterward again agree ahead allow alone along aloud
+  `able about above accept account across action active actual actually add address afraid afternoon afterward again agree ahead allow alone along aloud
   already also apart appear area arrange arrive ask attempt attention available awake aware away back barely become before began begin beginning
   begun being believe belong below better big bother bottom break breath breathe bright broke broken build built busy bypass call careful catch
   caught cause certain certainly chance change check choose chose chosen clean clear clearly close closed coincidence cold come comfort common
@@ -136,7 +136,7 @@ const COMMON = new Set(
   deep determine different difficult direct direction distance doubt down downstairs drink drive drove during each early easily easy eat edge effect
   effort else empty end entire entirely even ever every exact exactly example except excuse exist expect experience extra face fact fair fall
   familiar far fast favor favour feel fell felt few figure fill final finally fine finger finish first fix focus fold food force forward found
-  free fresh front full gave general gentle get give given goes going gone good got grab great ground grow guard guess half hand handle happen
+  free fresh frighten front full gave general gentle get give given goes going gone good got grab great ground grow guard guess half hand handle happen
   hard hardly head hear heard heavy held help high himself history hold hope hour huge hurry idea ignore imagine immediate important impossible
   include increase indeed inform information inner install instant interest into join just keep kept kind knew know language large last late
   later laugh lead learn least leave left less let level lift light likely line list listen live local lock log lone long look loose lose lost

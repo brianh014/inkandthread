@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import { saveStore } from "../src/save-store";
-import { applyOperations, knownOnly, openingState } from "../src/state-applier";
+import { applyOperations, knownOnly, nameForms, openingState } from "../src/state-applier";
 import { narration, scriptedTextProvider, startApp, tempFolder } from "./support";
 
 let folder: ReturnType<typeof tempFolder>;
@@ -128,4 +128,10 @@ test("someone of the hidden world the page never names doesn't become known to t
 
   expect((await turn(id)).status).toBe(201);
   expect(store().latestState(id).pcKnown.npcs).toEqual(["Ossery"]);
+});
+
+test("a name told with what someone does is found by its words without their punctuation", () => {
+  // "Hamid," was looked for with its comma, so the page's "Hamid took the cord" never named him and he stayed out of the Journal.
+  expect(nameForms("Hamid, keeper of the eastern sluice")).toEqual(["Hamid, keeper of the eastern sluice", "Hamid"]);
+  expect(nameForms("Dr. Price's")).toEqual(["Dr. Price's", "Price"]);
 });

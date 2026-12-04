@@ -847,9 +847,13 @@ const PASSING =
   /\b(?:holding|carrying|carried|clutch(?:ing|ed)|gripp(?:ing|ed)|kneeling|crouching|sitting|seated|lying|leaning|standing (?:at|in|by|on|beside|over|before)|gone (?:out|off|away|into|to|back)|in (?:his|her|their|one) (?:other )?hand|in hand|held (?:high|low|up|out)(?! by)|soaked|sodden|drenched|dripping|damp|rain-\w+|mud-(?!brown|colou?red)\w+|windblown|caked|crusted|drained|ashen|flushed|(?:wrists|hands|arms|ankles) (?:bound|tied)|(?:bound|tied) (?:before|behind)|manacled|shackled|in irons|(?:taken|pulled|shrugged) off|(?:coat|jacket|cloak|hat|cap|shirt|boots) off|bare-?foot(?:ed)?|folded (?:over|on|across)|left (?:below|behind)|(?:under|over|across) (?:his|her|their|one|an?) arms?|tucked(?! into (?:[\w'-]+ ){0,3}(?:boots|trousers|breeches|skirts?|pants|jeans)\b))\b/i;
 // Dirt, wet and how a garment sits for now, which say nothing of what comes before them, so only they go.
 const FOR_NOW = /\b(?:wet|dusty(?!-)|dust(?!-(?:gr[ae]y|brown|colou?red))|muddied|bare feet|hood (?:up|down)|rime)\b/i;
-// Dirt on what the next words name, as a "dusty blue officer's coat" lost the whole coat from looks in five plays.
-const SOILED =
-  /((?:^|,\s*|\b(?:an?|his|her|their|the|in|over|under|wearing|with|of|from)\s))(?:dusty|muddied|(?:mud|dust|snow|sand)-(?!colou?red)\w+ed)\s+(?!(?:a|an|the|at|with|from|to|through|in|on|of|by|and|now|up|down|after)\b)(\p{L})/giu;
+// Dirt and wet on what the next words name, as a "dusty blue officer's coat" lost the whole coat from looks in five plays, and a
+// "soaked river-blue tunic" and "mud-caked leather sandals" a man's clothes. Several in a row too, as "soaked, mud-caked boots".
+const SOIL = String.raw`(?:dusty|muddied|soaked|sodden|drenched|dripping|damp|(?:mud|dust|snow|sand|rain)-(?!colou?red)\w+ed)`;
+const SOILED = new RegExp(
+  String.raw`((?:^|,\s*|\b(?:an?|and|his|her|their|the|in|over|under|wearing|with|of|from)\s))${SOIL}(?:(?:,|\s+and)\s+${SOIL})*\s+(?!(?:a|an|the|at|with|from|to|through|in|on|of|by|and|now|up|down|after|about|around|past|into|onto|over|under|along|across|below|above|beneath|behind|still)\b)(\p{L})`,
+  "giu",
+);
 // Dirt told after what it is on, up to what the clause says next, as a plait "greyed with ash at the tip" redrew a blonde woman grey.
 const DIRT = String.raw`(?:ash(?:es)?|soot|dust|mud|sand|snow|frost|sweat|rain)(?![-\w])`;
 // Only the dirt and a body part or edge it is told on, as any more took a garment with it, and never a colour, as ash blonde.
@@ -1393,6 +1397,7 @@ export const nameForms = (name: string) => [
   name,
   ...name
     .split(" ")
-    .map((part) => part.replace(/['’]s$/u, ""))
+    // Without punctuation after it, as "Hamid, keeper of the sluice" was looked for as "Hamid," and never found.
+    .map((part) => part.replace(/[,.;:!?]+$/u, "").replace(/['’]s$/u, ""))
     .filter((part) => part.length > 2 && /^\p{Lu}/u.test(part) && !TITLES.has(part.toLowerCase().replace(/\.$/, ""))),
 ];

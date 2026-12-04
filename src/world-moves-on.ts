@@ -750,8 +750,8 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
         : 0;
     // A rewrite still faulted, asked again or not, keeps its thread's old now and plan, whichever check fired, as kept ones handed a
     // vicar a ledger only a secret knew of, and on the bench retold unseen scenes at the PC's own place and turned threads back.
-    // An add has no old one to keep, so it stands.
-    const reverted = sent.filter((change) => change.thread !== null && change.now !== null && faulted(change));
+    // An add has no old one to keep, so it stands, as does a thread with no now yet, such as one a World Change just rewrote.
+    const reverted = sent.filter((change) => change.thread !== null && change.now !== null && !!threadsNow[change.thread]?.trim() && faulted(change));
     const kept = sent.filter((change) => !reverted.includes(change));
     // Yet the parts it gave those its thread owes one stand, as a part is of the truth, not the now, and a re-ask for a part was
     // thrown away with the faulted now it repeated. Only theirs, as anyone else's could carry the secret the now was faulted for.
@@ -759,12 +759,13 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       const owed = withoutPart(change.thread!, [threadsNow[change.thread!] ?? "", threadsPlan[change.thread!] ?? ""].join("\n"));
       return { ...change, knows: change.knows.filter(({ name }) => given(name, owed)) };
     });
-    // Whether a reverted thread's old now fails the same checks, as both are wrong then and a thread may stand still move after move.
-    const oldFaulted = reverted.filter(
-      ({ thread }) =>
-        nowFaults([{ thread, truth: null, now: threadsNow[thread!] || null, plan: threadsPlan[thread!] ?? null, plan_in_hours: null, knows: [], mark: null }])
-          .length > 0,
-    ).length;
+    // Which checks the reverted threads' old nows fail too, as both are wrong then and a thread may stand still move after move.
+    // Against the scene now, so an old now from before the PC moved fails the place check more often than it was wrong.
+    const oldFaults = countOf(
+      reverted.flatMap(({ thread }) =>
+        nowFaults([{ thread, truth: null, now: threadsNow[thread!]!, plan: threadsPlan[thread!] ?? null, plan_in_hours: null, knows: [], mark: null }]),
+      ),
+    );
     if (first) {
       const asked = first.kept.filter(faulted);
       log.info("world", "Faulted nows settled", {
@@ -784,7 +785,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
         save: id,
         threads: reverted.map(({ thread }) => plotThreads.indexOf(thread!)),
         ...countOf(nowFaults(reverted)),
-        ...(oldFaulted > 0 && { oldFaulted }),
+        ...(Object.keys(oldFaults).length > 0 && { oldFaults }),
       });
     // A rewrite's truth is never used, as only play reveals a truth: World Moves On writes one only for a thread it adds.
     const plot_threads = kept.flatMap(({ thread, truth, now }): ListChange[] =>

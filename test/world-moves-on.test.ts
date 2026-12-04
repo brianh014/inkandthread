@@ -679,7 +679,13 @@ test("a now with only a fault that mostly misfires is not asked again, and keeps
   const id = store().create({
     worldBrief: "A harbour town",
     pc: { name: "Ash" },
-    opening: { scene: { location: "The quay", visibleCast: [] }, summary: "", plotThreads: [drowned], worldBible: [] },
+    opening: {
+      scene: { location: "The quay", visibleCast: [] },
+      summary: "",
+      plotThreads: [drowned],
+      threadsNow: { [drowned]: "The vicar keeps to the vicarage." },
+      worldBible: [],
+    },
   });
 
   const log = await logOf(async () => {
@@ -689,7 +695,7 @@ test("a now with only a fault that mostly misfires is not asked again, and keeps
   expect(told.prompts).toHaveLength(3);
   expect(log).toContain('"misfires":true');
   expect(log).toMatch(/Faulted nows reverted .*"threads":\[0\],"a now puts someone with the PC somewhere else":1/);
-  expect(store().latestState(id).threadsNow[drowned]).toBeUndefined();
+  expect(store().latestState(id).threadsNow[drowned]).toBe("The vicar keeps to the vicarage.");
   // Grout is owed a part but is with the PC; the ferryman, whom the thread never named, gets none from a reverted now.
   expect(store().latestState(id).npcKnows.Ferryman).toBeUndefined();
 });

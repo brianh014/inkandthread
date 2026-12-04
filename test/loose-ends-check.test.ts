@@ -42,20 +42,20 @@ test("a reply's numbers name each Loose End once, none past the list and none th
   expect(settledOf(ends(12), [1, 1, 3, 0, 13, 5], ["Loose end 4."])).toEqual({ named: 3, settled: ["Loose end 0.", "Loose end 2."] });
 });
 
-test("a pause closes at most a quarter of the Loose Ends, the first named first, and none when a reply names over half", () => {
-  expect(settledOf(ends(12), [4, 1, 2, 3]).settled).toEqual(["Loose end 3.", "Loose end 0.", "Loose end 1."]);
+test("a pause closes at most half of the Loose Ends, the first named first, and none when a reply names over half", () => {
+  expect(settledOf(ends(8), [4, 1, 2, 3, 5], [], 0.5, false, 1).settled).toEqual(["Loose end 3.", "Loose end 0.", "Loose end 1.", "Loose end 2."]);
   expect(settledOf(ends(12), [1, 2, 3, 4, 5, 6, 7])).toEqual({ named: 7, settled: [] });
   // But one named of one is no guess.
   expect(settledOf(ends(1), [1]).settled).toEqual(["Loose end 0."]);
 });
 
-test("the pause still closes a quarter when the Scribe names most of the Loose Ends, as a long list is mostly left behind", async () => {
+test("the pause still closes half when the Scribe names most of the Loose Ends, as a long list is mostly left behind", async () => {
   const state = { ...structuredClone(openingState), looseEnds: ends(8) };
   const checked = savesWith(state);
   const named = JSON.stringify({ settled: why(1, 2, 3, 4, 5, 6) });
   const scribe = scriptedTextProvider(named, named);
   await closeLooseEnds(scribe.textProvider, checked.saves, "save", signal);
-  expect(checked.changes[0]?.[0]).toMatchObject({ settled: ["Loose end 0.", "Loose end 1."] });
+  expect(checked.changes[0]?.[0]).toMatchObject({ settled: ["Loose end 0.", "Loose end 1.", "Loose end 2.", "Loose end 3."] });
   // Asked thinking off, as a few numbers need none.
   expect(scribe.thinkingOff).toEqual([true, true]);
 });
@@ -92,11 +92,11 @@ test("the pause closes what the Scribe found settled, asks nothing with few open
   const failed = savesWith(state);
   await closeLooseEnds(scriptedTextProvider(new Error("down")).textProvider, failed.saves, "save", signal);
   expect(failed.changes).toHaveLength(0);
-  // Both naming all of a list that is all settled still close a quarter, and one naming all closes only what the other names too.
+  // Both naming all of a list that is all settled still close half, and one naming all closes only what the other names too.
   const settledAll = savesWith({ ...state, looseEnds: ends(8) });
   const all = JSON.stringify({ settled: why(1, 2, 3, 4, 5, 6, 7, 8) });
   await closeLooseEnds(scriptedTextProvider(all, all).textProvider, settledAll.saves, "save", signal);
-  expect((settledAll.changes as [[WorldEdit]])[0][0]).toMatchObject({ settled: ["Loose end 0.", "Loose end 1."] });
+  expect((settledAll.changes as [[WorldEdit]])[0][0]).toMatchObject({ settled: ["Loose end 0.", "Loose end 1.", "Loose end 2.", "Loose end 3."] });
   const blind = savesWith({ ...state, looseEnds: ends(8) });
   await closeLooseEnds(scriptedTextProvider(all, JSON.stringify({ settled: why(5) })).textProvider, blind.saves, "save", signal);
   expect((blind.changes as [[WorldEdit]])[0][0]).toMatchObject({ settled: ["Loose end 4."] });

@@ -80,6 +80,11 @@ test("the pause closes what the Scribe found settled, asks nothing with few open
   const failed = savesWith(state);
   await closeLooseEnds(scriptedTextProvider(new Error("down")).textProvider, failed.saves, "save", signal);
   expect(failed.changes).toHaveLength(0);
+  // Nor when either reply is guessing, naming nearly all.
+  const blind = savesWith({ ...state, looseEnds: ends(10) });
+  const all = JSON.stringify({ settled: why(1, 2, 3, 4, 5, 6, 7, 8, 9, 10) });
+  await closeLooseEnds(scriptedTextProvider(all, JSON.stringify({ settled: why(3, 5) })).textProvider, blind.saves, "save", signal);
+  expect(blind.changes).toHaveLength(0);
   // Nor when only one of the two answers.
   const half = savesWith(state);
   await closeLooseEnds(scriptedTextProvider(JSON.stringify({ settled: why(2) }), new Error("down")).textProvider, half.saves, "save", signal);

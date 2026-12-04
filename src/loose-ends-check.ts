@@ -93,7 +93,9 @@ export async function closeLooseEnds(provider: TextProvider, saves: SaveStore, i
   if (!answered) return;
   try {
     const [first, second] = (ending.status === "fulfilled" && ending.value?.map(({ settled }) => settled.map(({ number }) => number))) || [[], []];
-    const settled = first!.filter((number) => second!.includes(number));
+    // None when either reply is guessing, as the overlap of a blind list with a short one would pass as no guess.
+    const guessing = [first!, second!].some((each) => new Set(each).size > Math.max(1, ends.length * GUESSING_ENDS));
+    const settled = guessing ? [] : first!.filter((number) => second!.includes(number));
     const closed = settledOf(ends, settled, [], MOST_CLOSED, false, GUESSING_ENDS);
     const dropped = settledOf(
       facts,

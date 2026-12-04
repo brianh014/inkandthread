@@ -1,7 +1,10 @@
+import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
+import { join } from "node:path";
 import { assembleTurn, changesSince, type Shown } from "../src/prompt-assembler";
-import type { Message } from "../src/save-store";
+import { type Message, saveStore } from "../src/save-store";
 import { openingState, type State } from "../src/state-applier";
+import { logOf, tempFolder } from "./support";
 
 const view = (lore: Record<string, string> = {}, facts: string[] = []) => ({
   lore,
@@ -125,4 +128,43 @@ test("a segment starts again once what later Turns added passes its cap", () => 
   expect(starts.slice(1).some(Boolean)).toBe(true);
   // Never two in a row: each start is followed by Turns that add to it.
   expect(starts.some((full, at) => full && starts[at + 1])).toBe(false);
+});
+
+test("world_rules emptied are sent as an empty list, so a removed rule no longer binds", () => {
+  const state = (turn: number): State => ({ ...structuredClone(openingState), worldRules: turn < 2 ? ["No one crosses the river."] : [] });
+  const sent = play(4, state);
+  expect(text(sent[2]!.prompt)).toContain("world_rules: []");
+  expect(text(sent[3]!.prompt).match(/world_rules: \[\]/g)).toHaveLength(1);
+});
+
+test("a secret Lore Entry no longer chosen stays shown, never called untrue, while a deleted one is", () => {
+  const secret = (alwaysOn: boolean) => ({ title: "Crypt", keywords: ["crypt"], content: "Old graves.", hidden: "The abbot hid the gold.", alwaysOn });
+  const state = (turn: number): State => ({ ...structuredClone(openingState), worldBible: turn < 3 ? [secret(turn < 2)] : [] });
+  const sent = play(4, state);
+  expect(sent[2]!.shown.gone).toBeUndefined();
+  expect(text(sent[2]!.prompt)).not.toContain("No longer so");
+  expect(sent[3]!.shown.gone).toEqual({ lore: ["Crypt"] });
+});
+
+test("a Turn's addition that won't read means no segment up to it is used", async () => {
+  const folder = tempFolder();
+  try {
+    const saves = saveStore(join(folder.path, "Saves"));
+    const id = saves.create({ worldBrief: "A road", pc: { name: "Wren" } });
+    const added: Shown = { parts: {} };
+    for (const input of ["One.", "Two.", "Three."])
+      saves.commitTurn(id, saves.latestMessageId(id), input, "Rain.", undefined, (state) => state, undefined, added);
+    const players = saves
+      .messages(id)
+      .filter(({ role }) => role === "player")
+      .map(({ id: message }) => message);
+    {
+      using db = new Database(join(folder.path, "Saves", `${id}.sqlite`));
+      db.run("UPDATE messages SET shown = 'not json' WHERE id = ?", [players[1]!]);
+    }
+    const log = await logOf(async () => expect([...saves.shown(id).keys()]).toEqual([players[2]!]));
+    expect(log).toContain("no segment up to it is used");
+  } finally {
+    folder.remove();
+  }
 });

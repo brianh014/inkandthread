@@ -489,7 +489,15 @@ function assertSafeToMigrate(db: Database) {
 const jsonText = <T>(schema: z.ZodType<T>) =>
   z
     .string()
-    .transform((text) => JSON.parse(text) as unknown)
+    // An issue, not a throw, so safeParse reports text that isn't JSON as failing.
+    .transform((text, ctx) => {
+      try {
+        return JSON.parse(text) as unknown;
+      } catch {
+        ctx.addIssue({ code: "custom", message: "Not JSON" });
+        return z.NEVER;
+      }
+    })
     .pipe(schema);
 
 const rowId = z.number().int().nonnegative();
@@ -1082,18 +1090,16 @@ export function saveStore(savesDir: string) {
       return db.query<Message, []>("SELECT id, role, text FROM messages ORDER BY id").all();
     },
 
-    /** What each Turn's prompt added to its segment, by its player Message. Never sent to the page, as it holds Lore. One that won't read is left out. */
+    /** What each Turn's prompt added to its segment, by its player Message. Never sent to the page, as it holds Lore. One that won't read drops it and every one before it. */
     shown(id: string, after = 0) {
       using db = open(id);
       const rows = db.query<{ id: number; shown: string }, [number]>("SELECT id, shown FROM messages WHERE shown IS NOT NULL AND id > ?").all(after);
-      return new Map(
-        rows.flatMap(({ id: messageId, shown }) => {
-          const parsed = jsonText(Shown).safeParse(shown);
-          if (parsed.success) return [[messageId, parsed.data] as const];
-          log.warning("saves", "A Turn's segment addition won't read, so the next Turn starts a new segment", { save: id, message: messageId });
-          return [];
-        }),
-      );
+      const read = rows.map(({ id: messageId, shown }) => ({ messageId, parsed: jsonText(Shown).safeParse(shown) }));
+      // A segment missing one Turn's addition would leave out what it said, so none up to the last that won't read is used.
+      const unread = read.filter(({ parsed }) => !parsed.success).map(({ messageId }) => messageId);
+      const from = Math.max(after, ...unread);
+      if (unread.length > 0) log.warning("saves", "A Turn's segment addition won't read, so no segment up to it is used", { save: id, messages: unread });
+      return new Map(read.flatMap(({ messageId, parsed }) => (parsed.success && messageId > from ? [[messageId, parsed.data] as const] : [])));
     },
 
     /** Each Narrator Message's hidden Check, for Show Checks. One that won't read is left out and logged, so the rest still show. */

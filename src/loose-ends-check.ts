@@ -75,8 +75,11 @@ export async function closeLooseEnds(provider: TextProvider, saves: SaveStore, i
   const recent = facts.filter((fact) => !then?.pcKnown.facts.includes(fact));
   // Apart, as a few numbers need no thinking for the Loose Ends, which DeepSeek thought 8,000 tokens over and 14 checks in 32 ran
   // out of time, while a known fact dropped unthinking was often a clue, which never comes back.
+  // The Loose Ends asked twice at once, closing only what both name, as unthinking a Scribe named a central question settled in
+  // one reply of five and kept it open in the rest, while a moment truly over was named in most. One kept open is asked again.
+  const askEnds = () => ask(SETTLED, { loose_ends: numbered(ends) }, z.object({ settled: reasoned }), "looseEnds", true);
   const [ending, dropping] = await Promise.allSettled([
-    ends.length > 0 ? ask(SETTLED, { loose_ends: numbered(ends) }, z.object({ settled: reasoned }), "looseEnds", true) : undefined,
+    ends.length > 0 ? Promise.all([askEnds(), askEnds()]) : undefined,
     facts.length > 0 ? ask(OUTDATED, { known_facts: numbered(facts) }, z.object({ outdated: numbers }), "knownFacts", false) : undefined,
   ]);
   for (const [half, failed] of [
@@ -89,7 +92,8 @@ export async function closeLooseEnds(provider: TextProvider, saves: SaveStore, i
   const answered = (ends.length > 0 && ending.status === "fulfilled") || (facts.length > 0 && dropping.status === "fulfilled");
   if (!answered) return;
   try {
-    const settled = ending.status === "fulfilled" ? (ending.value?.settled ?? []).map(({ number }) => number) : [];
+    const [first, second] = (ending.status === "fulfilled" && ending.value?.map(({ settled }) => settled.map(({ number }) => number))) || [[], []];
+    const settled = first!.filter((number) => second!.includes(number));
     const closed = settledOf(ends, settled, [], MOST_CLOSED, false, GUESSING_ENDS);
     const dropped = settledOf(
       facts,
@@ -114,6 +118,7 @@ export async function closeLooseEnds(provider: TextProvider, saves: SaveStore, i
       open: looseEnds.length,
       asked: ends.length,
       named: closed.named,
+      namedEach: [first!.length, second!.length],
       settled: closed.settled.length,
       facts: pcKnown.facts.length,
       factsNamed: dropped.named,

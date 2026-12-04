@@ -1249,9 +1249,9 @@ test("world_rules come after the story so far, with the instruction to fail viol
 
   await app.post(`/saves/${id}/turns`, { input: "I cast a fireball." });
 
-  // world_rules go in the segment, after the story, and the instruction in the fresh part after it.
+  // world_rules go in the segment, after the story, and the instruction, which never changes, in the cached start.
   expect(prompts[0]!.at(-3)!.content).toContain("no-magic-rule");
-  const rules = prompts[0]!.at(-2)!;
+  const rules = prompts[0]![0]!;
   expect(rules.role).toBe("system");
   expect(rules.content).toContain("is None, as no roll can make it work");
   expect(rules.content).toContain("narrate its failure in character");

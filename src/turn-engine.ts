@@ -778,7 +778,7 @@ function turnPrompt(
     return {
       save: id,
       total: tokens(prompt.map(({ content }) => content)),
-      // The cached front: the rules and Scene Memories. The Plot Threads went to the late block in 0.8.3 (ticket 131), so an older log's front holds them.
+      // The cached front: the rules and Scene Memories. The Plot Threads went to the late block in 0.8.3 (ticket 131), so an older log's front holds them, and the agency, knowledge and prose rules came to it from the tail in 0.8.4 (ticket 148).
       front: tokens(front?.content),
       // Whether earlier lines were sent for how anyone in view talks, as only long stories have them.
       voices: rest.some(({ role, content }) => role === "system" && content.includes('"how_they_speak"')),

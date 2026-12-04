@@ -43,9 +43,9 @@ const known = {
   pcKnown: { facts: ["The tap drips."], npcs: [] },
 };
 const { signal } = new AbortController();
-const ask = (reply: string | Error, replies: number, state = { summary: "It began.", summaryReplies: 0 }, own = false) => {
+const ask = (reply: string | Error, replies: number, state = { summary: "It began.", summaryReplies: 0 }, own = false, hook = "") => {
   const scribe = scriptedTextProvider(reply);
-  const written = nextSummary(by(scribe.textProvider), "Ash", { ...known, ...state }, story(replies), signal, own);
+  const written = nextSummary(by(scribe.textProvider), "Ash", { ...known, ...state }, story(replies), signal, own, hook);
   return { written, sent: async () => (await written, JSON.parse(scribe.prompts[0]![1]!.content)) };
 };
 const summed = (summary: unknown) => JSON.stringify({ summary });
@@ -70,6 +70,16 @@ test("the Scribe is sent the page alone: the summary so far and the Messages it 
 test("what the player left out of a summary they wrote isn't sent again", async () => {
   const sent = await ask(summed("It went on."), 8, { summary: "It began.", summaryReplies: 2 }, true).sent();
   expect(sent).toMatchObject({ older_scenes: [], pc_knows: [] });
+});
+
+test("the Starting Hook goes first while the Narrator still has it, never to the player's own summary", async () => {
+  const hook = "Ash meets her sister's husband.";
+  const first = await ask(summed("It began."), 2, { summary: "", summaryReplies: 0 }, false, hook).sent();
+  expect(Object.keys(first)[0]).toBe("starting_hook");
+  expect(first.starting_hook).toBe(hook);
+  expect(await ask(summed("It went on."), 8, { summary: "It began.", summaryReplies: 2 }, false, hook).sent()).toHaveProperty("starting_hook", hook);
+  expect(await ask(summed("It went on."), 8, { summary: "It began.", summaryReplies: 2 }, true, hook).sent()).not.toHaveProperty("starting_hook");
+  expect(await ask(summed("It went on."), 17, { summary: "It began.", summaryReplies: 10 }, false, hook).sent()).not.toHaveProperty("starting_hook");
 });
 
 test("a story left long without one catches up oldest first, with nothing from after it, and an older Save is sent its latest", async () => {

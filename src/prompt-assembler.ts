@@ -132,7 +132,7 @@ ${["The Model Instructions below guide the story only, never visual_description,
 type Character = { name: string; description: string };
 
 // shortcut: a count of replies, as nothing tells when a hook has played out; have State Upkeep say so if a slow story outlasts it.
-const HOOK_REPLIES = 10;
+export const HOOK_REPLIES = 10;
 
 /** Goes by the Narrator's replies, because a Revert can leave a player Message that nothing answered. */
 function startInstruction(startingHook: string, messages: Message[], importantCharacters: Character[]) {

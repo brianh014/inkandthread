@@ -250,11 +250,12 @@ const kindOf = (words: string) => {
   const word = KIND.exec(words)?.[1]?.toLowerCase();
   return word === undefined ? undefined : (KINDS[word] ?? word);
 };
-// A background's by the pronouns most of it uses, as it names others first: "the child of a seamstress and a man" made a woman a man (ticket 153).
-const kindFromPronouns = (about: string) => {
-  const count = (pattern: RegExp) => about.match(pattern)?.length ?? 0;
-  const [she, he] = [count(/\b(?:she|her|hers|herself)\b/gi), count(/\b(?:he|him|his|himself)\b/gi)];
-  return she > he ? "woman" : he > she ? "man" : undefined;
+// A background's by the She or He most of its sentences start with, as those are the PC, while its other words name others:
+// "the child of a seamstress and a man" made a woman a man (ticket 153). By its first word of a kind only where no sentence says.
+const kindOfBackground = (about: string) => {
+  const count = (pronoun: string) => about.match(new RegExp(`(?:^|[.!?;]\\s+)${pronoun}\\b`, "g"))?.length ?? 0;
+  const [she, he] = [count("She"), count("He")];
+  return she > he ? "woman" : he > she ? "man" : she === 0 ? kindOf(about) : undefined;
 };
 
 /**
@@ -277,7 +278,7 @@ export function markByLooks(text: string, people: { name: string; looks: string;
             const noun = found.toLowerCase();
             const sexless = noun === "figure" || noun === "person";
             if (sexless ? marked || nouns.length > 1 || left.length !== 1 : nouns.filter((other) => other === noun).length > 1) return phrase;
-            const fits = left.filter(({ looks, about = "" }) => sexless || (kindOf(looks) ?? kindFromPronouns(about)) === noun);
+            const fits = left.filter(({ looks, about = "" }) => sexless || (kindOf(looks) ?? kindOfBackground(about)) === noun);
             if (fits.length !== 1) return phrase;
             left.splice(left.indexOf(fits[0]!), 1);
             return `[${fits[0]!.name}: ${phrase}]`;
@@ -585,12 +586,15 @@ export function imagePipeline(
     const moment = cast.length > 0 ? saves.messages(id).find((message) => message.id === messageId)?.text : undefined;
     const reviewed = await reviewPicture(marked, style, signal, cast, moment);
     // Those the review left unmarked, by a noun only they fit, the PC's sex also from their background, as their looks may not say it.
-    // All in view, not only the cast, as a man the count left out was the one the noun meant and the PC's face went on him (ticket 153);
-    // only the cast when the scene says no one in view, as then everyone known counts.
+    // All in view, not only the cast, as a man the count left out was the one the noun meant and the PC's face went on him (ticket 153).
+    // That can mark past the Settings' count, but only someone the prompt already pictures. Only the cast where the scene doesn't say
+    // who is in view, as then everyone known counts. The PC's kind from their traits alone, as "wearing his old coat" made a woman a man.
     const marks = expandMarks(reviewed, npcs, pcName).pictured;
-    const left = (inView ? portrayed : cast)
+    const left = (inView !== undefined ? portrayed : cast)
       .filter(({ name }) => !marks.includes(name === pcName ? null : name))
-      .map(({ name, looks }) => ({ name, looks, ...(name === pcName && { about: pc.background ?? "" }) }));
+      .map(({ name, looks }) =>
+        name === pcName ? { name, looks: pcNow(pc, saves.latestState(id)).physicalTraits ?? "", about: pc.background ?? "" } : { name, looks },
+      );
     const description = byNoun ? markByLooks(reviewed, left) : reviewed;
     if (description !== reviewed)
       log.info("images", "Unmarked people marked by a noun", { left: left.length, marked: marksOf(description) - marksOf(reviewed) });

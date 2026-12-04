@@ -661,7 +661,7 @@ test("a move is told how fast story time passes, by the middle reply, as plans w
   expect(hoursPerReply([undefined, undefined, 9, 9.25, 9.5, 10])).toBe(0.25);
 });
 
-test("a now with only a fault that mostly misfires is not asked again, as the next Turn waits for the re-ask", async () => {
+test("a now with only a fault that mostly misfires is not asked again, and keeps the old now and only the parts owed", async () => {
   const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
   const part = { name: "Silas Grout", knows: "He held the harbourmaster under for the vicar." };
   const elsewhere = "Grout is at the cottage, pulling at the stones.";
@@ -669,10 +669,11 @@ test("a now with only a fault that mostly misfires is not asked again, as the ne
     narration(
       "Ash meets the sexton in the crypt.",
       { op: "add_npc", name: "Silas Grout", appearance: "a huge man" },
+      { op: "add_npc", name: "Ferryman", appearance: "a stooped man" },
       { op: "set_scene", location: "The crypt", visible_cast: ["Silas Grout"] },
       nextDay(),
     ),
-    moved({ ...change(drowned, elsewhere), knows: [part] }),
+    moved({ ...change(drowned, elsewhere), knows: [part, { name: "Ferryman", knows: "The sexton drowned the harbourmaster." }] }),
     narration("Ash waits."),
   );
   const id = store().create({
@@ -687,6 +688,10 @@ test("a now with only a fault that mostly misfires is not asked again, as the ne
 
   expect(told.prompts).toHaveLength(3);
   expect(log).toContain('"misfires":true');
+  expect(log).toMatch(/Faulted nows reverted .*"threads":\[0\],"a now puts someone with the PC somewhere else":1/);
+  expect(store().latestState(id).threadsNow[drowned]).toBeUndefined();
+  // Grout is owed a part but is with the PC; the ferryman, whom the thread never named, gets none from a reverted now.
+  expect(store().latestState(id).npcKnows.Ferryman).toBeUndefined();
 });
 
 test("a re-ask for a missing part that fails leaves the move as it first came", async () => {
@@ -1880,7 +1885,7 @@ test("a now that has someone shown or told 'her' a secret, naming no one else, c
   expect(store().latestState(id).threadsNow[hidden]).toBe(FRESH_NOW);
 });
 
-test("a re-ask still faulted only by a fault that misfires keeps its newer now over one older than the newest reply", async () => {
+test("a re-ask still faulted by any check keeps the old now, as faulted ones kept retold unseen scenes at the PC's place", async () => {
   const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
   const hidden = "The ledger is hidden in the cottage chimney, and the vicar is searching for it.";
   const leak = "On Monday the ferryman told Ash the ledger lies hidden up the cottage chimney.";
@@ -1903,8 +1908,8 @@ test("a re-ask still faulted only by a fault that misfires keeps its newer now o
     for (const input of ["I walk.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
   }, "info");
 
-  expect(store().latestState(id).threadsNow[hidden]).toBe(leak);
-  expect(log).toMatch(/Faulted nows settled .*"reverted":0,"newerKept":1/);
+  expect(store().latestState(id).threadsNow[hidden]).toBe("The vicar waits for night.");
+  expect(log).toMatch(/Faulted nows settled .*"reverted":1/);
 });
 
 test("a now naming someone with the PC only as another's object, or told what the Journal holds, is not asked again", async () => {

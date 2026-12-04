@@ -130,6 +130,8 @@ export class SettingsFault extends TextProviderFailed {
     super(message);
   }
 }
+/** A provider limiting how often it's asked (HTTP 429). */
+export class ProviderBusy extends TextProviderFailed {}
 /** A reply that sent nothing at all, neither text nor thinking, before the silence limit. */
 export class SilentFromStart extends TextProviderFailed {}
 /** The reply reached the token limit and was cut off. */

@@ -1716,8 +1716,9 @@ async function narrate(
               each.firstMessage === back.firstMessage && each.gist === undefined ? { ...each, gist: back.gist } : each,
             );
           // A long Chapter is offered to end where the Narrator starts a new Scene, as most never set chapter_ends in a story
-          // that stays in one place. A new place too, as with pictures off scene_changed is always false.
-          atNewScene = longChapter && !chapter_ends && ((!!scene_changed && !dropped) || next.scene.location !== state.scene.location);
+          // that stays in one place. A new place too, by the Narrator's own set_scene, as with pictures off scene_changed is always false
+          // and Upkeep often renames the place the PC never left.
+          atNewScene = longChapter && !chapter_ends && ((!!scene_changed && !dropped) || told.scene.location !== state.scene.location);
           next.chapterReady = !!chapter_ends || atNewScene;
           moved = movedScene(state, next);
           location = next.scene.location;

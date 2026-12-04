@@ -43,6 +43,21 @@ test("the kind comes from the looks first, and the background only when the look
   expect(markByLooks("A woman waits.", [{ name: "", looks: "A woman." }])).toBe("A woman waits.");
 });
 
+test("a woman whose looks say Female, or whose background names a man first, is never marked as a man (ticket 153)", () => {
+  const about = "The only child of a seamstress and a man who went abroad. She keeps her uncle's office and lives alone above it.";
+  expect(markByLooks("A gaunt man stands on the stair.", [{ name: "Dana", looks: "Female, late twenties; pale skin." }])).toBe(
+    "A gaunt man stands on the stair.",
+  );
+  expect(markByLooks("A gaunt man stands on the stair.", [{ name: "Dana", looks: "Pale skin.", about }])).toBe("A gaunt man stands on the stair.");
+  expect(markByLooks("A woman stands on the stair.", [{ name: "Dana", looks: "Pale skin.", about }])).toBe("[Dana: A woman] stands on the stair.");
+  // Her pronouns about others don't make a man a woman, and a background with no She or He is read by its first word of a kind.
+  const tom = { name: "Tom", looks: "Tall.", about: "He married Ilse. Her dowry, her title and her debts ruined her family." };
+  expect(markByLooks("A woman in grey waits.", [tom])).toBe("A woman in grey waits.");
+  expect(markByLooks("A woman waits on the pier.", [{ name: "Ro", looks: "Short.", about: "A woman raised on the docks." }])).toBe(
+    "[Ro: A woman] waits on the pier.",
+  );
+});
+
 test("describing words listed with commas still find the person", () => {
   expect(markByLooks("A lean, sun-browned woman in her thirties kneels by the pit.", [INGRID])).toBe(
     "[Ingrid: A lean, sun-browned woman] in her thirties kneels by the pit.",

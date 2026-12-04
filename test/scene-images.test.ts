@@ -765,6 +765,48 @@ test("the picture check is given no more unmarked people than the Settings' coun
   expect(given).toEqual([[]]);
 });
 
+test("a noun the check left unmarked goes to the one in view it fits, even past the Settings' count, never the PC of another sex (ticket 153)", async () => {
+  images = scriptedImages(PNG, PNG, PNG);
+  script = scriptedTextProvider(
+    turn({
+      scene_changed: true,
+      visual_description: "A gaunt man waits on the stair.",
+      state_operations: [
+        { op: "add_npc", name: "Kit", appearance: "a gaunt man in a cap" },
+        { op: "set_scene", location: "The quay", visible_cast: ["Kit"] },
+      ],
+    }),
+  );
+  const given: { name: string }[][] = [];
+  app = startApp(
+    join(folder.path, "Saves"),
+    script.textProvider,
+    undefined,
+    undefined,
+    images.imageAdapter,
+    undefined,
+    async (description, _style, _signal, cast = []) => {
+      given.push(cast);
+      return description;
+    },
+  );
+  await enableImages();
+  await app.patch("/settings", { scenePeople: 1 });
+  const created = await app.post("/saves", {
+    worldBrief: "A drowned city",
+    pc: { name: "Ash", physicalTraits: "Female, forty; pale skin", background: "The child of a seamstress and a man who left. She keeps the ledger." },
+  });
+  const { id } = (await created.json()) as { id: string };
+
+  await playTurn(id);
+  await settled(id);
+
+  expect(given.map((cast) => cast.map(({ name }) => name))).toEqual([["Ash"]]);
+  const scene = images.payloads.at(-1)!;
+  expect(scene.prompt).toContain("the person from image 1, A gaunt man,");
+  expect(scene.reference_images.map(({ role }) => role)).toEqual(["npc"]);
+});
+
 test("a picture prompt that is the Narrator's notes on its own fields draws nothing", async () => {
   images = scriptedImages(PNG);
   script = scriptedTextProvider(newScene("Keep scene_changed false. I set visual_description null.", "The quay"));

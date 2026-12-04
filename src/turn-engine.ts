@@ -1326,7 +1326,7 @@ export async function newChoices(
     { throws: true, count: NEW_CHOICES_ASKED },
   ).catch((error) => {
     // Its own line, as the route's failure log alone read as a Turn that failed.
-    if (!signal.aborted) log.warning("turn", "New Choices failed", { save: id, message: messageId, asked: before.asked + 1, ...errorType(error) });
+    if (!signal.aborted) log.warning("turn", "New Choices failed", { save: id, message: messageId, asked: before.asked + 1, ...errorFields(error) });
     throw error;
   });
   const alive = written && withoutTheDead(written, state, storyInLog);

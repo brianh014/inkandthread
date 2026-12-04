@@ -4,7 +4,7 @@ import { UPKEEP_LIMIT } from "../src/state-upkeep";
 import { askedOfDead, CHOICES_BUSY_WAIT, knownChoices, unknownWords, withoutTheDead, withoutUnread, writeChoices } from "../src/known-choices";
 import { openingState, type State } from "../src/state-applier";
 import { narration, scriptedTextProvider, startApp, tempFolder } from "./support";
-import { ProviderBusy, stillDead, type TextProvider } from "../src/turn-engine";
+import { ProviderBusy, stillDead, type TextProvider, TextProviderFailed } from "../src/turn-engine";
 
 const state: State = {
   ...openingState,
@@ -334,6 +334,14 @@ test("Choices met by a busy provider are asked once more after a wait, and kept 
     calls = 0;
     expect(await writeChoices(busyThen(2), "Jory looks away.", new AbortController().signal)).toBeUndefined();
     expect(calls).toBe(2);
+    // Any other failure isn't asked again.
+    calls = 0;
+    const failing: TextProvider = async () => {
+      calls++;
+      throw new TextProviderFailed("down");
+    };
+    expect(await writeChoices(failing, "Jory looks away.", new AbortController().signal)).toBeUndefined();
+    expect(calls).toBe(1);
   } finally {
     CHOICES_BUSY_WAIT.ms = waited;
   }

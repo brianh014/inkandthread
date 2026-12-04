@@ -302,7 +302,8 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     // Asked once more after a provider's 429, as 11 Turns of five 120-round bench plays were kept without Choices for one that
     // came back within a second. After the reply is shown, so the player reads while it waits.
     const { choices } = await ask().catch(async (error: unknown) => {
-      if (!(error instanceof TurnFailed && error.cause instanceof ProviderBusy) || limit.aborted) throw error;
+      // Not New Choices, whose player waits on the button and is better told at once that the provider is busy.
+      if (throws || !(error instanceof TurnFailed && error.cause instanceof ProviderBusy) || limit.aborted) throw error;
       log.info("turn", "Choices asked again after the provider was busy", { waitMs: CHOICES_BUSY_WAIT.ms });
       await wait(CHOICES_BUSY_WAIT.ms, undefined, { signal: limit });
       return ask();

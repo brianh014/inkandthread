@@ -696,6 +696,8 @@ type Narrated = {
   memory: Promise<Remembered>;
   /** The clock's hours a few replies back, to tell whether the story time has stood still. */
   clockBack?: number;
+  /** Whether the open Chapter is long enough that a new Scene suggests ending it, as most Narrators never end one in a story that stays in one place. */
+  longChapter?: boolean;
   /**
    * What State Upkeep reads in place of the narration, after the reply it reads as the previous one: an Edit's added words after
    * the response they add to, as Upkeep handed the whole response again put back things the PC had already given away.
@@ -814,12 +816,24 @@ function turnPrompt(
       nextGist(textProvider, id, messages, state.sceneMemories, saves.latestState(id).sceneMemories, signal),
     ),
     clockBack: clockBack(saves, id, messages),
+    longChapter: openChapter(state, messages) >= LONG_CHAPTER_MESSAGES,
     // The player's moves before this one, so the Choices offer none again, as the same safe beat was offered three times in nine rounds.
     recentMoves: messages
       .filter(({ role, text }) => role === "player" && text !== OPENING_INPUT)
       .slice(-RECENT_MOVES)
       .map((message) => plainMessage(message).text),
   };
+}
+
+// Messages in the open Chapter from which a new Scene suggests ending it: about 40 Turns, within the 50 to 120 Messages an
+// adventure's Narrator ended its Chapters at, so it rarely comes before the Narrator's own.
+const LONG_CHAPTER_MESSAGES = 80;
+
+/** The Messages in the open Chapter: none when one was closed after the latest, which the next Turn's Messages follow. */
+function openChapter({ chapters }: Pick<State, "chapters">, messages: Pick<Message, "id">[]) {
+  const last = chapters.at(-1);
+  if (last?.lastMessage === null) return 0;
+  return messages.filter(({ id }) => id > (last?.lastMessage ?? 0)).length;
 }
 
 // Replies and story hours below which the story time stands still, so the Choices offer one that moves on, as a 160-round play
@@ -977,7 +991,7 @@ export async function playTurn(
   const basedOn = saves.latestMessageId(id);
   const state = saves.latestState(id);
   const messages = saves.messages(id);
-  const { prompt, shown, due, memory, clockBack, recentMoves } = turnPrompt(saves, settings, id, signal, textProvider, {
+  const { prompt, shown, due, memory, clockBack, longChapter, recentMoves } = turnPrompt(saves, settings, id, signal, textProvider, {
     state,
     messages,
     input,
@@ -1009,6 +1023,7 @@ export async function playTurn(
     memory,
     due,
     clockBack,
+    longChapter,
     recentMoves,
     // The PC attempts nothing in a Continue, so there is nothing to roll for.
     rollCheck: mayCheck && !isContinueInput(input) ? (request) => resolveCheck(request, dice, nearMissMargin) : undefined,
@@ -1073,7 +1088,7 @@ export async function replaceResponse(
   const taken = saves.latestState(id);
   // The old picture goes with its response, so the new one always gets its own, whatever the Narrator decides.
   const hadPicture = !!sceneImage || images.sceneDrawing(id, messageId);
-  const { prompt, shown, due, memory, clockBack, recentMoves } = turnPrompt(saves, settings, id, signal, textProvider, {
+  const { prompt, shown, due, memory, clockBack, longChapter, recentMoves } = turnPrompt(saves, settings, id, signal, textProvider, {
     state,
     messages,
     input,
@@ -1103,6 +1118,7 @@ export async function replaceResponse(
     memory,
     due,
     clockBack,
+    longChapter,
     recentMoves,
     rollCheck: mayRate ? (request) => resolveCheck(request, dice, nearMissMargin) : undefined,
     commit: (text, rolled, advance, choices) => {
@@ -1164,7 +1180,7 @@ export async function editResponse(
   const taken = saves.latestState(id);
   const state = added === undefined ? turn.state : taken;
   if (added !== undefined) log.info("turn", "Edit adds to the response", { save: id, message: messageId });
-  const { prompt, due, memory, clockBack, recentMoves } = turnPrompt(saves, settings, id, signal, textProvider, {
+  const { prompt, due, memory, clockBack, longChapter, recentMoves } = turnPrompt(saves, settings, id, signal, textProvider, {
     state,
     messages,
     input,
@@ -1193,6 +1209,7 @@ export async function editResponse(
     memory,
     due,
     clockBack,
+    longChapter,
     recentMoves,
     ...(added !== undefined && { upkeepReads: { narration: added, previous: replaced } }),
     commit: (narration, _check, advance, choices) => saves.editTurn(id, messageId, narration, advance, choices, added !== undefined),
@@ -1329,6 +1346,7 @@ async function narrate(
     memory: pendingMemory,
     due,
     clockBack,
+    longChapter = false,
     recentMoves,
     upkeepReads,
     rollCheck,
@@ -1627,6 +1645,7 @@ async function narrate(
       let revived = 0;
       let plansPutOff = 0;
       let plansShown = 0;
+      let atNewScene = false;
       const messages = commit(
         narration,
         check,
@@ -1696,7 +1715,10 @@ async function narrate(
             next.sceneMemories = next.sceneMemories.map((each) =>
               each.firstMessage === back.firstMessage && each.gist === undefined ? { ...each, gist: back.gist } : each,
             );
-          next.chapterReady = !!chapter_ends;
+          // A long Chapter is offered to end where the Narrator starts a new Scene, as most never set chapter_ends in a story
+          // that stays in one place. A new place too, as with pictures off scene_changed is always false.
+          atNewScene = longChapter && !chapter_ends && ((!!scene_changed && !dropped) || next.scene.location !== state.scene.location);
+          next.chapterReady = !!chapter_ends || atNewScene;
           moved = movedScene(state, next);
           location = next.scene.location;
           npcs = next.npcs;
@@ -1766,6 +1788,7 @@ async function narrate(
         ...(upkeep && { upkeep: (upkept ?? []).map(({ op }) => op), upkeepRefused }),
         sceneChanged: !!scene_changed,
         chapterEnds: !!chapter_ends,
+        ...(atNewScene && { chapterAtNewScene: true }),
         // Plans dropped as overtaken, their hour come while their doer was with the PC.
         ...(overtakenPlans > 0 && { plansOvertaken: overtakenPlans }),
         ...(plansOfDead > 0 && { plansOfDead }),

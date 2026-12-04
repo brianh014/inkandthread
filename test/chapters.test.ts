@@ -122,3 +122,36 @@ test("the Narrator's suggestion to end the chapter is offered only once the chap
   await turn(id);
   expect((await chaptersOf(id)).offer).toBe(false);
 });
+
+test("a long chapter is offered to end where the Narrator starts a new Scene, though it never suggests it", async () => {
+  const quiet = reply("The inquest goes on.");
+  const moved = JSON.stringify({
+    narration: "The PC steps into the chapel.",
+    state_operations: [{ op: "set_scene", location: "Chapel", visible_cast: [] }],
+    scene_changed: true,
+    visual_description: "A chapel.",
+    chapter_ends: false,
+  });
+  const short = 10;
+  const long = 40;
+  play(
+    ...Array.from({ length: short - 1 }, () => quiet),
+    moved,
+    ...Array.from({ length: long - short - 1 }, () => quiet),
+    quiet,
+    // At 80 Messages, a Scene Memory call comes before the Turn's own.
+    JSON.stringify({ scene_memory: "The inquest so far.", gist: "" }),
+    // A new place with no picture, as with pictures off.
+    JSON.stringify({ narration: "The PC goes down to the crypt.", state_operations: [{ op: "set_scene", location: "Crypt", visible_cast: [] }] }),
+    quiet,
+  );
+  const id = await app.createSave();
+  for (let index = 0; index < short; index++) await turn(id);
+  // Long enough for the Narrator's own suggestion, not for a new Scene alone.
+  expect((await chaptersOf(id)).offer).toBe(false);
+  for (let index = short; index < long; index++) await turn(id);
+  await turn(id);
+  expect((await chaptersOf(id)).offer).toBe(true);
+  await turn(id);
+  expect((await chaptersOf(id)).offer).toBe(false);
+});

@@ -310,3 +310,10 @@ test("someone marked dead who speaks in the reply is no longer dead, unless they
   const reply = "[Pavel Duda]: Not dead yet.\n[Vik]: Help me.";
   expect(stillDead(reply, { npcs, dead: ["Pavel Duda", "Vik"] }, [{ op: "npc_dies", name: "Vik" }])).toEqual(["Vik"]);
 });
+
+test("a word for fear is never taken for a secret, though the secrets hold it and the page hasn't used it", () => {
+  // A fair Choice was dropped for "frightened", which only the hidden lore had used.
+  const secret = { ...state, plotThreads: ["Ossery is afraid of the well, and the frightened boy hid the ledger in a chimney."] };
+  const choices = ["I tell the frightened boy he is safe.", "I ask why Tamsin is afraid.", "I check the chimney."];
+  expect(knownChoices(choices, secret, "Tamsin rides ahead.", "")).toEqual(choices.slice(0, 2));
+});

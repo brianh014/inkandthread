@@ -348,6 +348,14 @@ test("a clothing clause keeps its clothes when a word in it passes with the scen
   expect(looksOf("a girl with wet hair, in a grey cloak with hood up, a black beard with rime in it, mud-brown eyes")).toBe(
     "a girl, in a grey cloak, a black beard, mud-brown eyes",
   );
+  // Weather on what the next words name goes alone, as a man's hair, tunic and sandals went with it and his portrait invented clothes.
+  expect(
+    looksOf(
+      "a wiry young man with dark brown skin, rain-flattened black hair and a thin, anxious face, wearing a soaked river-blue linen tunic over a pale under-smock, a knotted cord at his waist and mud-caked leather sandals",
+    ),
+  ).toBe(
+    "a wiry young man with dark brown skin, black hair and a thin, anxious face, wearing a river-blue linen tunic over a pale under-smock, a knotted cord at his waist and leather sandals",
+  );
   // Both sides of an "and" may be held, so the clause goes whole, and so do dirt that follows its garment and all other dirt.
   for (const passing of [
     "his hat and gloves under his arm",
@@ -356,7 +364,8 @@ test("a clothing clause keeps its clothes when a word in it passes with the scen
     "skirts muddied up to the knee",
     "boots dusty after the road",
     "boots grey with road dust",
-    "rain-darkened coat",
+    "coat rain-darkened",
+    "soaked through",
     "hands tucked into his armpits",
     "hood up",
   ])

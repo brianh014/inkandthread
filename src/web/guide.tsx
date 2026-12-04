@@ -316,7 +316,8 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
         <h3>Chapters</h3>
         <p>
           The story is divided into <b>Chapters</b>, which you read as a whole in the Journal. Only you end one: use {tool(ChapterIcon, "End the chapter here")}{" "}
-          under the latest Message, or accept when the Narrator suggests a good place to stop. The next Chapter begins at once.
+          under the latest Message, or accept when one is offered at a good place to stop, such as a new scene once the chapter has run long. The next Chapter
+          begins at once.
         </p>
         <h3>Leaving</h3>
         <p>

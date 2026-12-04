@@ -132,7 +132,7 @@ export const chosenModels = (choices: GraphChoices) =>
 export const localIsSetUp = (choices: GraphChoices & Pick<Settings, "comfyMode" | "comfyWorkflow">) =>
   choices.comfyMode === "advanced" ? choices.comfyWorkflow !== "" : chosenModels(choices).every(Boolean);
 
-/** The references a family can use, in the payload's order of priority. */
+/** The references a family can use, the payload's first few, as the pipeline sends only those that fit, chosen PC first. */
 export function usableReferences({ comfyFamily, comfyDiffusionModel }: GraphChoices, references: ImagePayload["reference_images"]) {
   if (comfyFamily === "qwen21") return references.slice(0, MOST_QWEN_REFERENCES);
   return comfyFamily === "flux2"

@@ -531,24 +531,24 @@ export function imagePipeline(
     );
 
   /**
-   * Who of `pictured` has a portrait that reaches the image model, in its order. Simple Local keeps a family's first few or none.
-   * shortcut: OpenRouter's model limit and an advanced workflow's slots aren't known here, so all count, number by slot if one drops some.
+   * Who of `pictured` has a portrait that reaches the image model, in the order that numbers their images and sends them.
+   * Simple Local keeps a family's first few or none, in the prompt's order, as FLUX.2 Klein put image 1's face on whoever the
+   * prompt described first and drew two people as one (ticket 143).
+   * shortcut: OpenRouter's model limit and an advanced workflow's slots aren't known here, so all count, PC first as the API cuts the
+   * last and a workflow may wire {{reference_1}} as the PC; pass the limit in, for the prompt's order there too, if two merge on them.
    */
   const referenced = (id: string, pictured: Pictured) => {
     const people = references(id, pictured);
     const current = settings.read();
-    const reaching =
-      current.imageProvider === "local" && current.comfyMode === "simple"
-        ? usableReferences(
-            current,
-            people.map(({ image }) => image),
-          ).length
-        : people.length;
-    return people.slice(0, reaching).map(({ person }) => person);
+    if (current.imageProvider !== "local" || current.comfyMode !== "simple") return people.map(({ person }) => person);
+    const images = people.map(({ image }) => image);
+    const kept = people.slice(0, usableReferences(current, images).length).map(({ person }) => person);
+    return pictured.filter((person) => kept.includes(person));
   };
 
   const scenePayload = (id: string, prompt: string, pictured: Pictured): ImagePayload => {
-    const reference_images = references(id, pictured).map(({ image }) => image);
+    const people = references(id, pictured);
+    const reference_images = referenced(id, pictured).map((person) => people.find((each) => each.person === person)!.image);
     return { prompt, negative_prompt: AVOID, aspect_ratio: "16:9", reference_images, style_preset: "" };
   };
 
@@ -634,8 +634,9 @@ export function imagePipeline(
   function redrawPayload(id: string, { kind, ref }: ImageTarget, messageId: number, prompt: string, keepFace = false) {
     if (kind === "scene" || kind === "requested") {
       const state = saves.snapshot(id, messageId);
-      // An image from before this kept no record, and was drawn from the cast and the PC.
-      const pictured = saves.pictured(id, { kind, ref }) ?? [...visibleNpcs(state).map(({ name }) => name), null];
+      // An image from before this kept no record, and was drawn from the PC and the cast, numbered PC first.
+      // shortcut: one drawn on Simple Local before ticket 143 whose prompt described an NPC before the PC redraws their faces swapped; rare.
+      const pictured = saves.pictured(id, { kind, ref }) ?? [null, ...visibleNpcs(state).map(({ name }) => name)];
       return scenePayload(id, prompt, pictured);
     }
     if (kind === "cover") return coverPayload(prompt, reference("pc", saves.portraitOf(id, null)));

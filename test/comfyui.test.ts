@@ -209,6 +209,34 @@ test("FLUX.2 sends the PC's portrait and no earlier scene", async () => {
   expect((await imagesOf(id)).images.map(({ caption }) => caption)).toEqual(["The street", "The street"]);
 });
 
+test("FLUX.2 numbers and uploads portraits in the order the prompt describes their people, the PC's not always first", async () => {
+  const meetHesper = turn({
+    scene_changed: true,
+    visual_description: "An empty quay",
+    state_operations: [
+      { op: "add_npc", name: "Hesper", appearance: "Tall, in oilskins" },
+      { op: "set_scene", location: "The quay", visible_cast: ["Hesper"] },
+    ],
+  });
+  const running = play(meetHesper, newScene("[Hesper] and [Ash] on the quay", "The pier"));
+  await running.patch("/settings", flux2Setup());
+  comfy.control.image = png(1);
+  const created = await running.post("/saves", { worldBrief: "A drowned city", pc: { name: "Ash", physicalTraits: "Short" } });
+  const { id } = (await created.json()) as { id: string };
+  await settled(id);
+  comfy.control.image = png(2);
+  await playTurn(id);
+  await settled(id);
+  comfy.control.image = png(3);
+
+  await playTurn(id);
+  await settled(id);
+
+  const graph = comfy.jobs.prompts.at(-1)!;
+  expect(JSON.stringify(graph)).toContain("the person from image 1 and the person from image 2 on the quay");
+  expect(comfy.jobs.uploads.slice(-2).map(({ bytes }) => bytes.at(-1))).toEqual([2, 1]);
+});
+
 test("an image generates with no references at all", async () => {
   const running = play(newScene());
   await running.patch("/settings", flux2Setup());

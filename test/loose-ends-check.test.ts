@@ -8,6 +8,8 @@ import { narration, scriptedTextProvider, startApp, tempFolder } from "./support
 
 const ends = (count: number) => Array.from({ length: count }, (_, at) => `Loose end ${at}.`);
 const signal = new AbortController().signal;
+/** A reply naming these numbers, each with its why. */
+const why = (...numbers: number[]) => numbers.map((number) => ({ number, why: "The replies settle it." }));
 
 /** Just what the check reads and writes of a Save. */
 const savesWith = (state: State, playersEdits: WorldEdit[] = [], before = state) => {
@@ -38,14 +40,17 @@ test("a pause closes at most a quarter of the Loose Ends, the first named first,
 test("the pause still closes a quarter when the Scribe names most of the Loose Ends, as a long list is mostly left behind", async () => {
   const state = { ...structuredClone(openingState), looseEnds: ends(8) };
   const checked = savesWith(state);
-  await closeLooseEnds(scriptedTextProvider(JSON.stringify({ settled: [1, 2, 3, 4, 5, 6] })).textProvider, checked.saves, "save", signal);
+  const scribe = scriptedTextProvider(JSON.stringify({ settled: why(1, 2, 3, 4, 5, 6) }));
+  await closeLooseEnds(scribe.textProvider, checked.saves, "save", signal);
   expect(checked.changes[0]?.[0]).toMatchObject({ settled: ["Loose end 0.", "Loose end 1."] });
+  // Asked thinking off, as a few numbers need none.
+  expect(scribe.thinkingOff).toEqual([true]);
 });
 
 test("the pause closes what the Scribe found settled, asks nothing with few open, and a failure closes none", async () => {
   const state = { ...structuredClone(openingState), looseEnds: ends(CHECK_LOOSE_ENDS) };
   const checked = savesWith(state);
-  await closeLooseEnds(scriptedTextProvider(JSON.stringify({ settled: [2] })).textProvider, checked.saves, "save", signal);
+  await closeLooseEnds(scriptedTextProvider(JSON.stringify({ settled: why(2) })).textProvider, checked.saves, "save", signal);
 
   const [[edit]] = checked.changes as [[WorldEdit]];
   expect(edit).toMatchObject({ moved: true, settled: ["Loose end 1."] });
@@ -53,7 +58,7 @@ test("the pause closes what the Scribe found settled, asks nothing with few open
 
   // Nor one opened in the latest replies or the player's own, which aren't asked about, and with no other nothing is asked.
   const fresh = savesWith(state, [{ edit: "looseEnd", old: null, new: "Loose end 0." }], { ...state, looseEnds: ends(3) });
-  const asked = scriptedTextProvider(JSON.stringify({ settled: [2] }));
+  const asked = scriptedTextProvider(JSON.stringify({ settled: why(2) }));
   await closeLooseEnds(asked.textProvider, fresh.saves, "save", signal);
   expect(JSON.parse(asked.prompts[0]![1]!.content).loose_ends.map(({ text }: { text: string }) => text)).toEqual(["Loose end 1.", "Loose end 2."]);
   expect((fresh.changes as [[WorldEdit]])[0][0]).toMatchObject({ settled: ["Loose end 2."] });
@@ -70,7 +75,7 @@ test("the pause closes what the Scribe found settled, asks nothing with few open
   expect(failed.changes).toHaveLength(0);
 });
 
-test("a pause drops at most a tenth of a long list of known facts, in the same call, and only once there are many", async () => {
+test("a pause drops at most a tenth of a long list of known facts, in a call of its own, and only once there are many", async () => {
   const facts = Array.from({ length: CHECK_FACTS }, (_, at) => `Fact ${at}.`);
   const state = { ...structuredClone(openingState), pcKnown: { ...openingState.pcKnown, facts } };
   const checked = savesWith(state);
@@ -80,15 +85,23 @@ test("a pause drops at most a tenth of a long list of known facts, in the same c
   const [[edit]] = checked.changes as [[WorldEdit]];
   expect(edit).toMatchObject({ moved: true, outdated: ["Fact 1.", "Fact 3.", "Fact 5."] });
   expect(applyEdit(state, edit).pcKnown.facts).toHaveLength(CHECK_FACTS - 3);
-  // Nothing of the Loose Ends, which are few, and the facts first, for the cache.
+  // Nothing of the Loose Ends, which are few.
   const [system, user] = script.prompts[0]!;
   expect(system!.content).not.toContain("In settled");
   expect(Object.keys(JSON.parse(user!.content))).toEqual(["known_facts", "summary", "latest_replies"]);
 
-  const both = scriptedTextProvider(JSON.stringify({ settled: [1], outdated: [] }));
-  await closeLooseEnds(both.textProvider, savesWith({ ...state, looseEnds: ends(CHECK_LOOSE_ENDS) }).saves, "save", signal);
-  expect(both.prompts).toHaveLength(1);
-  expect(both.prompts[0]![0]!.content).toContain("In settled");
+  // Both at once, the Loose Ends asked thinking off and the facts not, as a fact dropped unthinking was often a clue, and
+  // one failing still closes the other's.
+  const both = scriptedTextProvider(JSON.stringify({ settled: why(1) }), JSON.stringify({ outdated: [2] }));
+  const bothSaves = savesWith({ ...state, looseEnds: ends(CHECK_LOOSE_ENDS) });
+  await closeLooseEnds(both.textProvider, bothSaves.saves, "save", signal);
+  expect(both.prompts.map(([system]) => system!.content.includes("In settled"))).toEqual([true, false]);
+  expect(both.thinkingOff).toEqual([true, false]);
+  expect((bothSaves.changes as [[WorldEdit]])[0][0]).toMatchObject({ settled: ["Loose end 0."], outdated: ["Fact 1."] });
+  const half = savesWith({ ...state, looseEnds: ends(CHECK_LOOSE_ENDS) });
+  await closeLooseEnds(scriptedTextProvider(new Error("down"), JSON.stringify({ outdated: [2] })).textProvider, half.saves, "save", signal);
+  expect((half.changes as [[WorldEdit]])[0][0]).toMatchObject({ outdated: ["Fact 1."] });
+  expect((half.changes as [[WorldEdit]])[0][0]).not.toHaveProperty("settled");
 
   // Never the player's own, nor both of two that say the same.
   const said = "The brass key opens the old crypt door.";

@@ -61,6 +61,7 @@ import { TONES, toneText } from "../src/tones";
 import { THEMES } from "../src/web/wizard-draft";
 import { VERSION } from "../src/updater";
 import { askForJson, type TextProvider, worldMoved } from "../src/turn-engine";
+import { factsChecked } from "../src/loose-ends-check";
 import { chartPage } from "./chart";
 import { liveFile, livePlay, randomStory, sendAction } from "./live";
 import { resultFiles } from "./result-files";
@@ -73,7 +74,7 @@ const BENCH = import.meta.dir;
 const DEFAULT_WORLD = "adventure.json";
 // The app's version, then the iteration on it: bump the iteration whenever the prompts, the rubric, a world or how a Turn is
 // checked and retried change, and start it again at 1 when the app's version changes. A chart compares only runs of one version.
-const BENCH_ITERATION = 18;
+const BENCH_ITERATION = 19;
 const BENCH_VERSION = `${VERSION}.${BENCH_ITERATION}`;
 // The length a chart compares, as a longer story scores differently; runs of another length are left out.
 const CHART_ROUNDS = 120;
@@ -653,6 +654,8 @@ async function openPlay(
     // still drawing, which the count alone can't tell as one picture takes longer than a check.
     // The last move of the world too, as removing the Save under it lost it from the transcript. It stops itself at MOVE_LIMIT.
     await worldMoved(id, new AbortController().signal);
+    // And the known facts' check, which lands whenever it comes.
+    await factsChecked(id);
     await Bun.sleep(SETTLE);
     const drawing = async () => ((await (await fetch(new URL(`/saves/${id}/images`, server.url))).json()) as { pending: boolean }).pending;
     for (let waited = 0, seen = -1; waited < 600 && (saves.gallery(id).length !== seen || (await drawing())); waited += 5) {

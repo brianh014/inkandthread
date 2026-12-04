@@ -55,7 +55,7 @@ import { readable, withoutStrayMarks } from "./web/chat-style";
 import { applyWorldChange } from "./world-creation";
 import { foldKnows } from "./knowledge-folds";
 import { Gist, type Gisted, nextGist } from "./memory-gists";
-import { closeLooseEnds } from "./loose-ends-check";
+import { closeLooseEnds, dropOutdatedFacts, landFacts, stopFactsCheck } from "./loose-ends-check";
 import { growLore } from "./lore-growth";
 import { forgetUnread, laterDeed, MOVE_LIMIT, moveDue, moveSoon, moveWorldOn, planShown, sameDeed, storyPace, turnThreadChanges } from "./world-moves-on";
 import { threadPeople } from "./thread-people";
@@ -869,6 +869,7 @@ export async function worldMoved(id: string, signal: AbortSignal) {
 /** Stops the Save's move of the world still running, as it could only fail once its reply is reverted, and the next Turn would wait for it. */
 export function stopMoves(id: string) {
   forgetUnread(id);
+  stopFactsCheck(id);
   const mover = movers.get(id);
   if (!mover) return;
   mover.abort();
@@ -1038,6 +1039,8 @@ export async function playTurn(
   });
   // Only now, as a Turn that failed or was stopped brought nothing on.
   if (due) planOffered(id, due, replyBefore(messages));
+  // Here, with this Turn committed and no other able to run, the known facts a check found since.
+  landFacts(saves, id);
   const replies = narratorReplies(messages) + 1;
   const summarise = moveWorld && reviewProvider && summaryDue(saves.latestState(id), replies - 1) ? reviewProvider : undefined;
   if (moveWorld && kind === "turn" && moveDue(id, state, saves.latestState(id), replies)) {
@@ -1058,6 +1061,8 @@ export async function playTurn(
       // Only its own, as work queued after it, such as World Changes made again after a Revert, must still be waited for.
       .finally(() => moving.get(id) === move && moving.delete(id));
     moving.set(id, move);
+    // Apart from the move, as nothing waits for it, and it thought on past the move's limit.
+    if (reviewProvider) dropOutdatedFacts(reviewProvider, saves, id);
   }
   // Never waited for, as it lands whenever it comes, and a slow Scribe held the player.
   if (summarise) void keepSummary({ provider: summarise, narrator: textProvider, settings }, saves, id);

@@ -490,7 +490,8 @@ function segmentNote({ full, parts, gone = {} }: Shown): Prompt[number] | null {
         .join(",")}]`,
     Object.keys(pcKnown).length > 0 && `pcKnown: ${JSON.stringify(pcKnown)}`,
     Object.keys(ended).length > 0 && `No longer so, so set these aside: ${JSON.stringify(ended)}`,
-    rules && `world_rules: ${rules[""]}`,
+    // An emptied list is sent as one, as only a missing key would say so and the note names no gone rules (ticket 162).
+    (rules || gone.world_rules) && `world_rules: ${rules?.[""] ?? "[]"}`,
     summary && `Summary of the story up to a recent reply, which the Messages since that reply may carry on past: ${summary[""]}`,
   ].filter(Boolean);
   if (lines.length === 0) return null;
@@ -655,10 +656,10 @@ export function assembleTurn({
     world_rules: worldRules.length > 0 ? { "": JSON.stringify(worldRules) } : {},
     summary: summary ? { "": summary } : {},
   };
-  // Every entry and person as they now are, so one changed out of view is sent again. A secret entry no longer chosen goes, as its
-  // hint at a culprit should last only while a thread still chooses it.
+  // Every entry and person as they now are, so one changed out of view is sent again. A secret entry no longer chosen stays shown
+  // like any other, as naming it gone called a secret that still holds untrue (ticket 162), and its text stays above anyway.
   const whole: Partial<View> = {
-    lore: { ...Object.fromEntries(worldBible.filter(({ hidden }) => !hidden).map((entry) => [entry.title, loreLine(entry)])), ...view.lore },
+    lore: { ...Object.fromEntries(worldBible.map((entry) => [entry.title, loreLine(entry)])), ...view.lore },
     npcs: Object.fromEntries(currentState.npcs.map((npc) => [npc.name, JSON.stringify(npc)])),
   };
   const { messages: story, seen } = segment(recent, shownBefore, sceneMemories.length, toPrompt(pc.name, currentState.npcs));

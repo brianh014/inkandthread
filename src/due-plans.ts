@@ -30,6 +30,8 @@ const offered = new Map<string, Map<string, number>>();
 export const planOffered = (id: string, plan: string, after: number) => {
   offered.set(id, (offered.get(id) ?? new Map<string, number>()).set(plan, after));
 };
+/** Whether a Turn before the one following reply `after` was offered this plan, so one reverted or written again never counts. */
+export const offeredEarlier = (id: string, plan: string, after: number) => (offered.get(id)?.get(plan) ?? Number.POSITIVE_INFINITY) < after;
 /** The reply a Turn follows, by its Message. */
 export const replyBefore = (messages: { id: number; role: string }[]) => messages.findLast(({ role }) => role === "narrator")?.id ?? 0;
 
@@ -71,7 +73,7 @@ export function duePlan(id: string, state: State, pcName: string, after: number,
   const clock = clockOf(state.storyTime);
   if (clock === undefined) return undefined;
   const nearness = nearPc(state, pcName);
-  const spent = (plan: string) => (offered.get(id)?.get(plan) ?? Number.POSITIVE_INFINITY) < after;
+  const spent = (plan: string) => offeredEarlier(id, plan, after);
   const reach = clock + Math.min(Math.max(pace, USUAL_PACE), NEAR_HOURS) + ROUNDING;
   const [first] = Object.entries(state.threadsPlan)
     .flatMap(([truth, plan]) => {

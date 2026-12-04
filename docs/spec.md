@@ -183,7 +183,7 @@ Results also carry a degree:
 * Natural 1 is always a bad failure
 * Just making the target, or missing it by up to the near-miss margin (3 by default), is a mixed result, where the PC succeeds at a cost. Only beating the target is a clean success
 
-The roll is stored with the Turn, so Rewrite and Regenerate reuse it. Only a new Turn rolls again.
+The roll is stored with the Turn. A Rewrite or Regenerate rates the move afresh and rolls again.
 
 ### Correcting the story
 

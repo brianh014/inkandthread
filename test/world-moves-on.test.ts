@@ -6,7 +6,7 @@ import { saveStore } from "../src/save-store";
 import { settingsStore } from "../src/settings-store";
 import { applyEdit, applyOperations, MAX_NPC_KNOWS, openingState, type State, type WorldEdit } from "../src/state-applier";
 import { journalChange } from "../src/prompt-assembler";
-import { hoursPerReply, MOVE_EVERY, MOVE_LIMIT, moveDue, NOWS_REASK, sameDeed, turnThreadChanges } from "../src/world-moves-on";
+import { hoursPerReply, laterDeed, MOVE_EVERY, MOVE_LIMIT, moveDue, NOWS_REASK, sameDeed, turnThreadChanges } from "../src/world-moves-on";
 import { threadPeople } from "../src/thread-people";
 import { ThinkingBudgetReached, ThoughtTooLong } from "../src/turn-engine";
 import { logOf, narration, scriptedDice, scriptedImages, scriptedTextProvider, tempFolder } from "./support";
@@ -2085,4 +2085,66 @@ test("a re-ask for a missing part that also carries faulted nows still thinks, a
 
   expect(log).toContain("Nows asked again");
   expect(told.thinkingOff).toEqual([false, false, false, false]);
+});
+
+test("a played plan of two deeds keeps its second for the next Turn, which brings it on", async () => {
+  const plan = "Kit will rob the library stacks for the ledger, and then burn the pages in the chapel stove.";
+  const told = play(
+    narration(
+      "Kit slips out of the library stacks with the ledger under an arm.",
+      { op: "set_scene", location: "The dock", visible_cast: ["Kit"] },
+      hoursOn(0.1, "eight"),
+    ),
+    narration("Kit feeds the ledger to the chapel stove.", hoursOn(0.1, "eight")),
+  );
+  const id = planned(8.05, plan, { scene: { location: "The dock", visibleCast: ["Kit"] } });
+
+  const log = await logOf(async () => expect((await turn(id, "I watch.")).ok).toBe(true), "info");
+  expect(log).toContain('"planRestKept":1');
+  expect(store().latestState(id)).toMatchObject({
+    threadsPlan: { [THIEF]: "Kit will then burn the pages in the chapel stove." },
+    threadsDue: { [THIEF]: 8.1 },
+  });
+
+  expect((await turn(id, "I follow.")).ok).toBe(true);
+  expect(JSON.stringify(told.prompts[1])).toContain("Kit will then burn the pages in the chapel stove.");
+  expect(store().latestState(id).threadsPlan).toEqual({});
+});
+
+test("a plan's second deed is only what follows its own then, never a list's last, nor one the reply told too", () => {
+  const plan = "At ten Kit will tell the whole cellar of the raid, and then, when the singing starts, confess his love to Ash.";
+  const first = "Kit tells the whole cellar of the raid.";
+  expect(laterDeed(plan, "Kit Vell", first)).toBe("Kit Vell will then, when the singing starts, confess his love to Ash.");
+  expect(laterDeed(plan, "Kit Vell", `${first} When the singing starts he is made to confess.`)).toBeUndefined();
+  // Not one counted played with its first deed untold, nor one with no doer.
+  expect(laterDeed(plan, "Kit Vell", "Kit comes down the steps.")).toBeUndefined();
+  expect(laterDeed(plan, undefined, first)).toBeUndefined();
+  expect(laterDeed("Klein will lay out hunger, exposure, then the intimate stages.", "Klein", "Klein lays out hunger and exposure.")).toBeUndefined();
+  expect(laterDeed("Vik will cut the guide rope, then steal a tin of food.", "Vik", "Vik cuts the guide rope.")).toBe("Vik will then steal a tin of food.");
+  // Nor one with a doer of its own, a "then" before the plan's verb, a list's last after "and then", or one with no words of its own.
+  expect(laterDeed("Kit will warn the cellar of the raid, and then he will confess to Ash.", "Kit", "Kit warns the cellar of the raid.")).toBeUndefined();
+  expect(laterDeed("Kit will distract the guard at the gate, then Ash will steal the key.", "Kit", "Kit distracts the guard at the gate.")).toBeUndefined();
+  expect(laterDeed("If the guards leave, then Kit will take the brass key.", "Kit", "The guards leave.")).toBeUndefined();
+  expect(laterDeed("Klein will lay out hunger, exposure, and then the intimate stages.", "Klein", "Klein lays out hunger and exposure.")).toBeUndefined();
+  expect(laterDeed("Vik will cut the guide rope, then flee.", "Vik", "Vik cuts the guide rope and flees.")).toBeUndefined();
+});
+
+test("a two-deed plan held for the page, its hour passed before any Turn was offered it, keeps its second deed once played", async () => {
+  const plan = "Kit will rob the library stacks for the ledger, and then burn the pages in the chapel stove.";
+  const told = play(
+    narration("Kit comes down the dock to Ash.", { op: "set_scene", location: "The dock", visible_cast: ["Kit"] }, hoursOn(0.25, "past eight")),
+    narration("Kit talks on.", hoursOn(1, "past nine")),
+    narration("Kit slips out of the library stacks with the ledger under an arm."),
+    narration("Kit feeds the ledger to the chapel stove."),
+  );
+  const id = planned(8.5, plan);
+
+  expect((await turn(id, "I wave.")).ok).toBe(true);
+  expect(await logOf(async () => expect((await turn(id, "I listen.")).ok).toBe(true), "info")).toContain('"plansHeld":1');
+  expect(await logOf(async () => expect((await turn(id, "I watch.")).ok).toBe(true), "info")).toContain('"planRestKept":1');
+  expect(store().latestState(id).threadsPlan).toEqual({ [THIEF]: "Kit will then burn the pages in the chapel stove." });
+
+  expect((await turn(id, "I follow.")).ok).toBe(true);
+  expect(JSON.stringify(told.prompts[3])).toContain("Kit will then burn the pages in the chapel stove.");
+  expect(store().latestState(id).threadsPlan).toEqual({});
 });

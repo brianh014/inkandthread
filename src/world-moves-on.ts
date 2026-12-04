@@ -171,6 +171,36 @@ export function planShown(plan: string, before: State, after: State, narration: 
   return !doerIn(plan, before.scene.visibleCast) && (speaks || doerIn(plan, after.scene.visibleCast));
 }
 
+// Where a plan's second deed begins, as "tell the cellar, and then say to her what he never has". Never "the", "his" and the like
+// after it, which is the last of a list, as "hunger, exposure, then the last stages".
+const THEN = /(?:,? and|[,;]) then,? (?!(?:the|a|an|his|her|their|its|my|your|our)\b)/u;
+const AT_WHEN = /^(?:when|once|after|as|if|before|until)\b/iu;
+// A second part with its own doer, as "then he will confess" or "then Ash will steal the key", which isn't the doer's deed alone.
+const OWN_DOER = /^(?:\p{Lu}|(?:he|she|they|it|we|i)\b)/u;
+
+/**
+ * What is left of a played plan of two deeds whose reply told only the first, as one whose doer was to speak after the singing
+ * lost that to the first deed reaching the page: the doer's second deed on its own, or undefined when it has none or the reply
+ * told it too, by two words of its own. Only for a first deed told by its words, never a plan counted played by its doer coming.
+ * shortcut: by the words ", then" and "and then", so a second deed joined any other way still goes with the first; split by
+ * meaning if the bench shows one.
+ */
+export function laterDeed(plan: string, doer: string | undefined, narration: string) {
+  const at = plan.match(THEN);
+  // Never a "then" before the plan's own verb, as "if the guards leave, then Kit will take the key" is one deed.
+  if (!doer || at?.index === undefined || !/\b(?:will|means|intends|plans|is to)\b/u.test(plan.slice(0, at.index))) return undefined;
+  const [first, rest] = [plan.slice(0, at.index), plan.slice(at.index + at[0].length).trim()];
+  const deed = AT_WHEN.test(rest) ? rest.slice(rest.indexOf(",") + 1).trim() : rest;
+  if (OWN_DOER.test(deed) || /\b(?:will|shall)\b/u.test(rest)) return undefined;
+  const firstWords = deedWords(first);
+  // Its own words only, as both deeds happen in one place and the reply that tells the first names it too. None left goes with the
+  // first, as the reply may well have told it.
+  const own = deedWords(rest).filter((word) => !firstWords.includes(word));
+  const told = (words: string[]) => echoes(words, narration) >= Math.min(2, words.length);
+  if (firstWords.length === 0 || own.length === 0 || !told(firstWords) || told(own)) return undefined;
+  return `${doer} will then${AT_WHEN.test(rest) ? "," : ""} ${rest}`;
+}
+
 /** How a mark on a place ends, saying who knows it, and how later moves find the marks already there. */
 const MARK_SEEN = "Only whoever has come there since has seen it.";
 

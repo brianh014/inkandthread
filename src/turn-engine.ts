@@ -57,7 +57,7 @@ import { foldKnows } from "./knowledge-folds";
 import { Gist, type Gisted, nextGist } from "./memory-gists";
 import { closeLooseEnds } from "./loose-ends-check";
 import { growLore } from "./lore-growth";
-import { forgetUnread, MOVE_LIMIT, moveDue, moveSoon, moveWorldOn, planShown, sameDeed, storyPace, turnThreadChanges } from "./world-moves-on";
+import { forgetUnread, laterDeed, MOVE_LIMIT, moveDue, moveSoon, moveWorldOn, planShown, sameDeed, storyPace, turnThreadChanges } from "./world-moves-on";
 import { threadPeople } from "./thread-people";
 
 // Each Save's move of the world still running, which the next Turn waits for, so it reads the world as moved.
@@ -1651,6 +1651,7 @@ async function narrate(
       let revived = 0;
       let plansPutOff = 0;
       let plansShown = 0;
+      let planRestKept = 0;
       let atNewScene = false;
       let plansHeld = 0;
       const messages = commit(
@@ -1673,7 +1674,7 @@ async function narrate(
           if (revived > 0) next.dead = living;
           // A plan whose hour came while its doer is with the PC was overtaken by play, as it could not happen off the page and
           // moves put it off again and again: it goes, and the next move gives its thread another.
-          const { doerIn, doerIsOne } = threadPeople(next);
+          const { doer, doerIn, doerIsOne } = threadPeople(next);
           const clock = next.storyTime?.hours;
           // A plan with no hour counts as come, as moves read it as due.
           // By its words, as the reply that plays it is the likeliest to amend its thread's truth.
@@ -1717,8 +1718,20 @@ async function narrate(
           const overtaken = [...new Set([...come.filter((truth) => !putOff.includes(truth)), ...doerDead, ...(played ? [played] : [])])];
           for (const truth of putOff) next.threadsDue[truth] = clock! + PUT_OFF_HOURS;
           plansPutOff = putOff.length;
+          // A played plan's second deed stays, due now, so the next Turn brings it on; only while its doer is still with the PC, as
+          // a move would tell one gone from the scene as done out of sight.
+          const doerName = doer(due ?? "")?.toSorted((one, other) => other.length - one.length)[0];
+          const rest =
+            played && clock !== undefined && doerIn(due!, next.scene.visibleCast) && !doerIsOne(due!, next.dead)
+              ? laterDeed(due!, doerName, narration)
+              : undefined;
           next.threadsPlan = Object.fromEntries(Object.entries(next.threadsPlan).filter(([truth]) => !overtaken.includes(truth)));
           next.threadsDue = Object.fromEntries(Object.entries(next.threadsDue).filter(([truth]) => !overtaken.includes(truth)));
+          if (rest) {
+            next.threadsPlan[played!] = rest;
+            next.threadsDue[played!] = clock!;
+          }
+          planRestKept = rest ? 1 : 0;
           plansOfDead = doerDead.length;
           overtakenPlans = overtaken.length - plansOfDead - (played ? 1 : 0);
           plansShown = played ? 1 : 0;
@@ -1817,6 +1830,8 @@ async function narrate(
         // Plans whose hour the reply passed before a Turn was offered them, kept for the next.
         ...(plansHeld > 0 && { plansHeld }),
         ...(due && { planOffered: 1, plansShown }),
+        // A played plan whose second deed was kept for the next Turn.
+        ...(planRestKept > 0 && { planRestKept }),
       }));
       return messages;
     } catch (cause) {

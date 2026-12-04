@@ -5,8 +5,8 @@ import { nameForms, type State } from "./state-applier";
 // shortcut: by these words of when; add one if a plan's "he" still names no one.
 const ONLY_HE =
   /^((?:(?:At|By|Before|After|Within|In|Towards?|Around|About|Just \p{Ll}+) (?:[^\p{Lu},]* )?(?:light|dark|dusk|dawn|noon|midnight|nightfall|daybreak|morning|evening|o'clock|hours?|minutes|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|[\d:]*\d),? )?)(he|she|He|She)(?= )/u;
-const SEX = /\b(?:woman|girl|lady|man|boy|gentleman)\b/i;
-const FEMALE = /woman|girl|lady/i;
+const SEX = /\b(?:woman|girl|lady|female|man|boy|gentleman|male)\b/i;
+const FEMALE = /woman|girl|lady|female/i;
 
 /**
  * Who each thread names, for the checks on ending one: each person or place is all the names it goes by, so a thread naming

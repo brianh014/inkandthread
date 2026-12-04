@@ -1060,19 +1060,39 @@ test("a plan is its doer's, the person it names first, so one aimed at someone w
   expect(store().latestState(id).threadsDue).toEqual({ [THIEF]: 30 });
 });
 
-test("a plan whose hour comes while its doer is with the PC was overtaken by play, and goes", async () => {
+test("a plan whose hour comes while its doer is with the PC was overtaken by play once a Turn was offered it, and goes", async () => {
   const plan = "Kit will rob the library stacks for the ledger.";
-  play(
+  const told = play(
     narration("Kit comes down the dock to Ash.", { op: "set_scene", location: "The dock", visible_cast: ["Kit"] }, hoursOn(0.25, "past eight")),
-    narration("Kit talks on.", hoursOn(1, "nine")),
+    narration("Kit talks on.", hoursOn(1, "past nine")),
+    narration("Kit talks on still."),
   );
   const id = planned(8.5, plan);
 
   expect((await turn(id, "I wave.")).ok).toBe(true);
-  expect(store().latestState(id).threadsPlan).toEqual({ [THIEF]: plan });
-  const log = await logOf(async () => expect((await turn(id, "I listen.")).ok).toBe(true), "info");
+  // Its hour passed in a reply no Turn had offered it to, so it waits for the next.
+  const held = await logOf(async () => expect((await turn(id, "I listen.")).ok).toBe(true), "info");
+  expect(held).toContain('"plansHeld":1');
+  expect(store().latestState(id)).toMatchObject({ threadsPlan: { [THIEF]: plan }, threadsDue: { [THIEF]: 8.5 } });
+  const log = await logOf(async () => expect((await turn(id, "I listen on.")).ok).toBe(true), "info");
 
+  expect(JSON.stringify(told.prompts[2])).toContain(plan);
+  expect(log).toContain('"planOffered":1');
   expect(log).toContain('"plansOvertaken":1');
+  expect(store().latestState(id)).toMatchObject({ threadsPlan: {}, threadsDue: {} });
+});
+
+test("a plan no Turn was offered goes all the same when the reply that passed its hour told it", async () => {
+  const plan = "Kit will rob the library stacks for the ledger.";
+  play(
+    narration("Kit comes down the dock to Ash.", { op: "set_scene", location: "The dock", visible_cast: ["Kit"] }, hoursOn(0.25, "past eight")),
+    narration("Kit slips off to rob the library stacks and comes back with the ledger.", hoursOn(1, "past nine")),
+  );
+  const id = planned(8.5, plan);
+
+  expect((await turn(id, "I wave.")).ok).toBe(true);
+  expect((await turn(id, "I wait.")).ok).toBe(true);
+
   expect(store().latestState(id)).toMatchObject({ threadsPlan: {}, threadsDue: {} });
 });
 

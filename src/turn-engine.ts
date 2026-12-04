@@ -45,7 +45,7 @@ import {
   StateOperation,
   type WorldEdit,
 } from "./state-applier";
-import { duePlan, planOffered, replyBefore } from "./due-plans";
+import { duePlan, nearPc, offeredEarlier, PAST_HOURS, planOffered, replyBefore } from "./due-plans";
 import { countWords, withinLimit } from "./limits";
 import { knownChoices, secretWords, unreadIn, withoutTheDead, withoutUnread, writeChoices } from "./known-choices";
 import { estimateTokens, wholeWord } from "./lore-activation";
@@ -707,6 +707,8 @@ type Narrated = {
   recentMoves?: string[];
   /** The hidden plan the reply was asked to bring on, which goes once it has. */
   due?: string;
+  /** Whether a Turn before this one was offered this plan, as only then can play have passed it by. */
+  wasOffered: (plan: string) => boolean;
   /** Left out when no new roll is allowed, which makes a Check request an invalid reply. */
   rollCheck?: (request: z.infer<typeof CheckRequest>) => Check;
   commit: (narration: string, check: Check | undefined, advance: (state: State) => State, choices: string[] | undefined) => Reply[];
@@ -1022,6 +1024,7 @@ export async function playTurn(
         : [],
     memory,
     due,
+    wasOffered: (plan) => offeredEarlier(id, plan, replyBefore(messages)),
     clockBack,
     longChapter,
     recentMoves,
@@ -1117,6 +1120,7 @@ export async function replaceResponse(
     seen: () => [saves.read(id).startingHook ?? "", ...messages.map(({ text }) => text)].join("\n"),
     memory,
     due,
+    wasOffered: (plan) => offeredEarlier(id, plan, replyBefore(messages)),
     clockBack,
     longChapter,
     recentMoves,
@@ -1208,6 +1212,7 @@ export async function editResponse(
     narration: text,
     memory,
     due,
+    wasOffered: (plan) => offeredEarlier(id, plan, replyBefore(messages)),
     clockBack,
     longChapter,
     recentMoves,
@@ -1345,6 +1350,7 @@ async function narrate(
     narration: edited,
     memory: pendingMemory,
     due,
+    wasOffered,
     clockBack,
     longChapter = false,
     recentMoves,
@@ -1646,6 +1652,7 @@ async function narrate(
       let plansPutOff = 0;
       let plansShown = 0;
       let atNewScene = false;
+      let plansHeld = 0;
       const messages = commit(
         narration,
         check,
@@ -1672,21 +1679,32 @@ async function narrate(
           // By its words, as the reply that plays it is the likeliest to amend its thread's truth.
           const dueThread = due === undefined ? undefined : Object.keys(next.threadsPlan).find((truth) => next.threadsPlan[truth] === due);
           const played = due !== undefined && dueThread !== undefined && planShown(due, state, next, narration) ? dueThread : undefined;
-          const come = Object.keys(next.threadsPlan).filter(
+          const reached = Object.keys(next.threadsPlan).filter(
             (truth) =>
               truth !== played &&
               clock !== undefined &&
               (next.threadsDue[truth] === undefined || next.threadsDue[truth]! <= clock) &&
               doerIn(next.threadsPlan[truth]!, next.scene.visibleCast),
           );
-          // One whose hour came in this very reply, its doer only now in view, waits a little instead, as one was lost in the reply
-          // that had its doer speak of it. Its hour moved, as left at it the move this Turn brings could only drop it too. Never
-          // one the reply played out, by two of its own words, nor one a skip of hours passed.
-          // shortcut: a plan's words keep its old hour, which the Narrator then reads as come; reword them if it plays it too soon.
           const intos = new Map(
             [...state_operations, ...(upkept ?? [])].flatMap((operation) => (operation.op === "merge_npc" ? [[operation.name, operation.into] as const] : [])),
           );
           const castBefore = state.scene.visibleCast.flatMap((name) => [name, intos.get(name) ?? name]);
+          // Not one whose doer was with the PC all along but whose hour a reply passed before any Turn was offered it, as one went
+          // unplayed so: it keeps its hour, and the next Turn brings it on. Only one that Turn can offer, and never one this reply
+          // told anyway, which would play twice.
+          const near = nearPc(next, pcName);
+          const come = reached.filter((truth) => {
+            const plan = next.threadsPlan[truth]!;
+            const hour = next.threadsDue[truth];
+            const waits = hour !== undefined && hour > clock! - PAST_HOURS && near(plan) > 0 && doerIn(plan, castBefore);
+            return !waits || plan === due || wasOffered(plan) || sameDeed(plan, narration);
+          });
+          plansHeld = reached.length - come.length;
+          // One whose hour came in this very reply, its doer only now in view, waits a little instead, as one was lost in the reply
+          // that had its doer speak of it. Its hour moved, as left at it the move this Turn brings could only drop it too. Never
+          // one the reply played out, by two of its own words, nor one a skip of hours passed.
+          // shortcut: a plan's words keep its old hour, which the Narrator then reads as come; reword them if it plays it too soon.
           const started = clockOf(state.storyTime) ?? Number.POSITIVE_INFINITY;
           const putOff = come.filter((truth) => {
             const hour = next.threadsDue[truth];
@@ -1795,6 +1813,8 @@ async function narrate(
         ...(plansOfDead > 0 && { plansOfDead }),
         ...(revived > 0 && { revived }),
         ...(plansPutOff > 0 && { plansPutOff }),
+        // Plans whose hour the reply passed before a Turn was offered them, kept for the next.
+        ...(plansHeld > 0 && { plansHeld }),
         ...(due && { planOffered: 1, plansShown }),
       }));
       return messages;

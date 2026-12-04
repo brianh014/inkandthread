@@ -2095,3 +2095,23 @@ test("a plan's second deed is only what follows its own then, never a list's las
   expect(laterDeed("Klein will lay out hunger, exposure, and then the intimate stages.", "Klein", "Klein lays out hunger and exposure.")).toBeUndefined();
   expect(laterDeed("Vik will cut the guide rope, then flee.", "Vik", "Vik cuts the guide rope and flees.")).toBeUndefined();
 });
+
+test("a two-deed plan held for the page, its hour passed before any Turn was offered it, keeps its second deed once played", async () => {
+  const plan = "Kit will rob the library stacks for the ledger, and then burn the pages in the chapel stove.";
+  const told = play(
+    narration("Kit comes down the dock to Ash.", { op: "set_scene", location: "The dock", visible_cast: ["Kit"] }, hoursOn(0.25, "past eight")),
+    narration("Kit talks on.", hoursOn(1, "past nine")),
+    narration("Kit slips out of the library stacks with the ledger under an arm."),
+    narration("Kit feeds the ledger to the chapel stove."),
+  );
+  const id = planned(8.5, plan);
+
+  expect((await turn(id, "I wave.")).ok).toBe(true);
+  expect(await logOf(async () => expect((await turn(id, "I listen.")).ok).toBe(true), "info")).toContain('"plansHeld":1');
+  expect(await logOf(async () => expect((await turn(id, "I watch.")).ok).toBe(true), "info")).toContain('"planRestKept":1');
+  expect(store().latestState(id).threadsPlan).toEqual({ [THIEF]: "Kit will then burn the pages in the chapel stove." });
+
+  expect((await turn(id, "I follow.")).ok).toBe(true);
+  expect(JSON.stringify(told.prompts[3])).toContain("Kit will then burn the pages in the chapel stove.");
+  expect(store().latestState(id).threadsPlan).toEqual({});
+});

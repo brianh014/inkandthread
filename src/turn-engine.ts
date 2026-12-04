@@ -566,8 +566,8 @@ const isNoteAboutTurn = (narration: string) => {
 // Wants comes before the narration, so only its quoted form is taken for a field's tail, never a story line opening "wants:".
 const FIELDS = [...Object.keys(ResponseShape.shape).filter((field) => field !== "wants"), "choices", "summary"];
 // A line that is only a field's name at any depth, as an opening once began on ">date" and ended on "date", a set_time field,
-// with notes after it. Lowercase as sent, so a story line of one capitalised word stands, and at the end only, with at most three
-// short lines after it, so a lone "now" mid-story never takes the rest with it.
+// then two notes and a lone "{". Lowercase as sent, so a story line of one capitalised word stands, and only as the reply's last
+// line or before at most three short lines and a lone brace, so a lone "now" with story after it stands.
 const keysOf = (schema: unknown): string[] =>
   typeof schema !== "object" || schema === null
     ? []
@@ -575,18 +575,23 @@ const keysOf = (schema: unknown): string[] =>
         ...(key === "properties" && value && typeof value === "object" ? Object.keys(value) : []),
         ...keysOf(value),
       ]);
-const NAME_LINE = String.raw`[ \t]*>?[ \t]*"?(?:${[...new Set([...keysOf(SCHEMAS.any), ...FIELDS])].join("|")})"?:?[ \t]*(?![^\n])`;
+const NAMES = [...new Set([...keysOf(SCHEMAS.any), ...FIELDS])].filter((name) => name !== "wants");
+const NAME_LINE = String.raw`[ \t]*>?[ \t]*"?(?:${NAMES.join("|")})"?:?[ \t]*(?=\r?\n|$)`;
+const NAME_TAIL = new RegExp(String.raw`^${NAME_LINE}(?:(?:\s*\n[^\n]{1,60}){0,3}\s*\n[ \t]*[{}])?\s*(?![\s\S])`, "m");
+const OPENING_NAME = new RegExp(String.raw`^\s*${NAME_LINE}\s*`);
 const FIELD_LINE = new RegExp(
-  String.raw`^\s*(?:"wants"\s*:|"?(?:(?:${FIELDS.join("|")})"?\s*:|(?:${FIELDS.filter((field) => field.includes("_")).join("|")}))|${NAME_LINE}(?=(?:\s*\n[^\n]{1,60}){0,3}\s*(?![\s\S])))`,
+  String.raw`^\s*(?:"wants"\s*:|"?(?:(?:${FIELDS.join("|")})"?\s*:|(?:${FIELDS.filter((field) => field.includes("_")).join("|")})))`,
   "m",
 );
-const OPENING_NAME = new RegExp(String.raw`^\s*${NAME_LINE}\s*`);
-// A reply also once ended its narration with its JSON's closing brace and a tool-call tag, as "}</arg_value>", and once on an opening one.
-const JSON_TAIL = /\s*[{}]?(?:\s*<\/\w+>)*\s*$/;
+// A reply also once ended its narration with its JSON's closing brace and a tool-call tag, as "}</arg_value>", and once on an
+// opening brace alone on its line.
+const JSON_TAIL = /\s*(?:\}|\n[ \t]*\{)?(?:\s*<\/\w+>)*\s*$/;
 // And once on a speaker tag with no words, which the tidying of marks keeps at the very end, as a tag still streaming.
 const DANGLING_TAG = /\s*\n[ \t]*\[[^[\]\n]+\]:[ \t]*$/;
 const withoutFields = (reply: string) => {
-  const narration = reply.replace(OPENING_NAME, "");
+  const tail = reply.search(NAME_TAIL);
+  // Its opening name goes only with such a tail, as a story may open on a lowercase word.
+  const narration = tail < 0 ? reply : reply.slice(0, tail).replace(OPENING_NAME, "");
   const at = narration.search(FIELD_LINE);
   const story = at < 0 ? narration : narration.slice(0, at);
   // Whole JSON is left for isJsonObject to refuse.
@@ -1474,7 +1479,10 @@ async function narrate(
       let state_operations = withoutLoop(named.operations, operationLimit);
       const looping = state_operations.length < named.operations.length;
       // Later replies copy marks like these, so they never reach a Save.
-      const unlabelled = withoutFields(withoutStrayMarks(response.narration as string));
+      const marked = withoutStrayMarks(response.narration as string);
+      const unlabelled = withoutFields(marked);
+      const cut = marked.trim().length - unlabelled.trim().length;
+      if (cut > 0) log.info("turn", "Field lines cut", { attempt, generation, chars: cut });
       const speakers = [
         ...before.npcs.map(({ name }) => name),
         ...state_operations.flatMap((operation) => (operation.op === "add_npc" ? [operation.name] : [])),

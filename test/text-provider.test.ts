@@ -1112,17 +1112,22 @@ test("a reply that leaves one of its fields in the narration, or ends on a line 
   ]);
 });
 
-test("a reply that opens and ends its narration on a bare name of a nested field, with notes and an open brace after, is saved with only its story, while such a name mid-story stands", async () => {
-  const story = "He sits.\n\nnow\n\nShe stands.\n\nThe lamp gutters.\n\nThe rain eases.\n\nHe sleeps.";
-  play([narrated(">date\n\nHe sits.\n\nShe stands.\n\ndate\n\nEnd of story.\n\nNothing follows but the state.\n\n{"), narrated(story)]);
+test("a reply that opens and ends its narration on a bare name of a nested field, with notes and an open brace after, is saved with only its story, while such a name with story after it, or a brace in a line of story, stands", async () => {
+  const stories = [
+    "He sits.\n\nnow\n\nShe stands.\n\nThe lamp gutters.\n\nThe rain eases.\n\nHe sleeps.",
+    'now\n\nThe bells ring.\n\nname\n\n"Mara," she says.',
+    "He opens the box at last, and there, scratched deep into the old wood of its lid, is a single {",
+  ];
+  play([
+    narrated(">date\n\nHe sits.\n\nShe stands.\n\ndate\n\nEnd of story.\n\nNothing follows but the state.\n\n{"),
+    ...stories.map((story) => narrated(story)),
+  ]);
   const id = await app.createSave();
 
-  expect((await app.post(`/saves/${id}/turns`, { input: "I wait." })).status).toBe(201);
-  expect((await app.post(`/saves/${id}/turns`, { input: "I wait." })).status).toBe(201);
+  for (let turn = 0; turn < 4; turn++) expect((await app.post(`/saves/${id}/turns`, { input: "I wait." })).status).toBe(201);
 
-  // A lone name with the story going on after it stands.
-  expect(provider.requests).toHaveLength(2);
-  expect((await storedMessages(id)).map(({ text }) => text).slice(-3)).toEqual(["He sits.\n\nShe stands.", "I wait.", story]);
+  expect(provider.requests).toHaveLength(4);
+  expect((await storedMessages(id)).filter((_, at) => at % 2).map(({ text }) => text)).toEqual(["He sits.\n\nShe stands.", ...stories]);
 });
 
 test("a reply whose narration ends on its wants, quoted as JSON, is saved without them, while a story line opening on wants stands", async () => {

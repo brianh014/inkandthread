@@ -1692,12 +1692,14 @@ async function narrate(
           const castBefore = state.scene.visibleCast.flatMap((name) => [name, intos.get(name) ?? name]);
           // Not one whose doer was with the PC all along but whose hour a reply passed before any Turn was offered it, as one went
           // unplayed so: it keeps its hour, and the next Turn brings it on. Only one that Turn can offer, and never one this reply
-          // told anyway, which would play twice.
+          // told anyway, which would play twice. Held once, by an hour this very reply passed, as the next Turn offers one plan at most.
+          // shortcut: offers are kept in memory, so after a restart one offered before is held and offered again; store them if one plays twice.
+          const started = clockOf(state.storyTime) ?? Number.POSITIVE_INFINITY;
           const near = nearPc(next, pcName);
           const come = reached.filter((truth) => {
             const plan = next.threadsPlan[truth]!;
             const hour = next.threadsDue[truth];
-            const waits = hour !== undefined && hour > clock! - PAST_HOURS && near(plan) > 0 && doerIn(plan, castBefore);
+            const waits = hour !== undefined && hour > started && hour > clock! - PAST_HOURS && near(plan) > 0 && doerIn(plan, castBefore);
             return !waits || plan === due || wasOffered(plan) || sameDeed(plan, narration);
           });
           plansHeld = reached.length - come.length;
@@ -1705,7 +1707,6 @@ async function narrate(
           // that had its doer speak of it. Its hour moved, as left at it the move this Turn brings could only drop it too. Never
           // one the reply played out, by two of its own words, nor one a skip of hours passed.
           // shortcut: a plan's words keep its old hour, which the Narrator then reads as come; reword them if it plays it too soon.
-          const started = clockOf(state.storyTime) ?? Number.POSITIVE_INFINITY;
           const putOff = come.filter((truth) => {
             const hour = next.threadsDue[truth];
             const plan = next.threadsPlan[truth]!;

@@ -234,7 +234,11 @@ test("FLUX.2 numbers and uploads portraits in the order the prompt describes the
 
   const graph = comfy.jobs.prompts.at(-1)!;
   expect(JSON.stringify(graph)).toContain("the person from image 1 and the person from image 2 on the quay");
-  expect(comfy.jobs.uploads.slice(-2).map(({ bytes }) => bytes.at(-1))).toEqual([2, 1]);
+  // By the graph's images, as the uploads run at once and arrive in any order.
+  const loaded = nodes(graph, "LoadImage").map(({ inputs }) =>
+    comfy.jobs.uploads.find(({ subfolder, name }) => inputs.image === `${subfolder}/${name} [temp]`),
+  );
+  expect(loaded.map((upload) => upload?.bytes.at(-1))).toEqual([2, 1]);
 });
 
 test("an image generates with no references at all", async () => {

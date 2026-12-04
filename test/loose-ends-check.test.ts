@@ -1,5 +1,15 @@
-import { expect, test } from "bun:test";
-import { CHECK_FACTS, CHECK_LOOSE_ENDS, closeLooseEnds, settledOf } from "../src/loose-ends-check";
+import { afterEach, expect, spyOn, test } from "bun:test";
+import {
+  CHECK_FACTS,
+  CHECK_LOOSE_ENDS,
+  closeLooseEnds,
+  dropOutdatedFacts,
+  FACTS_ASKED,
+  factsChecked,
+  landFacts,
+  settledOf,
+  stopFactsCheck,
+} from "../src/loose-ends-check";
 import type { SaveStore } from "../src/save-store";
 import { applyEdit, openingState, type State, type WorldEdit } from "../src/state-applier";
 import { join } from "node:path";
@@ -8,6 +18,8 @@ import { narration, scriptedTextProvider, startApp, tempFolder } from "./support
 
 const ends = (count: number) => Array.from({ length: count }, (_, at) => `Loose end ${at}.`);
 const signal = new AbortController().signal;
+// A test that fails leaves no chance mocked for the next.
+afterEach(() => (Math.random as unknown as { mockRestore?: () => void }).mockRestore?.());
 /** A reply naming these numbers, each with its why. */
 const why = (...numbers: number[]) => numbers.map((number) => ({ number, why: "The replies settle it." }));
 
@@ -94,51 +106,120 @@ test("the pause closes what the Scribe found settled, asks nothing with few open
   expect(half.changes).toHaveLength(0);
 });
 
+/** Starts the known-facts check, waits it out, as the bench does, and lands it, as the end of a Turn does. */
+const drop = async (provider: Parameters<typeof dropOutdatedFacts>[0], saves: SaveStore) => {
+  dropOutdatedFacts(provider, saves, "save");
+  await factsChecked("save");
+  landFacts(saves, "save");
+};
+
 test("a pause drops at most a tenth of a long list of known facts, in a call of its own, and only once there are many", async () => {
   const facts = Array.from({ length: CHECK_FACTS }, (_, at) => `Fact ${at}.`);
   const state = { ...structuredClone(openingState), pcKnown: { ...openingState.pcKnown, facts } };
   const checked = savesWith(state);
   const script = scriptedTextProvider(JSON.stringify({ outdated: [2, 4, 6, 8, 10] }));
-  await closeLooseEnds(script.textProvider, checked.saves, "save", signal);
+  // Asked of a turn of the list from a chance point, here its start, the rest sent unnumbered.
+  const chance = spyOn(Math, "random").mockReturnValue(0);
+  await drop(script.textProvider, checked.saves);
+  const sent = JSON.parse(script.prompts[0]![1]!.content);
+  expect(sent.known_facts.map(({ text }: { text: string }) => text)).toEqual(facts.slice(0, FACTS_ASKED));
+  expect(sent.other_known_facts).toEqual(facts.slice(FACTS_ASKED));
 
   const [[edit]] = checked.changes as [[WorldEdit]];
   expect(edit).toMatchObject({ moved: true, outdated: ["Fact 1.", "Fact 3.", "Fact 5."] });
   expect(applyEdit(state, edit).pcKnown.facts).toHaveLength(CHECK_FACTS - 3);
-  // Nothing of the Loose Ends, which are few.
+  // Thinking, as a fact dropped unthinking was often a clue, and nothing of the Loose Ends.
+  expect(script.thinkingOff).toEqual([false]);
   const [system, user] = script.prompts[0]!;
   expect(system!.content).not.toContain("In settled");
-  expect(Object.keys(JSON.parse(user!.content))).toEqual(["known_facts", "summary", "latest_replies"]);
+  expect(Object.keys(JSON.parse(user!.content))).toEqual(["known_facts", "other_known_facts", "summary", "latest_replies"]);
 
-  // Both at once, the Loose Ends asked thinking off and the facts not, as a fact dropped unthinking was often a clue, and
-  // one failing still closes the other's.
-  const both = scriptedTextProvider(JSON.stringify({ settled: why(1) }), JSON.stringify({ settled: why(1) }), JSON.stringify({ outdated: [2] }));
-  const bothSaves = savesWith({ ...state, looseEnds: ends(CHECK_LOOSE_ENDS) });
-  await closeLooseEnds(both.textProvider, bothSaves.saves, "save", signal);
-  expect(both.prompts.map(([system]) => system!.content.includes("In settled"))).toEqual([true, true, false]);
-  expect(both.thinkingOff).toEqual([true, true, false]);
-  expect((bothSaves.changes as [[WorldEdit]])[0][0]).toMatchObject({ settled: ["Loose end 0."], outdated: ["Fact 1."] });
-  const half = savesWith({ ...state, looseEnds: ends(CHECK_LOOSE_ENDS) });
-  await closeLooseEnds(scriptedTextProvider(new Error("down"), new Error("down"), JSON.stringify({ outdated: [2] })).textProvider, half.saves, "save", signal);
-  expect((half.changes as [[WorldEdit]])[0][0]).toMatchObject({ outdated: ["Fact 1."] });
-  expect((half.changes as [[WorldEdit]])[0][0]).not.toHaveProperty("settled");
+  // The Loose Ends' check asks nothing of the facts.
+  const ending = scriptedTextProvider(JSON.stringify({ settled: why(1) }), JSON.stringify({ settled: why(1) }));
+  const endSaves = savesWith({ ...state, looseEnds: ends(CHECK_LOOSE_ENDS) });
+  await closeLooseEnds(ending.textProvider, endSaves.saves, "save", signal);
+  expect(ending.prompts).toHaveLength(2);
+  expect((endSaves.changes as [[WorldEdit]])[0][0]).toEqual({ edit: "world", update: expect.anything(), made: 0, moved: true, settled: ["Loose end 0."] });
 
-  // Never the player's own, nor both of two that say the same.
+  // Wrapping round from a later point, still in the story's order.
+  chance.mockReturnValue(0.5);
+  const later = scriptedTextProvider(JSON.stringify({ outdated: [] }));
+  await drop(later.textProvider, savesWith(state).saves);
+  const turned = JSON.parse(later.prompts[0]![1]!.content).known_facts.map(({ text }: { text: string }) => text);
+  expect(turned).toEqual([...facts.slice(0, 5), ...facts.slice(15)]);
+  chance.mockReturnValue(0);
+
+  // Never the player's own, which isn't asked of, nor both of two that say the same.
   const said = "The brass key opens the old crypt door.";
   const again = "The old crypt door opens with the brass key.";
   const pair = { ...state, pcKnown: { ...state.pcKnown, facts: [said, again, ...facts] } };
   const own = savesWith(pair, [{ edit: "fact", old: null, new: "Fact 1." }]);
-  await closeLooseEnds(scriptedTextProvider(JSON.stringify({ outdated: [1, 2, 4] })).textProvider, own.saves, "save", signal);
+  const ownScript = scriptedTextProvider(JSON.stringify({ outdated: [1, 2] }));
+  await drop(ownScript.textProvider, own.saves);
   expect((own.changes as [[WorldEdit]])[0][0]).toMatchObject({ outdated: [said] });
+  expect(JSON.parse(ownScript.prompts[0]![1]!.content).other_known_facts).toContain("Fact 1.");
 
   // Nor one the PC learned in the latest replies, which may still be in force.
   const earlier = { ...state, pcKnown: { ...state.pcKnown, facts: facts.slice(0, 4) } };
   const recent = savesWith(state, [], earlier);
-  await closeLooseEnds(scriptedTextProvider(JSON.stringify({ outdated: [2, 6] })).textProvider, recent.saves, "save", signal);
+  await drop(scriptedTextProvider(JSON.stringify({ outdated: [2, 6] })).textProvider, recent.saves);
   expect((recent.changes as [[WorldEdit]])[0][0]).toMatchObject({ outdated: ["Fact 1."] });
 
   const few = scriptedTextProvider();
-  await closeLooseEnds(few.textProvider, savesWith({ ...state, pcKnown: { ...state.pcKnown, facts: facts.slice(1) } }).saves, "save", signal);
+  await drop(few.textProvider, savesWith({ ...state, pcKnown: { ...state.pcKnown, facts: facts.slice(1) } }).saves);
   expect(few.prompts).toHaveLength(0);
+  chance.mockRestore();
+});
+
+test("the known-facts check lands at the end of a later Turn, never on a story changed meanwhile, one at a time", async () => {
+  spyOn(Math, "random").mockReturnValue(0);
+  const facts = Array.from({ length: CHECK_FACTS }, (_, at) => `Fact ${at}.`);
+  const state = { ...structuredClone(openingState), pcKnown: { ...openingState.pcKnown, facts } };
+  let answer!: (reply: string) => void;
+  const slow = scriptedTextProvider(new Promise<string>((resolve) => (answer = resolve)));
+  const late = savesWith(state);
+  const landedOn: number[] = [];
+  const store = late.saves as unknown as Record<string, unknown>;
+  const add = store.addWorldChange as (id: string, on: number, edits: WorldEdit[]) => void;
+  store.addWorldChange = (id: string, on: number, edits: WorldEdit[]) => {
+    landedOn.push(on);
+    add(id, on, edits);
+  };
+  dropOutdatedFacts(slow.textProvider, late.saves, "save");
+  // A pause while it runs asks nothing more.
+  const busy = scriptedTextProvider();
+  dropOutdatedFacts(busy.textProvider, late.saves, "save");
+  expect(busy.prompts).toHaveLength(0);
+  answer(JSON.stringify({ outdated: [2] }));
+  await factsChecked("save");
+  // Held until a Turn ends, then on its Message.
+  expect(late.changes).toHaveLength(0);
+  store.latestMessageId = () => 9;
+  landFacts(late.saves, "save");
+  expect(landedOn).toEqual([9]);
+  expect((late.changes as [[WorldEdit]])[0][0]).toMatchObject({ outdated: ["Fact 1."] });
+  // And only once.
+  landFacts(late.saves, "save");
+  expect(late.changes).toHaveLength(1);
+
+  // The Message it read rewritten meanwhile, the facts stay.
+  const changed = savesWith(state);
+  const rewritten = changed.saves as unknown as Record<string, unknown>;
+  const told = (rewritten.messages as () => { id: number; role: string; text: string }[])();
+  dropOutdatedFacts(scriptedTextProvider(JSON.stringify({ outdated: [2] })).textProvider, changed.saves, "save");
+  await factsChecked("save");
+  rewritten.messages = () => told.map((message) => (message.id === 7 ? { ...message, text: "Rewritten." } : message));
+  landFacts(changed.saves, "save");
+  expect(changed.changes).toHaveLength(0);
+
+  // A Revert stops it, and what it found is forgotten.
+  const reverted = savesWith(state);
+  const stopped = scriptedTextProvider(JSON.stringify({ outdated: [2] }));
+  dropOutdatedFacts(stopped.textProvider, reverted.saves, "save");
+  stopFactsCheck("save");
+  await factsChecked("save");
+  landFacts(reverted.saves, "save");
+  expect(reverted.changes).toHaveLength(0);
 });
 
 test("a Save gives every edit the player made, on its Messages and since, and none a World Change wrote", async () => {

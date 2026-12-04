@@ -390,10 +390,9 @@ test("a picture prompt names what each person rides, sits on or holds, as the im
   expect(prompt).toContain("name whatever it rests on, such as what each person rides, sits on or holds");
 });
 
-test("the last instruction asks for fresh prose, natural speech and none of the player's words back", () => {
+test("the rules ask for fresh prose, natural speech and none of the player's words back", () => {
   const prompt = promptFor();
 
-  expect(prompt.indexOf("Keep the prose fresh")).toBeGreaterThan(prompt.indexOf("world_rules:"));
   expect(prompt).toContain("Give each person their own voice, speaking naturally");
   expect(prompt).toContain("end on what a person in the scene does, says or now faces");
   expect(prompt).toContain("Never repeat the player's words back");

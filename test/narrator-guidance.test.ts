@@ -43,36 +43,40 @@ test("each finished Turn's recent_summary becomes the Journal's recent summary, 
   expect(lastSystem()).not.toContain("recentSummary");
 });
 
-test("the rules every story needs are built in, near the reply and out of the cached start, so Model Instructions can stay short", async () => {
+test("the rules every story needs are built in, the fixed ones in the cached start, so Model Instructions can stay short", async () => {
   play(summed("Ash reached the docks."));
   const id = await app.createSave();
 
   await playTurn(id);
 
   const start = prompts.at(-1)![0]!.content;
-  // The last word before the player's action keeps the PC's choices theirs and their thoughts private.
-  expect(lastSystem()).toContain("The player alone decides what the PC says, chooses and does");
-  expect(lastSystem()).toContain('such as a line ending in "I think", stays unspoken');
-
-  // The Narrator may invent the present but not the PC's past, and that rule leaves the cached start alone.
-  expect(lastSystem()).toContain("Invent new people, places, events and details freely in the present");
-  expect(lastSystem()).toContain("anything the PC did, said or was told earlier");
-  expect(start).not.toContain("Invent freely");
-
-  // The Narrator stops when someone waits on the PC, and that rule leaves the cached start alone.
-  expect(lastSystem()).toContain("with nothing after it: no answer for the PC");
-  expect(lastSystem()).toContain("Hours pass for the PC only when the player says so");
-  expect(start).not.toContain("with nothing after it: no answer for the PC");
-
+  // Fixed rules go in the cached start, as last they were paid uncached every Turn (ticket 148).
   for (const rule of [
+    "The player alone decides what the PC says, chooses and does",
+    'such as a line ending in "I think", stays unspoken',
+    "Invent new people, places, events and details freely in the present",
+    "anything the PC did, said or was told earlier",
     "People know only what they have seen, heard or been told themselves",
     "Carry on from the last reply",
     "Their goals and limits are their own and can conflict with the PC's",
     "Avoid melodrama, cliché and overused metaphors",
     "rather than participle phrases",
     "Never use em-dashes",
-    "carry a routine step the player gave",
     "in narration and speech alike, never against something nobody in the scene supposed",
+    "Give each person their own voice, speaking naturally",
+    "breaks world_rules is None",
+  ]) {
+    expect(start).toContain(rule);
+    expect(lastSystem()).not.toContain(rule);
+  }
+  expect(start).not.toContain("Invent freely");
+
+  // The pace stays last, as mid-prompt it was ignored, and the reminder that older replies are shortened comes after them.
+  for (const rule of [
+    "with nothing after it: no answer for the PC",
+    "Hours pass for the PC only when the player says so",
+    "carry a routine step the player gave",
+    "The older replies above are shortened",
   ]) {
     expect(lastSystem()).toContain(rule);
     expect(start).not.toContain(rule);
@@ -92,11 +96,11 @@ test("the rules every story needs are built in, near the reply and out of the ca
   expect(lastSystem()).toContain("at most one thing for the PC to answer");
 
   // No one echoes the PC, re-argues a case the PC turned down, or ends most replies on a choice of two.
-  expect(lastSystem()).toContain("Never repeat the player's words back, in the narration, as the PC's line or in anyone's answer");
+  expect(start).toContain("Never repeat the player's words back, in the narration, as the PC's line or in anyone's answer");
   // Nor a line the replies above already gave, word for word, as a confession was told again to a newcomer as it was.
-  expect(lastSystem()).toContain("Don't reuse the images, gestures, questions or lines of the replies above");
-  expect(lastSystem()).toContain("let rest what the PC has answered, refused, put off or ended, until something new gives them reason");
-  expect(lastSystem()).toContain("most replies end on something other than a question or a choice between two things");
+  expect(start).toContain("Don't reuse the images, gestures, questions or lines of the earlier replies");
+  expect(start).toContain("let rest what the PC has answered, refused, put off or ended, until something new gives them reason");
+  expect(start).toContain("most replies end on something other than a question or a choice between two things");
   const whole = prompts
     .at(-1)!
     .map(({ content }) => content)

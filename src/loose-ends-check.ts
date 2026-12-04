@@ -85,21 +85,30 @@ export async function closeLooseEnds(provider: TextProvider, saves: SaveStore, i
   ] as const)
     if (failed.status === "rejected")
       log.warning("world", "Journal not checked", { save: id, half, open: looseEnds.length, facts: pcKnown.facts.length, ...errorType(failed.reason) });
-  const settled = ending.status === "fulfilled" ? (ending.value?.settled ?? []).map(({ number }) => number) : [];
-  const closed = settledOf(ends, settled, [], MOST_CLOSED, false, GUESSING_ENDS);
-  const dropped = settledOf(facts, dropping.status === "fulfilled" ? (dropping.value?.outdated ?? []) : [], [...wrote("fact"), ...recent], MOST_DROPPED, true);
-  if (closed.settled.length + dropped.settled.length > 0)
-    saves.addWorldChange(id, basedOn, [
-      {
-        edit: "world",
-        update: { lore_entries: [], removed_lore: [], world_rules: [], plot_threads: [] },
-        made: 0,
-        moved: true,
-        ...(closed.settled.length > 0 && { settled: closed.settled }),
-        ...(dropped.settled.length > 0 && { outdated: dropped.settled }),
-      },
-    ]);
-  if (ending.status === "fulfilled" || dropping.status === "fulfilled")
+  // Only a list that was asked, as one left unasked settles as nothing.
+  const answered = (ends.length > 0 && ending.status === "fulfilled") || (facts.length > 0 && dropping.status === "fulfilled");
+  if (!answered) return;
+  try {
+    const settled = ending.status === "fulfilled" ? (ending.value?.settled ?? []).map(({ number }) => number) : [];
+    const closed = settledOf(ends, settled, [], MOST_CLOSED, false, GUESSING_ENDS);
+    const dropped = settledOf(
+      facts,
+      dropping.status === "fulfilled" ? (dropping.value?.outdated ?? []) : [],
+      [...wrote("fact"), ...recent],
+      MOST_DROPPED,
+      true,
+    );
+    if (closed.settled.length + dropped.settled.length > 0)
+      saves.addWorldChange(id, basedOn, [
+        {
+          edit: "world",
+          update: { lore_entries: [], removed_lore: [], world_rules: [], plot_threads: [] },
+          made: 0,
+          moved: true,
+          ...(closed.settled.length > 0 && { settled: closed.settled }),
+          ...(dropped.settled.length > 0 && { outdated: dropped.settled }),
+        },
+      ]);
     log.info("world", "Journal checked", {
       save: id,
       open: looseEnds.length,
@@ -112,4 +121,8 @@ export async function closeLooseEnds(provider: TextProvider, saves: SaveStore, i
       factsRecent: recent.length,
       ms: Date.now() - started,
     });
+  } catch (error) {
+    // Such as the player reverting while it ran, which leaves the Save as it was.
+    log.warning("world", "Journal not checked", { save: id, open: looseEnds.length, facts: pcKnown.facts.length, ...errorType(error) });
+  }
 }

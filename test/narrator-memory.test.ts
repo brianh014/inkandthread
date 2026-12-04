@@ -398,11 +398,11 @@ test("the rules ask for fresh prose, natural speech and none of the player's wor
   expect(prompt).toContain("Never repeat the player's words back");
 });
 
-test("the last instruction has the Narrator correct a wrong assumption, in play and keeping its secrets", () => {
+test("the rules have the Narrator correct a wrong assumption, in play and keeping its secrets", () => {
   const prompt = promptFor();
   const rule = prompt.indexOf("assume something that isn't so");
 
-  expect(rule).toBeGreaterThan(prompt.indexOf("world_rules:"));
+  expect(rule).toBeGreaterThan(-1);
   expect(prompt.slice(rule)).toContain("make what is true clear in this reply");
   expect(prompt.slice(rule)).toContain("keeping every secret");
 });

@@ -1721,7 +1721,10 @@ async function narrate(
           // A played plan's second deed stays, due now, so the next Turn brings it on; only while its doer is still with the PC, as
           // a move would tell one gone from the scene as done out of sight.
           const doerName = doer(due ?? "")?.toSorted((one, other) => other.length - one.length)[0];
-          const rest = played && clock !== undefined && doerIn(due!, next.scene.visibleCast) ? laterDeed(due!, doerName, narration) : undefined;
+          const rest =
+            played && clock !== undefined && doerIn(due!, next.scene.visibleCast) && !doerIsOne(due!, next.dead)
+              ? laterDeed(due!, doerName, narration)
+              : undefined;
           next.threadsPlan = Object.fromEntries(Object.entries(next.threadsPlan).filter(([truth]) => !overtaken.includes(truth)));
           next.threadsDue = Object.fromEntries(Object.entries(next.threadsDue).filter(([truth]) => !overtaken.includes(truth)));
           if (rest) {

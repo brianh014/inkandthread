@@ -2055,7 +2055,7 @@ test("a re-ask for a missing part that also carries faulted nows still thinks, a
 });
 
 test("a played plan of two deeds keeps its second for the next Turn, which brings it on", async () => {
-  const plan = "Kit will rob the library stacks for the ledger, and then burn it in the chapel stove.";
+  const plan = "Kit will rob the library stacks for the ledger, and then burn the pages in the chapel stove.";
   const told = play(
     narration(
       "Kit slips out of the library stacks with the ledger under an arm.",
@@ -2068,10 +2068,13 @@ test("a played plan of two deeds keeps its second for the next Turn, which bring
 
   const log = await logOf(async () => expect((await turn(id, "I watch.")).ok).toBe(true), "info");
   expect(log).toContain('"planRestKept":1');
-  expect(store().latestState(id)).toMatchObject({ threadsPlan: { [THIEF]: "Kit will then burn it in the chapel stove." }, threadsDue: { [THIEF]: 8.1 } });
+  expect(store().latestState(id)).toMatchObject({
+    threadsPlan: { [THIEF]: "Kit will then burn the pages in the chapel stove." },
+    threadsDue: { [THIEF]: 8.1 },
+  });
 
   expect((await turn(id, "I follow.")).ok).toBe(true);
-  expect(JSON.stringify(told.prompts[1])).toContain("Kit will then burn it in the chapel stove.");
+  expect(JSON.stringify(told.prompts[1])).toContain("Kit will then burn the pages in the chapel stove.");
   expect(store().latestState(id).threadsPlan).toEqual({});
 });
 
@@ -2085,4 +2088,10 @@ test("a plan's second deed is only what follows its own then, never a list's las
   expect(laterDeed(plan, undefined, first)).toBeUndefined();
   expect(laterDeed("Klein will lay out hunger, exposure, then the intimate stages.", "Klein", "Klein lays out hunger and exposure.")).toBeUndefined();
   expect(laterDeed("Vik will cut the guide rope, then steal a tin of food.", "Vik", "Vik cuts the guide rope.")).toBe("Vik will then steal a tin of food.");
+  // Nor one with a doer of its own, a "then" before the plan's verb, a list's last after "and then", or one with no words of its own.
+  expect(laterDeed("Kit will warn the cellar of the raid, and then he will confess to Ash.", "Kit", "Kit warns the cellar of the raid.")).toBeUndefined();
+  expect(laterDeed("Kit will distract the guard at the gate, then Ash will steal the key.", "Kit", "Kit distracts the guard at the gate.")).toBeUndefined();
+  expect(laterDeed("If the guards leave, then Kit will take the brass key.", "Kit", "The guards leave.")).toBeUndefined();
+  expect(laterDeed("Klein will lay out hunger, exposure, and then the intimate stages.", "Klein", "Klein lays out hunger and exposure.")).toBeUndefined();
+  expect(laterDeed("Vik will cut the guide rope, then flee.", "Vik", "Vik cuts the guide rope and flees.")).toBeUndefined();
 });

@@ -249,19 +249,17 @@ test("a move reads the Lore Entries the story names too, not only its threads', 
   expect(told.prompts[1]!.at(-1)!.content).toContain("Gulls nest");
 });
 
-test("a move is handed a secret Spark for a thread it may add, and none once more than three are open, as it can't add one then", async () => {
-  const playTwo = async (threads: string[]) => {
-    const told = play(narration("Ash climbs the dome.", nextDay()), moved(), narration("Ash looks out."));
-    const id = createSave([], undefined, threads);
+test("a move is handed a secret Spark for any thread it adds, as world creation is, and logs it only when one was added", async () => {
+  const told = play(narration("Ash climbs the dome.", nextDay()), moved(), narration("Ash looks out."));
+  const id = createSave([], undefined, [THIEF, "A smuggler pays the harbour watch.", "The mayor's seal is forged.", "A tide gauge was moved."]);
+  const log = await logOf(async () => {
     expect((await turn(id, "I climb to the dome.")).ok).toBe(true);
     expect((await turn(id, "I look out.")).ok).toBe(true);
-    return told.prompts[1]!;
-  };
-  const few = await playTwo([THIEF]);
-  expect(JSON.parse(few.at(-1)!.content).new_thread_spark).toEqual(expect.any(String));
-  expect(few[0]!.content).toContain("its truth built on new_thread_spark");
-  const many = await playTwo([THIEF, "A smuggler pays the harbour watch.", "The mayor's seal is forged.", "A tide gauge was moved."]);
-  expect(JSON.parse(many.at(-1)!.content)).not.toHaveProperty("new_thread_spark");
+  }, "info");
+  expect(JSON.parse(told.prompts[1]!.at(-1)!.content).new_thread_spark).toEqual(expect.any(String));
+  expect(told.prompts[1]![0]!.content).toContain("its truth built on new_thread_spark");
+  expect(log).toContain("World moved on");
+  expect(log).not.toContain('"spark":');
 });
 
 test("a move is told which of each thread's people are with the PC, so it never puts them elsewhere", async () => {

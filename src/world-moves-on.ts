@@ -20,6 +20,8 @@ import {
   type StateOperation,
 } from "./state-applier";
 import { nearPc, PAST_HOURS, wasOffered } from "./due-plans";
+// shortcut: world-creation imports turn-engine, which imports this, a cycle that is safe while the Spark is drawn only at run time;
+// move SPARKS to a module of its own if either ever uses the other while loading.
 import { drawSecretSpark } from "./world-creation";
 import { askForJson, jsonSchemaOf, type TextProvider } from "./turn-engine";
 import { threadPeople } from "./thread-people";
@@ -686,7 +688,9 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     };
   });
   // A model can't be prompted out of its own most average pick, so a thread added mid-story is handed one as world creation is.
-  const spark = plotThreads.length <= OPEN_THREADS ? drawSecretSpark() : undefined;
+  // Every move, as any move may remove a thread and add one in its place.
+  // shortcut: one a move, so two threads added together share it; draw one per add if plays show such pairs alike.
+  const spark = drawSecretSpark();
   const prompt: Prompt = [
     {
       role: "system",
@@ -722,8 +726,8 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
             nameForms(name).some((form) => threads.some(({ truth, now }) => mentions(`${truth}\n${now}\n${threadsPlan[truth] ?? ""}`, form, "u"))),
           ),
         ),
-        // Last, and drawn once a move, so a re-ask sends the same. Only while a thread may be added, as the cap cuts every add past three.
-        ...(spark !== undefined && { new_thread_spark: spark }),
+        // Last, and drawn once a move, so a re-ask sends the same.
+        new_thread_spark: spark,
       }),
     },
   ];
@@ -980,8 +984,8 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       // Plans the move gave for threads whose plan stood, so were not taken.
       ...(notTaken > 0 && { planKept: notTaken }),
       ...(withoutParts > 0 && { withoutPart: withoutParts }),
-      // The Spark a thread it added was handed, which is a fixed phrase, never story text.
-      ...(spark !== undefined && { spark }),
+      // The Spark the threads it added were handed, which is a fixed phrase, never story text.
+      ...(kept.some(adds) && { spark }),
       // A try thought past the limit, after which the next was asked to think not at all.
       ...(overthought && { overthought }),
       ...(answersUntaken > 0 && { answersUntaken }),

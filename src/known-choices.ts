@@ -196,7 +196,8 @@ export function withoutUnread<Operation extends StateOperation>(operations: Oper
 const CHOICES_THINKING = 1_000;
 const CHOICES_THINKING_MS = 6_000;
 // A request silent this long is asked once more, as one in eight on a slow host sent nothing in the 25 s Choices have.
-const CHOICES_FIRST_BYTE_MS = 8_000;
+// Not sooner, as Gemini 4 Neon thinking off sent its first line at 10 to 12.4 s, so every first ask was cut at 8 s.
+const CHOICES_FIRST_BYTE_MS = 15_000;
 
 /**
  * Three Choices for a reply that came without usable ones, asked of the Narrator alone, so the Turn's story isn't lost for them.

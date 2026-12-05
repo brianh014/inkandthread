@@ -150,3 +150,19 @@ test("a surname after 'the' still finds its owner", () => {
   const ripper: State = { ...openingState, npcs: [{ name: "Jack the Ripper", appearance: "a man in a long coat" }] };
   expect(applyOperations(ripper, [{ op: "npc_dies", name: "Ripper" }]).next.dead).toEqual(["Jack the Ripper"]);
 });
+
+test("someone met and listed again with looks, known by a short name the player hasn't read, stays out of the Journal", () => {
+  const { operations } = introduce(
+    court,
+    [{ name: "Shen Yü", appearance: "a slight woman in grey silk" }],
+    "Ash",
+    [{ op: "add_known_npc", name: "Shen" }],
+    (name) => name === "Shen Yü",
+  );
+  expect(operations).toEqual([]);
+});
+
+test("a title it doesn't list but that leads a longer name hides no one's given name", () => {
+  const camp: State = { ...openingState, npcs: [{ name: "General Mara Voss", appearance: "a scarred woman" }] };
+  for (const name of ["Mara", "Mara Voss"]) expect(applyOperations(camp, [{ op: "npc_dies", name }]).next.dead).toEqual(["General Mara Voss"]);
+});

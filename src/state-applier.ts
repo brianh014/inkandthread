@@ -363,7 +363,12 @@ export function findNamed<Npc extends { name: string }>(npcs: Npc[], mark: strin
 }
 
 // Epithets and titles that are also names (Old Man, Neil Young, Earl Hines, Duke Ellington), so kept out of TITLES.
-const LEADING = new Set(["old", "young", "big", "little", "king", "queen", "prince", "duke", "baron", "earl", "major"]);
+// shortcut: a short English-leaning list, add a word if a short name of someone it leads is refused.
+const LEADING = new Set(
+  "old young big little king queen prince duke baron earl major general chief mayor master judge abbot sheriff marshal warden ser don madame nurse agent elder".split(
+    " ",
+  ),
+);
 
 const itemWords = (item: string) =>
   ` ${
@@ -1676,8 +1681,14 @@ export function introduce(
     operations: operations.filter(
       (operation) =>
         // By the name it will be known by, as apply takes a shorter one for the whole, among those this reply adds too.
+        // Each name once, as someone met and listed again with looks was two people to a short name, so found as neither.
         (operation.op !== "add_known_npc" ||
-          !unread(findNamed([...state.npcs, ...addedNames.map((name) => ({ name }))], operation.name)?.name ?? operation.name)) &&
+          !unread(
+            findNamed(
+              [...new Set([...state.npcs.map(({ name }) => name), ...addedNames])].map((name) => ({ name })),
+              operation.name,
+            )?.name ?? operation.name,
+          )) &&
         // Not one held back, as an update would be refused and a short name would find the other with it, but someone named so exactly.
         (operation.op === "add_npc" ||
           !("name" in operation) ||

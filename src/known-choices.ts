@@ -65,6 +65,56 @@ export function unknownWords(choices: string[], state: State, seen: string, jour
   }
 }
 
+// Numbers up to a dozen are everyday ("two of them", "by nine"), and round ones may be the PC's own ("offer him a hundred",
+// "wait forty-five minutes"), so only others are held to what was given.
+const everydayNumber = (value: number) => value <= 12 || (value <= 60 && value % 5 === 0) || /^[1-9]0*$/.test(String(value));
+const UNITS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
+const TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
+const SCALES = new Map([
+  ["thousand", 1_000],
+  ["million", 1_000_000],
+]);
+const isNumberWord = (word: string) => UNITS.includes(word) || TENS.includes(word) || word === "hundred" || SCALES.has(word);
+
+/**
+ * The numbers a text gives, in figures or words, as "six hundred and twenty" is 620 and "1,200" is 1200.
+ * shortcut: English number words only, and an ordinal or decade ("19th", "1880s") reads as its figure; widen if fair Choices drop.
+ */
+export function numbersIn(text: string) {
+  const values: number[] = [];
+  let total = 0;
+  let current = 0;
+  let inNumber = false;
+  const end = () => {
+    if (inNumber) values.push(total + current);
+    total = current = 0;
+    inNumber = false;
+  };
+  // Punctuation too, which ends a number, as "twenty, one by one" isn't 21.
+  const words = text.toLowerCase().match(/\d[\d,]*(?:\.\d+)?|\p{L}+|[.,;:!?]/gu) ?? [];
+  words.forEach((word, index) => {
+    if (/^\d/.test(word)) {
+      end();
+      values.push(Number(word.replace(/,/g, "")));
+    } else if (UNITS.includes(word)) {
+      current += UNITS.indexOf(word);
+      inNumber = true;
+    } else if (TENS.includes(word)) {
+      current += (TENS.indexOf(word) + 2) * 10;
+      inNumber = true;
+    } else if (word === "hundred") {
+      current = (current || 1) * 100;
+      inNumber = true;
+    } else if (SCALES.has(word)) {
+      total += (current || 1) * SCALES.get(word)!;
+      current = 0;
+      inNumber = true;
+    } else if (!(inNumber && word === "and" && isNumberWord(words[index + 1] ?? ""))) end();
+  });
+  end();
+  return values;
+}
+
 /** Whether a word is unread in the known text, as neither it nor another form of it, as "holding" and "searched" dropped Choices when only other forms were read. */
 export function unreadIn(known: string) {
   const knownForms = new Set((known.match(/\p{L}+/gu) ?? []).flatMap(forms));
@@ -158,7 +208,8 @@ const COMMON = new Set(
   treat trick tried trip true trust truth try turn twice type uncertain under understand understood undo unless until unusual upon upper upset
   upstairs use usual usually various very view visit voice wait wake walk want warm wash waste watch way weak wear weather week weekend weight
   well went wet whole wide wild will win wipe wish within without woke wonder word wore work world worry worse worst worth write written wrong
-  wrote year yesterday yet young yourself`.split(/\s+/),
+  wrote year yesterday yet young yourself assemble beneath brought cannot council defence defense grant intend memory merely mistake
+  overnight stroke tongue unnamed`.split(/\s+/),
 );
 
 // What the player reads in the Journal as the PC's own knowledge.
@@ -322,7 +373,33 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
  * kept the secret in other words ("the Revenue" became "the authorities"); the caller asks for Choices alone if too few are left.
  */
 export function knownChoices(choices: string[], state: State, seen: string, reply: string, storyInLog = false) {
-  const leaks = unknownWords(choices, state, `${seen}\n${reply}`);
+  const read = `${seen}\n${reply}`;
+  const words = unknownWords(choices, state, read);
+  // A sum or count no one gave, as a Choice offered to enter "the six hundred and twenty" nothing had named, and was picked.
+  // Held to all the Choices call is sent, the story time too. Choices alone, as a Loose End may work out a sum or a date.
+  const given = new Set(
+    numbersIn(
+      [
+        read,
+        state.worldBrief,
+        state.summary,
+        state.recentSummary,
+        ...state.worldRules,
+        ...state.pcKnown.facts,
+        ...Object.values(state.pcKnown.summaries ?? {}),
+        ...state.looseEnds,
+        ...state.inventory.wearing,
+        ...state.inventory.carrying,
+        JSON.stringify(withClock(state.storyTime) ?? {}),
+      ].join("\n"),
+    ),
+  );
+  const leaks = choices.map((choice, index) => [
+    ...words[index]!,
+    ...numbersIn(choice)
+      .filter((value) => !everydayNumber(value) && !given.has(value))
+      .map(String),
+  ]);
   const kept = choices.filter((_, index) => leaks[index]!.length === 0);
   if (kept.length < choices.length) log.info("turn", "Choices with unknown words dropped", { leaking: choices.length - kept.length, kept: kept.length });
   // The words themselves only with Story in log, as they are story text, so a fair Choice dropped can be traced to its word.

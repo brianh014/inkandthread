@@ -2710,13 +2710,13 @@ test("a Turn's Choices reach the page as soon as they're written, before State U
   settingsStore(join(dirname(savesDir), "settings.json")).update({ textModel: "narrator/model" });
   app = startApp(
     savesDir,
-    async (_prompt, { call }) => (call === "choices" ? JSON.stringify({ choices }) : narration("The tide comes in.")),
+    async () => narration("The tide comes in."),
     scriptedDice(),
     2,
     undefined,
     undefined,
     undefined,
-    () => upkeep,
+    async (_prompt, { call }) => (call === "choices" ? JSON.stringify({ choices }) : upkeep),
     true,
   );
   const id = await app.createSave();

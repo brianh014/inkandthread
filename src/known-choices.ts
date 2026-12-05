@@ -255,7 +255,7 @@ const CHOICES_FIRST_BYTE_MS = 15_000;
 export const CHOICES_BUSY_WAIT = { ms: 3_000 };
 
 /**
- * Three Choices for a reply that came without usable ones, asked of the Narrator alone, so the Turn's story isn't lost for them.
+ * Three Choices for a reply that came without usable ones, asked alone of the Scribe's model, so the Turn's story isn't lost for them.
  * Undefined on any failure, which leaves the Turn without Choices: the player writes their own move, or Regenerates for some.
  * Sent the previous reply and the player's move too, as from the reply alone it timed out 5 times in a 30-round DeepSeek play
  * and wrote the weakest Choices when it didn't. Asked thinking off, or a level below the player's Thinking of a model that must think.

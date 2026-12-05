@@ -132,13 +132,14 @@ test("Choices that aren't three different ones are asked for again, and the repl
 });
 
 test("when fewer than three Choices are left once those built on the unknown are dropped, they are asked for again and merged", async () => {
-  // The reviewer answers State Upkeep with nothing.
-  const reviewer: TextProvider = async () => JSON.stringify({ state_operations: [] });
   const script = scriptedTextProvider(
     narration("The tide rises."),
     chosen(["I ride for Qasr.", "I climb the wall.", "I wade on."]),
     chosen(["I ride to Qasr at dawn.", "I call for help.", "I wade on."]),
   );
+  // The reviewer answers State Upkeep with nothing, and writes the Choices from the script.
+  const reviewer: TextProvider = async (prompt, request) =>
+    request.call === "choices" ? script.textProvider(prompt, request) : JSON.stringify({ state_operations: [] });
   app = startApp(savesDir, script.textProvider, undefined, undefined, undefined, undefined, undefined, reviewer, true);
   const id = await app.createSave();
 
@@ -151,13 +152,14 @@ test("when fewer than three Choices are left once those built on the unknown are
 });
 
 test("a Choice asked for again that takes the same approach as a kept one, in other words, is not added beside it", async () => {
-  const reviewer: TextProvider = async () => JSON.stringify({ state_operations: [] });
   const kept = "I turn back the sheet and examine the man's neck and scalp closely.";
   const script = scriptedTextProvider(
     narration("The tide rises."),
     chosen(["I ride for Qasr.", kept, "I wade on."]),
     chosen(["I'll pull back the sheet and examine the man's body closely, writing every mark.", "I call for help.", "I wade on."]),
   );
+  const reviewer: TextProvider = async (prompt, request) =>
+    request.call === "choices" ? script.textProvider(prompt, request) : JSON.stringify({ state_operations: [] });
   app = startApp(savesDir, script.textProvider, undefined, undefined, undefined, undefined, undefined, reviewer, true);
   const id = await app.createSave();
   await app.post(`/saves/${id}/turns`, { input: "I wade forward." });

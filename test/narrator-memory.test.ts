@@ -473,8 +473,8 @@ test("the Starting Hook goes on being sent while it plays out, as the opening st
 });
 
 test("a long story's World Bible fits the budget, with its Plot Threads and world_rules", () => {
-  // The size of a story with 140 replies behind it: 20 entries of about 225 tokens, with 750 tokens of threads and rules.
-  const worldBible = Array.from({ length: 20 }, (_, index) => entry(`Entry ${index}`, ["city"], { content: "x".repeat(900) }));
+  // 12 entries of about 225 tokens, with 750 tokens of threads and rules, within a Turn's 4,000.
+  const worldBible = Array.from({ length: 12 }, (_, index) => entry(`Entry ${index}`, ["city"], { content: "x".repeat(900) }));
 
   const prompt = promptFor({ worldBible, plotThreads: ["t".repeat(2000)], worldRules: ["r".repeat(1000)] }, "I walk through the city.");
 

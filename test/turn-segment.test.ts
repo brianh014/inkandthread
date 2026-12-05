@@ -9,6 +9,7 @@ import { logOf, tempFolder } from "./support";
 const view = (lore: Record<string, string> = {}, facts: string[] = []) => ({
   lore,
   npcs: {},
+  knows: {},
   facts: Object.fromEntries(facts.map((fact) => [fact, ""])),
   known: {},
   summaries: {},
@@ -117,6 +118,30 @@ test("a new Scene Memory starts a new segment, as it changes the front anyway", 
   const memories = (turn: number) => (turn >= 3 ? [{ firstMessage: 1, lastMessage: 2, text: "Ash arrived." }] : []);
   const sent = play(5, state, memories);
   expect(sent.map(({ shown }) => !!shown.full)).toEqual([true, false, false, true, false]);
+});
+
+test("a rewritten Story Summary waits for the next segment, so no second copy goes beside the first", () => {
+  const state = (turn: number): State => ({ ...structuredClone(openingState), summary: turn >= 2 ? "Ash crossed the bridge." : "Ash arrived." });
+  const memories = (turn: number) => (turn >= 3 ? [{ firstMessage: 1, lastMessage: 2, text: "Ash arrived." }] : []);
+  const sent = play(4, state, memories);
+  expect(sent[2]!.shown.parts.summary).toBeUndefined();
+  expect(text(sent[2]!.prompt)).not.toContain("Ash crossed the bridge.");
+  expect(sent[3]!.shown.full).toBe(true);
+  expect(text(sent[3]!.prompt)).toContain("Ash crossed the bridge.");
+});
+
+test("what people in view know goes in the segment, not the fresh tail, and is sent again when it grows", () => {
+  const state = (turn: number): State => ({
+    ...structuredClone(openingState),
+    npcs: [{ name: "Thorne", appearance: "tall" }],
+    scene: { location: "Quay", visibleCast: ["Thorne"] },
+    npcKnows: { Thorne: turn >= 2 ? ["Saw Ash at the quay.", "Ash took the key."] : ["Saw Ash at the quay."] },
+  });
+  const sent = play(3, state);
+  expect(text(sent[0]!.prompt.slice(0, -2))).toContain("Saw Ash at the quay.");
+  expect(sent[0]!.prompt.at(-2)!.content).not.toContain("Saw Ash at the quay.");
+  expect(sent[1]!.shown.parts.knows).toBeUndefined();
+  expect(sent[2]!.shown.parts.knows).toEqual({ Thorne: JSON.stringify(["Saw Ash at the quay.", "Ash took the key."]) });
 });
 
 test("a segment starts again once what later Turns added passes its cap", () => {

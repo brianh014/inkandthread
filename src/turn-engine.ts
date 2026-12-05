@@ -822,7 +822,17 @@ function turnPrompt(
       npcKnows: tokens(state.npcKnows),
       known: tokens(state.pcKnown),
       looseEnds: tokens(state.looseEnds),
+      // The whole World Bible, then what the segment's notes hold of it, which is what costs (ticket 173).
       lore: tokens(state.worldBible),
+      loreSent: tokens(
+        rest.filter(({ role }) => role === "system").flatMap(({ content }) => content.split("\n").filter((line) => line.startsWith("Lore Entries:"))),
+      ),
+      notes: tokens(
+        rest
+          .slice(0, -2)
+          .filter(({ role }) => role === "system")
+          .map(({ content }) => content),
+      ),
       // The part a provider's cache can keep from the last Turn: the front and the Messages with what earlier Turns added to them.
       segment: tokens(prompt.slice(0, prompt.length - 2).map(({ content }) => content)),
       // What this Turn added to a segment it carries on, or the whole view when it starts one (newSegment).

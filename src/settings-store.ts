@@ -190,7 +190,7 @@ const defaults = {
   reviewBaseUrl: "https://openrouter.ai/api/v1",
   reviewApiKey: "",
   reviewThinking: "same",
-  textRecentMessages: 80,
+  textRecentMessages: 40,
   answerRejectWords: 120,
   imageProvider: "openrouter",
   imageModel: "",

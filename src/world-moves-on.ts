@@ -3,7 +3,7 @@ import { MOVE_THINKING, withinLimit } from "./limits";
 import { EVERYDAY, secretWords } from "./known-choices";
 import { errorType, log } from "./logger";
 import { activateLore, wholeWord } from "./lore-activation";
-import { LORE_TOKEN_BUDGET, type Prompt, SUMMARY_EVERY, withClock } from "./prompt-assembler";
+import { type Prompt, SUMMARY_EVERY, TURN_LORE_TOKENS, withClock } from "./prompt-assembler";
 import type { SaveStore } from "./save-store";
 import type { SettingsStore } from "./settings-store";
 import {
@@ -500,13 +500,14 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
       ? `the thread you added (${kept.filter(adds).indexOf(change) + 1} of ${kept.filter(adds).length})`
       : `the now of plot_threads[${plotThreads.indexOf(change.thread)}]`;
   // Sent naming only the open truths, as models misquoted them; read as any text, so a provider that ignores the schema loses only that change.
-  // The Lore Entries the threads and story name, which a move reads and marks.
+  // The Lore Entries the threads and story name, which a move reads and marks. A Turn's budget, as the whole World Bible fit the
+  // larger one and was 42% of the prompt (ticket 174).
   const loreGiven = activateLore(
     state.worldBible,
     [...plotThreads.flatMap((truth) => [truth, threadsNow[truth] ?? "", threadsPlan[truth] ?? ""]), state.summary, ...earlierReplies, ...latestReplies].join(
       "\n",
     ),
-    LORE_TOKEN_BUDGET,
+    TURN_LORE_TOKENS,
   );
   const Move = plotThreads.length === 0 ? ThreadMove : ThreadMove.extend({ thread: z.string().min(1).meta({ enum: plotThreads }).nullable() });
   // What each thread turns on that play has yet to answer, asked of every thread, as left to a null now or a list of the settled

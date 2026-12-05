@@ -292,8 +292,9 @@ test("what changes from Turn to Turn stays out of the prompt's start, so the pro
 
   const [before, after] = prompts;
   expect(after![0]).toEqual(before![0]!);
-  // The newest two replies carry their people, so the oldest Messages are what must stay the same.
-  expect(after!.slice(1, 5)).toEqual(before!.slice(1, 5));
+  // The newest two replies are sent whole, so the one that passes them changes once, and only what comes before it stays the same.
+  expect(after!.slice(1, 4)).toEqual(before!.slice(1, 4));
+  expect(after![4]).toEqual({ role: "assistant", content: "Reply 1." });
   expect(before![0]!.content).not.toContain("Current state");
   expect(after!.at(-2)!.content).toContain("The ferry token");
 });
@@ -321,7 +322,7 @@ test("a Plot Thread's change leaves the rules, Scene Memories and Messages as th
   expect(after.at(-2)!.content).toContain("He burns the ledger.");
 });
 
-test("every reply shows its people by name only, so a reply never changes as it ages and the cache holds", () => {
+test("the newest two replies show their people by name only and the older their narration alone, so a reply changes only once as it ages", () => {
   const messages = [1, 3, 5, 7].flatMap((id) => [
     { id, role: "player" as const, text: "I wait." },
     { id: id + 1, role: "narrator" as const, text: "Mara nods." },
@@ -337,9 +338,10 @@ test("every reply shows its people by name only, so a reply never changes as it 
     promptStyle: null,
   });
 
-  const replies = prompt.filter(({ role }) => role === "assistant").map(({ content }) => JSON.parse(content).people);
+  // The older ones as their narration alone, which never changes as it ages.
+  const replies = prompt.filter(({ role }) => role === "assistant").map(({ content }) => (content.startsWith("{") ? JSON.parse(content).people : content));
   const named = [{ name: "Mara", appearance: "" }];
-  expect(replies).toEqual([named, named, named, named]);
+  expect(replies).toEqual(["Mara nods.", "Mara nods.", named, named]);
 });
 
 test("the Journal lists memories and no hidden text, and a player's edit, which can't move its range, is what the next prompt sends", async () => {

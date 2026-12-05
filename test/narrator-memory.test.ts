@@ -478,7 +478,7 @@ test("Lore Entries fill a Turn's budget whatever the Plot Threads and world_rule
 
   const prompt = promptFor({ worldBible, plotThreads: ["t".repeat(2000)], worldRules: ["r".repeat(1000)] }, "I walk through the city.");
 
-  for (const { title } of worldBible) expect(prompt).toContain(`"${title}"`);
+  for (const { title } of worldBible) expect(prompt).toContain(`- "${title}": `);
 });
 
 test("a Lore Entry a Plot Thread names comes into the prompt, so the person the plot brings on is met as the lore has them", () => {

@@ -92,7 +92,9 @@ test("each Turn's prompt starts with the last one's, up to its fresh tail, and a
   expect(sent[0]!.shown.full).toBe(true);
   for (let turn = 1; turn < sent.length; turn++) {
     const before = sent[turn - 1]!.prompt;
-    expect(text(sent[turn]!.prompt).startsWith(text(before.slice(0, -2)))).toBe(true);
+    // Up to the reply that passes the newest two, sent whole, which changes once to its narration alone.
+    const aging = before.findIndex(({ role, content }) => role === "assistant" && content.startsWith("{"));
+    expect(text(sent[turn]!.prompt).startsWith(text(before.slice(0, aging === -1 ? -2 : aging)))).toBe(true);
     expect(sent[turn]!.shown.full).toBeUndefined();
   }
   expect(sent.slice(1).map(({ shown }) => shown.parts)).toEqual([{}, {}, {}, {}]);
@@ -206,4 +208,23 @@ test("a Turn's addition that won't read means no segment up to it is used", asyn
   } finally {
     folder.remove();
   }
+});
+
+test("a segment that showed Lore as JSON, from before it went as lines, starts again rather than send it all a second time", () => {
+  const state = (): State => ({ ...structuredClone(openingState), worldBible: [entry("Message", "Everyone's messages.")] });
+  const ask = (shownBefore: Map<number, Shown>) =>
+    assembleTurn({
+      save: { worldBrief: "A drowned city", pc: { name: "Ash" }, startingHook: "" },
+      state: state(),
+      messages: pairs(2),
+      modelInstructions: "",
+      input: "Message 5.",
+      responseSchema: "{}",
+      promptStyle: null,
+      shownBefore,
+      journalEdits: [],
+    }).shown.full;
+  const shown = (line: string): Shown => ({ full: true, memories: 0, parts: { lore: { Message: line } } });
+  expect(ask(new Map([[1, shown('{"title":"Message","content":"Everyone\'s messages."}')]]))).toBe(true);
+  expect(ask(new Map([[1, shown('- "Message": Everyone\'s messages.')]]))).toBeUndefined();
 });

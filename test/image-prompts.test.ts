@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { promptStyle } from "../src/graph-builder";
 import { chestUp, expandMarks, flashlights, markNames, pcLooks, portraitsDue, restyledBy, unnamed } from "../src/image-pipeline";
 import { assemblePrompt, IN_ITS_WORLD_AND_STYLE, requestedImagePrompt } from "../src/prompt-assembler";
-import { applyOperations, openingState } from "../src/state-applier";
+import { applyOperations, findPerson, openingState } from "../src/state-applier";
 import { drawnAsMeant } from "../src/world-creation";
 
 const npcs = [
@@ -32,6 +32,20 @@ test("each mark becomes the Narrator's own phrase, beside what they do, and says
     prompt: "a tall woman in black waves at a short man with a tin badge on the quay",
     pictured: ["Hesper", null],
   });
+});
+
+test("a mark by someone's name without its epithet, lowercase particle and all, pictures them", () => {
+  const yusuf = { name: "Yusuf al-Fahmy, the Drowned Apprentice", appearance: "a thin boy" };
+  expect(expandMarks("[Yusuf al-Fahmy: a thin boy] sits.", [yusuf], pc, [yusuf.name]).pictured).toEqual([yusuf.name]);
+  // Not by a lowercase word first, nor a particle or name they don't have, as that is someone else.
+  expect(expandMarks("[the Apprentice: a thin boy] sits.", [yusuf], pc).pictured).toEqual([]);
+  const tariq = { name: "Yusuf bin Tariq", appearance: "an old man" };
+  expect(findPerson([yusuf, tariq], "Yusuf al-Fahmy")?.name).toBe(yusuf.name);
+  expect(findPerson([yusuf, tariq], "Yusuf al-Rashid")).toBeUndefined();
+  expect(findPerson([yusuf, tariq], "Yusuf the Elder")).toBeUndefined();
+  expect(findPerson([yusuf, tariq], "Yusuf the")).toBeUndefined();
+  expect(findPerson([yusuf, tariq], "Yusuf Al-Fahmy")?.name).toBe(yusuf.name);
+  expect(findPerson([yusuf, tariq], "Sheikh Yusuf al-Fahmy")?.name).toBe(yusuf.name);
 });
 
 test("a sentence the Narrator repeats goes in once", () => {

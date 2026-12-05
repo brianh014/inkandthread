@@ -1465,7 +1465,19 @@ export function introduce(
     ...operations.flatMap((operation) => (operation.op === "add_npc" ? [operation.name] : [])),
     ...people.flatMap((person) => (person.appearance.trim() ? [person.name] : [])),
   ];
-  const given = new Set([pcName, ...state.npcs.map(({ name }) => name), ...addedNames].map(givenName));
+  // A full name learned later is added and the short one merged into it, as the prompt asks, so the one merged away gives up
+  // their given name and the one merged into takes it, both before anything is applied. Only a merge of someone there, found
+  // as apply finds them, after the reply's adds. Not one into the PC, which was never refused.
+  // shortcut: ignores the order of operations, so a merge before its source's add or a chain of merges counts as if in order; read them in order if one misleads.
+  const merges = operations.flatMap((operation) => {
+    if (operation.op !== "merge_npc" || named(pcName, operation.into)) return [];
+    const name = addedNames.includes(operation.name) ? operation.name : findPerson(state.npcs, operation.name)?.name;
+    // A target by the merge's own given name only renames within it, so it adds no clash, whoever else has that name.
+    const renamed = givenName(operation.name) !== givenName(operation.into);
+    return name && name !== operation.into ? [{ name, into: operation.into, renamed }] : [];
+  });
+  const stays = (name: string) => !merges.some((merge) => merge.name === name);
+  const given = new Set([pcName, ...state.npcs.map(({ name }) => name), ...addedNames].filter(stays).map(givenName));
   // Those held back by a given name someone has.
   const waiting = new Set<string>();
   const important = (name: string) => {
@@ -1498,14 +1510,13 @@ export function introduce(
       ];
     });
   // Two people with one given name can't be told apart, by the player or by the matching above.
-  const taken = new Set([pcName, ...state.npcs.map(({ name }) => name)].map(givenName));
-  // A full name learned later is added and the short one merged into it, as the prompt asks.
-  const merging = new Set(operations.flatMap((operation) => (operation.op === "merge_npc" ? [operation.into] : [])));
+  const taken = new Set([pcName, ...state.npcs.map(({ name }) => name)].filter(stays).map(givenName));
   // Each name once, as a reply often lists someone in people and adds them in its operations too.
   const added = new Set(
-    [...introductions, ...operations].flatMap((operation) =>
-      operation.op === "add_npc" && !findNpc(state, operation.name) && !merging.has(operation.name) ? [operation.name] : [],
-    ),
+    [
+      ...[...introductions, ...operations].flatMap((operation) => (operation.op === "add_npc" ? [operation.name] : [])),
+      ...merges.flatMap(({ into, renamed }) => (renamed ? [into] : [])),
+    ].filter((name) => !findNpc(state, name) && stays(name) && !merges.some((merge) => !merge.renamed && merge.into === name)),
   );
   const refused = [...added].flatMap((name) => {
     const given = givenName(name);

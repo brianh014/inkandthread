@@ -1426,6 +1426,54 @@ test("an Important Character listed with no looks joins by their full name and g
   expect(merged.npcs).toEqual([{ name: "Shen Yü", appearance: "a slight woman in grey silk" }]);
 });
 
+test("a merge in the same reply counts in the given-name checks: its target as added, the one merged away as gone", () => {
+  const cast = ["Shen Yü"];
+  const shen = { ...openingState, npcs: [{ name: "Shen", appearance: "tall" }] };
+  // A short name merged into a looks-less Important Character introduces her rather than holding her back.
+  const named = introduce(shen, [{ name: "Shen Yü", appearance: "" }], "Ash", [{ op: "merge_npc", name: "Shen", into: "Shen Yü" }], undefined, cast);
+  expect([named.refused, named.waiting]).toEqual([[], 0]);
+  const told = applyOperations(named.state, named.operations);
+  expect([told.refused, told.next.npcs, told.next.pcKnown.npcs]).toEqual([[], [{ name: "Shen Yü", appearance: "tall" }], ["Shen Yü"]]);
+  // A merge target sharing a given name with someone else added in the same reply is refused.
+  const lo = { ...openingState, npcs: [{ name: "Lo", appearance: "tall" }] };
+  const merges = (state: typeof openingState, operations: Parameters<typeof introduce>[3]) => introduce(state, [], "Ash", operations).refused.length;
+  expect(
+    merges(lo, [
+      { op: "merge_npc", name: "Lo", into: "Shen Lo" },
+      { op: "add_npc", name: "Shen Yü", appearance: "grey silk" },
+    ]),
+  ).toBe(1);
+  expect(
+    merges(lo, [
+      { op: "add_npc", name: "Shen Lo", appearance: "tall" },
+      { op: "merge_npc", name: "Lo", into: "Shen Lo" },
+      { op: "add_npc", name: "Shen Yü", appearance: "grey silk" },
+    ]),
+  ).toBe(1);
+  // Or with someone already there, but not with the one merged away, added in the same reply or not.
+  expect(merges({ ...lo, npcs: [...lo.npcs, { name: "Shen Yü", appearance: "grey silk" }] }, [{ op: "merge_npc", name: "Lo", into: "Shen Lo" }])).toBe(1);
+  expect(merges(shen, [{ op: "merge_npc", name: "Shen", into: "Shen Yü" }])).toBe(0);
+  expect(merges({ ...shen, npcs: [{ name: "Shen Yü, the Healer", appearance: "tall" }] }, [{ op: "merge_npc", name: "Shen", into: "Shen Ka" }])).toBe(0);
+  // Nor one by the merged one's own given name, which only renames within it, though someone else has it too.
+  const shenMa = { ...shen, npcs: [...shen.npcs, { name: "Shen Ma", appearance: "short" }] };
+  expect(merges(shenMa, [{ op: "merge_npc", name: "Shen", into: "Shen Yü" }])).toBe(0);
+  expect(
+    merges(shenMa, [
+      { op: "add_npc", name: "Shen Yü", appearance: "grey silk" },
+      { op: "merge_npc", name: "Shen", into: "Shen Yü" },
+    ]),
+  ).toBe(0);
+  // Nor a merge of someone not there, which changes nothing, nor one into the PC.
+  expect(merges(shen, [{ op: "merge_npc", name: "Nobody", into: "Shen Ka" }])).toBe(0);
+  expect(merges(lo, [{ op: "merge_npc", name: "Lo", into: "Ash" }])).toBe(0);
+  expect(
+    merges(openingState, [
+      { op: "add_npc", name: "Sarah", appearance: "tall" },
+      { op: "merge_npc", name: "Sarah", into: "Sarah Connor" },
+    ]),
+  ).toBe(0);
+});
+
 test("someone a reply names by part of their name, or without their title, is the person already in the story", async () => {
   play([meeting("Owen Kade"), meeting("Owen"), meeting("Reverend Owen Kade"), meeting("Owen Kade")]);
   const byPart = await app.createSave();

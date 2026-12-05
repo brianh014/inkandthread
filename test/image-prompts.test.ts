@@ -43,6 +43,9 @@ test("a mark by someone's name without its epithet, lowercase particle and all, 
   expect(findPerson([yusuf, tariq], "Yusuf al-Fahmy")?.name).toBe(yusuf.name);
   expect(findPerson([yusuf, tariq], "Yusuf al-Rashid")).toBeUndefined();
   expect(findPerson([yusuf, tariq], "Yusuf the Elder")).toBeUndefined();
+  expect(findPerson([yusuf, tariq], "Yusuf the")).toBeUndefined();
+  expect(findPerson([yusuf, tariq], "Yusuf Al-Fahmy")?.name).toBe(yusuf.name);
+  expect(findPerson([yusuf, tariq], "Sheikh Yusuf al-Fahmy")?.name).toBe(yusuf.name);
 });
 
 test("a sentence the Narrator repeats goes in once", () => {

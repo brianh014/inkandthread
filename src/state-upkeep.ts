@@ -42,7 +42,8 @@ const operations = z.array(upkeepOperation.refine(named).nullable().catch(null))
 // five for ten rounds. Never when it did, as Upkeep then moved it again, and once wrote its wrong date into a known fact.
 // Required in the schema sent, but one missing or broken is only dropped, like an operation, so the rest of the reply stands.
 // What left the PC's hands is asked every time too, as an optional remove_item came in none of 128 Upkeeps and a thing locked away
-// came back out of the satchel. Before the operations, so a reply stopped part-way still holds it whole.
+// came back out of the satchel. After the operations, as a hurried try with thinking off, writing it first, gave none for a cord
+// just laid on a table in 8 of 9; a reply stopped part-way loses it.
 // Beside its field, as a rule at the end of the prompt was passed over: a jar the reply set down by a well was never listed.
 const putDown = z
   .array(z.string())
@@ -52,8 +53,8 @@ const putDown = z
   );
 const replyOf = (time: boolean) =>
   time
-    ? z.object({ put_down: putDown, state_operations: operations, story_time: StoryTimeMove.catch(undefined as never) })
-    : z.object({ put_down: putDown, state_operations: operations });
+    ? z.object({ state_operations: operations, put_down: putDown, story_time: StoryTimeMove.catch(undefined as never) })
+    : z.object({ state_operations: operations, put_down: putDown });
 const REPLY = { withTime: replyOf(true), withoutTime: replyOf(false) };
 type Answer = { put_down?: string[]; state_operations: (StateOperation | null)[]; story_time?: z.infer<typeof StoryTimeMove> };
 

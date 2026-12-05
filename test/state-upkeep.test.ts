@@ -607,7 +607,7 @@ test("State Upkeep gives every reply's time in a Turn where the Narrator moved n
   expect((await turn(id)).ok).toBe(true);
   // Named as the reply shows it, as on DeepSeek the clock sat at early afternoon through 30 rounds while the light went amber.
   expect(upkeep.prompts[0]![0]!.content).toContain("showing the light, a meal or the hour moved on");
-  expect(JSON.stringify(upkeep.schemas[0])).toContain('"required":["put_down","state_operations","story_time"]');
+  expect(JSON.stringify(upkeep.schemas[0])).toContain('"required":["state_operations","put_down","story_time"]');
   expect(store().latestState(id).storyTime).toMatchObject({ day: 1, date: "1st of Thaw", timeOfDay: "night" });
 
   // Not asked of a Turn whose Narrator moved time, which Upkeep would move again.

@@ -34,6 +34,16 @@ test("a shorter name two people share finds neither", () => {
   expect(next.scene.visibleCast).toEqual([]);
 });
 
+test("looks for a son not yet added never go to his father, whose name holds his", () => {
+  const forge: State = { ...openingState, npcs: [{ name: "Thomas Owen Price", appearance: "a grey-bearded smith" }] };
+  for (const name of ["Owen Price", "Owen", "Price"]) {
+    const { next, refused } = applyOperations(forge, [{ op: "update_npc", name, appearance: "a young man in an apron", portrait: true }]);
+    expect(refused).toEqual([{ op: "update_npc", reason: "no such NPC" }]);
+    expect(next.npcs[0]!.appearance).toBe("a grey-bearded smith");
+  }
+  expect(applyOperations(forge, [{ op: "update_npc", name: "Thomas", appearance: "a smith, soot-black", portrait: true }]).refused).toEqual([]);
+});
+
 test("a passing change given under a shorter name isn't ended at once", () => {
   const operations = [{ op: "update_npc" as const, name: "Shen", appearance: "a slight woman in grey silk, soaked", portrait: false }];
   const next = applyOperations({ ...court, scene: { location: "The court", visibleCast: [] } }, operations).next;

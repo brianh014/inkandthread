@@ -692,8 +692,10 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
       return;
     }
     case "update_npc": {
-      // By a shorter form of their name too, as a reply's "Shen" for "Shen Yü" was refused as no such NPC.
-      const npc = findPerson(state.npcs, operation.name);
+      // By a shorter form of their name too, as a reply's "Shen" for "Shen Yü" was refused as no such NPC, but only one starting
+      // as theirs does, so a son "Owen Price" not yet added never takes his father "Thomas Owen Price"'s looks.
+      const found = findPerson(state.npcs, operation.name);
+      const npc = found && nameForms(found.name)[1] === nameForms(operation.name)[1] ? found : undefined;
       if (!npc) return "no such NPC";
       const appearance = lasting(operation.appearance);
       // A passing change, or one told again in much the same words without saying the portrait should show it, as State Upkeep,
@@ -1132,9 +1134,9 @@ const [MORNING, NIGHT] = [2, 6];
 /** Where in the day a time of day falls, in order, or undefined for words that don't say. */
 export const dayPart = (timeOfDay = "") => DAY_PARTS.find(([words]) => words.test(timeOfDay))?.[1];
 
-const isRepeat = ({ pcKnown, looseEnds }: State, operation: StateOperation) =>
+const isRepeat = ({ pcKnown, looseEnds, npcs }: State, operation: StateOperation) =>
   (operation.op === "add_known_fact" && pcKnown.facts.includes(operation.fact)) ||
-  (operation.op === "add_known_npc" && pcKnown.npcs.includes(operation.name)) ||
+  (operation.op === "add_known_npc" && pcKnown.npcs.includes(findPerson(npcs, operation.name)?.name ?? operation.name)) ||
   (operation.op === "add_loose_end" && looseEnds.includes(operation.loose_end));
 
 // None of these contradict the narration, so they aren't worth a whole response. Someone nameless is added once they're named.
@@ -1525,7 +1527,8 @@ export function introduce(
     waiting: waiting.size,
     operations: operations.filter(
       (operation) =>
-        (operation.op !== "add_known_npc" || !unread(operation.name)) &&
+        // By the name it will be known by, as apply takes a shorter one for the whole.
+        (operation.op !== "add_known_npc" || !unread(findPerson(state.npcs, operation.name)?.name ?? operation.name)) &&
         // Not one held back, as an update would be refused and a short name would find the other with it, but someone named so exactly.
         (operation.op === "add_npc" ||
           !("name" in operation) ||

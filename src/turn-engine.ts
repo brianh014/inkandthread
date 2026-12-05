@@ -187,7 +187,10 @@ export class TurnFailed extends Error {
 // Nor writes the Journal's facts and Loose Ends, for the same reason: of twelve entries the page never showed, all were the Narrator's.
 // Nor takes them out, as left with those alone it named in them what it would have added, 37 in one looping reply.
 const JOURNAL_OPS = ["add_known_fact", "update_known_fact", "remove_known_fact", "add_loose_end", "resolve_loose_end"];
-const RETIRED = ["set_summary", "add_plot_thread", "remove_lore_entry", "resolve_plot_thread", "set_known_npc_summary", ...JOURNAL_OPS];
+// Nor keeps the PC's inventory and status, which State Upkeep reads off the reply, as their rules and schema were about 1k tokens
+// of every reply's prompt and the Narrator gave them once in 100 Turns (ticket 174).
+const RECORD_OPS = ["add_item", "remove_item", "set_health", "add_status", "remove_status"];
+const RETIRED = ["set_summary", "add_plot_thread", "remove_lore_entry", "resolve_plot_thread", "set_known_npc_summary", ...JOURNAL_OPS, ...RECORD_OPS];
 // DeepSeek filled its operations with placeholders, such as resolving a thread named "x", "none" or "", which failed whole Turns,
 // and saved an item named "x" and a known fact that was only a name, such as "Silas Grout", to the Journal.
 const PLACEHOLDER = /^[\s_]*(?:none|nonexistent|unused|placeholder|n\/a|null|\p{L})?[\s_]*$/iu;
@@ -1847,7 +1850,7 @@ async function narrate(
       if (upkeepDropped.length > 0) log.info("turn", "Upkeep operations dropped", { reason: refusalText(upkeepDropped) });
       const operations = state_operations.map(({ op }) => op);
       // With the Journal's entries, which State Upkeep writes.
-      const inPlace = (upkept ?? []).map(({ op }) => op).filter((op) => JOURNAL_OPS.includes(op));
+      const inPlace = (upkept ?? []).map(({ op }) => op).filter((op) => JOURNAL_OPS.includes(op) || RECORD_OPS.includes(op));
       counted?.({ difficulty: check?.difficulty, operations: [...operations, ...inPlace] });
       // Counts only, so that the log never repeats the story: a Check's action is the player's words, so it's left out.
       log.info("turn", "Turn committed", () => ({

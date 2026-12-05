@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import { saveStore } from "../src/save-store";
 import { settingsStore } from "../src/settings-store";
-import { introduce } from "../src/state-applier";
+import { applyOperations, introduce, openingState } from "../src/state-applier";
 import { textProvider } from "../src/text-provider";
 import {
   peopleLeftOut,
@@ -1311,6 +1311,68 @@ test("a given name is the first word after any article or title, and only clashe
   expect(refused(["Sarah"], [...adds("Sarah Connor"), { op: "merge_npc", name: "Sarah", into: "Sarah Connor" }])).toBe(0);
   expect(refused([], adds("Tom Hardy", "Tom Jones"))).toBe(1);
   expect(refused([], adds("Dr. Ash Vale"))).toBe(1);
+});
+
+test("an Important Character listed with no looks joins by their full name and gets looks later, while anyone else waits", () => {
+  const cast = ["Shen Yü"];
+  const listed = introduce(
+    openingState,
+    [
+      { name: "Shen", appearance: "" },
+      { name: "A porter", appearance: "" },
+    ],
+    "Ash",
+    [],
+    undefined,
+    cast,
+  );
+  expect(listed.state.npcs).toEqual([{ name: "Shen Yü", appearance: "" }]);
+  expect(listed.state.pcKnown.npcs).toEqual(["Shen Yü"]);
+  expect(listed.bare).toBe(1);
+
+  // Their first looks are lasting, even sent as a passing change, so they never pass back to none.
+  const looked = applyOperations(listed.state, [{ op: "update_npc", name: "Shen Yü", appearance: "a slight woman in grey silk", portrait: false }]).next;
+  expect(looked.npcs).toEqual([{ name: "Shen Yü", appearance: "a slight woman in grey silk" }]);
+
+  // The reply's own add_npc keeps its looks.
+  const added = introduce(
+    openingState,
+    [{ name: "Shen Yü", appearance: "" }],
+    "Ash",
+    [{ op: "add_npc", name: "Shen Yü", appearance: "tall" }],
+    undefined,
+    cast,
+  );
+  expect(added.bare).toBe(0);
+  expect(added.operations).toEqual([{ op: "add_npc", name: "Shen Yü", appearance: "tall" }]);
+  const short = introduce(openingState, [{ name: "Shen Yü", appearance: "" }], "Ash", [{ op: "add_npc", name: "Shen", appearance: "tall" }], undefined, cast);
+  expect([short.bare, short.refused.length]).toEqual([0, 0]);
+
+  // Listed twice, by a short name and the full one, it is the listing with looks that counts.
+  for (const people of [
+    [
+      { name: "Shen", appearance: "" },
+      { name: "Shen Yü", appearance: "tall" },
+    ],
+    [
+      { name: "Shen Yü", appearance: "" },
+      { name: "Shen", appearance: "tall" },
+    ],
+  ]) {
+    const twice = introduce(openingState, people, "Ash", [], undefined, cast);
+    expect([twice.bare, twice.refused.length, twice.state.npcs.length]).toEqual([0, 0, 1]);
+  }
+  // Nor one whose given name someone already has, as that would refuse a reply that named her rightly.
+  const shenLo = { ...openingState, npcs: [{ name: "Shen Lo", appearance: "tall" }] };
+  expect(introduce(shenLo, [{ name: "Shen Yü", appearance: "" }], "Ash", [], undefined, cast).refused).toEqual([]);
+
+  // Her update_npc in the same reply is no longer refused, and someone merged into her gives her their looks.
+  expect(applyOperations(listed.state, [{ op: "update_npc", name: "Shen Yü", appearance: "tall", portrait: null }]).refused).toEqual([]);
+  const merged = applyOperations(listed.state, [
+    { op: "add_npc", name: "The woman in grey", appearance: "a slight woman in grey silk" },
+    { op: "merge_npc", name: "The woman in grey", into: "Shen Yü" },
+  ]).next;
+  expect(merged.npcs).toEqual([{ name: "Shen Yü", appearance: "a slight woman in grey silk" }]);
 });
 
 test("someone a reply names by part of their name, or without their title, is the person already in the story", async () => {

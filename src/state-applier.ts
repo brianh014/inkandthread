@@ -499,8 +499,11 @@ function mergeNpc(state: State, mark: string, into: string) {
   if (!npc || npc.name === into) return;
   const { name } = npc;
   const { pcKnown, scene } = state;
-  if (findNpc(state, into)) state.npcs = state.npcs.filter((other) => other !== npc);
-  else npc.name = into;
+  // The merged one's looks where the kept one has none, as an Important Character may be added without looks.
+  const kept = findNpc(state, into);
+  const bare = kept && !usualLooks(kept).trim();
+  if (kept) state.npcs = state.npcs.filter((other) => other !== (bare ? kept : npc));
+  if (!kept || bare) npc.name = into;
   if (pcKnown.npcs.includes(name)) replaceOnce(pcKnown.npcs, name, into);
   if (scene.visibleCast.includes(name)) replaceOnce(scene.visibleCast, name, into);
   if (state.dead.includes(name)) state.dead = [...new Set(state.dead.map((dead) => (dead === name ? into : dead)))];
@@ -684,9 +687,9 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
       if (!npc) return "no such NPC";
       const appearance = lasting(operation.appearance);
       // A passing change, or one told again in much the same words without saying the portrait should show it, as State Upkeep,
-      // sent the passing looks, restated them and they stayed for good.
+      // sent the passing looks, restated them and they stayed for good. Never someone's first looks, which would pass back to none.
       const passing =
-        operation.portrait === false ||
+        (operation.portrait === false && usualLooks(npc).trim() !== "") ||
         (npc.usual !== undefined && operation.portrait !== true && mostlyIn(appearance, npc.appearance) && mostlyIn(npc.appearance, appearance));
       // The looks before a change dropped words of them, kept until most are back, as clothes taken off came back invented.
       // shortcut: by words, so looks reworded rather than reduced keep a stale `was` a while; compare by meaning if one misleads.
@@ -1424,14 +1427,36 @@ export function introduce(
   operations: StateOperation[],
   /** Whether someone has been named nowhere the player has read, so they aren't known to the PC. */
   unread: (name: string) => boolean = () => false,
+  /** The Save's Important Characters' names. */
+  cast: string[] = [],
 ) {
   // Someone shortened to a name only one person has is that person, not someone new.
   const known = (name: string) => findPerson(state.npcs, name)?.name;
-  // A list of people is never worth a Turn, so someone with no looks waits until they're named again. Each name once, the first
-  // listing, as a second add_npc would give them its looks.
+  // An Important Character listed with no looks joins anyway, by their full name, their looks to come by update_npc, as one whose
+  // Lore Entry the Narrator could see was taken as already there and went unrecorded for thirty Messages. Not one the reply adds.
+  // Nor one listed again with looks, or whose given name someone has. By any form of their name, as an add of a short one beside
+  // the full one would be refused for a shared given name.
+  const castMember = (name: string) =>
+    findPerson(
+      cast.map((each) => ({ name: each })),
+      name,
+    )?.name;
+  const given = new Set([pcName, ...state.npcs.map(({ name }) => name)].map(givenName));
+  const important = (name: string) => {
+    const full = castMember(name);
+    const first = full && givenName(full);
+    if (!full || (first && given.has(first))) return undefined;
+    const added = operations.some((operation) => operation.op === "add_npc" && findPerson([{ name: full }], operation.name));
+    return added || people.some((person) => person.appearance.trim() && castMember(person.name) === full) ? undefined : full;
+  };
+  // A list of people is never worth a Turn, so anyone else with no looks waits until they're named again. Each name once, the
+  // first listing, as a second add_npc would give them its looks.
   const listed = new Set<string>();
   const introductions = people
-    .filter(({ name, appearance }) => !named(pcName, name) && (known(name) || appearance.trim()))
+    .flatMap((person) => {
+      const name = known(person.name) || person.appearance.trim() ? person.name : important(person.name);
+      return name && !named(pcName, name) ? [{ name, appearance: person.appearance }] : [];
+    })
     .filter(({ name }) => !listed.has(name) && listed.add(name))
     .flatMap(({ name, appearance }): StateOperation[] => {
       const kept = known(name) ?? name;
@@ -1464,6 +1489,8 @@ export function introduce(
     state: introduced.next,
     // For the Looks filter's log line, as the people a reply names are added here.
     cut: introduced.cut,
+    // For its log line: Important Characters added with no looks.
+    bare: introductions.filter((operation) => operation.op === "add_npc" && !operation.appearance.trim()).length,
     operations: operations.filter(
       (operation) =>
         (operation.op !== "add_known_npc" || !unread(operation.name)) &&

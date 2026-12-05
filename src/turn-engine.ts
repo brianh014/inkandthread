@@ -724,6 +724,8 @@ type Narrated = {
   seen?: () => string;
   /** For the opening, the Important Characters its Starting Hook names, whom it must bring on, as an opening that skipped them left the plot they seed unplayed. */
   mustMeet?: string[];
+  /** The Save's Important Characters' names, who join the state when named, with looks or not. */
+  cast?: string[];
   /** The player's own words for an Edit, which stand in for whatever narration the reply holds. */
   narration?: string;
   /** The Scene Memory this Turn adds, if one is due and came back, and an older memory's gist, if one is due and came back. */
@@ -1057,6 +1059,7 @@ export async function playTurn(
     refusal: "The Narrator refused this message. Edit it and try again.",
     pcName: saves.read(id).pc.name,
     pcTraits: saves.read(id).pc.physicalTraits ?? "",
+    cast: (saves.read(id).importantCharacters ?? []).map(({ name }) => name),
     about: aboutPc(saves.read(id)),
     before: state,
     upkeep: reviewProvider && { provider: reviewProvider, settings, input, held: ownLines([...saves.playersEdits(id), ...saves.pendingEdits(id)]) },
@@ -1161,6 +1164,7 @@ export async function replaceResponse(
     refusal: "The Narrator refused this, so the response stays as it was.",
     pcName: saves.read(id).pc.name,
     pcTraits: saves.read(id).pc.physicalTraits ?? "",
+    cast: (saves.read(id).importantCharacters ?? []).map(({ name }) => name),
     about: aboutPc(saves.read(id)),
     before: state,
     upkeep: reviewProvider && { provider: reviewProvider, settings, input, held: ownLines([...saves.playersEdits(id), ...journalEdits]) },
@@ -1252,6 +1256,7 @@ export async function editResponse(
     refusal: "The Narrator refused this edit, so the response stays as it was.",
     pcName: saves.read(id).pc.name,
     pcTraits: saves.read(id).pc.physicalTraits ?? "",
+    cast: (saves.read(id).importantCharacters ?? []).map(({ name }) => name),
     about: aboutPc(saves.read(id)),
     before: state,
     upkeep: reviewProvider && { provider: reviewProvider, settings, input, held: ownLines([...saves.playersEdits(id), ...journalEdits]) },
@@ -1396,6 +1401,7 @@ async function narrate(
     previous = "",
     seen,
     mustMeet = [],
+    cast = [],
     narration: edited,
     memory: pendingMemory,
     due,
@@ -1561,7 +1567,7 @@ async function narrate(
       const unread = new Set(told.filter((name) => !before.pcKnown.npcs.includes(name) && hidden(name))).size;
       if (unread > 0) log.info("turn", "People the page never names kept out of the Journal", { attempt, generation, count: unread });
       // Checked before State Upkeep, so a reply that will be written again costs no call.
-      const introducedBefore = introduce(before, people, pcName, state_operations, hidden);
+      const introducedBefore = introduce(before, people, pcName, state_operations, hidden, cast);
       const narrated = applyOperations(introducedBefore.state, introducedBefore.operations, pcTraits);
       const clashesBefore = attempt < MAX_ATTEMPTS ? introducedBefore.refused : [];
       if (clashesBefore.length > 0 || narrated.refused.length > 0) throw new InvalidResponse(undefined, { cause: [...clashesBefore, ...narrated.refused] });
@@ -1715,7 +1721,7 @@ async function narrate(
         narration,
         check,
         (state) => {
-          const introduced = introduce(state, people, pcName, state_operations, hidden);
+          const introduced = introduce(state, people, pcName, state_operations, hidden, cast);
           const { next: told, refused, ignored: harmless, repeats, cut, putDown } = applyOperations(introduced.state, introduced.operations, pcTraits);
           // Dropping one would leave narration that disagrees with the state, so the whole Turn is invalid.
           // A shared name is kept on the last attempt, as losing the Turn costs more.
@@ -1829,6 +1835,7 @@ async function narrate(
           if (passing > 0) log.info("images", "Portraits left for a passing change", { count: passing });
           if (passingEnded > 0) log.info("turn", "Passing looks ended", { count: passingEnded });
           if (introduced.cut + cut + kept.cut > 0) log.info("turn", "Looks filter cut", { narrator: introduced.cut + cut, upkeep: kept.cut });
+          if (introduced.bare > 0) log.info("turn", "Important Characters added without looks", { count: introduced.bare });
           return next;
         },
         offered,

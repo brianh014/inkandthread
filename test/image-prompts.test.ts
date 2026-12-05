@@ -472,6 +472,18 @@ test("someone known and heard from out of view is due no portrait again each Tur
   expect(portraitsDue(known, { ...known, scene: { location: "The loft", visibleCast: ["Owen Price"] } })).toEqual([voice]);
 });
 
+test("someone in view added with no looks is due a portrait once given some", () => {
+  const scene = { location: "The loft", visibleCast: ["Shen Yü"] };
+  const bare = { ...openingState, npcs: [{ name: "Shen Yü", appearance: "" }], pcKnown: { facts: [], npcs: ["Shen Yü"] }, scene };
+  const looked = { ...bare, npcs: [{ name: "Shen Yü", appearance: "a slight woman in grey silk" }] };
+
+  expect(portraitsDue(bare, bare)).toEqual([]);
+  expect(portraitsDue(bare, looked)).toEqual(looked.npcs);
+  expect(portraitsDue(looked, looked)).toEqual([]);
+  // Nor redrawn, as the portrait they may have is the New Story form's, the player's choice.
+  expect(restyledBy(bare, looked)).toEqual([]);
+});
+
 test("a PC built like an NPC is still given new looks, by the words they had and the player's", () => {
   const own = "a lean man in his thirties with cropped hair, stubble and broad shoulders";
   const before = { ...openingState, npcs: [{ name: "Tam", appearance: `${own}, a bandaged scar` }] };

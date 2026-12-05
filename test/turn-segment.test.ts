@@ -226,5 +226,5 @@ test("a segment that showed Lore as JSON, from before it went as lines, starts a
     }).shown.full;
   const shown = (line: string): Shown => ({ full: true, memories: 0, parts: { lore: { Message: line } } });
   expect(ask(new Map([[1, shown('{"title":"Message","content":"Everyone\'s messages."}')]]))).toBe(true);
-  expect(ask(new Map([[1, shown("- \"Message\": Everyone's messages.")]]))).toBeUndefined();
+  expect(ask(new Map([[1, shown('- "Message": Everyone\'s messages.')]]))).toBeUndefined();
 });

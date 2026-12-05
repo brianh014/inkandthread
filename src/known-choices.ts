@@ -65,15 +65,21 @@ export function unknownWords(choices: string[], state: State, seen: string, jour
   }
 }
 
-// Numbers up to a dozen are everyday ("two of them", "by nine"), and round ones may be the PC's own ("offer him fifty", "wait
-// twenty minutes"), so only others are held to what was given.
-const EVERYDAY_NUMBER = 12;
-const ROUND = /^[1-9]0*$/;
+// Numbers up to a dozen are everyday ("two of them", "by nine"), and round ones may be the PC's own ("offer him a hundred",
+// "wait forty-five minutes"), so only others are held to what was given.
+const everydayNumber = (value: number) => value <= 12 || (value <= 60 && value % 5 === 0) || /^[1-9]0*$/.test(String(value));
 const UNITS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
 const TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
-const SCALES: Record<string, number> = { hundred: 100, thousand: 1_000, million: 1_000_000 };
+const SCALES = new Map([
+  ["thousand", 1_000],
+  ["million", 1_000_000],
+]);
+const isNumberWord = (word: string) => UNITS.includes(word) || TENS.includes(word) || word === "hundred" || SCALES.has(word);
 
-/** The numbers a text gives, in figures or words, as "six hundred and twenty" is 620 and "1,200" is 1200. */
+/**
+ * The numbers a text gives, in figures or words, as "six hundred and twenty" is 620 and "1,200" is 1200.
+ * shortcut: English number words only, and an ordinal or decade ("19th", "1880s") reads as its figure; widen if fair Choices drop.
+ */
 export function numbersIn(text: string) {
   const values: number[] = [];
   let total = 0;
@@ -84,7 +90,8 @@ export function numbersIn(text: string) {
     total = current = 0;
     inNumber = false;
   };
-  const words = text.toLowerCase().match(/\d[\d,]*(?:\.\d+)?|\p{L}+/gu) ?? [];
+  // Punctuation too, which ends a number, as "twenty, one by one" isn't 21.
+  const words = text.toLowerCase().match(/\d[\d,]*(?:\.\d+)?|\p{L}+|[.,;:!?]/gu) ?? [];
   words.forEach((word, index) => {
     if (/^\d/.test(word)) {
       end();
@@ -98,8 +105,8 @@ export function numbersIn(text: string) {
     } else if (word === "hundred") {
       current = (current || 1) * 100;
       inNumber = true;
-    } else if (SCALES[word]) {
-      total += (current || 1) * SCALES[word];
+    } else if (SCALES.has(word)) {
+      total += (current || 1) * SCALES.get(word)!;
       current = 0;
       inNumber = true;
     } else if (!(inNumber && word === "and" && isNumberWord(words[index + 1] ?? ""))) end();
@@ -107,7 +114,6 @@ export function numbersIn(text: string) {
   end();
   return values;
 }
-const isNumberWord = (word: string) => UNITS.includes(word) || TENS.includes(word) || word in SCALES;
 
 /** Whether a word is unread in the known text, as neither it nor another form of it, as "holding" and "searched" dropped Choices when only other forms were read. */
 export function unreadIn(known: string) {
@@ -373,13 +379,25 @@ export function knownChoices(choices: string[], state: State, seen: string, repl
   // Held to all the Choices call is sent, the story time too. Choices alone, as a Loose End may work out a sum or a date.
   const given = new Set(
     numbersIn(
-      [read, state.summary, state.recentSummary, ...state.pcKnown.facts, ...state.looseEnds, JSON.stringify(withClock(state.storyTime) ?? {})].join("\n"),
+      [
+        read,
+        state.worldBrief,
+        state.summary,
+        state.recentSummary,
+        ...state.worldRules,
+        ...state.pcKnown.facts,
+        ...Object.values(state.pcKnown.summaries ?? {}),
+        ...state.looseEnds,
+        ...state.inventory.wearing,
+        ...state.inventory.carrying,
+        JSON.stringify(withClock(state.storyTime) ?? {}),
+      ].join("\n"),
     ),
   );
   const leaks = choices.map((choice, index) => [
     ...words[index]!,
     ...numbersIn(choice)
-      .filter((value) => value > EVERYDAY_NUMBER && !ROUND.test(String(value)) && !given.has(value))
+      .filter((value) => !everydayNumber(value) && !given.has(value))
       .map(String),
   ]);
   const kept = choices.filter((_, index) => leaks[index]!.length === 0);

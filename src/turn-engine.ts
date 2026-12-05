@@ -1603,9 +1603,10 @@ async function narrate(
         }).then((written) => {
           const storyInLog = upkeep?.settings.read().storyInLog ?? false;
           const alive = written && withoutTheDead(written, { ...narrated.next, dead }, storyInLog);
-          // Held to what the PC knows, as a Choice may still build on a word only the secrets hold.
+          // Held to what the PC knows, as a Choice may still build on a word only the secrets hold. With this reply's recent
+          // summary, which the Choices were sent though the state takes it only once the Turn is saved.
           return alive && upkeep && seen !== undefined
-            ? knownChoices(alive, narrated.next, [seen(), about?.pc ?? "", about?.theme ?? ""].join(" "), narration, storyInLog)
+            ? knownChoices(alive, narrated.next, [seen(), about?.pc ?? "", about?.theme ?? "", recent_summary ?? ""].join(" "), narration, storyInLog)
             : alive;
         });
       // Merged with what each ask kept, up to two asks, as taking one set or the other offered two Choices when each had lost one to a leak.

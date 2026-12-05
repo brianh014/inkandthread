@@ -348,11 +348,18 @@ test("Choices met by a busy provider are asked once more after a wait, and kept 
 });
 
 test("a Choice giving a sum or count no one gave is dropped, in figures or words, but not one given nor a small or round one", () => {
-  const choices = ["I write the six hundred and twenty into the ledger.", "I pay him the 1,240 dinars.", "I offer him fifty.", "I give him two coins."];
-  expect(knownChoices(choices, state, "Tamsin rides ahead.", "She waits.")).toEqual(["I offer him fifty.", "I give him two coins."]);
+  const choices = [
+    "I write the six hundred and twenty into the ledger.",
+    "I pay him the 1,240 dinars.",
+    "I offer him fifty, and wait forty-five minutes.",
+    "I give him two coins.",
+  ];
+  expect(knownChoices(choices, state, "Tamsin rides ahead.", "She waits.")).toEqual(choices.slice(2));
   // The page's own figure, in either way of writing it, or the Journal's.
   const noted = { ...state, pcKnown: { ...state.pcKnown, facts: ["He owes twelve hundred and forty dinars."] } };
   expect(knownChoices(choices, noted, "He owes 620.", "She waits.")).toEqual(choices);
+  // A stop ends a number, so the page's "twenty. Seventeen" gives 17, not 37.
+  expect(knownChoices(["I count the seventeen."], state, "He paid twenty. Seventeen died.", "")).toEqual(["I count the seventeen."]);
 });
 
 test("an ordinary word the secrets hold, such as cannot or mistake, isn't taken for a secret", () => {

@@ -3,7 +3,7 @@ import type { Check } from "./check-resolver";
 import { errorType, log } from "./logger";
 import { knowsOfPresent, npcsWithLooks, plainMessage, presentOf, type Prompt, withClock } from "./prompt-assembler";
 import { modelName, reviewerSettings, type TextSettings } from "./settings-store";
-import { findPerson, sameItem, type State, StateOperation, StoryTimeMove } from "./state-applier";
+import { findNamed, sameItem, type State, StateOperation, StoryTimeMove } from "./state-applier";
 import { lowerThinking } from "./text-provider";
 import { askForJson, isJunk, jsonSchemaOf, StoppedOnPurpose, type TextProvider, withoutThinking } from "./turn-engine";
 
@@ -315,7 +315,7 @@ export async function upkeepOperations(
       (operation): operation is StateOperation =>
         operation !== null &&
         // By the name in the state, as a shorter one was dropped here.
-        (operation.op !== "set_known_npc_summary" || Object.hasOwn(known, findPerson(state.npcs, operation.name)?.name ?? operation.name)),
+        (operation.op !== "set_known_npc_summary" || Object.hasOwn(known, findNamed(state.npcs, operation.name)?.name ?? operation.name)),
     );
     const kept = [
       ...sent.filter(({ op }) => op === "set_scene"),

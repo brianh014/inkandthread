@@ -327,12 +327,33 @@ export function findPerson<Npc extends { name: string }>(npcs: Npc[], mark: stri
       .some((part) => /^\p{Ll}/u.test(part) && part.toLowerCase() === word.toLowerCase());
   const partly = npcs.filter(({ name }) => named(name, mark) || (nameForms(name).includes(words[0]!) && words.every((word) => ofName(name, word))));
   if (partly.length === 1) return partly[0];
-  // Or, matching no one, every word after its first where two or more remain, as a garbled "Rerend Amos Thorne" or a
-  // "Constable Owen Price" whose title is also a surname became a second person.
+  // Or, matching no one, every word after its first where two or more remain, as a garbled "Rerend Amos Thorne" became a
+  // second person.
   const rest = mark.split(/\s+/).slice(1);
   const byRest =
     partly.length === 0 && rest.length >= 2 ? npcs.filter(({ name }) => nameForms(name).includes(rest[0]!) && rest.every((word) => ofName(name, word))) : [];
   return byRest.length === 1 ? byRest[0] : undefined;
+}
+
+const nameWords = (name: string) =>
+  name
+    .toLowerCase()
+    .split(/\s+/)
+    .map((word) => word.replace(/[,.;:!?]+$/u, "").replace(/['’]s$/u, ""));
+
+/**
+ * Who a state operation names, by findPerson, but a shorter name only where it holds their given name or is their surname
+ * alone, as a son "Owen Price" not yet added took his father "Thomas Owen Price"'s looks, place in view and Journal entry.
+ */
+export function findNamed<Npc extends { name: string }>(npcs: Npc[], mark: string) {
+  const found = findPerson(npcs, mark);
+  if (!found || found.name.toLowerCase() === mark.toLowerCase()) return found;
+  // Their name before any epithet, as in "Hamid, keeper of the sluice", without an initial, as in "J. Robert Oppenheimer".
+  // shortcut: a word before the given name that isn't a title, as in "Old Tom Barker", hides it; list such words if one misleads.
+  const own = nameWords(found.name.split(",")[0]!).filter((word) => !TITLES.has(word) && word.length > 1);
+  const words = nameWords(mark);
+  // Or their surname alone, and anyone named by titles alone, as "The Captain".
+  return own.length === 0 || words.includes(own[0]!) || (words.length === 1 && words[0] === own.at(-1)) ? found : undefined;
 }
 
 const itemWords = (item: string) =>
@@ -504,7 +525,7 @@ export function closestThread(threads: string[], text: string) {
  */
 function mergeNpc(state: State, mark: string, into: string) {
   // By the name in the state, as a reply may shorten it, and the portrait follows that name.
-  const npc = findPerson(state.npcs, mark);
+  const npc = findNamed(state.npcs, mark);
   if (!npc || npc.name === into) return;
   const { name } = npc;
   const { pcKnown, scene } = state;
@@ -692,10 +713,8 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
       return;
     }
     case "update_npc": {
-      // By a shorter form of their name too, as a reply's "Shen" for "Shen Yü" was refused as no such NPC, but only one starting
-      // as theirs does, so a son "Owen Price" not yet added never takes his father "Thomas Owen Price"'s looks.
-      const found = findPerson(state.npcs, operation.name);
-      const npc = found && nameForms(found.name)[1] === nameForms(operation.name)[1] ? found : undefined;
+      // By a shorter form of their name too, as a reply's "Shen" for "Shen Yü" was refused as no such NPC.
+      const npc = findNamed(state.npcs, operation.name);
       if (!npc) return "no such NPC";
       const appearance = lasting(operation.appearance);
       // A passing change, or one told again in much the same words without saying the portrait should show it, as State Upkeep,
@@ -722,14 +741,14 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
     case "npc_dies": {
       // Their state name, as the narration may shorten it, and none for a stranger, as a reply can't be refused for one.
       // shortcut: the Narrator's alone, not State Upkeep's, which reads only the page and would mark a faked death; add it there if deaths go unrecorded.
-      const name = findPerson(state.npcs, operation.name)?.name;
+      const name = findNamed(state.npcs, operation.name)?.name;
       if (!name) return "no such NPC";
       addOnce(state.dead, name);
       return;
     }
     case "npc_learns": {
       // A reply squeezed by its schema can send a scrap here, and then they just know less.
-      const name = findPerson(state.npcs, operation.name)?.name;
+      const name = findNamed(state.npcs, operation.name)?.name;
       if (!name) return "no such NPC";
       if (!/\p{L}/u.test(operation.fact)) return "no words";
       const fact = cleanKnown(operation.fact);
@@ -745,7 +764,7 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
     case "set_scene": {
       // The cast only steers images, so a name the state lacks is left out rather than failing the Turn.
       // By their names in the state, as a shorter one left them out of the picture.
-      const visibleCast = [...new Set(operation.visible_cast.flatMap((name) => findPerson(state.npcs, name)?.name ?? []))];
+      const visibleCast = [...new Set(operation.visible_cast.flatMap((name) => findNamed(state.npcs, name)?.name ?? []))];
       state.scene = { location: operation.location, visibleCast };
       return;
     }
@@ -760,13 +779,13 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
       take(state.pcKnown.facts, operation.fact);
       return;
     case "add_known_npc": {
-      const npc = findPerson(state.npcs, operation.name);
+      const npc = findNamed(state.npcs, operation.name);
       if (!npc) return "no such NPC";
       addOnce(state.pcKnown.npcs, npc.name);
       return;
     }
     case "set_known_npc_summary": {
-      const name = findPerson(state.npcs, operation.name)?.name ?? operation.name;
+      const name = findNamed(state.npcs, operation.name)?.name ?? operation.name;
       if (!state.pcKnown.npcs.includes(name)) return "NPC not known";
       state.pcKnown.summaries = { ...state.pcKnown.summaries, [name]: operation.summary };
       return;
@@ -1136,7 +1155,7 @@ export const dayPart = (timeOfDay = "") => DAY_PARTS.find(([words]) => words.tes
 
 const isRepeat = ({ pcKnown, looseEnds, npcs }: State, operation: StateOperation) =>
   (operation.op === "add_known_fact" && pcKnown.facts.includes(operation.fact)) ||
-  (operation.op === "add_known_npc" && pcKnown.npcs.includes(findPerson(npcs, operation.name)?.name ?? operation.name)) ||
+  (operation.op === "add_known_npc" && pcKnown.npcs.includes(findNamed(npcs, operation.name)?.name ?? operation.name)) ||
   (operation.op === "add_loose_end" && looseEnds.includes(operation.loose_end));
 
 // None of these contradict the narration, so they aren't worth a whole response. Someone nameless is added once they're named.
@@ -1181,7 +1200,7 @@ export function applyOperations(state: State, operations: StateOperation[], pcTr
  */
 export function endPassingLooks(before: State, after: State, operations: StateOperation[]) {
   const given = new Set(
-    operations.flatMap((operation) => (operation.op === "update_npc" ? [findPerson(after.npcs, operation.name)?.name ?? operation.name] : [])),
+    operations.flatMap((operation) => (operation.op === "update_npc" ? [findNamed(after.npcs, operation.name)?.name ?? operation.name] : [])),
   );
   const moved = () =>
     after.scene.location !== before.scene.location || (!!before.storyTime && !!after.storyTime && after.storyTime.day !== before.storyTime.day);
@@ -1450,7 +1469,7 @@ export function introduce(
   cast: string[] = [],
 ) {
   // Someone shortened to a name only one person has is that person, not someone new.
-  const known = (name: string) => findPerson(state.npcs, name)?.name;
+  const known = (name: string) => findNamed(state.npcs, name)?.name;
   // An Important Character listed with no looks joins anyway, by their full name, their looks to come by update_npc, as one whose
   // Lore Entry the Narrator could see was taken as already there and went unrecorded for thirty Messages. Not one the reply adds.
   // Nor one listed again with looks, or whose given name someone has. By any form of their name, as an add of a short one beside
@@ -1471,7 +1490,7 @@ export function introduce(
   // shortcut: ignores the order of operations, so a merge before its source's add or a chain of merges counts as if in order; read them in order if one misleads.
   const merges = operations.flatMap((operation) => {
     if (operation.op !== "merge_npc" || named(pcName, operation.into)) return [];
-    const name = addedNames.includes(operation.name) ? operation.name : findPerson(state.npcs, operation.name)?.name;
+    const name = addedNames.includes(operation.name) ? operation.name : findNamed(state.npcs, operation.name)?.name;
     // A target by the merge's own given name only renames within it, so it adds no clash, whoever else has that name.
     const renamed = givenName(operation.name) !== givenName(operation.into);
     return name && name !== operation.into ? [{ name, into: operation.into, renamed }] : [];
@@ -1538,8 +1557,9 @@ export function introduce(
     waiting: waiting.size,
     operations: operations.filter(
       (operation) =>
-        // By the name it will be known by, as apply takes a shorter one for the whole.
-        (operation.op !== "add_known_npc" || !unread(findPerson(state.npcs, operation.name)?.name ?? operation.name)) &&
+        // By the name it will be known by, as apply takes a shorter one for the whole, among those this reply adds too.
+        (operation.op !== "add_known_npc" ||
+          !unread(findNamed([...state.npcs, ...addedNames.map((name) => ({ name }))], operation.name)?.name ?? operation.name)) &&
         // Not one held back, as an update would be refused and a short name would find the other with it, but someone named so exactly.
         (operation.op === "add_npc" ||
           !("name" in operation) ||
@@ -1553,7 +1573,7 @@ export function introduce(
 
 // Articles and titles only: words such as "old" describe someone rather than stand before their name.
 const TITLES = new Set(
-  "the a an mr mrs ms miss mx dr doctor sir dame lady lord madam officer detective captain father mother sister brother aunt uncle reverend rev sergeant inspector lieutenant colonel commander admiral professor".split(
+  "the a an mr mrs ms miss mx dr doctor sir dame lady lord madam officer detective captain father mother sister brother aunt uncle reverend rev sergeant inspector lieutenant colonel commander admiral professor constable corporal princess duchess baroness".split(
     " ",
   ),
 );

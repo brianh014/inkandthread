@@ -3,6 +3,7 @@ import { errorFields, log } from "./logger";
 import type { SettingsStore, TextSettings } from "./settings-store";
 import {
   ContentRefused,
+  ProviderBusy,
   ReplyCutOff,
   StoppedOnPurpose,
   type TextProvider,
@@ -332,7 +333,7 @@ export function textProvider(
     const failure = (error: ProviderError | undefined, status: number) => {
       if (isRefusal(error)) return new ContentRefused();
       log.verbose("text", "Text Provider error", () => ({ ...named, detail: redacted(JSON.stringify({ status, error })) }));
-      if (status === 429 || Number(error?.code) === 429) return new TextProviderFailed(BUSY);
+      if (status === 429 || Number(error?.code) === 429) return new ProviderBusy(BUSY);
       // The HTTP status only, so an error mid-stream (status 200) is the provider's own, which passes, as is a 400 for one prompt.
       if (!SETTINGS_STATUSES.includes(status)) return new TextProviderFailed(REJECTED);
       const said = error?.message && redacted(error.message);

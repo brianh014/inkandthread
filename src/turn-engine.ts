@@ -130,6 +130,8 @@ export class SettingsFault extends TextProviderFailed {
     super(message);
   }
 }
+/** A provider limiting how often it's asked (HTTP 429). */
+export class ProviderBusy extends TextProviderFailed {}
 /** A reply that sent nothing at all, neither text nor thinking, before the silence limit. */
 export class SilentFromStart extends TextProviderFailed {}
 /** The reply reached the token limit and was cut off. */
@@ -480,7 +482,7 @@ const ResponseShape = z.object({
 });
 // For the Choices, written apart from the reply in a call that sees no secret, and beside their field, as a rule mid-prompt gets ignored.
 export const CHOICES_RULE =
-  "exactly three things the PC might say or do next, each one first-person sentence of at most 25 words, built only on what the replies show has happened and the PC knows, naming no event, place or thing they don't show, and never stating as fact a name, cause or link the PC was never given, which the PC may ask about or guess at instead, fitting what they now hold, wear and have just done, never one offering again a deed the PC has finished, though one that failed may be tried a different way, nor an ask someone refused, stopped or put off unless something new gives reason to ask again, and each taking a clearly different approach, at most one of them only watching, waiting or carrying word to someone and at least one of them moving the story on toward what comes next that the PC knows of, such as setting out, acting on a plan, facing what waits, letting the hours pass until what the PC expects, or taking up what someone offers or the PC wants. Never hint at risk, difficulty, dice or a Check";
+  "exactly three things the PC might say or do next, each one first-person sentence of at most 25 words naming the deed or what is asked, not repeating the details of what the PC knows, built only on what the replies show has happened and the PC knows, naming no event, place or thing they don't show, and never stating as fact a name, amount, cause or link the PC was never given, which the PC may ask about or guess at instead, fitting what they now hold, wear and have just done, never one offering again a deed the PC has finished, though one that failed may be tried a different way, nor an ask someone refused, stopped or put off unless something new gives reason to ask again, and each taking a clearly different approach, at most one of them only watching, waiting or carrying word to someone and at least one of them moving the story on toward what comes next that the PC knows of, such as setting out, acting on a plan, facing what waits, letting the hours pass until what the PC expects, or taking up what someone offers or the PC wants. Never hint at risk, difficulty, dice or a Check";
 // Once a Check is rolled, or none can be, the schema itself forbids one and asks for the story, as the prompt's "Do not request another check" was ignored three times running.
 // Never with Choices, as Choices the Narrator wrote beside the secrets in its prompt named them in everyday words.
 // Described, as a strict mode drops minLength and a Check's result call came back with an empty narration twice in 48 Checks.
@@ -1324,7 +1326,7 @@ export async function newChoices(
     { throws: true, count: NEW_CHOICES_ASKED },
   ).catch((error) => {
     // Its own line, as the route's failure log alone read as a Turn that failed.
-    if (!signal.aborted) log.warning("turn", "New Choices failed", { save: id, message: messageId, asked: before.asked + 1, ...errorType(error) });
+    if (!signal.aborted) log.warning("turn", "New Choices failed", { save: id, message: messageId, asked: before.asked + 1, ...errorFields(error) });
     throw error;
   });
   const alive = written && withoutTheDead(written, state, storyInLog);
@@ -1601,9 +1603,10 @@ async function narrate(
         }).then((written) => {
           const storyInLog = upkeep?.settings.read().storyInLog ?? false;
           const alive = written && withoutTheDead(written, { ...narrated.next, dead }, storyInLog);
-          // Held to what the PC knows, as a Choice may still build on a word only the secrets hold.
+          // Held to what the PC knows, as a Choice may still build on a word only the secrets hold. With this reply's recent
+          // summary, which the Choices were sent though the state takes it only once the Turn is saved.
           return alive && upkeep && seen !== undefined
-            ? knownChoices(alive, narrated.next, [seen(), about?.pc ?? "", about?.theme ?? ""].join(" "), narration, storyInLog)
+            ? knownChoices(alive, narrated.next, [seen(), about?.pc ?? "", about?.theme ?? "", recent_summary ?? ""].join(" "), narration, storyInLog)
             : alive;
         });
       // Merged with what each ask kept, up to two asks, as taking one set or the other offered two Choices when each had lost one to a leak.

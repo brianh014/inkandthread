@@ -274,15 +274,16 @@ export const StateOperation = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("add_loose_end"),
     loose_end: nonEmpty,
-    // State Upkeep's alone, as the Narrator no longer adds Loose Ends.
+    // State Upkeep's alone, as the Narrator no longer adds Loose Ends. A bad one loses only the day, not the Loose End.
     in_days: z
       .number()
       .int()
       .min(0)
       .nullable()
       .default(null)
+      .catch(null)
       .describe(
-        "for one set for a coming day, such as a meeting, a test or a deadline, how many days from now it falls, 0 for today; for one loose_ends holds with no days_to_go, or that the reply moves to another day, give it again, copied exactly, with its in_days; otherwise null",
+        "for one set for a coming day, days from where the reply ends until it, 0 for that day; to date one loose_ends holds that days_to_go lacks, or move one the reply moves, give it again copied exactly; otherwise null",
       ),
   }),
   z.object({ op: z.literal("resolve_loose_end"), loose_end: nonEmpty }),
@@ -451,6 +452,10 @@ function setAside(state: State, item: string, slot: SetAside["slot"]) {
   const kept = (state.inventory.setAside ?? []).filter((thing) => !sameItem(thing.item, item));
   state.inventory.setAside = [...kept, { item, slot, place: state.scene.location }].slice(-ASIDE_KEPT);
 }
+
+/** The days of the Loose Ends still open, as one taken off and later written again in the same words never gets its old day back. */
+const daysStillOpen = (looseEnds: string[], days: Record<string, number>) =>
+  Object.fromEntries(Object.entries(days).filter(([end]) => looseEnds.includes(end)));
 
 function take(list: string[], value: string) {
   const index = list.indexOf(value);
@@ -862,20 +867,14 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
     }
     case "add_loose_end": {
       const { loose_end, in_days } = operation;
-      const { [loose_end]: _old, ...otherDays } = state.looseEndsDay;
-      // A new one without a day loses any a Loose End of these words had before it was taken off.
-      // shortcut: the player's rewording drops the day, as its new words may move it; carry it in applyEdit if dated ones lose theirs.
-      if (in_days !== null && in_days !== undefined) state.looseEndsDay = { ...otherDays, [loose_end]: (state.storyTime?.day ?? 1) + in_days };
-      else if (!state.looseEnds.includes(loose_end)) state.looseEndsDay = otherDays;
+      if (in_days !== null) state.looseEndsDay = { ...state.looseEndsDay, [loose_end]: (state.storyTime?.day ?? 1) + in_days };
       addOnce(state.looseEnds, loose_end);
       return;
     }
-    case "resolve_loose_end": {
+    case "resolve_loose_end":
       if (!take(state.looseEnds, operation.loose_end)) return "not there";
-      const { [operation.loose_end]: _gone, ...days } = state.looseEndsDay;
-      state.looseEndsDay = days;
+      state.looseEndsDay = daysStillOpen(state.looseEnds, state.looseEndsDay);
       return;
-    }
     case "add_lore_entry": {
       const { title, keywords, content } = operation;
       // The Narrator only sees activated entries, so it can repeat a title innocently: keep the first, not fail the Turn.
@@ -1516,8 +1515,11 @@ export function applyEdit(state: State, edit: WorldEdit): State {
       return { ...state, recentSummary: edit.text };
     case "fact":
       return { ...state, pcKnown: { ...state.pcKnown, facts: changeList(state.pcKnown.facts, edit) } };
-    case "looseEnd":
-      return { ...state, looseEnds: changeList(state.looseEnds, edit) };
+    case "looseEnd": {
+      // shortcut: the player's rewording drops the day, as its new words may move it; carry it here if dated ones lose theirs.
+      const looseEnds = changeList(state.looseEnds, edit);
+      return { ...state, looseEnds, looseEndsDay: daysStillOpen(looseEnds, state.looseEndsDay) };
+    }
     case "npcSummary":
       return { ...state, pcKnown: { ...state.pcKnown, summaries: { ...state.pcKnown.summaries, [edit.name]: edit.text } } };
     // A replaced response can take the memory away, and with it what this names, so a miss changes nothing.
@@ -1578,7 +1580,22 @@ export function applyEdit(state: State, edit: WorldEdit): State {
       const outdated = new Set(edit.outdated);
       const pcKnown = { ...state.pcKnown, facts: state.pcKnown.facts.filter((fact) => !outdated.has(fact)) };
       const told = edit.story && { summary: edit.story.summary, summaryReplies: edit.story.replies };
-      return { ...state, ...merged, threadsNow, threadsPlan, threadsQuestion, threadsDue, npcKnows, npcParts, threadParts, looseEnds, pcKnown, ...told };
+      const looseEndsDay = daysStillOpen(looseEnds, state.looseEndsDay);
+      return {
+        ...state,
+        ...merged,
+        threadsNow,
+        threadsPlan,
+        threadsQuestion,
+        threadsDue,
+        npcKnows,
+        npcParts,
+        threadParts,
+        looseEnds,
+        looseEndsDay,
+        pcKnown,
+        ...told,
+      };
     }
     case "inventory":
       // What's set aside stays, so it's found again when it's taken back.

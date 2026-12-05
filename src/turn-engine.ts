@@ -1992,12 +1992,7 @@ const MOST_NOTES = { add_known_fact: 2, add_loose_end: 1 } as const;
  * also reads what people know, and none that says again what the Journal holds once these operations are done. Never by whether its
  * reply has its words, which lost a third of them, nearly all true: what Upkeep is sent, no thread or lore, is what keeps them to the page.
  */
-export function groundedNotes<Operation extends StateOperation>(
-  upkept: Operation[],
-  { pcKnown, looseEnds, looseEndsDay, npcKnows }: State,
-  read: string,
-  opening = false,
-) {
+export function groundedNotes<Operation extends StateOperation>(upkept: Operation[], { pcKnown, looseEnds, npcKnows }: State, read: string, opening = false) {
   const known = Object.values(npcKnows).flat().join("\n");
   const unread = unreadIn(read);
   const told = upkept.filter((each) => {
@@ -2026,28 +2021,23 @@ export function groundedNotes<Operation extends StateOperation>(
   };
   const added = { add_known_fact: 0, add_loose_end: 0 };
   const dropped = { secret: upkept.length - told.length, repeated: 0, overMost: 0 };
-  const redated = new Set<Operation>();
-  const kept = told.flatMap((each): Operation[] => {
+  let redated = 0;
+  // One Loose End set for a coming day may come over the cap, as a question the same reply opened would push it out.
+  let datedOver = 0;
+  const kept = told.filter((each) => {
     const operation: StateOperation = each;
-    if (operation.op !== "add_loose_end" || operation.in_days === null) return [each];
-    // A day for one already open, under its own words: one dated already only when copied exactly, as one whose words say "in a
-    // week", given again each Turn, would never come.
-    const same = held.add_loose_end.find((end) => end === operation.loose_end || (!Object.hasOwn(looseEndsDay, end) && sameApproach(operation.loose_end, end)));
-    if (same === undefined) return [each];
-    const redate = { ...each, loose_end: same };
-    redated.add(redate);
-    return [redate];
-  });
-  const notes = kept.filter((each) => {
-    const operation: StateOperation = each;
-    if ((operation.op !== "add_known_fact" && operation.op !== "add_loose_end") || redated.has(each)) return true;
+    if (operation.op !== "add_known_fact" && operation.op !== "add_loose_end") return true;
     const { op } = operation;
     const note = operation.op === "add_known_fact" ? operation.fact : operation.loose_end;
-    // Never one set for a coming day over the cap, as a question the same reply opened would push it out.
     const dated = operation.op === "add_loose_end" && operation.in_days !== null;
+    // A day for one already open, given again in its exact words, as its rule asks.
+    if (dated && held.add_loose_end.includes(note)) {
+      redated++;
+      return true;
+    }
     if (secretWords(note, known, read, unread).length > 0) dropped.secret++;
     else if (held[op].some((other) => sameApproach(note, other))) dropped.repeated++;
-    else if (!dated && added[op] >= MOST_NOTES[op] * (opening ? 2 : 1)) dropped.overMost++;
+    else if (added[op] >= MOST_NOTES[op] * (opening ? 2 : 1) && !(dated && datedOver++ === 0)) dropped.overMost++;
     else {
       held[op].push(note);
       added[op]++;
@@ -2055,9 +2045,9 @@ export function groundedNotes<Operation extends StateOperation>(
     }
     return false;
   });
-  if (notes.length < upkept.length) log.info("turn", "Upkeep's Journal entries dropped", dropped);
-  if (redated.size > 0) log.info("turn", "Loose Ends given a day", { count: redated.size });
-  return notes;
+  if (kept.length < upkept.length) log.info("turn", "Upkeep's Journal entries dropped", dropped);
+  if (redated > 0) log.info("turn", "Loose Ends given a day", { count: redated });
+  return kept;
 }
 
 /**

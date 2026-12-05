@@ -244,7 +244,8 @@ export async function upkeepOperations(
           // Where the reply crossed into a new day, as a call late one night was dated by the morning the reply ended on.
           ...(began && state.storyTime && began.day !== state.storyTime.day && { story_time_when_reply_began: withClock(began) }),
           story_time: withClock(state.storyTime),
-          ...daysToGo(state),
+          // Every dated one, those past too, so it never dates again one it has dated.
+          ...daysToGo(state, true),
           // Last, as it changes every Turn.
           recent_summary: state.recentSummary,
         },
@@ -322,12 +323,15 @@ export async function upkeepOperations(
         // By the name in the state, as a shorter one was dropped here.
         (operation.op !== "set_known_npc_summary" || Object.hasOwn(known, findNamed(state.npcs, operation.name)?.name ?? operation.name)),
     );
+    // A Loose End's days after the time, as they count from where the reply ends.
+    const dated = (operation: StateOperation) => operation.op === "add_loose_end" && operation.in_days !== null;
     const kept = [
       ...sent.filter(({ op }) => op === "set_scene"),
       ...wasHeld!,
-      ...sent.filter(({ op }) => op !== "set_scene"),
+      ...sent.filter((operation) => operation.op !== "set_scene" && !dated(operation)),
       ...notHeld!,
       ...time,
+      ...sent.filter(dated),
     ] as StateOperation[];
     log.info("turn", "State Upkeep", () => ({
       model,
@@ -338,7 +342,7 @@ export async function upkeepOperations(
       lines: kept.filter(({ op }) => op === "set_known_npc_summary").length,
       ...(!timed && { storyTime: !!answer.story_time }),
       learned: kept.filter(({ op }) => op === "npc_learns").length,
-      dated: kept.filter((operation) => operation.op === "add_loose_end" && operation.in_days !== null).length,
+      dated: kept.filter(dated).length,
       ...(unthinking && { askedThinkingOff: true }),
       recentSummary: !!answer.recent_summary?.trim(),
       ms: Date.now() - started,

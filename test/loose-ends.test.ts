@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import { assemblePrompt, daysToGo, journalNote } from "../src/prompt-assembler";
 import { saveStore } from "../src/save-store";
-import { applyOperations, openingState, type State, type StateOperation } from "../src/state-applier";
+import { applyEdit, applyOperations, openingState, type State, StateOperation } from "../src/state-applier";
 import { groundedNotes } from "../src/turn-engine";
 import { logOf, narration, scriptedDice, scriptedTextProvider, startApp, tempFolder } from "./support";
 
@@ -95,8 +95,11 @@ test("a Loose End set for a coming day keeps its story day, which a resolve or a
   expect(applyOperations(dated, [add(EXAM)]).next.looseEndsDay).toEqual({ [EXAM]: 10 });
 
   expect(applyOperations(dated, [resolve(EXAM)]).next.looseEndsDay).toEqual({});
-  // Taken off another way, such as by the player, and added again with no day, it has none.
-  expect(applyOperations({ ...dated, looseEnds: [MISSING] }, [add(EXAM)]).next.looseEndsDay).toEqual({});
+  // Taken off by the player, or reworded, it loses its day, which never comes back with the same words.
+  expect(applyEdit(dated, { edit: "looseEnd", old: EXAM, new: null }).looseEndsDay).toEqual({});
+  expect(applyEdit(dated, { edit: "looseEnd", old: EXAM, new: "Ash sits the exam on the ninth." }).looseEndsDay).toEqual({});
+  // A day that isn't a whole count of days is dropped, not the Loose End.
+  expect(StateOperation.parse({ op: "add_loose_end", loose_end: EXAM, in_days: 0.5 })).toEqual(add(EXAM));
 });
 
 test("the days to go are only for open Loose Ends still to come, the nearest three, and sent beside storyTime", () => {
@@ -109,6 +112,8 @@ test("the days to go are only for open Loose Ends still to come, the nearest thr
 
   expect(daysToGo(state)).toEqual({ days_to_go: { [SOCIAL]: 0, [FAIR]: 1, [EXAM]: 7 } });
   expect(daysToGo(onDay(1))).toEqual({});
+  // State Upkeep sees every one it dated, so it dates none again.
+  expect(daysToGo(state, true)).toEqual({ days_to_go: { [MISSING]: -1, [SOCIAL]: 0, [FAIR]: 1, [EXAM]: 7 } });
 
   const prompt = promptWith({ ...onDay(5), looseEnds: [EXAM], looseEndsDay: { [EXAM]: 12 } });
   expect(prompt).toContain(`"days_to_go":{"${EXAM}":7}`);
@@ -116,23 +121,18 @@ test("the days to go are only for open Loose Ends still to come, the nearest thr
   expect(promptWith({ looseEnds: [EXAM] })).not.toContain('"days_to_go"');
 });
 
-test("State Upkeep may give a day to a Loose End already open, by its own words, over the cap; one dated already moves only when copied exactly", () => {
+test("State Upkeep may give a day to a Loose End already open only in its exact words, and one new dated Loose End over the cap", () => {
   const SCHOLARSHIP = "Ash sits the scholarship examination at the academy in a week.";
-  const DUEL = "Wren meets Corvin for the duel at the north gate on the third.";
-  const state = { ...onDay(2), looseEnds: [SCHOLARSHIP, DUEL], looseEndsDay: { [DUEL]: 4 } };
-  const moved = "Wren meets Corvin for the duel at the north gate tomorrow.";
-  const read = `${SCHOLARSHIP} ${DUEL} ${moved} Ash sits the scholarship examination at the academy in six days. Bells ring at dusk.`;
+  const reworded = "Ash sits the scholarship examination at the academy in six days.";
+  const read = `${SCHOLARSHIP} ${reworded} Bells ring at dusk. The ferry leaves at noon. The guard meets Ash at dawn.`;
+  const state = { ...onDay(2), looseEnds: [SCHOLARSHIP] };
 
-  const told = groundedNotes(
-    [add("Bells ring at dusk."), add("Ash sits the scholarship examination at the academy in six days.", 6), add(moved, 1)],
-    state,
-    read,
-  );
-
-  expect(told).toEqual([add("Bells ring at dusk."), add(SCHOLARSHIP, 6)]);
-  expect(groundedNotes([add(DUEL, 1)], state, read)).toEqual([add(DUEL, 1)]);
+  expect(groundedNotes([add(SCHOLARSHIP, 6), add(reworded, 6)], state, read)).toEqual([add(SCHOLARSHIP, 6)]);
+  expect(groundedNotes([add("Bells ring at dusk."), add("The ferry leaves at noon.", 0), add("The guard meets Ash at dawn.", 1)], state, read)).toEqual([
+    add("Bells ring at dusk."),
+    add("The ferry leaves at noon.", 0),
+  ]);
 });
-
 test("an Edit that keeps the response whole starts from the state it left, so what it changed stays though the Narrator misses it", async () => {
   const LORE = { op: "add_lore_entry", title: "The Bell", keywords: ["bell"], content: "It rings at the flood." } as StateOperation;
   play(

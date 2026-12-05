@@ -62,6 +62,28 @@ const turn = (id: string, input = "I walk home and hang up my coat.") =>
   fetch(new URL(`/saves/${id}/turns`, server.url), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ input }) });
 const upkept = (...state_operations: object[]) => JSON.stringify({ state_operations });
 
+test("State Upkeep's Loose End set for a coming day counts from where the reply ends, after the time it moved", async () => {
+  const exam = "Ash sits the exam in six days.";
+  play(
+    [narration(`Ash sleeps, and wakes to the bell. ${exam}`)],
+    [
+      JSON.stringify({
+        state_operations: [{ op: "add_loose_end", loose_end: exam, in_days: 6 }],
+        put_down: [],
+        story_time: { days_passed: 1, hours_passed: 10, date: "4th of Thaw", time_of_day: "morning" },
+      }),
+    ],
+  );
+  const id = createSave();
+
+  const log = await logOf(async () => expect((await turn(id, "I sleep.")).ok).toBe(true), "info");
+
+  const { storyTime, looseEndsDay } = store().latestState(id);
+  expect(storyTime?.day).toBe(2);
+  expect(looseEndsDay).toEqual({ [exam]: 8 });
+  expect(log).toContain('"dated":1');
+});
+
 test("State Upkeep records what the reply showed and the Narrator missed, after the Narrator's own operations", async () => {
   const { upkeep } = play(
     [narration("Ash walks home through the rain and hangs the coat by the door.", { op: "add_item", slot: "carrying", item: "a key" })],

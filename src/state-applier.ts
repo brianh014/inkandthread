@@ -349,12 +349,26 @@ export function findNamed<Npc extends { name: string }>(npcs: Npc[], mark: strin
   const found = findPerson(npcs, mark);
   if (!found || found.name.toLowerCase() === mark.toLowerCase()) return found;
   // Their name before any epithet, as in "Hamid, keeper of the sluice", without an initial, as in "J. Robert Oppenheimer".
-  // shortcut: a word before the given name that isn't a title, as in "Old Tom Barker", hides it; list such words if one misleads.
-  const own = nameWords(found.name.split(",")[0]!).filter((word) => !TITLES.has(word) && word.length > 1);
+  const full = found.name.split(",")[0]!;
+  const untitled = nameWords(full).filter((word) => !TITLES.has(word) && word.length > 1);
+  // And without epithets and titles that are also names while two words remain, as "Prince Aldric Varn" and "Old Tom Barker"
+  // weren't found as "Aldric" and "Tom", but "Earl Hines" is still Earl (#268).
+  const plain = untitled.filter((word) => !LEADING.has(word));
+  const own = plain.length >= 2 ? plain : untitled;
   const words = nameWords(mark);
-  // Or their surname alone, and anyone named by titles alone, as "The Captain".
-  return own.length === 0 || words.includes(own[0]!) || (words.length === 1 && words[0] === own.at(-1)) ? found : undefined;
+  // Or their surname alone, the last word before a trailing epithet too, as "Owen Kade the Elder" is Kade, and anyone named by
+  // titles alone, as "The Captain".
+  const surnames = [own.at(-1), nameWords(full.split(/\s+the\s+/i)[0]!).at(-1)];
+  return own.length === 0 || words.includes(own[0]!) || (words.length === 1 && surnames.includes(words[0])) ? found : undefined;
 }
+
+// Epithets and titles that are also names (Old Man, Neil Young, Earl Hines, Duke Ellington), so kept out of TITLES.
+// shortcut: a short English-leaning list, add a word if a short name of someone it leads is refused.
+const LEADING = new Set(
+  "old young big little king queen prince duke baron earl major general chief mayor master judge abbot sheriff marshal warden ser don madame nurse agent elder".split(
+    " ",
+  ),
+);
 
 const itemWords = (item: string) =>
   ` ${
@@ -1667,8 +1681,14 @@ export function introduce(
     operations: operations.filter(
       (operation) =>
         // By the name it will be known by, as apply takes a shorter one for the whole, among those this reply adds too.
+        // Each name once, as someone met and listed again with looks was two people to a short name, so found as neither.
         (operation.op !== "add_known_npc" ||
-          !unread(findNamed([...state.npcs, ...addedNames.map((name) => ({ name }))], operation.name)?.name ?? operation.name)) &&
+          !unread(
+            findNamed(
+              [...new Set([...state.npcs.map(({ name }) => name), ...addedNames])].map((name) => ({ name })),
+              operation.name,
+            )?.name ?? operation.name,
+          )) &&
         // Not one held back, as an update would be refused and a short name would find the other with it, but someone named so exactly.
         (operation.op === "add_npc" ||
           !("name" in operation) ||
@@ -1682,7 +1702,7 @@ export function introduce(
 
 // Articles and titles only: words such as "old" describe someone rather than stand before their name.
 const TITLES = new Set(
-  "the a an mr mrs ms miss mx dr doctor sir dame lady lord madam officer detective captain father mother sister brother aunt uncle reverend rev sergeant inspector lieutenant colonel commander admiral professor constable corporal princess duchess baroness".split(
+  "the a an mr mrs ms miss mx dr doctor sir dame lady lord madam officer detective captain father mother sister brother aunt uncle reverend rev sergeant inspector lieutenant colonel commander admiral professor constable corporal princess duchess baroness count countess emperor empress".split(
     " ",
   ),
 );

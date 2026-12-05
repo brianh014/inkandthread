@@ -113,3 +113,56 @@ test("a son named in a reply is added and known as himself, not found as his fat
   expect(state.npcs.map(({ name }) => name)).toEqual(["Thomas Owen Price", "Owen Price"]);
   expect([...state.pcKnown.npcs, ...operations.flatMap((operation) => (operation.op === "add_known_npc" ? [operation.name] : []))]).toContain("Owen Price");
 });
+
+const court2: State = {
+  ...openingState,
+  npcs: [
+    { name: "Prince Aldric Varn", appearance: "a young man in a gold circlet" },
+    { name: "Old Tom Barker", appearance: "a stooped ferryman" },
+    { name: "Owen Kade the Elder", appearance: "a white-bearded elder" },
+    { name: "Earl Hines", appearance: "a pianist" },
+  ],
+};
+
+test("a title it might not know hides no one's given name", () => {
+  const { next, ignored } = applyOperations(court2, [{ op: "npc_dies", name: "Aldric" }]);
+  expect(ignored).toEqual([]);
+  expect(next.dead).toEqual(["Prince Aldric Varn"]);
+});
+
+test("an epithet before the given name hides it", () => {
+  const { next, ignored } = applyOperations(court2, [{ op: "npc_learns", name: "Tom", fact: "The ferry was cut loose." }]);
+  expect(ignored).toEqual([]);
+  expect(next.npcKnows["Old Tom Barker"]).toEqual(["The ferry was cut loose."]);
+});
+
+test("an epithet after the surname hides it", () => {
+  const { next, ignored } = applyOperations(court2, [{ op: "npc_learns", name: "Kade", fact: "The well is poisoned." }]);
+  expect(ignored).toEqual([]);
+  expect(next.npcKnows["Owen Kade the Elder"]).toEqual(["The well is poisoned."]);
+});
+
+test("a given name that is also a title still finds its owner", () => {
+  expect(applyOperations(court2, [{ op: "npc_dies", name: "Earl" }]).next.dead).toEqual(["Earl Hines"]);
+});
+
+test("a surname after 'the' still finds its owner", () => {
+  const ripper: State = { ...openingState, npcs: [{ name: "Jack the Ripper", appearance: "a man in a long coat" }] };
+  expect(applyOperations(ripper, [{ op: "npc_dies", name: "Ripper" }]).next.dead).toEqual(["Jack the Ripper"]);
+});
+
+test("someone met and listed again with looks, known by a short name the player hasn't read, stays out of the Journal", () => {
+  const { operations } = introduce(
+    court,
+    [{ name: "Shen Yü", appearance: "a slight woman in grey silk" }],
+    "Ash",
+    [{ op: "add_known_npc", name: "Shen" }],
+    (name) => name === "Shen Yü",
+  );
+  expect(operations).toEqual([]);
+});
+
+test("a title it doesn't list but that leads a longer name hides no one's given name", () => {
+  const camp: State = { ...openingState, npcs: [{ name: "General Mara Voss", appearance: "a scarred woman" }] };
+  for (const name of ["Mara", "Mara Voss"]) expect(applyOperations(camp, [{ op: "npc_dies", name }]).next.dead).toEqual(["General Mara Voss"]);
+});

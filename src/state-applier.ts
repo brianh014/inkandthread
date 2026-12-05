@@ -380,7 +380,7 @@ const uncounted = (item: string) =>
 /** Whether an item added is one put down a moment before, told again with another count: never one only sharing words, as a grey cloak changed for a blue one. */
 const restates = (was: string, item: string) => uncounted(was) === uncounted(item);
 const SMALL_WORDS = new Set(["a", "an", "the", "of", "and", "in", "on", "with", "by", "from", "for", "to", "at"]);
-/** Whether the shorter of two items, three words or more, has most of its words in the other, as "sealed copy of the bond" told again as "sealed copy of the bond, in her hand". */
+/** Whether the shorter of two items, three words or more, has all its words but one in eight in the other, never a key named for another room, as "sealed copy of the bond" told again as "sealed copy of the bond, in her hand". */
 const mostWordsOf = (one: string, other: string) => {
   // Without the small words, as "of" and "the" made an original and its copy look alike.
   const [shorter, longer] = [uncounted(one), uncounted(other)]
@@ -391,7 +391,7 @@ const mostWordsOf = (one: string, other: string) => {
         .filter((word) => !SMALL_WORDS.has(word)),
     )
     .sort((a, b) => a.length - b.length) as [string[], string[]];
-  return shorter.length >= 3 && shorter.filter((word) => longer.includes(word)).length >= shorter.length * 0.7;
+  return shorter.length >= 3 && shorter.filter((word) => longer.includes(word)).length >= shorter.length * 0.85;
 };
 /** Whether a remove names a held thing in fewer words, two or more, as "uniform boots" for "black uniform boots"; never in more, as "a letter from the captain" isn't the PC's own letter. */
 const shortFor = (held: string, item: string) => {
@@ -679,7 +679,9 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
       );
       if (alike.length === 1) {
         const { slot, held } = alike[0]!;
-        state.inventory[slot][state.inventory[slot].indexOf(held)] = operation.item;
+        // In the slot the add gives, as one told again may be the same cloak put on.
+        state.inventory[slot].splice(state.inventory[slot].indexOf(held), 1);
+        state.inventory[operation.slot].push(operation.item);
         threads.renamed?.add(operation.item);
         threads.retold = (threads.retold ?? 0) + 1;
         return;
@@ -1135,7 +1137,7 @@ function clockHours(was: StoryTime | null, day: number, timeOfDay: string, passe
   const hours = start + (!was ? 0 : fits ? passed : day === was.day ? byWords : 0);
   // A new day the hours didn't reach, as days_passed is the surer of the two, at the hour its words give.
   const dayStart = (day - 1) * 24;
-  return hours >= dayStart ? hours : dayStart + (day > (was?.day ?? 1) ? (hourOf(timeOfDay) ?? 0) : 0);
+  return hours >= dayStart ? hours : dayStart + (day > (was?.day ?? 1) ? (to ?? 0) : 0);
 }
 
 // Checked in order, as "afternoon" holds "noon" and "midnight" holds "night".
@@ -1214,9 +1216,10 @@ export function hourOf(timeOfDay: string, near?: number) {
 const JUST_BEFORE = new RegExp(`${BEFORE.source}(?:mid-?)?$`, "u");
 
 // An hour with no part of the day, after a word that makes it one or with o'clock, as "a little past six" or "after six" read as
-// no hour and a time going back by them was never refused. Not a count, as "two hours past dusk" isn't two o'clock.
+// no hour and a time going back by them was never refused. Only where the hour ends its words, as "two hours past dusk" or
+// "by two lamps" isn't two o'clock.
 const BARE = new RegExp(
-  `\\b(?:(${Object.keys(MINUTE_WORDS).join("|")})(?: minutes)? (past|to) |(${BEFORE_WORDS}|nearer|approaching|past|after|gone|about|around|just|at|by|until|till) )?(${NUMBER_WORDS.join("|")})( o'clock)?\\b(?![ -](?:minutes?|hours?|days?|nights?|weeks?|bells?|watch(?:es)?|quarters?)\\b)`,
+  `\\b(?:(${Object.keys(MINUTE_WORDS).join("|")})(?: minutes)? (past|to) |(${BEFORE_WORDS}|nearer|approaching|past|after|gone|about|around|just|at|by|until|till) )?(${NUMBER_WORDS.join("|")})( o'clock)?(?=$|[,;.]| in the\\b| at night\\b| and\\b| or\\b)`,
   "u",
 );
 /** A bare hour's place on a twelve-hour clock, or undefined for words with none. */

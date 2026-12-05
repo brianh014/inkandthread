@@ -154,3 +154,19 @@ test("an original and its copy, or an add like two the Narrator added, stay apar
   const third = { op: "add_item" as const, slot: "carrying" as const, item: "wax-sealed letter to the abbot, unopened" };
   expect(applyOperations(two.next, [third], "", two.putDown, two.added).next.inventory.carrying).toHaveLength(4);
 });
+
+test("Upkeep telling a thing the Narrator added in other words puts it in the slot it gives, and a key to another room stays a second key", () => {
+  const narrated = applyOperations(dressed, [{ op: "add_item", slot: "carrying", item: "heavy wool travelling cloak" }]);
+  const worn = applyOperations(
+    narrated.next,
+    [{ op: "add_item", slot: "wearing", item: "heavy travelling cloak of wool" }],
+    "",
+    narrated.putDown,
+    narrated.added,
+  ).next;
+  expect(worn.inventory.wearing).toContain("heavy travelling cloak of wool");
+  expect(worn.inventory.carrying).toEqual(["a notebook"]);
+  const key = applyOperations(dressed, [{ op: "add_item", slot: "carrying", item: "small brass cellar key" }]);
+  const attic = applyOperations(key.next, [{ op: "add_item", slot: "carrying", item: "small brass attic key" }], "", key.putDown, key.added).next;
+  expect(attic.inventory.carrying).toHaveLength(3);
+});

@@ -65,7 +65,7 @@ const upkept = (...state_operations: object[]) => JSON.stringify({ state_operati
 test("State Upkeep records what the reply showed and the Narrator missed, after the Narrator's own operations", async () => {
   const { upkeep } = play(
     [narration("Ash walks home through the rain and hangs the coat by the door.", { op: "add_item", slot: "carrying", item: "a key" })],
-    [upkept({ op: "set_scene", location: "Ash's flat", visible_cast: [] }, { op: "remove_item", item: "a coat" })],
+    [JSON.stringify({ put_down: ["a coat", "an umbrella"], state_operations: [{ op: "set_scene", location: "Ash's flat", visible_cast: [] }] })],
   );
   const id = createSave();
 
@@ -84,8 +84,8 @@ test("State Upkeep records what the reply showed and the Narrator missed, after 
   expect(Object.keys(sent.state).slice(0, 3)).toEqual(["pc_name", "known_facts", "npc_knows"]);
   expect(Object.keys(sent.state).at(-1)).toBe("story_time");
   expect(Object.keys(sent.state)).not.toContain("worldBible");
-  expect(log).toContain('"operations":["set_scene","remove_item"]');
-  expect(log).toContain('"upkeepRefused":0');
+  expect(log).toContain('"operations":["set_scene","remove_item","remove_item"],"dropped":0,"putDown":1,"putDownNotHeld":1');
+  expect(log).toContain('"upkeepRefused":1');
   expect(log).not.toContain("Ash's flat");
   // Sent its thinking budget.
   expect(upkeep.budgets[0]).toBe(1000);
@@ -408,7 +408,10 @@ test("reviews lowered after a time-out stay lowered, however quick the next are,
 });
 
 test("an operation of State Upkeep's that the state refuses is dropped, and the rest still apply", async () => {
-  play([narration("Ash walks home.")], [upkept({ op: "remove_item", item: "a hat" }, { op: "set_scene", location: "Ash's flat", visible_cast: [] })]);
+  play(
+    [narration("Ash walks home.")],
+    [JSON.stringify({ put_down: ["a hat"], state_operations: [{ op: "set_scene", location: "Ash's flat", visible_cast: [] }] })],
+  );
   const id = createSave();
 
   const log = await logOf(async () => expect((await turn(id)).ok).toBe(true), "info");
@@ -604,7 +607,7 @@ test("State Upkeep gives every reply's time in a Turn where the Narrator moved n
   expect((await turn(id)).ok).toBe(true);
   // Named as the reply shows it, as on DeepSeek the clock sat at early afternoon through 30 rounds while the light went amber.
   expect(upkeep.prompts[0]![0]!.content).toContain("showing the light, a meal or the hour moved on");
-  expect(JSON.stringify(upkeep.schemas[0])).toContain('"required":["state_operations","story_time"]');
+  expect(JSON.stringify(upkeep.schemas[0])).toContain('"required":["state_operations","put_down","story_time"]');
   expect(store().latestState(id).storyTime).toMatchObject({ day: 1, date: "1st of Thaw", timeOfDay: "night" });
 
   // Not asked of a Turn whose Narrator moved time, which Upkeep would move again.

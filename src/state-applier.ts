@@ -334,9 +334,25 @@ const itemWords = (item: string) =>
       ?.join(" ") ?? ""
   } `;
 /** Whether two items are one: the same words, or one holding all of the other's two words or more in a row. */
-const sameItem = (held: string, item: string) => {
+export const sameItem = (held: string, item: string) => {
   const [shorter, longer] = [itemWords(held), itemWords(item)].sort((a, b) => a.length - b.length) as [string, string];
   return shorter === longer || (shorter.trim().includes(" ") && longer.includes(shorter));
+};
+
+const COUNT = /^ (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|several|some|\p{N}+) /u;
+/** An item's words without its count or plurals, as "two clay jars" told again is "one clay jar". */
+const uncounted = (item: string) =>
+  itemWords(item)
+    .replace(COUNT, " ")
+    .replace(/(s|x|z|ch|sh)es /g, "$1 ")
+    .replace(/(\p{L}{3,})s /gu, "$1 ")
+    .replace(/ s /g, " ");
+/** Whether an item added is one put down a moment before, told again with another count: never one only sharing words, as a grey cloak changed for a blue one. */
+const restates = (was: string, item: string) => uncounted(was) === uncounted(item);
+/** Whether a remove names a held thing in fewer words, two or more, as "uniform boots" for "black uniform boots"; never in more, as "a letter from the captain" isn't the PC's own letter. */
+const shortFor = (held: string, item: string) => {
+  const named = uncounted(item);
+  return named.trim().includes(" ") && uncounted(held).includes(named);
 };
 
 /** How many words of someone's looks a change must drop for the old looks to be kept, as one word is rewording. */
@@ -543,7 +559,8 @@ function mergeNpcKnows(state: State, name: string, into: string) {
 }
 
 /** The truth this reply amended each Plot Thread's to. */
-type ThreadsSoFar = { became: Map<string, string>; held?: Set<string> };
+/** `putDown`, the items this reply removed, and `renamed`, those an add gave a fuller name, by their words. */
+type ThreadsSoFar = { became: Map<string, string>; held?: Set<string>; putDown?: Set<string>; renamed?: Set<string> };
 
 /**
  * The open thread `text` names, followed to what this reply made of it, so that a thread already changed is never matched
@@ -570,6 +587,15 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
       if (isPerson(state, operation.item) || /[.!?]$/.test(operation.item.trim())) return NOT_AN_ITEM;
       // What was set aside comes back in its own words and slot, as a uniform put back on came back another colour.
       const aside = state.inventory.setAside ?? [];
+      // Put down earlier in this same reply, it is that thing moved or told again, in the add's words and slot, as a count restated
+      // by a remove and an add left two jars set aside where none were left.
+      const again = aside.findIndex(({ item }) => threads.putDown?.has(item) && restates(item, operation.item));
+      if (again >= 0) {
+        threads.putDown!.delete(aside.splice(again, 1)[0]!.item);
+        state.inventory.setAside = aside;
+        state.inventory[operation.slot].push(operation.item);
+        return;
+      }
       const back = aside.findIndex(({ item }) => sameItem(item, operation.item));
       const held = [...state.inventory.wearing, ...state.inventory.carrying].some((item) => sameItem(item, operation.item));
       if (back >= 0 && !held) {
@@ -584,26 +610,38 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
       for (const list of [state.inventory.wearing, state.inventory.carrying]) {
         const at = list.findIndex((held) => sameItem(held, operation.item));
         if (at < 0) continue;
-        if (itemWords(list[at]!) !== itemWords(operation.item)) list[at] = operation.item;
-        else if (!threads.held?.has(itemWords(operation.item))) break;
+        if (itemWords(list[at]!) !== itemWords(operation.item)) {
+          list[at] = operation.item;
+          threads.renamed?.add(operation.item);
+        } else if (!threads.held?.has(itemWords(operation.item))) break;
         else return "already there";
         return;
       }
       state.inventory[operation.slot].push(operation.item);
       return;
     }
-    case "remove_item":
+    case "remove_item": {
       for (const slot of ["carrying", "wearing"] as const)
         if (take(state.inventory[slot], operation.item)) {
           setAside(state, operation.item, slot);
+          threads.putDown?.add(operation.item);
           return;
         }
+      const near = (["carrying", "wearing"] as const).flatMap((slot) =>
+        state.inventory[slot].filter((held) => sameItem(held, operation.item)).map((held) => ({ slot, held })),
+      );
       // The old name of what an add just gave a fuller one, as a reply adds the new and removes the old: it is the same thing, still held.
-      return [...state.inventory.wearing, ...state.inventory.carrying].some((held) => sameItem(held, operation.item))
-        ? undefined
-        : isPerson(state, operation.item)
-          ? NOT_AN_ITEM
-          : "not held";
+      if (near.some(({ held }) => threads.renamed?.has(held))) return;
+      // Otherwise the one thing held under a fuller name, as removes so named were dropped and a covenant locked away came back.
+      if (near.length === 1 && shortFor(near[0]!.held, operation.item)) {
+        const { slot, held } = near[0]!;
+        take(state.inventory[slot], held);
+        setAside(state, held, slot);
+        threads.putDown?.add(held);
+        return;
+      }
+      return near.length > 0 ? undefined : isPerson(state, operation.item) ? NOT_AN_ITEM : "not held";
+    }
     case "set_health":
       if (hasNumber(operation.health)) return "has a number";
       state.status.health = operation.health;
@@ -1021,10 +1059,15 @@ function clockHours(was: StoryTime | null, day: number, timeOfDay: string, passe
 }
 
 // Checked in order, as "afternoon" holds "noon" and "midnight" holds "night".
+const BEFORE = /\b(?:to|before|nearly|almost|close to|close on|towards?|near|not yet|short of) (?:\p{L}+ )?/u;
 const HOURS: [RegExp, number][] = [
   // Before it, as "a few minutes to midnight" read as past it would be the next day.
-  [/\b(?:to|before|nearly|almost|close to|close on|towards?|near|not yet|short of) (?:\p{L}+ )?midnight/u, 23.5],
+  [new RegExp(`${BEFORE.source}midnight`, "u"), 23.5],
   [/midnight/, 0],
+  // Just before noon, as "past noon" then "before the noon tide" both read as twelve and the time went back unrefused. Past noon
+  // stays twelve, as noon said after "just past noon" isn't going back; and a hair before it, as a quarter to twelve then
+  // "nearly noon" isn't either.
+  [new RegExp(`${BEFORE.source}(?:noon|midday)`, "u"), 11.95],
   // Before "night", as a horror opening's "small hours, dark" was read as noon.
   [/small hours/, 2],
   [/afternoon/, 15],
@@ -1084,16 +1127,21 @@ const isHarmless = ({ op, reason }: { op: StateOperation["op"]; reason: string }
   reason === SOMEONE_ELSE ||
   reason === OTHERS_BODY ||
   reason === NOT_AN_ITEM ||
+  // As a remove of something already gone retried a whole Turn in the player's path, though the reply stood either way.
+  reason === "not held" ||
   reason === "matches no thread";
 
 /** Applies operations in order, so each is judged against the ones before it. */
 /** `pcTraits` is how the player described the PC, whose own words are never someone else's looks. */
-export function applyOperations(state: State, operations: StateOperation[], pcTraits = "") {
+/** `putDown`, what operations applied before these in the same Turn put down, so an add here can tell it again; it gains these ones'. */
+export function applyOperations(state: State, operations: StateOperation[], pcTraits = "", putDown = new Set<string>()) {
   const next = structuredClone(state);
   let repeats = 0;
   const threads: ThreadsSoFar = {
     became: new Map(),
     held: new Set([...state.inventory.wearing, ...state.inventory.carrying].map(itemWords)),
+    putDown,
+    renamed: new Set(),
   };
   // Each time the Looks filter took something out of looks it stored, for its log line.
   let cut = 0;
@@ -1103,7 +1151,7 @@ export function applyOperations(state: State, operations: StateOperation[], pcTr
     if (!reason && (operation.op === "add_npc" || operation.op === "update_npc") && lasting(operation.appearance) !== operation.appearance.trim()) cut++;
     return reason ? [{ op: operation.op, reason }] : [];
   });
-  return { next, refused: refusals.filter((refusal) => !isHarmless(refusal)), ignored: refusals.filter(isHarmless), repeats, cut };
+  return { next, refused: refusals.filter((refusal) => !isHarmless(refusal)), ignored: refusals.filter(isHarmless), repeats, cut, putDown };
 }
 
 /**

@@ -196,7 +196,7 @@ test("narration written before the reply shows it is not a Check request is neve
 });
 
 test("a retry tells the client to discard the narration of the failed attempt", async () => {
-  const refused = { op: "remove_item", item: "a key the PC does not have" };
+  const refused = { op: "set_health", health: "at 50%" };
   play([narrated("You unlock the door.", refused), narrated("The door stays shut.")]);
   const id = await app.createSave();
 

@@ -1701,13 +1701,14 @@ async function narrate(
         check,
         (state) => {
           const introduced = introduce(state, people, pcName, state_operations, hidden);
-          const { next: told, refused, ignored: harmless, repeats, cut } = applyOperations(introduced.state, introduced.operations, pcTraits);
+          const { next: told, refused, ignored: harmless, repeats, cut, putDown } = applyOperations(introduced.state, introduced.operations, pcTraits);
           // Dropping one would leave narration that disagrees with the state, so the whole Turn is invalid.
           // A shared name is kept on the last attempt, as losing the Turn costs more.
           const clashes = attempt < MAX_ATTEMPTS ? introduced.refused : [];
           if (clashes.length > 0 || refused.length > 0) throw new InvalidResponse(undefined, { cause: [...clashes, ...refused] });
           // After the Narrator's own, which it corrects. One the state code refuses is only dropped, as the reply already stands.
-          const kept = applyOperations(told, upkept ?? [], pcTraits);
+          // With what the Narrator put down, as its remove and Upkeep's add of the same jars by another count left both in the state.
+          const kept = applyOperations(told, upkept ?? [], pcTraits, putDown);
           upkeepDropped = [...kept.refused, ...kept.ignored];
           upkeepRefused = upkeepDropped.length;
           const next = kept.next;

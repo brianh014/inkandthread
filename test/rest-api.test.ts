@@ -186,7 +186,7 @@ test("a refused operation fails the whole Turn, including its valid operations",
         "You trade the lantern for a rope.",
         { op: "add_item", slot: "carrying", item: "lantern" },
         { op: "remove_item", item: "lantern" },
-        { op: "remove_item", item: "rope" },
+        { op: "set_health", health: "at 50%" },
       ),
     ),
   );
@@ -595,7 +595,7 @@ test("a third invalid reply fails cleanly, with no fourth attempt", async () => 
 });
 
 test("a refused operation is retried, and its valid operations never reach the Snapshot", async () => {
-  const refused = narration("You trade the lantern for a rope.", { op: "add_item", slot: "carrying", item: "lantern" }, { op: "remove_item", item: "rope" });
+  const refused = narration("You trade the lantern for a rope.", { op: "add_item", slot: "carrying", item: "lantern" }, { op: "set_health", health: "at 50%" });
   const { app, prompts } = play(refused, narration("Nobody trades."));
   const id = await app.createSave();
 
@@ -608,7 +608,7 @@ test("a refused operation is retried, and its valid operations never reach the S
 });
 
 test("invalid replies and refused operations share the two retries", async () => {
-  const refused = narration("Refused.", { op: "remove_item", item: "rope" });
+  const refused = narration("Refused.", { op: "set_health", health: "at 50%" });
   const { app, prompts } = play("Not JSON", refused, refused, narration("Never asked for."));
   const id = await app.createSave();
 
@@ -695,7 +695,7 @@ test.each([
 });
 
 test("a provider error partway through a Turn writes nothing at all", async () => {
-  const refused = narration("Refused.", { op: "add_item", slot: "carrying", item: "lantern" }, { op: "remove_item", item: "rope" });
+  const refused = narration("Refused.", { op: "add_item", slot: "carrying", item: "lantern" }, { op: "set_health", health: "at 50%" });
   const { app } = play(refused, new Error("network down"));
   const id = await app.createSave();
   const before = readFileSync(join(savesDir, `${id}.sqlite`));
@@ -909,7 +909,7 @@ test("a Check request retried after an invalid reply still rolls once", async ()
 
 test.each([
   ["an invalid reply", "Not JSON"],
-  ["a refused operation", narration("You trade.", { op: "remove_item", item: "rope" })],
+  ["a refused operation", narration("You trade.", { op: "set_health", health: "at 50%" })],
   ["a second Check request", requestCheck("Hard")],
   ["a second Check request with narration", JSON.stringify({ narration: "Again.", check: { action: "Leap", difficulty: "Hard" } })],
 ])("a result call retried after %s reuses the same roll", async (_, bad) => {
@@ -1872,8 +1872,8 @@ test("only the latest response can be edited", async () => {
 test("a replacement starts over from the state before the Turn", async () => {
   const { app } = play(
     narration("You take the key.", { op: "add_item", slot: "carrying", item: "key" }),
-    narration("You drop the key.", { op: "remove_item", item: "key" }),
-    ...Array(2).fill(narration("You drop the key.", { op: "remove_item", item: "key" })),
+    narration("You drop the key.", { op: "set_health", health: "at 50%" }),
+    ...Array(2).fill(narration("You drop the key.", { op: "set_health", health: "at 50%" })),
     narration("You leave the key.", { op: "add_item", slot: "wearing", item: "cloak" }),
   );
   const id = await app.createSave();
@@ -2008,7 +2008,7 @@ test.each([
 });
 
 test("a refused operation fails after the retries, keeping the response and its state", async () => {
-  const bad = narration("You drop it.", { op: "remove_item", item: "unicorn" });
+  const bad = narration("You drop it.", { op: "set_health", health: "at 50%" });
   const { app, prompts } = play(narration("Rain.", withRecent("It rained.")), bad, bad, bad);
   const id = await app.createSave();
   await app.post(`/saves/${id}/turns`, { input: "I wait." });

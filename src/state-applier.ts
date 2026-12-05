@@ -78,6 +78,11 @@ export type State = {
   pcKnown: { facts: string[]; npcs: string[]; summaries?: Record<string, string> };
   /** What the PC knows is still unresolved. Unlike a Plot Thread, the player reads these. */
   looseEnds: string[];
+  /**
+   * The story day (storyTime's day) each Loose End set for a coming day falls on, by its words, so the Narrator is told the days to go,
+   * as an exam "in a week" was sat the next morning while its date lived only in prose. A Save from before it has none.
+   */
+  looseEndsDay: Record<string, number>;
   /** The story's older Messages in about 100 words each, oldest first. The server sets each range, so a wrong memory can be traced to its source. */
   sceneMemories: SceneMemory[];
   worldBible: LoreEntry[];
@@ -148,6 +153,7 @@ export const openingState: State = {
   dead: [],
   pcKnown: { facts: [], npcs: [] },
   looseEnds: [],
+  looseEndsDay: {},
   sceneMemories: [],
   worldBible: [],
   worldRules: [],
@@ -187,6 +193,7 @@ export const StateSections = {
   dead: stringList,
   pcKnown: z.object({ facts: stringList, npcs: stringList, summaries: z.record(z.string(), z.string()).optional() }),
   looseEnds: stringList,
+  looseEndsDay: z.record(z.string(), z.number().int()),
   sceneMemories: z.array(z.object({ firstMessage: z.number().int(), lastMessage: z.number().int(), text: z.string(), gist: z.string().optional() })),
   worldBible: z.array(z.object({ title: z.string(), keywords: stringList, content: z.string(), hidden: z.string().optional(), alwaysOn: z.boolean() })),
   worldRules: stringList,
@@ -264,7 +271,20 @@ export const StateOperation = z.discriminatedUnion("op", [
   z.object({ op: z.literal("remove_known_fact"), fact: nonEmpty }),
   z.object({ op: z.literal("add_known_npc"), name: nonEmpty }),
   z.object({ op: z.literal("set_known_npc_summary"), name: nonEmpty, summary: nonEmpty }),
-  z.object({ op: z.literal("add_loose_end"), loose_end: nonEmpty }),
+  z.object({
+    op: z.literal("add_loose_end"),
+    loose_end: nonEmpty,
+    // State Upkeep's alone, as the Narrator no longer adds Loose Ends.
+    in_days: z
+      .number()
+      .int()
+      .min(0)
+      .nullable()
+      .default(null)
+      .describe(
+        "for one set for a coming day, such as a meeting, a test or a deadline, how many days from now it falls, 0 for today; for one loose_ends holds with no days_to_go, or that the reply moves to another day, give it again, copied exactly, with its in_days; otherwise null",
+      ),
+  }),
   z.object({ op: z.literal("resolve_loose_end"), loose_end: nonEmpty }),
   z.object({
     op: z.literal("add_lore_entry"),
@@ -840,11 +860,22 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
       state.pcKnown.summaries = { ...state.pcKnown.summaries, [name]: operation.summary };
       return;
     }
-    case "add_loose_end":
-      addOnce(state.looseEnds, operation.loose_end);
+    case "add_loose_end": {
+      const { loose_end, in_days } = operation;
+      const { [loose_end]: _old, ...otherDays } = state.looseEndsDay;
+      // A new one without a day loses any a Loose End of these words had before it was taken off.
+      // shortcut: the player's rewording drops the day, as its new words may move it; carry it in applyEdit if dated ones lose theirs.
+      if (in_days !== null && in_days !== undefined) state.looseEndsDay = { ...otherDays, [loose_end]: (state.storyTime?.day ?? 1) + in_days };
+      else if (!state.looseEnds.includes(loose_end)) state.looseEndsDay = otherDays;
+      addOnce(state.looseEnds, loose_end);
       return;
-    case "resolve_loose_end":
-      return take(state.looseEnds, operation.loose_end) ? undefined : "not there";
+    }
+    case "resolve_loose_end": {
+      if (!take(state.looseEnds, operation.loose_end)) return "not there";
+      const { [operation.loose_end]: _gone, ...days } = state.looseEndsDay;
+      state.looseEndsDay = days;
+      return;
+    }
     case "add_lore_entry": {
       const { title, keywords, content } = operation;
       // The Narrator only sees activated entries, so it can repeat a title innocently: keep the first, not fail the Turn.

@@ -2162,7 +2162,7 @@ export const speechOutsideLines = (narration: string) =>
     // Speech ends on its own punctuation inside the quote, which a sign or a title, such as "THE RED LION". doesn't.
     .some((line) => !line.startsWith("[") && /(^|[\s(—-])(“[^”]{2,}[.,!?…—-]”|"[^"]{2,}[.,!?…—-]"|['‘]\p{Lu}[^'‘’]*[.,!?…—-]['’](?!\p{L}))/u.test(line));
 const TAG_WITHOUT_BRACKET = "a speaker tag without its [";
-const PC_LINE = "a spoken line for the PC";
+export const PC_LINE = "a spoken line for the PC";
 
 type Refusal = { op: string; reason: string };
 const refusalText = (refusals: Refusal[]) => refusals.map(({ op, reason }) => `${op}: ${reason}`).join(", ");

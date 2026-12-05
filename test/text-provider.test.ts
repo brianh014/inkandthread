@@ -1454,6 +1454,15 @@ test("a merge in the same reply counts in the given-name checks: its target as a
   expect(merges({ ...lo, npcs: [...lo.npcs, { name: "Shen Yü", appearance: "grey silk" }] }, [{ op: "merge_npc", name: "Lo", into: "Shen Lo" }])).toBe(1);
   expect(merges(shen, [{ op: "merge_npc", name: "Shen", into: "Shen Yü" }])).toBe(0);
   expect(merges({ ...shen, npcs: [{ name: "Shen Yü, the Healer", appearance: "tall" }] }, [{ op: "merge_npc", name: "Shen", into: "Shen Ka" }])).toBe(0);
+  // Nor one by the merged one's own given name, which only renames within it, though someone else has it too.
+  const shenMa = { ...shen, npcs: [...shen.npcs, { name: "Shen Ma", appearance: "short" }] };
+  expect(merges(shenMa, [{ op: "merge_npc", name: "Shen", into: "Shen Yü" }])).toBe(0);
+  expect(
+    merges(shenMa, [
+      { op: "add_npc", name: "Shen Yü", appearance: "grey silk" },
+      { op: "merge_npc", name: "Shen", into: "Shen Yü" },
+    ]),
+  ).toBe(0);
   // Nor a merge of someone not there, which changes nothing, nor one into the PC.
   expect(merges(shen, [{ op: "merge_npc", name: "Nobody", into: "Shen Ka" }])).toBe(0);
   expect(merges(lo, [{ op: "merge_npc", name: "Lo", into: "Ash" }])).toBe(0);

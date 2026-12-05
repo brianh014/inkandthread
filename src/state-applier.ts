@@ -1472,7 +1472,9 @@ export function introduce(
   const merges = operations.flatMap((operation) => {
     if (operation.op !== "merge_npc" || named(pcName, operation.into)) return [];
     const name = addedNames.includes(operation.name) ? operation.name : findPerson(state.npcs, operation.name)?.name;
-    return name && name !== operation.into ? [{ name, into: operation.into }] : [];
+    // A target by the merge's own given name only renames within it, so it adds no clash, whoever else has that name.
+    const renamed = givenName(operation.name) !== givenName(operation.into);
+    return name && name !== operation.into ? [{ name, into: operation.into, renamed }] : [];
   });
   const stays = (name: string) => !merges.some((merge) => merge.name === name);
   const given = new Set([pcName, ...state.npcs.map(({ name }) => name), ...addedNames].filter(stays).map(givenName));
@@ -1513,8 +1515,8 @@ export function introduce(
   const added = new Set(
     [
       ...[...introductions, ...operations].flatMap((operation) => (operation.op === "add_npc" ? [operation.name] : [])),
-      ...merges.map(({ into }) => into),
-    ].filter((name) => !findNpc(state, name) && stays(name)),
+      ...merges.flatMap(({ into, renamed }) => (renamed ? [into] : [])),
+    ].filter((name) => !findNpc(state, name) && stays(name) && !merges.some((merge) => !merge.renamed && merge.into === name)),
   );
   const refused = [...added].flatMap((name) => {
     const given = givenName(name);

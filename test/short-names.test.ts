@@ -83,20 +83,22 @@ test("a shorter name finds someone by a given name however short, past a rank, o
       { name: "Constable Owen Price", appearance: "a constable" },
       { name: "Hamid, keeper of the sluice", appearance: "an old man" },
       { name: "Sherlock Holmes", appearance: "a lean man" },
+      { name: "The Captain", appearance: "a tall woman" },
+      { name: "J. Robert Oppenheimer", appearance: "a thin man" },
     ],
   };
   const { next, refused } = applyOperations(market, [
     { op: "update_npc", name: "Li", appearance: "a tea seller, laughing", portrait: true },
     { op: "update_npc", name: "Owen Price", appearance: "a constable in a cape", portrait: true },
     { op: "update_npc", name: "Hamid", appearance: "an old man, muddy", portrait: true },
-    { op: "set_scene", location: "The market", visible_cast: ["Holmes"] },
+    { op: "set_scene", location: "The market", visible_cast: ["Holmes", "Captain", "Robert"] },
   ]);
   expect(refused).toEqual([]);
-  expect(next.npcs.map(({ appearance }) => appearance)).toEqual(["a tea seller, laughing", "a constable in a cape", "an old man, muddy", "a lean man"]);
-  expect(next.scene.visibleCast).toEqual(["Sherlock Holmes"]);
+  expect(next.npcs.slice(0, 3).map(({ appearance }) => appearance)).toEqual(["a tea seller, laughing", "a constable in a cape", "an old man, muddy"]);
+  expect(next.scene.visibleCast).toEqual(["Sherlock Holmes", "The Captain", "J. Robert Oppenheimer"]);
   // Someone listed by their surname alone is the one there, not a second person.
   const listed = introduce(market, [{ name: "Holmes", appearance: "a lean man, wet" }], "Ash", []);
-  expect(listed.state.npcs).toHaveLength(4);
+  expect(listed.state.npcs).toHaveLength(market.npcs.length);
 });
 
 test("a son named in a reply is added and known as himself, not found as his father", () => {

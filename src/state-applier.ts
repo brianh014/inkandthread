@@ -348,10 +348,12 @@ const nameWords = (name: string) =>
 export function findNamed<Npc extends { name: string }>(npcs: Npc[], mark: string) {
   const found = findPerson(npcs, mark);
   if (!found || found.name.toLowerCase() === mark.toLowerCase()) return found;
-  // Their name before any epithet, as in "Hamid, keeper of the sluice".
-  const own = nameWords(found.name.split(",")[0]!).filter((word) => !TITLES.has(word));
+  // Their name before any epithet, as in "Hamid, keeper of the sluice", without an initial, as in "J. Robert Oppenheimer".
+  // shortcut: a word before the given name that isn't a title, as in "Old Tom Barker", hides it; list such words if one misleads.
+  const own = nameWords(found.name.split(",")[0]!).filter((word) => !TITLES.has(word) && word.length > 1);
   const words = nameWords(mark);
-  return words.includes(own[0]!) || (words.length === 1 && words[0] === own.at(-1)) ? found : undefined;
+  // Or their surname alone, and anyone named by titles alone, as "The Captain".
+  return own.length === 0 || words.includes(own[0]!) || (words.length === 1 && words[0] === own.at(-1)) ? found : undefined;
 }
 
 const itemWords = (item: string) =>

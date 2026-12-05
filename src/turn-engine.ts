@@ -312,7 +312,7 @@ export function jsonSchemaOf(schema: z.ZodType) {
  */
 /** The dead without those who speak on the page and didn't die in it, as one who only seemed dead was lost to the story. */
 export function stillDead(narration: string, { npcs, dead }: Pick<State, "npcs" | "dead">, operations: StateOperation[]) {
-  const speakers = [...narration.matchAll(/^\[([^[\]]+)\]:/gm)].map(([, speaker]) => findPerson(npcs, speaker!.trim())?.name);
+  const speakers = [...narration.matchAll(/^\[([^[\]]+)\]:/gm)].map(([, speaker]) => findNamed(npcs, speaker!.trim())?.name);
   const diedNow = new Set(operations.flatMap((operation) => (operation.op === "npc_dies" ? [findNamed(npcs, operation.name)?.name] : [])));
   return dead.filter((name) => !speakers.includes(name) || diedNow.has(name));
 }

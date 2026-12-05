@@ -350,15 +350,16 @@ export function findNamed<Npc extends { name: string }>(npcs: Npc[], mark: strin
   if (!found || found.name.toLowerCase() === mark.toLowerCase()) return found;
   // Their name before any epithet, as in "Hamid, keeper of the sluice", without an initial, as in "J. Robert Oppenheimer".
   const full = found.name.split(",")[0]!;
-  const all = nameWords(full).filter((word) => word.length > 1);
-  // Without titles and epithets while two words remain, as "Prince Aldric Varn" and "Old Tom Barker" weren't found as "Aldric"
-  // and "Tom", but "Earl Hines" is still Earl (#268).
-  const named = all.filter((word) => !TITLES.has(word) && !LEADING.has(word));
-  const own = named.length >= 2 ? named : all;
+  const untitled = nameWords(full).filter((word) => !TITLES.has(word) && word.length > 1);
+  // And without epithets and titles that are also names while two words remain, as "Prince Aldric Varn" and "Old Tom Barker"
+  // weren't found as "Aldric" and "Tom", but "Earl Hines" is still Earl (#268).
+  const plain = untitled.filter((word) => !LEADING.has(word));
+  const own = plain.length >= 2 ? plain : untitled;
   const words = nameWords(mark);
-  // Or their surname alone, the last word before a trailing epithet too, as "Owen Kade the Elder" is Kade.
+  // Or their surname alone, the last word before a trailing epithet too, as "Owen Kade the Elder" is Kade, and anyone named by
+  // titles alone, as "The Captain".
   const surnames = [own.at(-1), nameWords(full.split(/\s+the\s+/i)[0]!).at(-1)];
-  return words.includes(own[0]!) || (words.length === 1 && surnames.includes(words[0])) ? found : undefined;
+  return own.length === 0 || words.includes(own[0]!) || (words.length === 1 && surnames.includes(words[0])) ? found : undefined;
 }
 
 // Epithets and titles that are also names (Old Man, Neil Young, Earl Hines, Duke Ellington), so kept out of TITLES.

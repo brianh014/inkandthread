@@ -779,16 +779,7 @@ async function openPlay(
       ),
     );
     // What the page itself shows by thirds of the story, only the rounds played on a kept Save's.
-    const after = resumed?.message ?? 0;
-    Object.assign(
-      flat,
-      textCounts(
-        saves.messages(id).filter((message) => message.id > after),
-        saves.checks(id).filter(({ messageId }) => messageId > after),
-        saves.read(id).pc.name,
-        logged,
-      ),
-    );
+    Object.assign(flat, textCounts(saves.messages(id), saves.checks(id), saves.read(id).pc.name, logged, resumed?.message));
     // The last Message, so a judge's mistake can't be placed past the story.
     flat.messages = saves.messages(id).at(-1)?.id ?? 0;
     if (resumed) flat["continued.round"] = resumed.round;
@@ -1538,22 +1529,24 @@ function counts() {
     const copy = mkdtempSync(join(tmpdir(), "bench-counts-"));
     cpSync(found, copy, { recursive: true });
     const saves = saveStore(copy);
-    const id = saves.list()[0]!.id;
-    const messages = saves.messages(id);
-    const flat = textCounts(messages, saves.checks(id), saves.read(id).pc.name, readLogged(join(dirname(found), "inkandthread.log")));
-    console.log(`
-${relative(process.cwd(), found)}: ${messages.filter(({ role }) => role === "narrator").length} replies`);
-    console.log(`${"".padEnd(24)}${["all", "first", "middle", "last"].map((label) => label.padStart(8)).join("")}`);
-    for (const key of Object.keys(flat).filter((key) => !/\.(first|middle|last)$/.test(key)))
+    if (saves.list().length === 0) fail(`${found} holds no Save.`);
+    for (const { id } of saves.list()) {
+      const messages = saves.messages(id);
+      const flat = textCounts(messages, saves.checks(id), saves.read(id).pc.name, readLogged(join(dirname(found), "inkandthread.log")));
+      console.log(`
+${relative(process.cwd(), found)} ${id}: ${messages.filter(({ role }) => role === "narrator").length} replies`);
+      console.log(`${"".padEnd(24)}${["all", "first", "middle", "last"].map((label) => label.padStart(8)).join("")}`);
+      for (const key of Object.keys(flat).filter((key) => !/\.(first|middle|last)$/.test(key)))
+        console.log(
+          `${key.slice("text.".length).padEnd(24)}${["", ".first", ".middle", ".last"].map((third) => String(flat[`${key}${third}`] ?? "").padStart(8)).join("")}`,
+        );
       console.log(
-        `${key.slice("text.".length).padEnd(24)}${["", ".first", ".middle", ".last"].map((third) => String(flat[`${key}${third}`] ?? "").padStart(8)).join("")}`,
+        `leaned on (per 100 replies, x the average word): ${leanWords(messages)
+          .map(({ word, per100, times }) => `${word} ${per100} (x${times})`)
+          .join(", ")}`,
       );
-    console.log(
-      `leaned on (per 100 replies, x the average word): ${leanWords(messages)
-        .map(({ word, per100, times }) => `${word} ${per100} (x${times})`)
-        .join(", ")}`,
-    );
-    for (const phrase of phrases) console.log(`"${phrase}": ${phraseRate(messages, phrase)} per 100 replies`);
+      for (const phrase of phrases) console.log(`"${phrase}": ${phraseRate(messages, phrase)} per 100 replies`);
+    }
     rmSync(copy, { recursive: true, force: true });
   }
 }

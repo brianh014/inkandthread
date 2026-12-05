@@ -28,7 +28,7 @@ const words = (text: string) =>
   text
     .toLowerCase()
     .match(/\p{L}+(?:['’]\p{L}+)*/gu)
-    ?.map((word) => word.replace("’", "'")) ?? [];
+    ?.map((word) => word.replaceAll("’", "'")) ?? [];
 const withoutTags = (text: string) => text.replace(/^\s*\[[^[\]]+\]:/gm, "");
 const runs = (list: string[], size: number) => list.slice(size - 1).map((_, at) => list.slice(at, at + size).join(" "));
 /** Whether a run of words holds one not common to all English, as "i don't know" says nothing of a voice. */
@@ -63,57 +63,59 @@ const ENDINGS = ["question", "arrival", "speech", "deed"] as const;
  * A play's counts from its Messages, its Checks and its log: each per 100 replies (repeat4 and failedShare in percent,
  * difficulty a mean rank, checks per 10 replies), over the whole play and over each third of its replies, as
  * `text.<count>` and `text.<count>.first|middle|last`, so a rule fading late in a long story shows. Numbers only, never words,
- * as `bun bench keep` commits them.
+ * as `bun bench keep` commits them. Only replies after Message `after` are counted, as a play continued from a kept Save is
+ * judged on what it played on, but those before still say who has spoken and what a reply repeats.
  */
-export function textCounts(messages: Message[], checks: Check[], pcName: string, logged: Logged = () => []) {
-  const replies = messages.filter(({ role }) => role === "narrator");
+export function textCounts(messages: Message[], checks: Check[], pcName: string, logged: Logged = () => [], after = 0) {
+  const all = messages.filter(({ role }) => role === "narrator");
+  const start = all.some(({ id }) => id > after) ? all.findIndex(({ id }) => id > after) : all.length;
+  const replies = all.slice(start);
   const thirdOf = (at: number) => Math.min(2, Math.floor((3 * at) / Math.max(1, replies.length)));
-  // A logged Message id to its reply's third: a reply replaced later keeps its place in the story.
-  const thirdOfId = (id: number) =>
-    thirdOf(
-      Math.max(
-        0,
-        replies.findIndex((reply) => reply.id >= id),
-      ),
-    );
+  // A logged Message id to its reply's third: a reply replaced later keeps its place, and one Reverted off the end is last.
+  const thirdOfId = (id: number) => {
+    const at = replies.findIndex((reply) => reply.id >= id);
+    return thirdOf(at === -1 ? replies.length - 1 : at);
+  };
   const sums = new Map<string, number[]>();
-  const add = (key: string, third: number, by = 1) => {
+  const count = (key: string, third: number, by = 1) => {
     const row = sums.get(key) ?? [0, 0, 0];
     row[third]! += by;
     sums.set(key, row);
   };
   const recent: Set<string>[] = [];
-  const lines: { speaker: string; said: string[]; id: number; third: number }[] = [];
-  replies.forEach((reply, at) => {
-    const third = thirdOf(at);
-    add("replies", third);
+  const lines: { speaker: string; said: string[]; id: number; third?: number }[] = [];
+  all.forEach((reply, at) => {
+    const third = at >= start ? thirdOf(at - start) : undefined;
+    const add = (key: string, by = 1) => third !== undefined && count(key, third, by);
+    add("replies");
     const text = reply.text;
     const plain = words(withoutTags(text));
     // Repeats: of this reply's four-word runs, those any of the 20 replies before it used. Only once 20 are before it, as
     // fewer to repeat would make the story's start look fresher than it is.
     const grams = runs(plain, 4);
     if (recent.length === 20) {
-      add("grams", third, grams.length);
-      add("repeat4", third, grams.filter((gram) => recent.some((earlier) => earlier.has(gram))).length);
+      add("grams", grams.length);
+      add("repeat4", grams.filter((gram) => recent.some((earlier) => earlier.has(gram))).length);
     }
     recent.push(new Set(grams));
     if (recent.length > 20) recent.shift();
-    const previous = replies[at - 1];
-    if (previous && plain.slice(0, 2).join(" ") === words(withoutTags(previous.text)).slice(0, 2).join(" ")) add("sameOpening", third);
-    add(`end.${ending(text)}`, third);
+    const previous = all[at - 1];
+    const opens = plain.slice(0, 2).join(" ");
+    if (previous && plain.length >= 2 && opens === words(withoutTags(previous.text)).slice(0, 2).join(" ")) add("sameOpening");
+    add(`end.${ending(text)}`);
     // The move it answers, if the Message before it is the player's: a Continue has none.
     const before = messages[messages.indexOf(reply) - 1];
     const move = before?.role === "player" ? before.text : "";
     // The opening is let run longer than a reply, so only replies are held to the word limits.
     if (at > 0) {
-      const count = countWords(text);
-      if (count > 180) add("over180", third);
-      if (count > REPLY_WORDS) add(`over${REPLY_WORDS}`, third);
-      if (count > OVER) add(`over${OVER}`, third);
+      const length = countWords(text);
+      if (length > 180) add("over180");
+      if (length > REPLY_WORDS) add(`over${REPLY_WORDS}`);
+      if (length > OVER) add(`over${OVER}`);
     }
-    if (spokenLineFault(text, pcName, move) === PC_LINE) add("pcLine", third);
-    add("emDash", third, text.split("—").length - 1);
-    add("notBut", third, [...text.matchAll(NOT_BUT)].length);
+    if (spokenLineFault(text, pcName, move) === PC_LINE) add("pcLine");
+    add("emDash", text.split("—").length - 1);
+    add("notBut", [...text.matchAll(NOT_BUT)].length);
     // The player's words said back: the reply's first sentence holding a four-word run of the move, not one of only common words.
     const moveGrams = new Set(runs(words(move), 4).filter(telling));
     const first = words(
@@ -121,7 +123,7 @@ export function textCounts(messages: Message[], checks: Check[], pcName: string,
         .trim()
         .split(/(?<=[.!?…])\s/)[0] ?? "",
     );
-    if (runs(first, 4).some((gram) => moveGrams.has(gram))) add("echo", third);
+    if (runs(first, 4).some((gram) => moveGrams.has(gram))) add("echo");
     const spoken = new Map<string, number>();
     for (const line of text.split("\n")) {
       const [, label, said = ""] = line.match(SPEAKER) ?? [];
@@ -130,25 +132,30 @@ export function textCounts(messages: Message[], checks: Check[], pcName: string,
       spoken.set(speakerOf(label), (spoken.get(speakerOf(label)) ?? 0) + 1);
     }
     // Counted here, as spokenLineFault stops at a PC line before it counts anyone's.
-    if ([...spoken.values()].some((count) => count > 3)) add("longSpeech", third);
+    if ([...spoken.values()].some((times) => times > 3)) add("longSpeech");
   });
-  for (const check of checks) {
+  for (const check of checks.filter(({ messageId }) => messageId > after)) {
     const third = thirdOfId(check.messageId);
-    add("checks", third);
-    if (check.outcome === "failure") add("checksFailed", third);
-    add("difficulty", third, difficultyRank(check.difficulty));
+    count("checks", third);
+    if (check.outcome === "failure") count("checksFailed", third);
+    // A name the app no longer has is left out of the mean rather than counted as 0.
+    const rank = difficultyRank(check.difficulty);
+    if (rank > 0) {
+      count("ranked", third);
+      count("difficulty", third, rank);
+    }
   }
-  for (const turn of logged("Turn committed")) add("retries", thirdOfId(Number(turn.message)), Number(turn.attempts) - 1);
+  for (const turn of logged("Turn committed")) if (Number(turn.message) > after) count("retries", thirdOfId(Number(turn.message)), Number(turn.attempts) - 1);
   // The two speech faults a reply is kept with or written again for, which seldom reach the page.
-  for (const { reason } of logged("Unusable Narrator reply")) if (String(reason).includes(PC_LINE)) add("pcLineRetries", 0);
-  for (const _ of logged("Long speech kept")) add("longSpeechKept", 0);
-  for (const _ of logged("PC line passed as the move's own words")) add("pcLinePassed", 0);
+  for (const { reason } of logged("Unusable Narrator reply")) if (String(reason).includes(PC_LINE)) count("pcLineRetries", 0);
+  for (const _ of logged("Long speech kept")) count("longSpeechKept", 0);
+  for (const _ of logged("PC line passed as the move's own words")) count("pcLinePassed", 0);
   // The cast: new speakers, and speakers back after 40 or more Messages without a line.
   const lastSaid = new Map<string, number>();
   for (const { speaker, id, third } of lines) {
     const before = lastSaid.get(speaker);
-    if (before === undefined) add("newSpeakers", third);
-    else if (id - before >= 40) add("returns", third);
+    if (third !== undefined && before === undefined) count("newSpeakers", third);
+    else if (third !== undefined && before !== undefined && id - before >= 40) count("returns", third);
     lastSaid.set(speaker, id);
   }
 
@@ -171,10 +178,10 @@ export function textCounts(messages: Message[], checks: Check[], pcName: string,
   for (const key of ["longSpeech", "pcLine", "emDash", "notBut", "echo", "retries", "newSpeakers", "returns"]) put(key, rate(key, 100));
   put("checks.per10", rate("checks", 10));
   put("checks.failedShare", rate("checksFailed", 100, "checks"));
-  put("checks.difficulty", rate("difficulty", 1, "checks"));
+  put("checks.difficulty", rate("difficulty", 1, "ranked"));
   // From the log alone, so over the play, not by thirds.
   for (const key of ["pcLineRetries", "longSpeechKept", "pcLinePassed"]) flat[`text.${key}`] = round(rate(key, 100)());
-  flat["text.voices.shared"] = round(sharedVoice(lines));
+  flat["text.voices.shared"] = round(sharedVoice(lines.filter(({ third }) => third !== undefined)));
   return flat;
 }
 
@@ -227,7 +234,7 @@ export function leanWords(messages: Message[], top = 10) {
   const capital = new Map<string, number>();
   for (const { text } of replies)
     for (const raw of withoutTags(text).match(/\p{L}+(?:['’]\p{L}+)*/gu) ?? []) {
-      const word = raw.toLowerCase().replace("’", "'");
+      const word = raw.toLowerCase().replaceAll("’", "'");
       if (word.length < 3 || STOP.has(word)) continue;
       times.set(word, (times.get(word) ?? 0) + 1);
       if (raw[0] !== word[0]) capital.set(word, (capital.get(word) ?? 0) + 1);

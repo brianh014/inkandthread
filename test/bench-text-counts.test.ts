@@ -108,3 +108,13 @@ test("the words leaned on leave out names, and a phrase's rate", () => {
   expect(leanWords(messages, 2).map(({ word }) => word)).toEqual(["lantern", "guttered"]);
   expect(phraseRate(story(["I'll not go.", "I’ll not stay.", "Go."]), "I'll not")).toBe(66.7);
 });
+
+test("a play continued from a kept Save counts only what it played on, knowing who spoke before", () => {
+  const long = Array.from({ length: 200 }, () => "word").join(" ");
+  const messages = story(["It begins.", "[Kit]: “Hi.”", long, "[Kit]: “Again.”\n[Bram]: “New.”"]);
+  const counts = textCounts(messages, [{ messageId: 4, difficulty: "Hard", outcome: "failure" }], "Nell", undefined, 4);
+  // Message 6 is the first reply played on, and still held to the word limits.
+  expect(counts["text.over180"]).toBe(50);
+  expect(counts["text.newSpeakers"]).toBe(50);
+  expect(counts["text.checks.per10"]).toBe(0);
+});

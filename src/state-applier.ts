@@ -344,10 +344,16 @@ const COUNT = /^ (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven
 const uncounted = (item: string) =>
   itemWords(item)
     .replace(COUNT, " ")
+    .replace(/(s|x|z|ch|sh)es /g, "$1 ")
     .replace(/(\p{L}{3,})s /gu, "$1 ")
     .replace(/ s /g, " ");
 /** Whether an item added is one put down a moment before, told again with another count: never one only sharing words, as a grey cloak changed for a blue one. */
-const restates = (was: string, item: string) => sameItem(uncounted(was), uncounted(item));
+const restates = (was: string, item: string) => uncounted(was) === uncounted(item);
+/** Whether a remove names a held thing in fewer words, two or more, as "uniform boots" for "black uniform boots"; never in more, as "a letter from the captain" isn't the PC's own letter. */
+const shortFor = (held: string, item: string) => {
+  const named = uncounted(item);
+  return named.trim().includes(" ") && uncounted(held).includes(named);
+};
 
 /** How many words of someone's looks a change must drop for the old looks to be kept, as one word is rewording. */
 const DROPPED_WORDS = 3;
@@ -553,8 +559,8 @@ function mergeNpcKnows(state: State, name: string, into: string) {
 }
 
 /** The truth this reply amended each Plot Thread's to. */
-/** `putDown` and `added`, the items this reply removed and gave the PC, by their words. */
-type ThreadsSoFar = { became: Map<string, string>; held?: Set<string>; putDown?: Set<string>; added?: Set<string> };
+/** `putDown`, the items this reply removed, and `renamed`, those an add gave a fuller name, by their words. */
+type ThreadsSoFar = { became: Map<string, string>; held?: Set<string>; putDown?: Set<string>; renamed?: Set<string> };
 
 /**
  * The open thread `text` names, followed to what this reply made of it, so that a thread already changed is never matched
@@ -588,7 +594,6 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
         threads.putDown!.delete(aside.splice(again, 1)[0]!.item);
         state.inventory.setAside = aside;
         state.inventory[operation.slot].push(operation.item);
-        threads.added?.add(operation.item);
         return;
       }
       const back = aside.findIndex(({ item }) => sameItem(item, operation.item));
@@ -597,7 +602,6 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
         const [thing] = aside.splice(back, 1);
         state.inventory.setAside = aside;
         state.inventory[thing!.slot].push(thing!.item);
-        threads.added?.add(thing!.item);
         return;
       }
       // Worn or carried, the same thing held twice was the same notebook three times and a shawl both worn and carried. A fuller
@@ -608,13 +612,12 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
         if (at < 0) continue;
         if (itemWords(list[at]!) !== itemWords(operation.item)) {
           list[at] = operation.item;
-          threads.added?.add(operation.item);
+          threads.renamed?.add(operation.item);
         } else if (!threads.held?.has(itemWords(operation.item))) break;
         else return "already there";
         return;
       }
       state.inventory[operation.slot].push(operation.item);
-      threads.added?.add(operation.item);
       return;
     }
     case "remove_item": {
@@ -628,9 +631,9 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
         state.inventory[slot].filter((held) => sameItem(held, operation.item)).map((held) => ({ slot, held })),
       );
       // The old name of what an add just gave a fuller one, as a reply adds the new and removes the old: it is the same thing, still held.
-      if (near.some(({ held }) => threads.added?.has(held))) return;
-      // Otherwise the one thing held under fuller or fewer words, as removes so named were dropped and a covenant locked away came back.
-      if (near.length === 1) {
+      if (near.some(({ held }) => threads.renamed?.has(held))) return;
+      // Otherwise the one thing held under a fuller name, as removes so named were dropped and a covenant locked away came back.
+      if (near.length === 1 && shortFor(near[0]!.held, operation.item)) {
         const { slot, held } = near[0]!;
         take(state.inventory[slot], held);
         setAside(state, held, slot);
@@ -1137,7 +1140,7 @@ export function applyOperations(state: State, operations: StateOperation[], pcTr
     became: new Map(),
     held: new Set([...state.inventory.wearing, ...state.inventory.carrying].map(itemWords)),
     putDown: new Set(),
-    added: new Set(),
+    renamed: new Set(),
   };
   // Each time the Looks filter took something out of looks it stored, for its log line.
   let cut = 0;

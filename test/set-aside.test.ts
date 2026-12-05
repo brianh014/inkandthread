@@ -96,3 +96,25 @@ test("a remove in fewer words takes the one thing held so, but not what an add j
   const two = { ...dressed, inventory: { wearing: ["left uniform boot", "right uniform boot"], carrying: [] } };
   expect(applyOperations(two, [{ op: "remove_item", item: "uniform boot" }]).next.inventory.wearing).toHaveLength(2);
 });
+
+test("a thing picked up and handed over in one reply goes, and a remove naming more than is held, or another thing, takes nothing", () => {
+  const given = applyOperations(dressed, [
+    { op: "add_item", slot: "carrying", item: "a brass key" },
+    { op: "remove_item", item: "brass key" },
+  ]).next;
+  expect(given.inventory.carrying).toEqual(["a notebook"]);
+  const letter = { ...dressed, inventory: { wearing: [], carrying: ["a letter"] } };
+  expect(applyOperations(letter, [{ op: "remove_item", item: "a letter from the captain" }]).next.inventory.carrying).toEqual(["a letter"]);
+  const cloak = { ...dressed, inventory: { wearing: ["a wool cloak"], carrying: [] } };
+  const swapped = applyOperations(cloak, [
+    { op: "remove_item", item: "a wool cloak" },
+    { op: "add_item", slot: "wearing", item: "Captain's heavy wool cloak" },
+  ]).next;
+  expect(swapped.inventory.setAside).toEqual([{ item: "a wool cloak", slot: "wearing", place: "Sorrell's quarters" }]);
+  const dresses = { ...dressed, inventory: { wearing: [], carrying: ["two silk dresses"] } };
+  const one = applyOperations(dresses, [
+    { op: "remove_item", item: "two silk dresses" },
+    { op: "add_item", slot: "carrying", item: "one silk dress" },
+  ]).next;
+  expect(one.inventory).toMatchObject({ carrying: ["one silk dress"], setAside: [] });
+});

@@ -283,8 +283,9 @@ export async function upkeepOperations(
     if (!unthinking && !cut) overthinkingUpkeep.delete(key);
     const given = answer.state_operations;
     const time = answer.story_time ? [{ op: "set_story_time" as const, ...answer.story_time }] : [];
-    // What was held goes after the scene, so it is set aside where the reply left it, and before the rest, so an add after it tells it
-    // again; the rest last, as something picked up and handed over in one reply.
+    // What was held goes after the scene, so it is set aside where the reply ends, as most things are put down where the PC arrives
+    // (shortcut: one left on the way is filed there too; ask put_down for the place if that misleads), and before the rest, so an add
+    // after it tells it again; the rest last, as something picked up and handed over in one reply.
     const held = [...state.inventory.wearing, ...state.inventory.carrying];
     const removes = (answer.put_down ?? []).filter((item) => /\p{L}{2}/u.test(item)).map((item) => ({ op: "remove_item" as const, item }));
     const [wasHeld, notHeld] = [true, false].map((want) => removes.filter(({ item }) => held.some((thing) => sameItem(thing, item)) === want));

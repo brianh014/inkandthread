@@ -248,13 +248,14 @@ export function withoutUnread<Operation extends StateOperation>(operations: Oper
 const CHOICES_THINKING = 1_000;
 const CHOICES_THINKING_MS = 6_000;
 // A request silent this long is asked once more, as one in eight on a slow host sent nothing in the 25 s Choices have.
-const CHOICES_FIRST_BYTE_MS = 8_000;
+// Not sooner, as Gemini 4 Neon thinking off sent its first line at 10 to 12.4 s, so every first ask was cut at 8 s.
+const CHOICES_FIRST_BYTE_MS = 15_000;
 // The wait before Choices are asked again after a 429, mostly while State Upkeep still works. An object so tests can shorten it.
 // shortcut: a fixed wait, not the provider's Retry-After, as OpenRouter's upstream limits sent none and one mid-stream can't.
 export const CHOICES_BUSY_WAIT = { ms: 3_000 };
 
 /**
- * Three Choices for a reply that came without usable ones, asked of the Narrator alone, so the Turn's story isn't lost for them.
+ * Three Choices for a reply that came without usable ones, asked alone of the Scribe's model, so the Turn's story isn't lost for them.
  * Undefined on any failure, which leaves the Turn without Choices: the player writes their own move, or Regenerates for some.
  * Sent the previous reply and the player's move too, as from the reply alone it timed out 5 times in a 30-round DeepSeek play
  * and wrote the weakest Choices when it didn't. Asked thinking off, or a level below the player's Thinking of a model that must think.

@@ -265,14 +265,14 @@ test("the Choices are told who the PC is and the theme, ahead of the journal, wh
   expect(Object.keys(JSON.parse(prompts[0]![1]!.content)).slice(0, 3)).toEqual(["about", "theme", "journal"]);
 });
 
-test("a Turn sends the Choices the player's notes on the PC, and a word of theirs doesn't drop a Choice", async () => {
+test("a Turn's Choices are the Scribe's, sent the player's notes on the PC, and a word of theirs doesn't drop a Choice", async () => {
   const folder = tempFolder();
-  const review = scriptedTextProvider(JSON.stringify({ state_operations: [] }));
-  const script = scriptedTextProvider(
-    narration("Anselm looks up."),
-    JSON.stringify({ choices: ["I ask Anselm about the Salvatori fresco.", "I go out to the well.", "I sit by the fire."] }),
-  );
-  const app = startApp(join(folder.path, "Saves"), script.textProvider, undefined, undefined, undefined, undefined, undefined, review.textProvider, true);
+  const upkeep = scriptedTextProvider(JSON.stringify({ state_operations: [] }));
+  const script = scriptedTextProvider(JSON.stringify({ choices: ["I ask Anselm about the Salvatori fresco.", "I go out to the well.", "I sit by the fire."] }));
+  const review: TextProvider = async (prompt, request) => (request.call === "choices" ? script : upkeep).textProvider(prompt, request);
+  // The Narrator's script holds only the reply, so Choices asked of it would find it exhausted.
+  const narrator = scriptedTextProvider(narration("Anselm looks up."));
+  const app = startApp(join(folder.path, "Saves"), narrator.textProvider, undefined, undefined, undefined, undefined, undefined, review, true);
   await app.patch("/settings", { textModel: "narrator/model" });
   const { id } = (await (
     await app.post("/saves", {

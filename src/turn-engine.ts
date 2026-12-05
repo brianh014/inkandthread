@@ -1271,7 +1271,7 @@ const OFFERED_SENT = 9;
 
 export async function newChoices(
   saves: SaveStore,
-  { textProvider, settings }: Pick<WorldContext, "textProvider" | "settings">,
+  { textProvider, settings, reviewProvider }: Pick<WorldContext, "textProvider" | "settings" | "reviewProvider">,
   id: string,
   messageId: number,
   signal: AbortSignal,
@@ -1292,7 +1292,7 @@ export async function newChoices(
   const back = clockBack(saves, id, earlier);
   const storyInLog = settings.read().storyInLog;
   const written = await writeChoices(
-    textProvider,
+    reviewProvider ?? textProvider,
     reply.text,
     signal,
     lastNarration(earlier),
@@ -1580,7 +1580,9 @@ async function narrate(
       const dead = stillDead(narration, narrated.next, state_operations);
       const knownDead = dead.filter((name) => narrated.next.pcKnown.npcs.includes(name));
       const alone = () =>
-        writeChoices(textProvider, narration, signal, previous, plainMessage({ role: "player", text: upkeep?.input ?? input }).text, {
+        // The Scribe's, as the Choices see no secrets and are short, and a Narrator that can't think less, as Gemini 4 Neon,
+        // thought about 900 tokens and 10 s on each at twice the Scribe's price.
+        writeChoices(upkeep?.provider ?? textProvider, narration, signal, previous, plainMessage({ role: "player", text: upkeep?.input ?? input }).text, {
           about,
           facts: narrated.next.pcKnown.facts,
           looseEnds: narrated.next.looseEnds,

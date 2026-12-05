@@ -483,7 +483,8 @@ export function textProvider(
       }
       seen.status = response.status;
       if (!response.ok || !response.body) {
-        const { error } = (await response.json().catch(() => ({}))) as Chunk;
+        // Google AI Studio sends its error body wrapped in an array.
+        const { error } = ([await response.json().catch(() => ({}))].flat()[0] ?? {}) as Chunk;
         throw failure(error, response.status);
       }
 

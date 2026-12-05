@@ -748,6 +748,25 @@ test("State Upkeep is told who the PC knows, what people know without their part
   expect(store().latestState(id).pcKnown.summaries).toEqual({ Mara: "The ferry's pilot." });
 });
 
+test("Upkeep's line for someone under a shorter name is kept under their name in the state", async () => {
+  play([narration("Mara waves from the quay.")], [upkept({ op: "set_known_npc_summary", name: "Mara", summary: "The ferry's pilot." })]);
+  const id = store().create({
+    worldBrief: "A drowned city",
+    pc: { name: "Ash", physicalTraits: "A tall woman with red hair." },
+    opening: {
+      inventory: { wearing: [], carrying: [] },
+      scene: { location: "The quay", visibleCast: ["Mara Vell"] },
+      summary: "",
+      npcs: [{ name: "Mara Vell", appearance: "a pilot" }],
+      pcKnown: { facts: [], npcs: ["Mara Vell"], summaries: {} },
+    },
+  });
+
+  expect((await turn(id)).ok).toBe(true);
+
+  expect(store().latestState(id).pcKnown.summaries).toEqual({ "Mara Vell": "The ferry's pilot." });
+});
+
 test("a person's line never holds what only someone's knowledge does, nor replaces the player's own, and one is asked for those without", async () => {
   const summary = (name: string, text: string) => ({ op: "set_known_npc_summary", name, summary: text });
   const { upkeep } = play(

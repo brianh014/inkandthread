@@ -692,7 +692,8 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
       return;
     }
     case "update_npc": {
-      const npc = findNpc(state, operation.name);
+      // By a shorter form of their name too, as a reply's "Shen" for "Shen Yü" was refused as no such NPC.
+      const npc = findPerson(state.npcs, operation.name);
       if (!npc) return "no such NPC";
       const appearance = lasting(operation.appearance);
       // A passing change, or one told again in much the same words without saying the portrait should show it, as State Upkeep,
@@ -741,7 +742,8 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
     }
     case "set_scene": {
       // The cast only steers images, so a name the state lacks is left out rather than failing the Turn.
-      const visibleCast = [...new Set(operation.visible_cast)].filter((name) => findNpc(state, name));
+      // By their names in the state, as a shorter one left them out of the picture.
+      const visibleCast = [...new Set(operation.visible_cast.flatMap((name) => findPerson(state.npcs, name)?.name ?? []))];
       state.scene = { location: operation.location, visibleCast };
       return;
     }
@@ -755,14 +757,18 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
     case "remove_known_fact":
       take(state.pcKnown.facts, operation.fact);
       return;
-    case "add_known_npc":
-      if (!findNpc(state, operation.name)) return "no such NPC";
-      addOnce(state.pcKnown.npcs, operation.name);
+    case "add_known_npc": {
+      const npc = findPerson(state.npcs, operation.name);
+      if (!npc) return "no such NPC";
+      addOnce(state.pcKnown.npcs, npc.name);
       return;
-    case "set_known_npc_summary":
-      if (!state.pcKnown.npcs.includes(operation.name)) return "NPC not known";
-      state.pcKnown.summaries = { ...state.pcKnown.summaries, [operation.name]: operation.summary };
+    }
+    case "set_known_npc_summary": {
+      const name = findPerson(state.npcs, operation.name)?.name ?? operation.name;
+      if (!state.pcKnown.npcs.includes(name)) return "NPC not known";
+      state.pcKnown.summaries = { ...state.pcKnown.summaries, [name]: operation.summary };
       return;
+    }
     case "add_loose_end":
       addOnce(state.looseEnds, operation.loose_end);
       return;
@@ -1172,7 +1178,9 @@ export function applyOperations(state: State, operations: StateOperation[], pcTr
  * as each alone would end what the other gave. Returns how many ended.
  */
 export function endPassingLooks(before: State, after: State, operations: StateOperation[]) {
-  const given = new Set(operations.flatMap((operation) => (operation.op === "update_npc" ? [operation.name] : [])));
+  const given = new Set(
+    operations.flatMap((operation) => (operation.op === "update_npc" ? [findPerson(after.npcs, operation.name)?.name ?? operation.name] : [])),
+  );
   const moved = () =>
     after.scene.location !== before.scene.location || (!!before.storyTime && !!after.storyTime && after.storyTime.day !== before.storyTime.day);
   let ended = 0;

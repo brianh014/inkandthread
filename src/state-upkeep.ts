@@ -3,7 +3,7 @@ import type { Check } from "./check-resolver";
 import { errorType, log } from "./logger";
 import { knowsOfPresent, npcsWithLooks, plainMessage, presentOf, type Prompt, withClock } from "./prompt-assembler";
 import { modelName, reviewerSettings, type TextSettings } from "./settings-store";
-import { sameItem, type State, StateOperation, StoryTimeMove } from "./state-applier";
+import { findPerson, sameItem, type State, StateOperation, StoryTimeMove } from "./state-applier";
 import { lowerThinking } from "./text-provider";
 import { askForJson, isJunk, jsonSchemaOf, StoppedOnPurpose, type TextProvider, withoutThinking } from "./turn-engine";
 
@@ -312,7 +312,10 @@ export async function upkeepOperations(
     const [wasHeld, notHeld] = [true, false].map((want) => removes.filter(({ item }) => held.some((thing) => sameItem(thing, item)) === want));
     // Only of those sent, so never over the player's own line nor for someone the PC doesn't know.
     const sent = given.filter(
-      (operation): operation is StateOperation => operation !== null && (operation.op !== "set_known_npc_summary" || Object.hasOwn(known, operation.name)),
+      (operation): operation is StateOperation =>
+        operation !== null &&
+        // By the name in the state, as a shorter one was dropped here.
+        (operation.op !== "set_known_npc_summary" || Object.hasOwn(known, findPerson(state.npcs, operation.name)?.name ?? operation.name)),
     );
     const kept = [
       ...sent.filter(({ op }) => op === "set_scene"),

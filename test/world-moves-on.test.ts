@@ -2016,6 +2016,40 @@ test("a now that tells 'her' something beside the teller and someone the PC has 
   expect(store().latestState(id).threadsNow[hidden]).toBe(meeting);
 });
 
+test("a met teller with a Lore Entry of their own who tells 'her' a secret, beside the dead, still counts as the PC told it", async () => {
+  const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
+  const hidden = "The ledger Marrow hid is in the cottage chimney, and the vicar is searching for it.";
+  const leak = "Tobias waits at the inn, having shown her the ledger hidden up the cottage chimney of the late Marrow.";
+  const told = play(
+    narration("Ash walks to the quay.", nextDay(), setNow(hidden)),
+    moved(change(hidden, leak)),
+    moved(change(hidden, leak)),
+    narration("Ash waits."),
+  );
+  const id = store().create({
+    worldBrief: "A harbour town",
+    pc: { name: "Ash" },
+    opening: {
+      inventory: { wearing: [], carrying: [] },
+      scene: { location: "The quay", visibleCast: [] },
+      summary: "",
+      worldRules: [],
+      npcs: [{ name: "Tobias", appearance: "a ferryman" }],
+      dead: ["Marrow"],
+      plotThreads: [drowned, hidden],
+      threadsNow: { [hidden]: "The vicar waits for night." },
+      worldBible: [
+        { title: "Tobias", keywords: ["Tobias"], content: "A ferryman.", alwaysOn: false },
+        { title: "Marrow", keywords: ["Marrow"], content: "The old harbourmaster.", alwaysOn: false },
+      ],
+    },
+  });
+
+  for (const input of ["I walk.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
+
+  expect(told.prompts[2]!.at(-1)!.content).toContain("the now of plot_threads[1]: a now has the PC told, or telling, what only a secret holds");
+});
+
 test("a re-ask still faulted by any check keeps the old now, as faulted ones kept retold unseen scenes at the PC's place", async () => {
   const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
   const hidden = "The ledger is hidden in the cottage chimney, and the vicar is searching for it.";

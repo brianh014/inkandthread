@@ -1365,6 +1365,40 @@ test("an Important Character listed with no looks joins by their full name and g
   // Nor one whose given name someone already has, as that would refuse a reply that named her rightly.
   const shenLo = { ...openingState, npcs: [{ name: "Shen Lo", appearance: "tall" }] };
   expect(introduce(shenLo, [{ name: "Shen Yü", appearance: "" }], "Ash", [], undefined, cast).refused).toEqual([]);
+  // Nor one whose given name someone in the same reply has, by add_npc or listed with looks, nor a second looks-less one.
+  const addsLo = introduce(
+    openingState,
+    [{ name: "Shen Yü", appearance: "" }],
+    "Ash",
+    [{ op: "add_npc", name: "Shen Lo", appearance: "tall" }],
+    undefined,
+    cast,
+  );
+  expect([addsLo.refused, addsLo.state.npcs, addsLo.operations]).toEqual([[], [], [{ op: "add_npc", name: "Shen Lo", appearance: "tall" }]]);
+  const listsLo = introduce(
+    openingState,
+    [
+      { name: "Shen Yü", appearance: "" },
+      { name: "Shen Lo", appearance: "tall" },
+    ],
+    "Ash",
+    [],
+    undefined,
+    cast,
+  );
+  expect([listsLo.refused, listsLo.state.npcs]).toEqual([[], [{ name: "Shen Lo", appearance: "tall" }]]);
+  const bothBare = introduce(
+    openingState,
+    [
+      { name: "Shen Yü", appearance: "" },
+      { name: "Shen Lo", appearance: "" },
+    ],
+    "Ash",
+    [],
+    undefined,
+    [...cast, "Shen Lo"],
+  );
+  expect([bothBare.refused, bothBare.state.npcs]).toEqual([[], [{ name: "Shen Yü", appearance: "" }]]);
 
   // Her update_npc in the same reply is no longer refused, and someone merged into her gives her their looks.
   expect(applyOperations(listed.state, [{ op: "update_npc", name: "Shen Yü", appearance: "tall", portrait: null }]).refused).toEqual([]);

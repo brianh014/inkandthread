@@ -745,7 +745,7 @@ Current state, apart from its npcs, npcKnows and pcKnown, given above, and its i
 Give each person in how_they_speak below the voice their earlier lines there show, never saying those lines again.`
           : ""
       }
-The older replies above are shortened, so fill in every field of the schema. When anyone's clothing or looks change in this response, such as clothes coming off or going on, give update_npc with that NPC's whole appearance now, as pictures are painted from them, and what goes back on is what came off, as setAside and looks_before keep it.${fillStoryTime(currentState.storyTime, messages)}${journalNote(journalEdits)}
+The older replies above are shortened, so fill in every field of the schema. When anyone's clothing or looks change in this response, such as clothes coming off or going on, give update_npc with that NPC's whole appearance now, as pictures are painted from them, and what goes back on is what came off, as looks_before keeps it.${fillStoryTime(currentState.storyTime, messages)}${journalNote(journalEdits)}
 ${PACE}${
   duePlan
     ? `

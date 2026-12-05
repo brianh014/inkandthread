@@ -216,7 +216,12 @@ export const fakeTextProvider: TextProvider = async (prompt, { schema, onText, o
     for (const [key, value] of Object.entries(sampled)) sampled[key] = Array.isArray(value) ? [] : null;
   // But it says who the people the PC knows are, and gives the Turn's fact and Loose End, as the Journal shows them.
   if (sampled && /^You keep a story's state/.test(prompt[0]?.content ?? "")) {
-    const { state } = JSON.parse(prompt.at(-1)?.content ?? "{}") as { state?: { known_people?: Record<string, string> } };
+    const { state } = JSON.parse(prompt.at(-1)?.content ?? "{}") as {
+      state?: { known_people?: Record<string, string>; status?: { injuries: string[]; conditions: string[] } };
+    };
+    // Only one the state lacks, as one it lists is refused.
+    const added = (kind: "injuries" | "conditions", list: string[]) =>
+      state?.status?.[kind].includes(list[turn % list.length]!) ? [] : [{ op: "add_status", kind, text: list[turn % list.length] }];
     sampled.state_operations = Object.entries(state?.known_people ?? {})
       .filter(([, line]) => !line)
       .map(([name], index) => ({ op: "set_known_npc_summary", name, summary: WHO[(turn * 3 + index) % WHO.length] }) as object)
@@ -225,8 +230,8 @@ export const fakeTextProvider: TextProvider = async (prompt, { schema, onText, o
         { op: "add_loose_end", loose_end: LOOSE_ENDS[turn % LOOSE_ENDS.length] },
         // The PC's status too, which is Upkeep's alone.
         { op: "set_health", health: HEALTH[turn % HEALTH.length] },
-        { op: "add_status", kind: "conditions", text: CONDITIONS[turn % CONDITIONS.length] },
-        { op: "add_status", kind: "injuries", text: INJURIES[turn % INJURIES.length] },
+        ...added("conditions", CONDITIONS),
+        ...added("injuries", INJURIES),
       );
     sampled.recent_summary = `The PC has walked the sea wall ${turn + 1} times and heard the gulls each time.`;
   }

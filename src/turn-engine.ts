@@ -190,7 +190,8 @@ const JOURNAL_OPS = ["add_known_fact", "update_known_fact", "remove_known_fact",
 const RETIRED = ["set_summary", "add_plot_thread", "remove_lore_entry", "resolve_plot_thread", "set_known_npc_summary", ...JOURNAL_OPS];
 // Nor is asked for the PC's inventory and status, which State Upkeep reads off the reply, as their rules and schema were about 1k
 // tokens of every reply's prompt (ticket 174). One a model sends anyway is still applied, as it reads them in the state.
-const RECORD_OPS = ["add_item", "remove_item", "set_health", "add_status", "remove_status"];
+const STATUS_OPS = ["set_health", "add_status", "remove_status"];
+const RECORD_OPS = ["add_item", "remove_item", ...STATUS_OPS];
 // DeepSeek filled its operations with placeholders, such as resolving a thread named "x", "none" or "", which failed whole Turns,
 // and saved an item named "x" and a known fact that was only a name, such as "Silas Grout", to the Journal.
 const PLACEHOLDER = /^[\s_]*(?:none|nonexistent|unused|placeholder|n\/a|null|\p{L})?[\s_]*$/iu;
@@ -578,7 +579,7 @@ const isNoteAboutTurn = (narration: string) => {
 // "state_operationsotechnologies_dne:[],".
 // With what some models still send.
 // Wants comes before the narration, so only its quoted form is taken for a field's tail, never a story line opening "wants:".
-const FIELDS = [...Object.keys(ResponseShape.shape).filter((field) => field !== "wants"), "choices", "summary"];
+const FIELDS = [...Object.keys(ResponseShape.shape).filter((field) => field !== "wants"), "choices", "summary", "recent_summary"];
 // A line that is only a field's name at any depth, as an opening once began on ">date" and ended on "date", a set_time field,
 // then two notes and a lone "{". Lowercase as sent, so a story line of one capitalised word stands, and only as the reply's last
 // line or before at most three short lines and a lone brace, so a lone "now" with story after it stands.
@@ -589,7 +590,8 @@ const keysOf = (schema: unknown): string[] =>
         ...(key === "properties" && value && typeof value === "object" ? Object.keys(value) : []),
         ...keysOf(value),
       ]);
-const NAMES = [...new Set([...keysOf(SCHEMAS.any), ...FIELDS])].filter((name) => name !== "wants");
+// With the operations' fields no longer asked for, such as an item's slot, which a model may still send.
+const NAMES = [...new Set([...keysOf(SCHEMAS.any), ...keysOf(jsonSchemaOf(z.array(TurnOperation))), ...FIELDS])].filter((name) => name !== "wants");
 const NAME_LINE = String.raw`[ \t]*>?[ \t]*"?(?:${NAMES.join("|")})"?:?[ \t]*(?=\r?\n|$)`;
 const NAME_TAIL = new RegExp(String.raw`^${NAME_LINE}(?:(?:\s*\n[^\n]{1,60}){0,3}\s*\n[ \t]*[{}])?\s*(?![\s\S])`, "m");
 const OPENING_NAME = new RegExp(String.raw`^\s*${NAME_LINE}\s*`);
@@ -1794,6 +1796,8 @@ async function narrate(
           plansShown = played ? 1 : 0;
           repeated = repeats;
           ignored = harmless;
+          // shortcut: Upkeep's summary isn't held to what the PC has read as its notes are, as it sees only what npc_knows still
+          // holds of a secret; filter it as journalRead does if one leaks.
           const summed = upkeptSummary ?? recent_summary?.trim();
           if (summed) next.recentSummary = summed;
           if (memory) next.sceneMemories.push(memory);
@@ -1857,7 +1861,7 @@ async function narrate(
       if (upkeepDropped.length > 0) log.info("turn", "Upkeep operations dropped", { reason: refusalText(upkeepDropped) });
       const operations = state_operations.map(({ op }) => op);
       // With the Journal's entries, which State Upkeep writes.
-      const inPlace = (upkept ?? []).map(({ op }) => op).filter((op) => JOURNAL_OPS.includes(op) || RECORD_OPS.includes(op));
+      const inPlace = (upkept ?? []).map(({ op }) => op).filter((op) => JOURNAL_OPS.includes(op) || STATUS_OPS.includes(op));
       counted?.({ difficulty: check?.difficulty, operations: [...operations, ...inPlace] });
       // Counts only, so that the log never repeats the story: a Check's action is the player's words, so it's left out.
       log.info("turn", "Turn committed", () => ({

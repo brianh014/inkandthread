@@ -1985,6 +1985,37 @@ test("a now that has someone shown or told 'her' a secret, naming no one else, c
   expect(store().latestState(id).threadsNow[hidden]).toBe(FRESH_NOW);
 });
 
+test("a now that tells 'her' something beside the teller and someone the PC has yet to meet isn't the PC told it", async () => {
+  const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
+  const hidden = "Rosalind Vane and Tobias love each other, though the vicar forbids it.";
+  const meeting = "Tobias has taken Rosalind aside by the boathouse and told her the vicar forbids them.";
+  const told = play(narration("Ash walks to the quay.", nextDay(), setNow(hidden)), moved(change(hidden, meeting)), narration("Ash waits."));
+  const id = store().create({
+    worldBrief: "A harbour town",
+    pc: { name: "Ash" },
+    opening: {
+      inventory: { wearing: [], carrying: [] },
+      scene: { location: "The quay", visibleCast: [] },
+      summary: "",
+      worldRules: [],
+      plotThreads: [drowned, hidden],
+      threadsNow: { [hidden]: "Tobias rows the night crossing." },
+      worldBible: [
+        { title: "Rosalind Vane", keywords: ["Rosalind"], content: "The vicar's ward.", alwaysOn: false },
+        { title: "Tobias", keywords: ["Tobias"], content: "A ferryman.", alwaysOn: false },
+      ],
+    },
+  });
+
+  const log = await logOf(async () => {
+    for (const input of ["I walk.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
+  }, "info");
+
+  expect(told.prompts).toHaveLength(3);
+  expect(log).not.toContain("which the PC learns only on the page");
+  expect(store().latestState(id).threadsNow[hidden]).toBe(meeting);
+});
+
 test("a re-ask still faulted by any check keeps the old now, as faulted ones kept retold unseen scenes at the PC's place", async () => {
   const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
   const hidden = "The ledger is hidden in the cottage chimney, and the vicar is searching for it.";

@@ -1133,13 +1133,14 @@ const isHarmless = ({ op, reason }: { op: StateOperation["op"]; reason: string }
 
 /** Applies operations in order, so each is judged against the ones before it. */
 /** `pcTraits` is how the player described the PC, whose own words are never someone else's looks. */
-export function applyOperations(state: State, operations: StateOperation[], pcTraits = "") {
+/** `putDown`, what operations applied before these in the same Turn put down, so an add here can tell it again; it gains these ones'. */
+export function applyOperations(state: State, operations: StateOperation[], pcTraits = "", putDown = new Set<string>()) {
   const next = structuredClone(state);
   let repeats = 0;
   const threads: ThreadsSoFar = {
     became: new Map(),
     held: new Set([...state.inventory.wearing, ...state.inventory.carrying].map(itemWords)),
-    putDown: new Set(),
+    putDown,
     renamed: new Set(),
   };
   // Each time the Looks filter took something out of looks it stored, for its log line.
@@ -1150,7 +1151,7 @@ export function applyOperations(state: State, operations: StateOperation[], pcTr
     if (!reason && (operation.op === "add_npc" || operation.op === "update_npc") && lasting(operation.appearance) !== operation.appearance.trim()) cut++;
     return reason ? [{ op: operation.op, reason }] : [];
   });
-  return { next, refused: refusals.filter((refusal) => !isHarmless(refusal)), ignored: refusals.filter(isHarmless), repeats, cut };
+  return { next, refused: refusals.filter((refusal) => !isHarmless(refusal)), ignored: refusals.filter(isHarmless), repeats, cut, putDown };
 }
 
 /**

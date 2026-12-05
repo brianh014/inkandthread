@@ -118,3 +118,10 @@ test("a thing picked up and handed over in one reply goes, and a remove naming m
   ]).next;
   expect(one.inventory).toMatchObject({ carrying: ["one silk dress"], setAside: [] });
 });
+
+test("an add after the Turn's earlier operations put the thing down tells it again too, as Upkeep follows the Narrator", () => {
+  const jars = { ...dressed, inventory: { wearing: [], carrying: ["two clay jars"] } };
+  const narrated = applyOperations(jars, [{ op: "remove_item", item: "two clay jars" }]);
+  const upkept = applyOperations(narrated.next, [{ op: "add_item", slot: "carrying", item: "one clay jar" }], "", narrated.putDown).next;
+  expect(upkept.inventory).toMatchObject({ carrying: ["one clay jar"], setAside: [] });
+});

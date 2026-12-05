@@ -315,6 +315,16 @@ test("a key, model or address the provider refuses is a fault in Settings, with 
   for (const _ of [429, 503, 400, "mid-stream"]) expect(await ask()).not.toBeInstanceOf(SettingsFault);
 });
 
+test("an error sent as an array, as Google AI Studio sends it, still gives the provider's own words", async () => {
+  play([new Response(JSON.stringify([{ error: { code: 403, message: "API key not valid" } }]), { status: 403 })]);
+  const settings = settingsStore(join(folder.path, "settings.json"));
+  const refused = await textProvider(settings)([{ role: "user", content: "Hello" }], { signal: new AbortController().signal, onText: () => {} }).catch(
+    (error) => error,
+  );
+  expect(refused).toBeInstanceOf(SettingsFault);
+  expect(refused.said).toBe("API key not valid");
+});
+
 const schemaModel = { data: [{ id: "fake/model", supported_parameters: ["structured_outputs", "response_format"] }] };
 
 test("schema mode is used on a model that supports it", async () => {

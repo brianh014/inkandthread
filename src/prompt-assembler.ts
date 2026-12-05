@@ -402,7 +402,8 @@ export function howTheySpeak(messages: Message[], since: number, state: Pick<Sta
 }
 
 /** Everyone's names, with looks only for `looked`, as everyone's looks crowded each prompt though only those near the scene are shown or changed. */
-export const npcsWithLooks = (npcs: State["npcs"], looked: string[]) => npcs.map((npc) => (looked.includes(npc.name) ? npc : { name: npc.name }));
+export const npcsWithLooks = (npcs: State["npcs"], looked: string[]) =>
+  npcs.map(({ usual: _usual, ...npc }) => (looked.includes(npc.name) ? npc : { name: npc.name }));
 
 /** npcKnows of only those in the scene or named in `said`, as everyone's would crowd a prompt. */
 export function knowsOfPresent(state: Pick<State, "scene" | "npcs" | "npcKnows">, said: string) {

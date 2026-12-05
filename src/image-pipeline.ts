@@ -5,7 +5,7 @@ import { errorType, log } from "./logger";
 import { type ImageTarget, imageType, OPENING_SNAPSHOT, type Pictured, type Save, SaveNotFound, type SaveStore } from "./save-store";
 import type { SettingsStore } from "./settings-store";
 import { wholeWord } from "./lore-activation";
-import { findPerson, isBody, named, type State, type StateOperation } from "./state-applier";
+import { findPerson, isBody, named, type State, type StateOperation, usualLooks } from "./state-applier";
 import type { PictureAsk } from "./world-creation";
 
 export type ImagePipeline = ReturnType<typeof imagePipeline>;
@@ -91,14 +91,11 @@ export function passingLooks(operations: StateOperation[]) {
 }
 
 /** Everyone whose looks a Turn changed: an NPC given new looks, and the PC, as null, when what they wear or how they look changed. */
-export function restyledBy(before: State, after: State, operations: StateOperation[] = []): (Npc | null)[] {
-  // Not one whose every update said its portrait needn't change, as wet hair, a mark or a pose redrew one every Turn.
-  const passing = passingLooks(operations);
-  // Only a change a head and shoulders frame shows, as soot to the wrists redrew a portrait that then drew it on the neck.
+export function restyledBy(before: State, after: State): (Npc | null)[] {
+  // By their lasting looks, as wet hair, a mark or a pose redrew one every Turn. Only a change a head and shoulders frame shows, as soot to the wrists redrew a portrait that then drew it on the neck.
   // Never the dead, as a death wound recorded on someone killed redrew their portrait.
   const npcs = after.npcs.filter(
-    ({ name, appearance }) =>
-      !passing.has(name) && !isBody(after, name) && before.npcs.some((npc) => npc.name === name && chestUp(npc.appearance) !== chestUp(appearance)),
+    (person) => !isBody(after, person.name) && before.npcs.some((npc) => npc.name === person.name && chestUp(usualLooks(npc)) !== chestUp(usualLooks(person))),
   );
   const pc = JSON.stringify(before.inventory.wearing) !== JSON.stringify(after.inventory.wearing) || before.pcAppearance !== after.pcAppearance;
   return [...(pc ? [null] : []), ...npcs];
@@ -631,7 +628,7 @@ export function imagePipeline(
     const { pc: started, artStyle, theme, worldBrief } = saves.read(id);
     const state = saves.latestState(id);
     const pc = pcNow(started, state);
-    const looks = npc ? npc.appearance : pc.physicalTraits?.trim() && pcLooks(pc, state.inventory.wearing);
+    const looks = npc ? usualLooks(npc) : pc.physicalTraits?.trim() && pcLooks(pc, state.inventory.wearing);
     if (!looks || saves.portraitOf(id, name)) return;
     const prompt = await writer({ kind: "portrait", looks, theme, world: worldBrief, artStyle, era: state.era })(signal);
     const bytes = await adapter(portraitPayload(prompt), signal);
@@ -708,7 +705,7 @@ export function imagePipeline(
     const state = saves.latestState(id);
     const pc = pcNow(started, state);
     // Chest up, as the text model moved what the frame can't show, soot on the wrists, onto the neck.
-    const looks = npc ? chestUp(npc.appearance) : pc.physicalTraits?.trim() && pcLooks(pc, wearing);
+    const looks = npc ? chestUp(usualLooks(npc)) : pc.physicalTraits?.trim() && pcLooks(pc, wearing);
     if (!looks) return;
     const ask = { kind: "portrait" as const, looks, theme, world: worldBrief, artStyle, era: state.era };
     const target = { kind: "portrait" as const, ref: portrait.id };

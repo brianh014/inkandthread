@@ -3,6 +3,7 @@ import { IdParam, IMAGES_OFF, imageResponse, Nudge, parseBody, PromptRequest, ro
 import { coverPeople, pcLooks, pcNow, visibleNpcs } from "./image-pipeline";
 import { log } from "./logger";
 import { PortraitNotFound, type SaveStore } from "./save-store";
+import { usualLooks } from "./state-applier";
 import { withArtStyleFor } from "./web/art-styles";
 import { promptStyle } from "./graph-builder";
 import { type PictureAsk, writeImagePrompt } from "./world-creation";
@@ -109,7 +110,10 @@ export function galleryRoutes({ options, saves, turns, images }: ServerContext) 
         const { pc, title, theme, artStyle, importantCharacters, pcOnCover } = saves.read(id);
         const state = saves.latestState(id);
         const { inventory, npcs, scene, worldBrief, pcKnown } = state;
-        const looksOf = (name: string) => npcs.find((npc) => npc.name === name)?.appearance.trim() ?? "";
+        const looksOf = (name: string) => {
+          const npc = npcs.find((each) => each.name === name);
+          return npc ? usualLooks(npc).trim() : "";
+        };
         const pcLooksNow = pcLooks(pcNow(pc, state), inventory.wearing);
         // Those the player put on the Cover, as the story shows them now if met. A Save from before kept no list, so it shows the PC and those met lately.
         const coverCast = () => {

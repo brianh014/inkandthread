@@ -43,7 +43,8 @@ const promptOf = (rules: string, schema: z.ZodType, input: unknown): Prompt => [
 
 /**
  * Folds the oldest of what each NPC knows into one entry, once their list is long, by the Scribe at the same pause, as dropping
- * the oldest lost people core truths. Several people in one call, as it is the same job for each. Any failure changes nothing.
+ * the oldest lost people core truths. Several people in one call, as it is the same job for each. Thinking off, as DeepSeek
+ * thought 4,000 to 9,000 tokens a fold. Any failure changes nothing.
  */
 export async function foldKnows(provider: TextProvider, saves: SaveStore, id: string, signal: AbortSignal) {
   const basedOn = saves.latestMessageId(id);
@@ -58,7 +59,7 @@ export async function foldKnows(provider: TextProvider, saves: SaveStore, id: st
       KnowsReply,
       "The Scribe refused to fold what people know.",
       signal,
-      { call: "knowsFold", reviewer: true },
+      { call: "knowsFold", reviewer: true, thinkingOff: true },
     );
     const folded = Object.fromEntries(
       people.flatMap((person) => {

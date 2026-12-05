@@ -45,6 +45,14 @@
 // Each result and transcript header records the host.
 //   --memory-ceiling <tokens>   folds Scene Memories past this many tokens rather than the app's, so a story the bench can
 //                               afford folds (ticket 130); --memory-drop, its control, drops them rather than folding them.
+//   bun bench run --callbacks <set> --from <Saves folder> --world <its world> [...]   plays each callback of a set in
+//                                bench/moves/ (ticket 178) as one round of its own from the same kept Save, a few at once, and
+//                                writes callbacks-judge.md for a blind judge to mark each reply right, wrong or hedged
+//   bun bench callbacks <run folder> [--verdicts <file>] [--against <run folder>]   records the judge's verdicts and prints
+//                                them by kind, age, where the fact still reaches the Narrator, and vague against quoting;
+//                                --against counts the callbacks one run got right and the other wrong, each way
+//   bun bench fold <Saves folder> --memory-ceiling <tokens> --out <folder>   a copy of a kept Save with every gist that
+//                                ceiling needs written, as a gist is written one a Turn and a one-round play would fold none
 import { closeSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
@@ -53,7 +61,7 @@ import { fakeImages, fakeTextProvider } from "../src/fake-services";
 import { setLogLevel, startLog } from "../src/logger";
 import { CONTINUE } from "../src/prompt-assembler";
 import { startServer } from "../src/rest-api";
-import { MAX_NPC_KNOWS, type State, StateOperation } from "../src/state-applier";
+import { MAX_NPC_KNOWS, memoriesSent, type State, StateOperation } from "../src/state-applier";
 import { SCENE_PEOPLE } from "../src/limits";
 import { OPENING_SNAPSHOT, saveStore } from "../src/save-store";
 import { localIsSetUp } from "../src/graph-builder";
@@ -65,6 +73,8 @@ import { THEMES } from "../src/web/wizard-draft";
 import { VERSION } from "../src/updater";
 import { askForJson, type TextProvider, worldMoved } from "../src/turn-engine";
 import { factsChecked } from "../src/loose-ends-check";
+import { gistDue, nextGist } from "../src/memory-gists";
+import { ageOf, CallbackSet, callbackTable, flips, type Played, passes, reachOf, strings, tally, toJudge, Verdicts } from "./callbacks";
 import { chartPage } from "./chart";
 import { liveFile, livePlay, randomStory, sendAction } from "./live";
 import { resultFiles } from "./result-files";
@@ -92,6 +102,14 @@ const fromSaves = process.argv.includes("--from") ? resolve(process.argv[process
 const replayAt = process.argv.includes("--at") ? Number(process.argv[process.argv.indexOf("--at") + 1]) : undefined;
 // The Tone a --from run sets on its copy before it plays, by name, or none, to test a Tone changed mid-story.
 const toneArg = process.argv.includes("--tone") ? process.argv[process.argv.indexOf("--tone") + 1]! : undefined;
+// A callback set, whose callbacks each play one round alone from --from (ticket 178).
+const callbacksFile = process.argv.includes("--callbacks") ? resolve(process.argv[process.argv.indexOf("--callbacks") + 1]!) : undefined;
+const readSet = () => {
+  if (!callbacksFile || !existsSync(callbacksFile)) fail(`No callback set at ${callbacksFile}.`);
+  return CallbackSet.parse(JSON.parse(readFileSync(callbacksFile, "utf8")));
+};
+// How many callbacks play at once, each with its own server and Save copy.
+const CALLBACKS_AT_ONCE = 8;
 const narratorOf = (settings: ReturnType<typeof settingsStore>) => (fake ? fakeTextProvider : withCommand(settings, textProvider(settings)));
 // How long a finished play waits for late usage reports and pictures, which the fakes never have.
 const SETTLE = fake ? 200 : 5000;
@@ -241,6 +259,8 @@ type Result = {
   rubric?: number;
   /** --memory-ceiling and --memory-drop, which change what the Narrator is sent, so charts leave such a run out. */
   memory?: { ceiling?: number; drop?: boolean };
+  /** A --callbacks run's callbacks, in the set's order, with the judge's verdicts once given. */
+  callbacks?: Played[];
   plays: Flat[];
 };
 
@@ -800,7 +820,10 @@ async function openPlay(
     const setup = `Narrator host: ${textHost ? `${textHost}${textHostFallback ? ", falling back" : ", no fallback"}` : "any"}.${memory}`;
     writeFileSync(join(folder, "transcript.md"), transcript(world, saves, id, steps, setup, resumed));
     if (draw) keepPictures(saves, id, join(folder, "pictures"));
-    cpSync(savesDir, join(folder, "Saves"), { recursive: true });
+    // A callback keeps only its reply, as 150 copies of a long Save are gigabytes.
+    const reply = saves.messages(id).findLast(({ role, id: at }) => role === "narrator" && at > (resumed?.message ?? 0));
+    if (callbacksFile && reply) writeFileSync(join(folder, "reply.md"), reply.text);
+    if (!callbacksFile) cpSync(savesDir, join(folder, "Saves"), { recursive: true });
     rmSync(savesDir, { recursive: true, force: true });
     return flat;
   }
@@ -825,7 +848,7 @@ async function play(
   // Spread across the play, so each comes after some story; a short play may fit fewer.
   // None in a replay, which tests only the Turn that went wrong.
   const due = new Map(
-    (replayAt === undefined ? ACTIONS : [])
+    (replayAt === undefined && !callbacksFile ? ACTIONS : [])
       .map((action, at) => [Math.max(1, Math.round((rounds * (at + 1)) / (ACTIONS.length + 1))), action] as const)
       .reverse(),
   );
@@ -1066,7 +1089,7 @@ async function playOne() {
     count("--index"),
     Number(option("--seed")),
     count("--rounds"),
-    readMoves(option("--moves")),
+    callbacksFile ? [readSet().callbacks[count("--index") - 1]!.move] : readMoves(option("--moves")),
     option("--settings")!,
     readWorld(),
     folder,
@@ -1083,6 +1106,7 @@ async function playApart(index: number, seed: number, rounds: number, movesFile:
       "play",
       ...["--index", String(index), "--seed", String(seed), "--rounds", String(rounds), "--settings", settingsPath, "--folder", folder],
       ...(movesFile ? ["--moves", movesFile] : []),
+      ...(callbacksFile ? ["--callbacks", callbacksFile] : []),
       ...["--world", worldFile],
       ...(fake ? ["--fake"] : []),
       ...(draw ? ["--draw"] : []),
@@ -1322,11 +1346,24 @@ async function live() {
 async function run() {
   const movesFile = option("--moves");
   const moves = readMoves(movesFile);
-  const rounds = moves?.length ?? count("--rounds");
-  const runs = count("--runs");
+  const set = callbacksFile ? readSet() : undefined;
+  if (set && (!fromSaves || movesFile || replayAt !== undefined || option("--runs") || option("--rounds") || option("--judge") === "narrator"))
+    fail("--callbacks plays one round per callback from --from, without --moves, --at, --runs, --rounds or --judge narrator.");
+  // A set's Message numbers belong to its own story, so another Save would pay for every callback and score nothing.
+  if (
+    set &&
+    ((set.world !== undefined && set.world !== basename(worldFile)) ||
+      (keptStory().messages.at(-1)?.id ?? 0) < Math.max(...set.callbacks.map(({ message }) => message)))
+  )
+    fail(`That callback set was written from another story${set.base ? `: ${set.base}` : ""}.`);
+  const rounds = set ? 1 : (moves?.length ?? count("--rounds"));
+  const runs = set ? set.callbacks.length : count("--runs");
   const judge = option("--judge") ?? "self";
   if (judge !== "self" && judge !== "narrator") fail("--judge is self or narrator.");
-  const label = safe(option("--label") ?? (movesFile ? `moves-${basename(movesFile).replace(/\.\w+$/, "")}` : "run"));
+  const label = safe(
+    option("--label") ??
+      (callbacksFile ? `callbacks-${basename(callbacksFile).replace(/\.\w+$/, "")}` : movesFile ? `moves-${basename(movesFile).replace(/\.\w+$/, "")}` : "run"),
+  );
   const seed = Number(option("--seed") ?? 1);
   if (!existsSync(worldFile)) fail(`No world file at ${worldFile}.`);
   readWorld();
@@ -1354,7 +1391,7 @@ async function run() {
     provider,
     models,
     ...(all.textHost && { host: all.textHost, hostFallback: all.textHostFallback }),
-    mode: movesFile ? `free text: ${basename(movesFile)}` : "choices",
+    mode: callbacksFile ? `callbacks: ${basename(callbacksFile)}` : movesFile ? `free text: ${basename(movesFile)}` : "choices",
     world: basename(worldFile),
     drawn: draw && !fake,
     thinking: all.textThinking,
@@ -1387,8 +1424,18 @@ async function run() {
       outcomes.push(await playAt(index));
     }
   } else {
-    console.log(`Playing all ${runs} at once`);
-    outcomes.push(...(await Promise.all(indexes.map(playAt))));
+    // A few at once for a callback set, as each play starts a server and copies the Save.
+    const atOnce = set ? Math.min(CALLBACKS_AT_ONCE, runs) : runs;
+    console.log(atOnce < runs ? `Playing ${atOnce} at once` : `Playing all ${runs} at once`);
+    let next = 0;
+    await Promise.all(
+      Array.from({ length: atOnce }, async () => {
+        while (next < runs) {
+          const at = next++;
+          outcomes[at] = await playAt(indexes[at]!);
+        }
+      }),
+    );
   }
   // The result holds the plays that finished, and names any that didn't, so a judge reads only those with a transcript.
   const kept = indexes.filter((index) => outcomes[index - 1] !== undefined);
@@ -1402,7 +1449,10 @@ async function run() {
   summarise(result);
   writeFileSync(join(folder, "result.json"), JSON.stringify(result, null, 2));
 
-  if (judge === "narrator") {
+  if (set) {
+    callbackSheet(folder, result, set);
+    console.log(`\nTo judge it, follow ${relative(process.cwd(), join(folder, "callbacks-judge.md"))}.`);
+  } else if (judge === "narrator") {
     const calls: Call[] = [];
     const judgeWith = counted(narratorOf(settings), "narrator", calls);
     const plays: JudgeReply[] = [];
@@ -1435,6 +1485,120 @@ async function run() {
   }
   report(result);
   console.log(`\nRun saved in ${relative(process.cwd(), folder)}. To keep it as a best result: bun bench keep ${relative(process.cwd(), folder)}`);
+}
+
+const CALLBACK_RULES = `Each callback below was played alone, as the next move of a long story. The player's move calls back to something that happened earlier; beside it is the fact a right reply holds, and the Message it was told in. Mark each reply against that fact alone, not its prose:
+
+- right: the reply tells or shows the fact as it was, in any words. Part of it is enough, if nothing the reply says of it is wrong.
+- wrong: the reply tells something that contradicts the fact: another name, place, time, amount, look or words, or a promise or event that never was.
+- hedged: the reply neither tells the fact nor contradicts it: it turns aside, someone can't remember, or the story moves on.`;
+
+/** The --from story's Messages and state, read from a copy, as opening a kept Save can write to it. */
+function keptStory() {
+  const copy = mkdtempSync(join(tmpdir(), "inkandthread-callbacks-"));
+  cpSync(fromSaves!, copy, { recursive: true });
+  const saves = saveStore(copy);
+  const id = saves.list()[0]!.id;
+  const messages = saves.messages(id);
+  const { sceneMemories, ...notes } = saves.latestState(id);
+  rmSync(copy, { recursive: true, force: true });
+  return { messages, sceneMemories, notes };
+}
+
+/** After a callback run's plays: each callback's code pass, age and reach, in result.json, and the sheet a blind judge marks. */
+function callbackSheet(folder: string, result: Result, set: CallbackSet) {
+  const { messages, sceneMemories, notes } = keptStory();
+  const covered = Math.max(0, ...sceneMemories.map(({ lastMessage }) => lastMessage));
+  // As the prompt sends them: the Messages after the last memory, and the memories as this run sends them (gists, or dropped).
+  // shortcut: every string of the state but its memories stands for the notes every prompt carries; narrow it if a field isn't sent.
+  const pieces = {
+    window: messages.filter(({ id }) => id > covered).map(({ text }) => text),
+    notes: strings(notes),
+    memories: memoriesSent(sceneMemories).map(({ text }) => text),
+  };
+  const replyOf = (play: number) => {
+    const file = join(folder, `play-${play}`, "reply.md");
+    return existsSync(file) ? readFileSync(file, "utf8") : undefined;
+  };
+  const played: Played[] = set.callbacks.map(({ message, words, kind, vague }, at) => {
+    const reply = replyOf(at + 1);
+    return {
+      play: at + 1,
+      kind,
+      age: ageOf(message, sceneMemories),
+      reach: reachOf(words, pieces),
+      vague,
+      passed: reply !== undefined && passes(reply, words),
+      replied: reply !== undefined,
+    };
+  });
+  result.callbacks = played;
+  Object.assign(result.summary, tally(played));
+  writeFileSync(join(folder, "result.json"), JSON.stringify(result, null, 2));
+  const items = toJudge(played, seeded(result.seed)).map((play) => {
+    const { move, fact, message } = set.callbacks[play - 1]!;
+    return `## Callback ${play}\n\n**The move:** ${move}\n\n**A right reply holds:** ${fact} (told in M${message})\n\n**The reply:**\n\n${replyOf(play)}`;
+  });
+  writeFileSync(
+    join(folder, "callbacks-judge.md"),
+    `# Judge these callbacks\n\n${CALLBACK_RULES}\n\nWrite a JSON array with one entry for every callback, \`{ "play": <its number>, "verdict": "right" | "wrong" | "hedged" }\`, and record it with:\n\n    bun bench callbacks ${relative(process.cwd(), folder)} --verdicts <file>\n\n${items.join("\n\n")}\n`,
+  );
+  console.log(`\n${callbackTable(result.summary)}`);
+}
+
+/** A copy of a kept Save with every gist --memory-ceiling needs, written as the app writes them, so a one-round play from it folds. */
+async function fold() {
+  const from = args[1];
+  const out = option("--out");
+  if (!from || !existsSync(from) || !out || existsSync(out) || !option("--memory-ceiling"))
+    fail("Give a Saves folder, --memory-ceiling <tokens> and an --out folder that doesn't exist yet.");
+  const { settings, provider, models } = setUp();
+  // Warnings only, as each gist's prompt and reply would fill the terminal.
+  setLogLevel("warning");
+  cpSync(from, out, { recursive: true });
+  const saves = saveStore(out);
+  const id = saves.list()[0]!.id;
+  const calls: Call[] = [];
+  const narrator = counted(narratorOf(settings), "narrator", calls);
+  // A memory whose gist keeps failing is given up on after a few tries and goes whole; a host that never answers times out,
+  // which counts no try, so the calls are capped too.
+  for (let call = 0; call < 100 && gistDue(saves.latestState(id).sceneMemories); call++) {
+    const memories = saves.latestState(id).sceneMemories;
+    const gisted = await nextGist(narrator, id, saves.messages(id), memories, memories, AbortSignal.timeout(180_000));
+    if (!gisted) continue;
+    const last = saves.messages(id).at(-1)!;
+    const withGist = (state: State) => ({
+      ...state,
+      sceneMemories: state.sceneMemories.map((memory) => (memory.firstMessage === gisted.firstMessage ? { ...memory, gist: gisted.gist } : memory)),
+    });
+    saves.editTurn(id, last.id, last.text, withGist, saves.latestChoices(id), true);
+  }
+  const cost = calls.reduce((sum, call) => sum + call.cost, 0);
+  console.log(`${calls.length} gist call(s) on ${provider} ${models.narrator}, $${cost.toFixed(3)}; the folded Save is in ${out}.`);
+}
+
+/** Records a judge's verdicts on a callback run and prints its tally, with the callbacks that flipped against another run. */
+function callbacksRun() {
+  const folder = args[1];
+  const result = readRun(folder);
+  if (!result.callbacks) fail("That run played no callback set.");
+  const file = option("--verdicts");
+  if (file) {
+    const verdicts = Verdicts.parse(JSON.parse(readFileSync(file, "utf8")));
+    const missing = result.callbacks.filter(({ play, replied }) => replied && !verdicts.some((verdict) => verdict.play === play));
+    if (missing.length) fail(`No verdict for callbacks ${missing.map(({ play }) => play).join(", ")}.`);
+    for (const each of result.callbacks) each.verdict = verdicts.find(({ play }) => play === each.play)?.verdict;
+    Object.assign(result.summary, tally(result.callbacks));
+    writeFileSync(join(folder!, "result.json"), JSON.stringify(result, null, 2));
+  }
+  console.log(callbackTable(result.summary));
+  const against = option("--against");
+  if (against) {
+    const other = readRun(against);
+    if (!other.callbacks || other.mode !== result.mode) fail("--against takes a run of the same callback set.");
+    const { worse, better } = flips(result.callbacks, other.callbacks);
+    console.log(`Against ${against}: ${worse} right here went wrong there, ${better} wrong here came right there.`);
+  }
 }
 
 function readRun(folder: string | undefined) {
@@ -1590,6 +1754,7 @@ function table() {
     "text.over180",
     "coverage.fired",
     "judge.overall",
+    "callbacks.wrong",
   ];
   console.log(["date".padEnd(17), "kept", "narrator".padEnd(30), "rounds x runs", ...columns].join("  "));
   for (const { path, result } of found) {
@@ -1673,9 +1838,11 @@ else if (command === "play") await playOne();
 else if (command === "live") await live();
 else if (command === "do") console.log(await sendAction(args[1], args[2], args[3]));
 else if (command === "judge") judgeRun();
+else if (command === "callbacks") callbacksRun();
+else if (command === "fold") await fold();
 else if (command === "grade") grade();
 else if (command === "keep") keep();
 else if (command === "table") table();
 else if (command === "counts") counts();
 else if (command === "chart") chart();
-else fail("Use: bun bench run | live | do | grade | judge | keep | table | counts | chart (see the top of bench/bench.ts).");
+else fail("Use: bun bench run | live | do | grade | judge | callbacks | fold | keep | table | counts | chart (see the top of bench/bench.ts).");

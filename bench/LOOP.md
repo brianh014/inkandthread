@@ -28,6 +28,7 @@ The first run of each pairing is its baseline: runs with other models, or before
 
 - **Scope per round:** at most the judge's top three findings plus clear bugs, and at most one radical change, so a drop can be traced and undone.
 - **Allowed:** any change to code, prompts, retries, thinking levels or which call does what, within `CLAUDE.md`'s product rules.
+- **Memory changes** (Scene Memories, gists, the Story Summary, recalling old Messages) are measured by the callback set (the `bench` skill → Memory), on main and on the change, as a 45-round story seldom calls back far enough to show them. Count the callbacks that flipped (`--against`), not the totals alone.
 - **Not allowed:** stats or visible Checks, a setting the player must touch, changing the models in `bench/settings.json`, editing bench worlds, or changing the rubric. A rubric problem goes in the ledger for a human.
 - **Prompts stay general** (`CLAUDE.md` → Model prompts). A rule written for one kind of story is kept only if it helps across genres. It must hold on a second world (one 45-round run scoring no lower there than its last), and is marked "specific" in the ledger.
 - **Noise:** read craft (the judge's own scores) before the overall. One play moves about a quarter point. Judged twice with one brief, a play's craft moved 0.1, but one call of major or minor moved its overall about 0.8, and the judges listed about 20 to 25 mistakes whatever the play held, so minors are no true count. When a decision is close, judge twice: average craft, and merge the two lists of mistakes.

@@ -51,6 +51,7 @@ test("the Scribe's folds reach the Save as a hidden World Change, for the people
 
   expect(changes[0]![0]).toMatchObject({ folded: { Wren: { knew: facts(FOLD_NPC_KNOWS + 1).slice(0, -KEEP_KNOWS), into: "Wren knows the old facts." } } });
   expect(Object.keys((changes[0]![0] as { folded: object }).folded)).toEqual(["Wren"]);
+  expect(scribe.thinkingOff).toEqual([true]);
 });
 
 test("a fold's summary is cleaned as a learned fact is, and one with nothing left folds no one", async () => {

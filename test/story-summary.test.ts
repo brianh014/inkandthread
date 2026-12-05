@@ -180,8 +180,8 @@ test("a summary is written after the Turn and never waited for: it lands in a la
   await until(() => store.latestState(id).summary === "SUMMARY-ONE");
   expect(store.latestState(id).summaryReplies).toBe(3);
   expect((await post("turns", { input: "I go on." })).status).toBe(201);
-  // Kept for the next segment, which a new Scene Memory starts, not added beside the old in this one (ticket 173).
-  expect(JSON.stringify(narrator.prompts[5])).not.toContain("SUMMARY-ONE");
+  // The segment's first, so sent at once; later rewrites wait for the next segment (ticket 173).
+  expect(JSON.stringify(narrator.prompts[5])).toContain("SUMMARY-ONE");
   expect(asked).toHaveLength(4);
 });
 

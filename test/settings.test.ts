@@ -571,3 +571,13 @@ test("settings from a build with the Consistency check load, and its key is gone
   expect(saved.status).toBe(200);
   expect(readFileSync(path, "utf8")).not.toContain("consistency");
 });
+
+test("a stored 80 recent Messages, the old default every saved file held, reads as the new 40 once, and one typed after stays", () => {
+  const file = join(folder.path, "settings.json");
+  writeFileSync(file, JSON.stringify({ textRecentMessages: 80, textProfiles: { "https://openrouter.ai/api/v1": { textRecentMessages: 80 } } }));
+  expect(store().read().textRecentMessages).toBe(40);
+  store().update({ textRecentMessages: 80 });
+  expect(store().read().textRecentMessages).toBe(80);
+  writeFileSync(file, JSON.stringify({ textRecentMessages: 120 }));
+  expect(store().read().textRecentMessages).toBe(120);
+});

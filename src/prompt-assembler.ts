@@ -22,9 +22,9 @@ export type Prompt = { role: "system" | "user" | "assistant"; content: string }[
 export const WINDOW_MESSAGES = 40;
 export const MEMORY_MESSAGES = 20;
 export const LORE_TOKEN_BUDGET = 6000;
-// A Turn's own, lower, as nearly every entry matches something in the window and the Plot Threads, so the budget alone decides
-// how much goes: ~55 entries (~5k tokens) every Turn at 6,000, while a reply names one or two (ticket 173). The latest mentioned
-// go first and those only the Plot Threads bring last, so a cut drops the least likely first.
+// A Turn's Lore Entries alone, as nearly every entry matches something in the window and the Plot Threads, so the budget alone
+// decided how much went: ~55 entries (~5k tokens) every Turn, while a reply names one or two (ticket 173). The Plot Threads and
+// world_rules no longer spend it, so the entries of the people the plot brings on, ranked last, still find room.
 export const TURN_LORE_TOKENS = 4000;
 // Rarely enough that it costs little, often enough that the Journal's Story Summary keeps up.
 export const SUMMARY_EVERY = 5;
@@ -651,8 +651,7 @@ export function assembleTurn({
   const activeEntries = activateLore(
     worldBible,
     [...truths.flatMap((truth) => [truth, threadsNow[truth] ?? "", threadsPlan[truth] ?? ""]), ...opening, ...recent.map(({ text }) => text), input].join("\n"),
-    // Plot Threads and world_rules are always-on too, so they spend the budget before any Lore Entry.
-    TURN_LORE_TOKENS - estimateTokens(JSON.stringify([plotThreads, worldRules])),
+    TURN_LORE_TOKENS,
   );
   // Only added to or rewritten, never taken back, so they go in the segment, which a provider's cache keeps from Turn to Turn.
   const { npcs: _npcs, pcKnown, ...tailState } = restOfState;
@@ -678,10 +677,12 @@ export function assembleTurn({
     knows: { ...Object.fromEntries(Object.entries(allKnows).map(([name, known]) => [name, JSON.stringify(known)])), ...view.knows },
   };
   const { messages: story, seen } = segment(recent, shownBefore, sceneMemories.length, toPrompt(pc.name, currentState.npcs));
-  // The Story Summary only where a segment starts, as each rewrite was added whole beside the last, about 1.2k tokens a Turn of
-  // copies (ticket 173), and what it adds since is in the Messages word for word.
+  // The Scribe's rewrites of the Story Summary wait for the next segment, as each was added whole beside the last, about 1.2k
+  // tokens a Turn of copies (ticket 173), and what it adds since is in the Messages word for word. Not the first, nor one the
+  // player wrote in the Journal, which the Narrator must follow at once.
+  const held = !!seen?.summary?.[""] && !!summary && !journalEdits.some(({ edit }) => edit === "summary");
   const shown: Shown = seen
-    ? changesSince(seen, { ...view, summary: seen.summary ?? {} }, whole)
+    ? changesSince(seen, held ? { ...view, summary: seen.summary! } : view, whole)
     : { full: true, memories: sceneMemories.length, parts: changesSince({}, view).parts };
   const note = segmentNote(shown);
   const prompt: Prompt = [

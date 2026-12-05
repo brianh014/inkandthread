@@ -1417,7 +1417,7 @@ function InstallSettings({
         </label>
         <p className="muted">
           Sent in full on every Turn. Older Messages reach the Narrator as Old Memories. More remembers detail better but makes each Turn cost more, and fewer
-          saves money. A lower number catches up one Old Memory a Turn.
+          saves money; 40 is the lowest. A lower number catches up one Old Memory a Turn.
         </p>
         <label>
           Longest Question answer, in words

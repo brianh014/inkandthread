@@ -472,9 +472,9 @@ test("the Starting Hook goes on being sent while it plays out, as the opening st
   expect(promptAfter(10)).not.toContain("The bell rings");
 });
 
-test("a long story's World Bible fits the budget, with its Plot Threads and world_rules", () => {
-  // 12 entries of about 225 tokens, with 750 tokens of threads and rules, within a Turn's 4,000.
-  const worldBible = Array.from({ length: 12 }, (_, index) => entry(`Entry ${index}`, ["city"], { content: "x".repeat(900) }));
+test("Lore Entries fill a Turn's budget whatever the Plot Threads and world_rules take", () => {
+  // 16 entries of about 225 tokens, within a Turn's 4,000 however long the threads and rules.
+  const worldBible = Array.from({ length: 16 }, (_, index) => entry(`Entry ${index}`, ["city"], { content: "x".repeat(900) }));
 
   const prompt = promptFor({ worldBible, plotThreads: ["t".repeat(2000)], worldRules: ["r".repeat(1000)] }, "I walk through the city.");
 

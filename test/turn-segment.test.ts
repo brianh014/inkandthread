@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { assembleTurn, changesSince, type Shown } from "../src/prompt-assembler";
 import { type Message, saveStore } from "../src/save-store";
-import { openingState, type State } from "../src/state-applier";
+import { openingState, type State, type WorldEdit } from "../src/state-applier";
 import { logOf, tempFolder } from "./support";
 
 const view = (lore: Record<string, string> = {}, facts: string[] = []) => ({
@@ -56,7 +56,12 @@ const pairs = (count: number): Message[] =>
 const entry = (title: string, content: string) => ({ title, keywords: [title], content, alwaysOn: false });
 
 /** Plays `turns` Turns, each storing what it added, as the Save does, and returns each Turn's prompt and addition. */
-function play(turns: number, stateAt: (turn: number) => State, sceneMemories: (turn: number) => State["sceneMemories"] = () => []) {
+function play(
+  turns: number,
+  stateAt: (turn: number) => State,
+  sceneMemories: (turn: number) => State["sceneMemories"] = () => [],
+  journalEdits: (turn: number) => WorldEdit[] = () => [],
+) {
   const shownBefore = new Map<number, Shown>();
   const sent = [];
   for (let turn = 0; turn < turns; turn++) {
@@ -70,6 +75,7 @@ function play(turns: number, stateAt: (turn: number) => State, sceneMemories: (t
       responseSchema: "{}",
       promptStyle: null,
       shownBefore,
+      journalEdits: journalEdits(turn),
     });
     sent.push(turnSent);
     // The move is the next Message stored, so what this Turn added goes with it.
@@ -128,6 +134,14 @@ test("a rewritten Story Summary waits for the next segment, so no second copy go
   expect(text(sent[2]!.prompt)).not.toContain("Ash crossed the bridge.");
   expect(sent[3]!.shown.full).toBe(true);
   expect(text(sent[3]!.prompt)).toContain("Ash crossed the bridge.");
+});
+
+test("a Story Summary the player edited, or the segment's first, is sent at once", () => {
+  const edited = "Ash never crossed the bridge.";
+  const state = (turn: number): State => ({ ...structuredClone(openingState), summary: turn >= 2 ? edited : turn >= 1 ? "Ash arrived." : "" });
+  const sent = play(3, state, undefined, (turn) => (turn === 2 ? [{ edit: "summary", text: edited }] : []));
+  expect(sent[1]!.shown.parts.summary).toEqual({ "": "Ash arrived." });
+  expect(sent[2]!.shown.parts.summary).toEqual({ "": edited });
 });
 
 test("what people in view know goes in the segment, not the fresh tail, and is sent again when it grows", () => {

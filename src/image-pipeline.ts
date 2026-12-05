@@ -74,9 +74,12 @@ export function portraitsDue(before: State, after: State, speakers: string[] = [
   const shown = [...after.scene.visibleCast, ...speakers.filter((name) => after.pcKnown.npcs.includes(name))];
   // Someone known is due again only on coming into view, as a voice heard each Turn from behind a door was asked for every Turn.
   const cameIntoView = (name: string) => after.scene.visibleCast.includes(name) && !before.scene.visibleCast.includes(name);
+  // Or given their first looks, as an Important Character added with none had no portrait to draw until then.
+  const looked = (state: State, name: string) => state.npcs.some((npc) => npc.name === name && usualLooks(npc).trim());
+  const firstLooks = (name: string) => before.npcs.some((npc) => npc.name === name) && !looked(before, name) && looked(after, name);
   const due = movedScene(before, after)
     ? shown
-    : shown.filter((name) => (!before.pcKnown.npcs.includes(name) && after.pcKnown.npcs.includes(name)) || cameIntoView(name));
+    : shown.filter((name) => (!before.pcKnown.npcs.includes(name) && after.pcKnown.npcs.includes(name)) || cameIntoView(name) || firstLooks(name));
   // Not someone named as a body, as a portrait draws them alive.
   const dead = (name: string) => isBody(after, name);
   const bodies = [...new Set(due)].filter(dead).length;
@@ -95,7 +98,10 @@ export function restyledBy(before: State, after: State): (Npc | null)[] {
   // By their lasting looks, as wet hair, a mark or a pose redrew one every Turn. Only a change a head and shoulders frame shows, as soot to the wrists redrew a portrait that then drew it on the neck.
   // Never the dead, as a death wound recorded on someone killed redrew their portrait.
   const npcs = after.npcs.filter(
-    (person) => !isBody(after, person.name) && before.npcs.some((npc) => npc.name === person.name && chestUp(usualLooks(npc)) !== chestUp(usualLooks(person))),
+    // Not someone's first looks, as an Important Character added without looks has the New Story form's portrait, the player's choice.
+    (person) =>
+      !isBody(after, person.name) &&
+      before.npcs.some((npc) => npc.name === person.name && usualLooks(npc).trim() && chestUp(usualLooks(npc)) !== chestUp(usualLooks(person))),
   );
   const pc = JSON.stringify(before.inventory.wearing) !== JSON.stringify(after.inventory.wearing) || before.pcAppearance !== after.pcAppearance;
   return [...(pc ? [null] : []), ...npcs];

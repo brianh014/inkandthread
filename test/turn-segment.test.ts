@@ -209,3 +209,22 @@ test("a Turn's addition that won't read means no segment up to it is used", asyn
     folder.remove();
   }
 });
+
+test("a segment that showed Lore as JSON, from before it went as lines, starts again rather than send it all a second time", () => {
+  const state = (): State => ({ ...structuredClone(openingState), worldBible: [entry("Message", "Everyone's messages.")] });
+  const ask = (shownBefore: Map<number, Shown>) =>
+    assembleTurn({
+      save: { worldBrief: "A drowned city", pc: { name: "Ash" }, startingHook: "" },
+      state: state(),
+      messages: pairs(2),
+      modelInstructions: "",
+      input: "Message 5.",
+      responseSchema: "{}",
+      promptStyle: null,
+      shownBefore,
+      journalEdits: [],
+    }).shown.full;
+  const shown = (line: string): Shown => ({ full: true, memories: 0, parts: { lore: { Message: line } } });
+  expect(ask(new Map([[1, shown('{"title":"Message","content":"Everyone\'s messages."}')]]))).toBe(true);
+  expect(ask(new Map([[1, shown("- \"Message\": Everyone's messages.")]]))).toBeUndefined();
+});

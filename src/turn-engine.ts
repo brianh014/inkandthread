@@ -494,7 +494,8 @@ const SCHEMAS = {
   edit: jsonSchemaOf(ResponseShape.omit({ wants: true }).extend({ check: z.null(), narration: z.string().describe("the story's next moment, never empty") })),
 };
 // The prompt's copy without its required lists and additionalProperties, 1,500 characters a Turn (ticket 174): every field is
-// required, as the prompt says, and the provider is sent the schema whole. shortcut: drops a field named so too; none is.
+// required and no other allowed, which the prompt says in words, for a provider that takes no schema; one that does is sent it
+// whole. shortcut: drops a field named so too; none is.
 const SCHEMA_TEXT = JSON.stringify(SCHEMAS.any, (key, value) => (key === "required" || key === "additionalProperties" ? undefined : value));
 
 /**

@@ -317,7 +317,10 @@ export function findPerson<Npc extends { name: string }>(npcs: Npc[], mark: stri
   // people, but not from "Mrs. Owen", who is no Owen Kade.
   const untitled = mark.split(/\s+/).filter((word) => !TITLES.has(word.toLowerCase().replace(/\.$/, "")));
   const words = untitled.length >= 2 ? untitled : mark.split(/\s+/);
-  const partly = npcs.filter(({ name }) => named(name, mark) || words.every((word) => nameForms(name).includes(word)));
+  // A lowercase particle too, such as "al-Fahmy" or "bint", after a name of theirs, as "Yusuf al-Fahmy" wasn't found as
+  // "Yusuf al-Fahmy, the Drowned Apprentice" and his scene marks were drawn as a stranger's, unchecked (#226).
+  const ofName = (name: string, word: string) => nameForms(name).includes(word) || (/^\p{Ll}/u.test(word) && name.split(/[\s,]+/).includes(word));
+  const partly = npcs.filter(({ name }) => named(name, mark) || (nameForms(name).includes(words[0]!) && words.every((word) => ofName(name, word))));
   if (partly.length === 1) return partly[0];
   // Or, matching no one, every word after its first where two or more remain, as a garbled "Rerend Amos Thorne" or a
   // "Constable Owen Price" whose title is also a surname became a second person.

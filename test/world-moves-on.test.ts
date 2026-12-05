@@ -747,7 +747,7 @@ test("a reverted now keeps only the parts owed that tell nothing the reverted no
   expect(npcKnows.Pike).toBeUndefined();
 });
 
-test("a now with only a fault that mostly misfires is asked again when its old now has a fault too, as a revert can't mend it", async () => {
+test("a now with only a fault that mostly misfires is not asked again though its old now has a fault too, which is logged", async () => {
   const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
   const part = { name: "Silas Grout", knows: "He held the harbourmaster under for the vicar." };
   const told = play(
@@ -758,7 +758,6 @@ test("a now with only a fault that mostly misfires is asked again when its old n
       nextDay(),
     ),
     moved({ ...change(drowned, "Grout is at the cottage, pulling at the stones."), knows: [part] }),
-    moved({ ...change(drowned, "Grout stands in the crypt with Ash, saying nothing."), knows: [part] }),
     narration("Ash waits."),
   );
   const id = store().create({
@@ -777,9 +776,9 @@ test("a now with only a fault that mostly misfires is asked again when its old n
     for (const input of ["I meet him.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
   }, "info");
 
-  expect(told.prompts).toHaveLength(4);
-  expect(log).toMatch(/Nows asked again .*"oldFaulted":1/);
-  expect(store().latestState(id).threadsNow[drowned]).toBe("Grout stands in the crypt with Ash, saying nothing.");
+  expect(told.prompts).toHaveLength(3);
+  expect(log).toMatch(/Faulted nows not asked again .*"misfires":true,"oldFaulted":1/);
+  expect(store().latestState(id).threadsNow[drowned]).toBe("Grout is at the mill, grinding.");
 });
 
 test("a re-ask for a missing part that fails leaves the move as it first came", async () => {

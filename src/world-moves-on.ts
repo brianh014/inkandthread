@@ -485,10 +485,7 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     knows: [],
     mark: null,
   });
-  /**
-   * A faulted rewrite whose old now is faulted too, which a revert can't mend. Never for a secret, as an old now counts as known.
-   * By place too, against the scene now, as one placing someone the PC has since met elsewhere is stale, and was kept four rounds.
-   */
+  /** A faulted rewrite whose old now is faulted too, which a revert can't mend. Never for a secret, as an old now counts as known. */
   const oldFaulted = (change: ThreadMove) =>
     change.thread !== null && !!threadsNow[change.thread]?.trim() && nowFaults([change]).length > 0 && nowFaults([oldOf(change.thread)]).length > 0;
   let nowsAsked = false;
@@ -583,9 +580,9 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     }
     const unfit = nowsAsked ? [] : nowFaults(kept);
     // Faults that mostly misfire aren't worth a re-ask of their own, as the next Turn waits for it and most came back with them still.
-    // Unless a revert would keep an old now faulted too, as one was kept so for four rounds.
+    const misfires = unfit.every((why) => MISFIRES.includes(why));
+    // Logged only: asking a misfire again when the old now is faulted too mended none of 2 on the bench, as both came back faulted.
     const bothFaulted = unfit.length > 0 ? kept.filter(oldFaulted).length : 0;
-    const misfires = unfit.every((why) => MISFIRES.includes(why)) && bothFaulted === 0;
     // Left for the re-ask for a part, where one is made, as settling on this reply would throw away the part it gives.
     if (unfit.length > 0 && !(misfires && forParts)) {
       nowsAsked = true;

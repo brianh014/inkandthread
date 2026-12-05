@@ -2050,6 +2050,99 @@ test("a met teller with a Lore Entry of their own who tells 'her' a secret, besi
   expect(told.prompts[2]!.at(-1)!.content).toContain("the now of plot_threads[1]: a now has the PC told, or telling, what only a secret holds");
 });
 
+test("a now that tells 'her' a secret naming someone the PC has yet to meet only after the telling still counts as the PC told it", async () => {
+  const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
+  const hidden = "Rosalind Vane hid the vicar's ledger in the cottage chimney, and the vicar is searching for it.";
+  const leak = "Tobias waits at the inn, having told her where Rosalind hid the ledger: up the cottage chimney.";
+  const told = play(
+    narration("Ash walks to the quay.", nextDay(), setNow(hidden)),
+    moved(change(hidden, leak)),
+    moved(change(hidden, leak)),
+    narration("Ash waits."),
+  );
+  const id = store().create({
+    worldBrief: "A harbour town",
+    pc: { name: "Ash" },
+    opening: {
+      inventory: { wearing: [], carrying: [] },
+      scene: { location: "The quay", visibleCast: [] },
+      summary: "",
+      worldRules: [],
+      npcs: [{ name: "Tobias", appearance: "a ferryman" }],
+      plotThreads: [drowned, hidden],
+      threadsNow: { [hidden]: "The vicar waits for night." },
+      worldBible: [
+        { title: "Rosalind Vane", keywords: ["Rosalind"], content: "The vicar's ward.", alwaysOn: false },
+        { title: "Tobias", keywords: ["Tobias"], content: "A ferryman.", alwaysOn: false },
+      ],
+    },
+  });
+
+  for (const input of ["I walk.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
+
+  expect(told.prompts[2]!.at(-1)!.content).toContain("the now of plot_threads[1]: a now has the PC told, or telling, what only a secret holds");
+});
+
+test("a now that tells 'her' something and names the listener only after it, past a comma, isn't the PC told it", async () => {
+  const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
+  const hidden = "Rosalind Vane and Tobias love each other, though the vicar forbids it.";
+  const parting = "After telling her the vicar forbids them, Tobias leaves Rosalind at the boathouse.";
+  const told = play(narration("Ash walks to the quay.", nextDay(), setNow(hidden)), moved(change(hidden, parting)), narration("Ash waits."));
+  const id = store().create({
+    worldBrief: "A harbour town",
+    pc: { name: "Ash" },
+    opening: {
+      inventory: { wearing: [], carrying: [] },
+      scene: { location: "The quay", visibleCast: [] },
+      summary: "",
+      worldRules: [],
+      plotThreads: [drowned, hidden],
+      threadsNow: { [hidden]: "Tobias rows the night crossing." },
+      worldBible: [
+        { title: "Rosalind Vane", keywords: ["Rosalind"], content: "The vicar's ward.", alwaysOn: false },
+        { title: "Tobias", keywords: ["Tobias"], content: "A ferryman.", alwaysOn: false },
+      ],
+    },
+  });
+
+  for (const input of ["I walk.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
+
+  expect(told.prompts).toHaveLength(3);
+  expect(store().latestState(id).threadsNow[hidden]).toBe(parting);
+});
+
+test("a now that tells 'her' a secret naming someone met only in what is told still counts as the PC told it", async () => {
+  const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
+  const hidden = "Mara hid the vicar's ledger in the cottage chimney, and the vicar is searching for it.";
+  const leak = "Tobias waits at the inn, having told her where Mara hid the ledger: up the cottage chimney.";
+  const told = play(
+    narration("Ash walks to the quay.", nextDay(), setNow(hidden)),
+    moved(change(hidden, leak)),
+    moved(change(hidden, leak)),
+    narration("Ash waits."),
+  );
+  const id = store().create({
+    worldBrief: "A harbour town",
+    pc: { name: "Ash" },
+    opening: {
+      inventory: { wearing: [], carrying: [] },
+      scene: { location: "The quay", visibleCast: [] },
+      summary: "",
+      worldRules: [],
+      npcs: [
+        { name: "Tobias", appearance: "a ferryman" },
+        { name: "Mara", appearance: "a fishwife" },
+      ],
+      plotThreads: [drowned, hidden],
+      threadsNow: { [hidden]: "The vicar waits for night." },
+      worldBible: [],
+    },
+  });
+
+  for (const input of ["I walk.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
+
+  expect(told.prompts[2]!.at(-1)!.content).toContain("the now of plot_threads[1]: a now has the PC told, or telling, what only a secret holds");
+});
 test("a re-ask still faulted by any check keeps the old now, as faulted ones kept retold unseen scenes at the PC's place", async () => {
   const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
   const hidden = "The ledger is hidden in the cottage chimney, and the vicar is searching for it.";

@@ -723,7 +723,8 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     const given = givenName(name);
     return [name, ...name.split(/\s+/).filter((word) => given !== undefined && word.toLowerCase().replace(/\.$/, "") === given)];
   };
-  const namedIn = (text: string) => (name: string) => ownNames(name).some((form) => mentions(text, form, "u"));
+  // A whole name in any case, as one that is only an epithet ("the steward with the board") opens a sentence capitalised.
+  const namedIn = (text: string) => (name: string) => ownNames(name).some((form, at) => mentions(text, form, at === 0 ? "iu" : "u"));
   const pcOwn = ownNames(saves.read(id).pc.name ?? "");
   // The player's latest move too, as someone they just asked after is no one gone.
   const lately = [threadTexts, played, messages.findLast(({ role }) => role === "player")?.text ?? ""];

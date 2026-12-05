@@ -125,3 +125,48 @@ test("an add after the Turn's earlier operations put the thing down tells it aga
   const upkept = applyOperations(narrated.next, [{ op: "add_item", slot: "carrying", item: "one clay jar" }], "", narrated.putDown).next;
   expect(upkept.inventory).toMatchObject({ carrying: ["one clay jar"], setAside: [] });
 });
+
+test("Upkeep's add of what the Narrator added this Turn, in mostly its words, replaces it, and one reply's two like things stay two", () => {
+  const bond = "sealed fair copy of the pledge-bond, witnessed by Kong Wen";
+  const fuller = "sealed fair copy of the pledge-bond, in Qiao Yan's hand, witnessed by Kong Wen";
+  const narrated = applyOperations(dressed, [{ op: "add_item", slot: "carrying", item: bond }]);
+  const upkept = applyOperations(narrated.next, [{ op: "add_item", slot: "carrying", item: fuller }], "", narrated.putDown, narrated.added).next;
+  expect(upkept.inventory.carrying).toEqual(["a notebook", fuller]);
+  // Not something held from before, nor two in one reply.
+  expect(applyOperations(narrated.next, [{ op: "add_item", slot: "carrying", item: fuller }]).next.inventory.carrying).toHaveLength(3);
+  const both = applyOperations(dressed, [
+    { op: "add_item", slot: "carrying", item: bond },
+    { op: "add_item", slot: "carrying", item: fuller },
+  ]).next;
+  expect(both.inventory.carrying).toHaveLength(3);
+});
+
+test("an original and its copy, or an add like two the Narrator added, stay apart", () => {
+  const added = (items: string[]) =>
+    applyOperations(
+      dressed,
+      items.map((item) => ({ op: "add_item" as const, slot: "carrying" as const, item })),
+    );
+  const original = added(["pledge-bond of Nie Yuzhen, original, seal broken"]);
+  const copy = { op: "add_item" as const, slot: "carrying" as const, item: "sealed fair copy of the Nie Yuzhen pledge-bond" };
+  expect(applyOperations(original.next, [copy], "", original.putDown, original.added).next.inventory.carrying).toHaveLength(3);
+  const two = added(["red wax-sealed letter to the abbot", "blue wax-sealed letter to the abbot"]);
+  const third = { op: "add_item" as const, slot: "carrying" as const, item: "wax-sealed letter to the abbot, unopened" };
+  expect(applyOperations(two.next, [third], "", two.putDown, two.added).next.inventory.carrying).toHaveLength(4);
+});
+
+test("Upkeep telling a thing the Narrator added in other words puts it in the slot it gives, and a key to another room stays a second key", () => {
+  const narrated = applyOperations(dressed, [{ op: "add_item", slot: "carrying", item: "heavy wool travelling cloak" }]);
+  const worn = applyOperations(
+    narrated.next,
+    [{ op: "add_item", slot: "wearing", item: "heavy travelling cloak of wool" }],
+    "",
+    narrated.putDown,
+    narrated.added,
+  ).next;
+  expect(worn.inventory.wearing).toContain("heavy travelling cloak of wool");
+  expect(worn.inventory.carrying).toEqual(["a notebook"]);
+  const key = applyOperations(dressed, [{ op: "add_item", slot: "carrying", item: "small brass cellar key" }]);
+  const attic = applyOperations(key.next, [{ op: "add_item", slot: "carrying", item: "small brass attic key" }], "", key.putDown, key.added).next;
+  expect(attic.inventory.carrying).toHaveLength(3);
+});

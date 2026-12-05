@@ -321,3 +321,23 @@ test("words before noon after words past it are refused as earlier than now, and
   ).toBe("just past noon");
   expect(hourOf("the afternoon")).toBe(15);
 });
+
+test("a bare hour reads as the part of the day its words or the clock are in, so going back by one is refused", () => {
+  expect(hourOf("dusk, past eight")).toBe(20);
+  expect(hourOf("a little past six, first light")).toBe(6);
+  expect(hourOf("nearly two hours past dusk")).toBe(18);
+  expect(hourOf("a little past six")).toBeUndefined();
+  expect(hourOf("a little past six", 17)).toBe(18);
+  expect(hourOf("a quarter past five", 4)).toBeCloseTo(5.25);
+  expect(hourOf("a little before nine", 20)).toBeCloseTo(20.95);
+  const at = (timeOfDay: string, hours: number) => ({ ...openingState, storyTime: { day: 1, date: "6th June", timeOfDay, hours } });
+  const refused = (timeOfDay: string, hours: number, next: string, passed: number) =>
+    applyOperations(at(timeOfDay, hours), [set(0, null, next, passed)]).ignored.some(({ reason }) => reason === "earlier than now");
+  expect(refused("a little past six", 18.2, "a little before six", 0.3)).toBe(true);
+  expect(refused("a little past eleven", 23.1, "a little before eleven", 0.2)).toBe(true);
+  expect(refused("a little past six", 18.2, "a little past seven", 1)).toBe(false);
+  // Words a hair before what was said past, as "a little past mid-morning" then "a little before mid-morning".
+  expect(refused("a little past mid-morning", 9.5, "a little before mid-morning", 0.7)).toBe(true);
+  // A vague word against an hour gives an hour or so either way.
+  expect(refused("afternoon", 15, "a little past two", 0.1)).toBe(false);
+});

@@ -24,7 +24,7 @@ You are the orchestrator. Two agents build two enhancements at once, each in its
    - Post it with `gh issue create --label bug`. Strip from the GitHub copy anything from the user's own stories, local-only paths, and the Status and Found lines.
    - Add a `**GitHub:** #<n>` line under the ticket's Status line.
    - Tell the user. Don't queue it here; bugs belong to `/bug-loop`.
-3. **A new enhancement idea**: write it as a `needs-triage` ticket, and list it for the user at the end. Post or queue it only on their yes.
+3. **A new enhancement idea**: before writing a ticket, have a Fable agent (`model: fable`) review the idea against the code and `CLAUDE.md`, blind to your view. Write a `needs-triage` ticket only for what survives, with the review's changes folded in, and list it for the user at the end. Post or queue it only on their yes.
 4. **Blocked on a decision**: ask the user, after a blind Opus second opinion if the choice is about design.
 5. **Benched flat or worse, or costs more tokens than the ticket said**: keep the branch and its PR unmerged, and report it to the user with the scores and token moves. Start the lane's next ticket.
 

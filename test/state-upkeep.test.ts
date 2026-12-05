@@ -615,6 +615,10 @@ test("State Upkeep gives every reply's time in a Turn where the Narrator moved n
   // Not asked of a Turn whose Narrator moved time, which Upkeep would move again.
   expect((await turn(id)).ok).toBe(true);
   expect(JSON.stringify(upkeep.schemas[1])).not.toContain("story_time");
+  // Told when the reply began, as it crossed into a new day, so what happened in the night isn't dated by the morning.
+  expect(store().latestState(id).storyTime).toMatchObject({ day: 2 });
+  expect(JSON.parse(upkeep.prompts[1]![1]!.content).state.story_time_when_reply_began).toMatchObject({ day: 1, timeOfDay: "night" });
+  expect(upkeep.prompts[0]![1]!.content).not.toContain("story_time_when_reply_began");
 
   // A reply without it keeps its operations.
   expect((await turn(id)).ok).toBe(true);

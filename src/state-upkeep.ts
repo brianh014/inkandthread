@@ -209,6 +209,8 @@ export async function upkeepOperations(
   signal: AbortSignal,
   /** Whether the Narrator moved Story Time in this Turn, which leaves time out of what Upkeep may give. */
   timed = false,
+  /** Story Time when the reply began, before the Narrator moved it. */
+  began?: State["storyTime"],
 ) {
   const model = modelName(reviewerSettings(settings).read());
   if (!model) return undefined;
@@ -239,6 +241,8 @@ export async function upkeepOperations(
           inventory: state.inventory,
           status: state.status,
           scene: state.scene,
+          // Where the reply crossed into a new day, as a call late one night was dated by the morning the reply ended on.
+          ...(began && state.storyTime && began.day !== state.storyTime.day && { story_time_when_reply_began: withClock(began) }),
           story_time: withClock(state.storyTime),
           // Last, as it changes every Turn.
           recent_summary: state.recentSummary,

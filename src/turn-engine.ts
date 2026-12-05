@@ -1667,6 +1667,7 @@ async function narrate(
                 upkeepReads?.narration ?? narration,
                 signal,
                 timed,
+                before.storyTime,
               ).then((result) => {
                 if (!result) return result;
                 upkeptSummary = result.recentSummary;
@@ -1698,6 +1699,7 @@ async function narrate(
       const dropped = !!unplaced && !upkept;
       if (dropped) log.warning("turn", "Picture dropped without set_scene", { attempt, generation });
       let upkeepRefused = 0;
+      let upkeepRetold = 0;
       let upkeepDropped: Refusal[] = [];
       const { scene: memory, gist: gistNow } = await pendingMemory;
       let gist: Gisted | null = null;
@@ -1723,16 +1725,17 @@ async function narrate(
         check,
         (state) => {
           const introduced = introduce(state, people, pcName, state_operations, hidden, cast);
-          const { next: told, refused, ignored: harmless, repeats, cut, putDown } = applyOperations(introduced.state, introduced.operations, pcTraits);
+          const { next: told, refused, ignored: harmless, repeats, cut, putDown, added } = applyOperations(introduced.state, introduced.operations, pcTraits);
           // Dropping one would leave narration that disagrees with the state, so the whole Turn is invalid.
           // A shared name is kept on the last attempt, as losing the Turn costs more.
           const clashes = attempt < MAX_ATTEMPTS ? introduced.refused : [];
           if (clashes.length > 0 || refused.length > 0) throw new InvalidResponse(undefined, { cause: [...clashes, ...refused] });
           // After the Narrator's own, which it corrects. One the state code refuses is only dropped, as the reply already stands.
           // With what the Narrator put down, as its remove and Upkeep's add of the same jars by another count left both in the state.
-          const kept = applyOperations(told, upkept ?? [], pcTraits, putDown);
+          const kept = applyOperations(told, upkept ?? [], pcTraits, putDown, added);
           upkeepDropped = [...kept.refused, ...kept.ignored];
           upkeepRefused = upkeepDropped.length;
+          upkeepRetold = kept.retold;
           const next = kept.next;
           const passingEnded = endPassingLooks(state, next, [...state_operations, ...(upkept ?? [])]);
           const living = stillDead(narration, next, state_operations);
@@ -1891,7 +1894,7 @@ async function narrate(
         people: people.length,
         wants: wants.length,
         operations,
-        ...(upkeep && { upkeep: (upkept ?? []).map(({ op }) => op), upkeepRefused }),
+        ...(upkeep && { upkeep: (upkept ?? []).map(({ op }) => op), upkeepRefused, ...(upkeepRetold > 0 && { upkeepAddsRetold: upkeepRetold }) }),
         sceneChanged: !!scene_changed,
         chapterEnds: !!chapter_ends,
         ...(atNewScene && { chapterAtNewScene: true }),

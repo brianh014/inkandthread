@@ -379,6 +379,20 @@ const uncounted = (item: string) =>
     .replace(/ s /g, " ");
 /** Whether an item added is one put down a moment before, told again with another count: never one only sharing words, as a grey cloak changed for a blue one. */
 const restates = (was: string, item: string) => uncounted(was) === uncounted(item);
+const SMALL_WORDS = new Set(["a", "an", "the", "of", "and", "in", "on", "with", "by", "from", "for", "to", "at"]);
+/** Whether the shorter of two items, three words or more, has most of its words in the other, as "sealed copy of the bond" told again as "sealed copy of the bond, in her hand". */
+const mostWordsOf = (one: string, other: string) => {
+  // Without the small words, as "of" and "the" made an original and its copy look alike.
+  const [shorter, longer] = [uncounted(one), uncounted(other)]
+    .map((words) =>
+      words
+        .trim()
+        .split(" ")
+        .filter((word) => !SMALL_WORDS.has(word)),
+    )
+    .sort((a, b) => a.length - b.length) as [string[], string[]];
+  return shorter.length >= 3 && shorter.filter((word) => longer.includes(word)).length >= shorter.length * 0.7;
+};
 /** Whether a remove names a held thing in fewer words, two or more, as "uniform boots" for "black uniform boots"; never in more, as "a letter from the captain" isn't the PC's own letter. */
 const shortFor = (held: string, item: string) => {
   const named = uncounted(item);
@@ -592,8 +606,15 @@ function mergeNpcKnows(state: State, name: string, into: string) {
 }
 
 /** The truth this reply amended each Plot Thread's to. */
-/** `putDown`, the items this reply removed, and `renamed`, those an add gave a fuller name, by their words. */
-type ThreadsSoFar = { became: Map<string, string>; held?: Set<string>; putDown?: Set<string>; renamed?: Set<string> };
+/** `putDown`, the items this reply removed, and `renamed`, those an add gave a fuller name, by their words; `addedBefore`, what operations before these in the same Turn added. */
+type ThreadsSoFar = {
+  became: Map<string, string>;
+  held?: Set<string>;
+  putDown?: Set<string>;
+  renamed?: Set<string>;
+  addedBefore?: Set<string>;
+  retold?: number;
+};
 
 /**
  * The open thread `text` names, followed to what this reply made of it, so that a thread already changed is never matched
@@ -648,6 +669,19 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
           threads.renamed?.add(operation.item);
         } else if (!threads.held?.has(itemWords(operation.item))) break;
         else return "already there";
+        return;
+      }
+      // Most of the words of a thing the Narrator added this Turn is State Upkeep telling it again, as each kept its own wording
+      // of one paper and the PC carried three twice. Only across the two, so one reply's two like things stay two.
+      // Only where one thing so matches, as two would be a guess.
+      const alike = (["wearing", "carrying"] as const).flatMap((slot) =>
+        state.inventory[slot].filter((held) => threads.addedBefore?.has(held) && mostWordsOf(held, operation.item)).map((held) => ({ slot, held })),
+      );
+      if (alike.length === 1) {
+        const { slot, held } = alike[0]!;
+        state.inventory[slot][state.inventory[slot].indexOf(held)] = operation.item;
+        threads.renamed?.add(operation.item);
+        threads.retold = (threads.retold ?? 0) + 1;
         return;
       }
       state.inventory[operation.slot].push(operation.item);
@@ -854,9 +888,16 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
       const before = state.storyTime;
       // A new day only where the hours or the words reach one, as a ten-yard walk from a quarter to six to a quarter past was given
       // a day and the next date, and a date once moved on never comes back. Not a date the clock is waiting on, nor a clock it lacks.
-      const [from, to] = [hourOf(before?.timeOfDay ?? ""), hourOf(time_of_day)];
+      const [from, to] = fromTo(before, time_of_day, operation.hours_passed);
       // Not from a late hour to only "night", as "nearly midnight" to "late at night" goes nowhere back.
-      const wentBack = from !== undefined && to !== undefined && to < from && !(from >= 20 && to >= 20 && clockTimeOf(time_of_day) === undefined);
+      // An hour or so either way where only one names its hour, as "afternoon" then "a little past two" isn't going back.
+      const vague = exactHour(before?.timeOfDay ?? "") !== exactHour(time_of_day) ? 1.5 : 0;
+      // Nor a clock time half a day behind the count, a morning said for an afternoon, which is set right below.
+      const halfDay =
+        clockTimeOf(time_of_day) !== undefined &&
+        before?.hours !== undefined &&
+        Math.abs((before.hours % 24) + (operation.hours_passed ?? 0) - to! - 12) <= DRIFT_HOURS;
+      const wentBack = from !== undefined && to !== undefined && to < from - vague && !halfDay && !(from >= 20 && to >= 20 && !exactHour(time_of_day));
       // Two days or more that the dates agree with is meant, never that slip, as a reply going on to "Saturday came in grey" two
       // days later gave five hours with it and the story stayed on Thursday.
       const reached =
@@ -935,7 +976,7 @@ const DAY_PARTS: [RegExp, number][] = [
   [/evening|dusk|sunset/i, 5],
   [/night/i, 6],
   [/noon|midday/i, 3],
-  [/dawn|sunrise|daybreak|early morning/i, 1],
+  [/dawn|sunrise|daybreak|first light|early morning/i, 1],
   [/morning/i, 2],
 ];
 // What someone holds, or where they are or what they are doing, which passes with the scene, as a looks of "hat in hand, gone
@@ -1084,7 +1125,7 @@ export const clockOf = (time: StoryTime | null | undefined) => (time ? (time.hou
 function clockHours(was: StoryTime | null, day: number, timeOfDay: string, passed: number | null) {
   // A first Story Time starts at its own hour of day 1.
   const start = clockOf(was) ?? hourOf(timeOfDay) ?? 12;
-  const [from, to] = [hourOf(was?.timeOfDay ?? ""), hourOf(timeOfDay)];
+  const [from, to] = fromTo(was, timeOfDay, passed);
   // Forward within the day, or on through the night into the small hours, as words going back from evening to the next morning
   // are a story starting over, not a night passing, but "11 pm" to "1 am" is two hours.
   const byWords = from === undefined || to === undefined ? 0 : to >= from ? to - from : nightWraps(from, to) ? to + 24 - from : 0;
@@ -1098,7 +1139,8 @@ function clockHours(was: StoryTime | null, day: number, timeOfDay: string, passe
 }
 
 // Checked in order, as "afternoon" holds "noon" and "midnight" holds "night".
-const BEFORE = /\b(?:to|before|nearly|almost|close to|close on|towards?|near|not yet|short of) (?:\p{L}+ )?/u;
+const BEFORE_WORDS = "to|before|nearly|almost|close to|close on|towards?|near|not yet|short of";
+const BEFORE = new RegExp(`\\b(?:${BEFORE_WORDS}) (?:\\p{L}+ )?`, "u");
 const HOURS: [RegExp, number][] = [
   // Before it, as "a few minutes to midnight" read as past it would be the next day.
   [new RegExp(`${BEFORE.source}midnight`, "u"), 23.5],
@@ -1111,7 +1153,7 @@ const HOURS: [RegExp, number][] = [
   [/small hours/, 2],
   [/afternoon/, 15],
   [/noon|midday/, 12],
-  [/dawn|sunrise|daybreak/, 6],
+  [/dawn|sunrise|daybreak|first light/, 6],
   [/morning/, 9],
   [/dusk|sunset|twilight/, 18],
   [/evening/, 19],
@@ -1119,7 +1161,7 @@ const HOURS: [RegExp, number][] = [
 ];
 
 const NUMBER_WORDS = ["twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven"];
-const MINUTE_WORDS: Record<string, number> = { five: 5, ten: 10, "a quarter": 15, quarter: 15, twenty: 20, "twenty-five": 25, half: 30 };
+const MINUTE_WORDS: Record<string, number> = { five: 5, ten: 10, "a quarter": 15, quarter: 15, twenty: 20, "twenty-five": 25, half: 30, "three quarters": 45 };
 // An hour in words with its part of the day, such as "a quarter to twelve in the morning", as Narrators write most times so,
 // and a clock reading only digits set "four in the morning" to noon and stayed eight hours out.
 // The hour is the number word nearest its part of the day, so "five minutes to nine" is nine.
@@ -1144,9 +1186,61 @@ function clockTimeOf(timeOfDay: string) {
   return hour + (pm ? 12 : 0) + (to ? 60 - past : past) / 60;
 }
 
-/** The hour a time of day names, by its clock time or its words, or undefined when it names neither. */
-export function hourOf(timeOfDay: string) {
-  return clockTimeOf(timeOfDay) ?? HOURS.find(([words]) => words.test(timeOfDay.toLowerCase()))?.[1];
+/**
+ * The hour a time of day names, by its clock time or its words, or undefined when it names neither. A bare hour, such as "dusk,
+ * past eight", is that hour of the part of the day its words name, or with none, as "a little past six", the one nearer `near`.
+ */
+export function hourOf(timeOfDay: string, near?: number) {
+  const clock = clockTimeOf(timeOfDay);
+  if (clock !== undefined) return clock;
+  const words = timeOfDay.toLowerCase();
+  let named: number | undefined;
+  for (const [pattern, hour] of HOURS) {
+    const found = pattern.exec(words);
+    // A hair before the hour words said before it, as "a little past mid-morning" then "a little before mid-morning" both read
+    // as nine and the time went back unrefused. Past it stays the hour, as "just past noon" then "noon" isn't going back.
+    if (found) named ??= hour - (JUST_BEFORE.test(words.slice(0, found.index)) ? 0.05 : 0);
+  }
+  const bare = bareHourOf(words);
+  const by = named ?? near;
+  if (bare === undefined || by === undefined) return named;
+  // Morning's or evening's, whichever is nearer round the clock.
+  const apart = (hour: number) => {
+    const gap = Math.abs(hour - (((by % 24) + 24) % 24));
+    return Math.min(gap, 24 - gap);
+  };
+  return apart(bare) <= apart(bare + 12) ? bare : bare + 12;
+}
+const JUST_BEFORE = new RegExp(`${BEFORE.source}(?:mid-?)?$`, "u");
+
+// An hour with no part of the day, after a word that makes it one or with o'clock, as "a little past six" or "after six" read as
+// no hour and a time going back by them was never refused. Not a count, as "two hours past dusk" isn't two o'clock.
+const BARE = new RegExp(
+  `\\b(?:(${Object.keys(MINUTE_WORDS).join("|")})(?: minutes)? (past|to) |(${BEFORE_WORDS}|nearer|approaching|past|after|gone|about|around|just|at|by|until|till) )?(${NUMBER_WORDS.join("|")})( o'clock)?\\b(?![ -](?:minutes?|hours?|days?|nights?|weeks?|bells?|watch(?:es)?|quarters?)\\b)`,
+  "u",
+);
+/** A bare hour's place on a twelve-hour clock, or undefined for words with none. */
+function bareHourOf(words: string) {
+  const found = BARE.exec(words);
+  if (!found) return undefined;
+  const [, minutes, side, lead, number, oclock] = found;
+  if (!minutes && !lead && !oclock) return undefined;
+  const past = MINUTE_WORDS[minutes ?? ""] ?? 0;
+  const to = side === "to";
+  const before = lead !== undefined && BEFORE.test(`${lead} `);
+  const hour = ((NUMBER_WORDS.indexOf(number!) + (to ? 11 : 0)) % 12) + (to ? 60 - past : past) / 60 - (before ? 0.05 : 0);
+  return (hour + 12) % 12;
+}
+/** Whether a time of day names an hour to the minute, by a clock time or a bare hour, not only a part of the day. */
+const exactHour = (timeOfDay: string) => clockTimeOf(timeOfDay) !== undefined || bareHourOf(timeOfDay.toLowerCase()) !== undefined;
+
+/**
+ * The hours a set_story_time goes from and to by words: the old time near the clock's hour, the new near that hour moved on by
+ * the hours passed, so a bare hour reads as the part of the day the story is in.
+ */
+function fromTo(was: StoryTime | null | undefined, timeOfDay: string, passed: number | null) {
+  const now = was?.hours === undefined ? undefined : was.hours % 24;
+  return [hourOf(was?.timeOfDay ?? "", now), hourOf(timeOfDay, now === undefined ? undefined : now + (passed ?? 0))] as const;
 }
 
 const [MORNING, NIGHT] = [2, 6];
@@ -1173,7 +1267,8 @@ const isHarmless = ({ op, reason }: { op: StateOperation["op"]; reason: string }
 /** Applies operations in order, so each is judged against the ones before it. */
 /** `pcTraits` is how the player described the PC, whose own words are never someone else's looks. */
 /** `putDown`, what operations applied before these in the same Turn put down, so an add here can tell it again; it gains these ones'. */
-export function applyOperations(state: State, operations: StateOperation[], pcTraits = "", putDown = new Set<string>()) {
+/** `added`, what they added, so an add here telling one again in other words replaces it; it gains these ones'. */
+export function applyOperations(state: State, operations: StateOperation[], pcTraits = "", putDown = new Set<string>(), added = new Set<string>()) {
   const next = structuredClone(state);
   let repeats = 0;
   const threads: ThreadsSoFar = {
@@ -1181,16 +1276,27 @@ export function applyOperations(state: State, operations: StateOperation[], pcTr
     held: new Set([...state.inventory.wearing, ...state.inventory.carrying].map(itemWords)),
     putDown,
     renamed: new Set(),
+    addedBefore: new Set(added),
   };
   // Each time the Looks filter took something out of looks it stored, for its log line.
   let cut = 0;
   const refusals = operations.flatMap(({ ...operation }) => {
     if (isRepeat(next, operation)) repeats++;
     const reason = apply(next, operation, threads, pcTraits);
+    if (!reason && operation.op === "add_item") added.add(operation.item);
     if (!reason && (operation.op === "add_npc" || operation.op === "update_npc") && lasting(operation.appearance) !== operation.appearance.trim()) cut++;
     return reason ? [{ op: operation.op, reason }] : [];
   });
-  return { next, refused: refusals.filter((refusal) => !isHarmless(refusal)), ignored: refusals.filter(isHarmless), repeats, cut, putDown };
+  return {
+    next,
+    refused: refusals.filter((refusal) => !isHarmless(refusal)),
+    ignored: refusals.filter(isHarmless),
+    repeats,
+    cut,
+    putDown,
+    added,
+    retold: threads.retold ?? 0,
+  };
 }
 
 /**

@@ -138,9 +138,6 @@ function storyChanges(people: string[]) {
     // Everyone a reply meets is in the scene, as a real Narrator's set_scene would say, so they show under Recent Characters.
     { op: "set_scene", location: "The old sea wall", visible_cast: people },
     ...people.map((name) => ({ op: "npc_learns", name, fact: pick(CONDITIONS) })),
-    { op: "set_health", health: pick(HEALTH) },
-    { op: "add_status", kind: "conditions", text: pick(CONDITIONS) },
-    { op: "add_status", kind: "injuries", text: pick(INJURIES) },
     // A new date with each round of the times, so a retry that skips ahead never takes the story back within a day.
     {
       op: "set_story_time",
@@ -219,11 +216,24 @@ export const fakeTextProvider: TextProvider = async (prompt, { schema, onText, o
     for (const [key, value] of Object.entries(sampled)) sampled[key] = Array.isArray(value) ? [] : null;
   // But it says who the people the PC knows are, and gives the Turn's fact and Loose End, as the Journal shows them.
   if (sampled && /^You keep a story's state/.test(prompt[0]?.content ?? "")) {
-    const { state } = JSON.parse(prompt.at(-1)?.content ?? "{}") as { state?: { known_people?: Record<string, string> } };
+    const { state } = JSON.parse(prompt.at(-1)?.content ?? "{}") as {
+      state?: { known_people?: Record<string, string>; status?: { injuries: string[]; conditions: string[] } };
+    };
+    // Only one the state lacks, as one it lists is refused.
+    const added = (kind: "injuries" | "conditions", list: string[]) =>
+      state?.status?.[kind].includes(list[turn % list.length]!) ? [] : [{ op: "add_status", kind, text: list[turn % list.length] }];
     sampled.state_operations = Object.entries(state?.known_people ?? {})
       .filter(([, line]) => !line)
       .map(([name], index) => ({ op: "set_known_npc_summary", name, summary: WHO[(turn * 3 + index) % WHO.length] }) as object)
-      .concat({ op: "add_known_fact", fact: FACTS[turn % FACTS.length] }, { op: "add_loose_end", loose_end: LOOSE_ENDS[turn % LOOSE_ENDS.length] });
+      .concat(
+        { op: "add_known_fact", fact: FACTS[turn % FACTS.length] },
+        { op: "add_loose_end", loose_end: LOOSE_ENDS[turn % LOOSE_ENDS.length] },
+        // The PC's status too, which is Upkeep's alone.
+        { op: "set_health", health: HEALTH[turn % HEALTH.length] },
+        ...added("conditions", CONDITIONS),
+        ...added("injuries", INJURIES),
+      );
+    sampled.recent_summary = `The PC has walked the sea wall ${turn + 1} times and heard the gulls each time.`;
   }
   // World Moves On rewrites each thread's now and keeps its truth, as sampled words would quote no thread.
   if (sampled && /^You plot the hidden side/.test(prompt[0]?.content ?? "")) {

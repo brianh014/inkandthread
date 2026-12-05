@@ -23,7 +23,7 @@ flowchart TD
   valid{"usable Turn?"}
   retry["restart event with the reason<br/>told why, up to 3 tries"]:::browser
   reply["reply event: the text is final"]:::browser
-  upkeep["State Upkeep<br/>scene, inventory, time, Journal, looks"]:::scribe
+  upkeep["State Upkeep<br/>scene, inventory, status, time, recent summary, Journal, looks"]:::scribe
   choices["writeChoices, sees no secrets<br/>up to 2 asks for 3"]:::narrator
   early["choices event: the player may pick one,<br/>held until done"]:::browser
   memory["Scene Memory + gist collected"]
@@ -85,7 +85,7 @@ The `[lane]` says who does the work: `browser`, `server` (code only), `narrator`
     - Dropped and logged: thread changes not allowed, deaths the page never shows, people the page never names kept from the Journal, field names in the picture prompt, a long speech. The last try keeps most faults.
 11. `[browser]` `emit("reply")`: the text is final and nothing changes it after. Logs "Reply shown". A Stop from here skips only the follow-ups.
 12. Side by side, so a slow one waits once:
-    - `[scribe]` `upkeepOperations()` (`src/state-upkeep.ts`, 25 s limit): scene, inventory, story time, known facts, Loose Ends, looks. Filtered by `journalRead()`, `groundedNotes()`, `withoutRelearned()`. A failure keeps the Narrator's state.
+    - `[scribe]` `upkeepOperations()` (`src/state-upkeep.ts`, 25 s limit): scene, inventory, status, story time, the recent summary, known facts, Loose Ends, looks. Filtered by `journalRead()`, `groundedNotes()`, `withoutRelearned()`. A failure keeps the Narrator's state, and the status and recent summary stay as they were.
     - `[narrator]` `writeChoices()` (`src/known-choices.ts`), a call that sees no secrets, on the Scribe's model; up to two asks to reach three, dropping repeats and the dead, then `knownChoices()`; an ask met by a 429 waits 3 s and is asked once more (not for New Choices). Once written they go to the page as a `choices` event (and onto the live Turn, for a page that comes back), so the player can pick one or type a move while Upkeep finishes; `play.tsx` holds that move and sends it after `done` (ticket 135). A `restart` takes the Choices away and puts a held move back in the box; a failed Turn drops it.
     - `[narrator]` The Scene Memory and gist started at step 4 are collected.
 13. `[server]` `saves.commitTurn()` in one transaction: `applyOperations()` with the Narrator's operations (a refusal fails the Turn) then Upkeep's (a refusal is dropped); plans played, overtaken, put off or of the dead are tidied, and one whose hour a reply passed before any Turn was offered it is held for the next, and a played plan's second deed, after its "then", is kept due now for the next Turn; `recent_summary`, the Scene Memory, gist, chapter end (the Narrator's, or a long Chapter's at a new Scene) and Choices saved. Logs "Turn committed" with counts and the Check, no story text.

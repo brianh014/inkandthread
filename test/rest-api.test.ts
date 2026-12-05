@@ -1630,24 +1630,19 @@ test("after a Revert, the Journal matches the restored Snapshot", async () => {
   });
 });
 
-test("the Narrator is told the player reads the recent summary, how to record whom the PC learns of, to rate only the PC's move, and to change inventory and status only in ways the server accepts", async () => {
+test("the Narrator is told how to record whom the PC learns of and to rate only the PC's move, and leaves the recent summary, inventory and status to State Upkeep", async () => {
   const { app, prompts } = play(narration("Rain."));
   const id = await app.createSave();
 
   await app.post(`/saves/${id}/turns`, { input: "I wait." });
 
   const [system] = contents(prompts[0]);
-  expect(system).toContain("The player reads recent_summary in the Journal");
-  expect(system).toContain("no Lore Entry or Plot Thread secrets, and no dice, numbers or Checks");
   expect(system).toContain("through add_known_npc, using add_npc first only for an NPC not yet in the state");
   // It rates only what the player's move has the PC say or do.
   expect(system).toContain(
     "name it as the player's move has the PC say or do it, never what someone asked of the PC or where the scene is heading, say what's at stake",
   );
-  expect(system).toContain("Keep the inventory realistic for this world");
-  expect(system).toContain("remove_item only for an item the state lists");
-  expect(system).toContain("in words with no digits");
-  expect(system).toContain("remove_status only for an entry the state lists under that kind, and never add_status one it already lists");
+  for (const rule of ["recent_summary", "remove_item", "add_status", "set_health"]) expect(contents(prompts[0]).join(" ")).not.toContain(rule);
 });
 
 const inventoryOf = (app: ReturnType<typeof startApp>, id: string) => app.get(`/saves/${id}/inventory`).then((r) => r.json());

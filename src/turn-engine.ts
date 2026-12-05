@@ -188,6 +188,10 @@ export class TurnFailed extends Error {
 // Nor takes them out, as left with those alone it named in them what it would have added, 37 in one looping reply.
 const JOURNAL_OPS = ["add_known_fact", "update_known_fact", "remove_known_fact", "add_loose_end", "resolve_loose_end"];
 const RETIRED = ["set_summary", "add_plot_thread", "remove_lore_entry", "resolve_plot_thread", "set_known_npc_summary", ...JOURNAL_OPS];
+// Nor is asked for the PC's inventory and status, which State Upkeep reads off the reply, as their rules and schema were about 1k
+// tokens of every reply's prompt (ticket 174). One a model sends anyway is still applied, as it reads them in the state.
+const STATUS_OPS = ["set_health", "add_status", "remove_status"];
+const RECORD_OPS = ["add_item", "remove_item", ...STATUS_OPS];
 // DeepSeek filled its operations with placeholders, such as resolving a thread named "x", "none" or "", which failed whole Turns,
 // and saved an item named "x" and a known fact that was only a name, such as "Silas Grout", to the Journal.
 const PLACEHOLDER = /^[\s_]*(?:none|nonexistent|unused|placeholder|n\/a|null|\p{L})?[\s_]*$/iu;
@@ -208,6 +212,10 @@ export const usableOperations = (operations: unknown) => {
 const TurnOperation = z.discriminatedUnion(
   "op",
   StateOperation.options.filter(({ shape }) => !RETIRED.includes(shape.op.value)) as unknown as typeof StateOperation.options,
+);
+const AskedOperation = z.discriminatedUnion(
+  "op",
+  StateOperation.options.filter(({ shape }) => ![...RETIRED, ...RECORD_OPS].includes(shape.op.value)) as unknown as typeof StateOperation.options,
 );
 
 // Real replies held at most 16 operations, and openings 23; a model stuck in a loop sent up to 138, mostly one thread updated
@@ -239,7 +247,7 @@ export function withoutLoop(operations: TurnOperation[], limit: number) {
 }
 /**
  * A reply stopped as it ran on, closed after its last whole operation, when its narration came before its operations, as the
- * runaways were models repeating operations after a whole narration. What follows them, such as recent_summary, is lost.
+ * runaways were models repeating operations after a whole narration. What follows them, such as scene_changed, is lost.
  * shortcut: a "}," inside an operation's text would cut there; the cut reply then fails to parse and is written again, as before.
  */
 export function closedAtLastOperation(reply: string) {
@@ -256,6 +264,7 @@ const FinishedTurn = z.object({
   narration: z.string().trim().min(1),
   state_operations: z.preprocess(usableOperations, z.array(TurnOperation).default([])),
   people: z.array(Person).catch([]),
+  // No longer asked for, as State Upkeep writes it (ticket 174); one a model sends anyway stands where Upkeep gives none.
   recent_summary: z.string().nullish().catch(""),
   scene_changed: z.boolean().nullish(),
   visual_description: z.string().nullish(),
@@ -459,14 +468,13 @@ const ResponseShape = z.object({
       "each person other than the PC who speaks or acts in this reply, at most five, and in a few words what they want right now in this scene, which the narration has them act on",
     ),
   narration: z.string().nullable(),
-  state_operations: z.array(TurnOperation),
+  state_operations: z.array(AskedOperation),
   // Described here for the same reason as chapter_ends: speakers kept going missing from it.
   people: z
     .array(Person)
     .describe(
       "everyone the narration names or gives a spoken line to, other than the PC, even someone only mentioned, each with their name, and appearance empty for anyone already in the state's npcs. Someone new never gets a name, or a first name, that the PC or anyone in the state already has, as people are matched by name",
     ),
-  recent_summary: z.string(),
   scene_changed: z.boolean().nullable(),
   // The length beside the field too, as the Narrator writes the people's looks itself and a rule mid-prompt gets ignored.
   visual_description: z
@@ -571,7 +579,7 @@ const isNoteAboutTurn = (narration: string) => {
 // "state_operationsotechnologies_dne:[],".
 // With what some models still send.
 // Wants comes before the narration, so only its quoted form is taken for a field's tail, never a story line opening "wants:".
-const FIELDS = [...Object.keys(ResponseShape.shape).filter((field) => field !== "wants"), "choices", "summary"];
+const FIELDS = [...Object.keys(ResponseShape.shape).filter((field) => field !== "wants"), "choices", "summary", "recent_summary"];
 // A line that is only a field's name at any depth, as an opening once began on ">date" and ended on "date", a set_time field,
 // then two notes and a lone "{". Lowercase as sent, so a story line of one capitalised word stands, and only as the reply's last
 // line or before at most three short lines and a lone brace, so a lone "now" with story after it stands.
@@ -582,7 +590,8 @@ const keysOf = (schema: unknown): string[] =>
         ...(key === "properties" && value && typeof value === "object" ? Object.keys(value) : []),
         ...keysOf(value),
       ]);
-const NAMES = [...new Set([...keysOf(SCHEMAS.any), ...FIELDS])].filter((name) => name !== "wants");
+// With the operations' fields no longer asked for, such as an item's slot, which a model may still send.
+const NAMES = [...new Set([...keysOf(SCHEMAS.any), ...keysOf(jsonSchemaOf(z.array(TurnOperation))), ...FIELDS])].filter((name) => name !== "wants");
 const NAME_LINE = String.raw`[ \t]*>?[ \t]*"?(?:${NAMES.join("|")})"?:?[ \t]*(?=\r?\n|$)`;
 const NAME_TAIL = new RegExp(String.raw`^${NAME_LINE}(?:(?:\s*\n[^\n]{1,60}){0,3}\s*\n[ \t]*[{}])?\s*(?![\s\S])`, "m");
 const OPENING_NAME = new RegExp(String.raw`^\s*${NAME_LINE}\s*`);
@@ -1602,8 +1611,8 @@ async function narrate(
           facts: narrated.next.pcKnown.facts,
           looseEnds: narrated.next.looseEnds,
           summary: narrated.next.summary,
-          // This reply's own where it wrote one, as the state takes it only once the Turn is saved.
-          recentSummary: recent_summary?.trim() || narrated.next.recentSummary,
+          // The last one, as State Upkeep writes this reply's beside the Choices, which read the reply itself.
+          recentSummary: narrated.next.recentSummary,
           storyTime: narrated.next.storyTime,
           moves: recentMoves,
           still: clockBack !== undefined && (narrated.next.storyTime?.hours ?? clockBack) - clockBack < STILL_HOURS,
@@ -1620,10 +1629,9 @@ async function narrate(
         }).then((written) => {
           const storyInLog = upkeep?.settings.read().storyInLog ?? false;
           const alive = written && withoutTheDead(written, { ...narrated.next, dead }, storyInLog);
-          // Held to what the PC knows, as a Choice may still build on a word only the secrets hold. With this reply's recent
-          // summary, which the Choices were sent though the state takes it only once the Turn is saved.
+          // Held to what the PC knows, as a Choice may still build on a word only the secrets hold.
           return alive && upkeep && seen !== undefined
-            ? knownChoices(alive, narrated.next, [seen(), about?.pc ?? "", about?.theme ?? "", recent_summary ?? ""].join(" "), narration, storyInLog)
+            ? knownChoices(alive, narrated.next, [seen(), about?.pc ?? "", about?.theme ?? ""].join(" "), narration, storyInLog)
             : alive;
         });
       // Merged with what each ask kept, up to two asks, as taking one set or the other offered two Choices when each had lost one to a leak.
@@ -1638,6 +1646,7 @@ async function narrate(
         return kept;
       };
       // Side by side, as neither needs the other, so a slow reviewer holds the Choices back once, not twice.
+      let upkeptSummary: string | undefined;
       const [upkept, offered] = await Promise.all([
         followUp(
           "upkeep",
@@ -1651,8 +1660,10 @@ async function narrate(
                 upkeepReads?.narration ?? narration,
                 signal,
                 timed,
-              ).then((ops) => {
-                if (!ops) return ops;
+              ).then((result) => {
+                if (!result) return result;
+                upkeptSummary = result.recentSummary;
+                const ops = result.operations;
                 // An opening by what Upkeep is told one is, as an Edit of one gives no opening's move.
                 const opening = !(upkeepReads?.previous ?? previous);
                 // Secrets first, as a fact reworded and then dropped for one had already taken another note's place.
@@ -1785,7 +1796,10 @@ async function narrate(
           plansShown = played ? 1 : 0;
           repeated = repeats;
           ignored = harmless;
-          if (recent_summary?.trim()) next.recentSummary = recent_summary.trim();
+          // shortcut: Upkeep's summary isn't held to what the PC has read as its notes are, as it sees only what npc_knows still
+          // holds of a secret; filter it as journalRead does if one leaks.
+          const summed = upkeptSummary ?? recent_summary?.trim();
+          if (summed) next.recentSummary = summed;
           if (memory) next.sceneMemories.push(memory);
           // Whatever has come back by now, as the Turn never waits for an older memory's gist. Never over one the player edited
           // meanwhile, whose gist is empty.
@@ -1847,7 +1861,7 @@ async function narrate(
       if (upkeepDropped.length > 0) log.info("turn", "Upkeep operations dropped", { reason: refusalText(upkeepDropped) });
       const operations = state_operations.map(({ op }) => op);
       // With the Journal's entries, which State Upkeep writes.
-      const inPlace = (upkept ?? []).map(({ op }) => op).filter((op) => JOURNAL_OPS.includes(op));
+      const inPlace = (upkept ?? []).map(({ op }) => op).filter((op) => JOURNAL_OPS.includes(op) || STATUS_OPS.includes(op));
       counted?.({ difficulty: check?.difficulty, operations: [...operations, ...inPlace] });
       // Counts only, so that the log never repeats the story: a Check's action is the player's words, so it's left out.
       log.info("turn", "Turn committed", () => ({
@@ -1856,7 +1870,7 @@ async function narrate(
         attempts: attempt,
         check: check ? { difficulty: check.difficulty, roll: check.roll, outcome: check.outcome, degree: check.degree } : false,
         narration: narration.length,
-        recentSummary: !!recent_summary?.trim(),
+        recentSummary: upkeptSummary ? "upkeep" : recent_summary?.trim() ? "narrator" : false,
         ...(memory && {
           memoryFirst: memory.firstMessage,
           memoryLast: memory.lastMessage,

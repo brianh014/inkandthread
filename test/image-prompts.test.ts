@@ -356,9 +356,11 @@ test("a clothing clause keeps its clothes when a word in it passes with the scen
   ).toBe(
     "a wiry young man with dark brown skin, black hair and a thin, anxious face, wearing a river-blue linen tunic over a pale under-smock, a knotted cord at his waist and leather sandals",
   );
-  // Both sides of an "and" may be held, so the clause goes whole, and so do dirt that follows its garment and all other dirt.
+  // From what is held on, so the clothes before it stay, even where both sides of an "and" are held, as a kept thing costs less
+  // than lost clothes. Dirt that follows its garment goes whole, and so does all other dirt.
+  expect(looksOf("a man, a scar on his cheek, his hat and gloves under his arm")).toBe("a man, a scar on his cheek, his hat");
+  // But a list held together, with nothing worn before it, goes whole.
   for (const passing of [
-    "his hat and gloves under his arm",
     "a sword and shield in hand",
     "a lantern and a rope held high",
     "skirts muddied up to the knee",

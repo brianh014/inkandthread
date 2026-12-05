@@ -34,6 +34,7 @@ import {
   clockOf,
   closestThread,
   endPassingLooks,
+  findNamed,
   findPerson,
   givenName,
   introduce,
@@ -312,7 +313,7 @@ export function jsonSchemaOf(schema: z.ZodType) {
 /** The dead without those who speak on the page and didn't die in it, as one who only seemed dead was lost to the story. */
 export function stillDead(narration: string, { npcs, dead }: Pick<State, "npcs" | "dead">, operations: StateOperation[]) {
   const speakers = [...narration.matchAll(/^\[([^[\]]+)\]:/gm)].map(([, speaker]) => findPerson(npcs, speaker!.trim())?.name);
-  const diedNow = new Set(operations.flatMap((operation) => (operation.op === "npc_dies" ? [findPerson(npcs, operation.name)?.name] : [])));
+  const diedNow = new Set(operations.flatMap((operation) => (operation.op === "npc_dies" ? [findNamed(npcs, operation.name)?.name] : [])));
   return dead.filter((name) => !speakers.includes(name) || diedNow.has(name));
 }
 
@@ -360,7 +361,7 @@ export function deathsShown<Operation extends StateOperation>(
   // A sentence telling someone's death, by a pronoun, that names no one, the PC included. By a pronoun, as "My brother died
   // at sea" or "The camel died" is no one in view.
   const named = unnamed ? [...npcs.map(({ name }) => name), unnamed.pcName].filter(Boolean).flatMap(nameForms) : [];
-  const dying = operations.flatMap((operation) => (operation.op === "npc_dies" ? [findPerson(npcs, operation.name)?.name ?? operation.name] : []));
+  const dying = operations.flatMap((operation) => (operation.op === "npc_dies" ? [findNamed(npcs, operation.name)?.name ?? operation.name] : []));
   const unnamedDeath =
     unnamed !== undefined &&
     new Set(dying).size === 1 &&
@@ -372,7 +373,7 @@ export function deathsShown<Operation extends StateOperation>(
     );
   const kept = operations.filter((operation) => {
     if (operation.op !== "npc_dies") return true;
-    const name = findPerson(npcs, operation.name)?.name ?? operation.name;
+    const name = findNamed(npcs, operation.name)?.name ?? operation.name;
     const forms = nameForms(name);
     const own = new Set(name.toLowerCase().match(/\p{L}+/gu) ?? []);
     const shown = sentences.some((sentence, at) => {
@@ -1562,7 +1563,7 @@ async function narrate(
       // town, who then stood in the player's Journal. They still join the state, as those met by their trade alone must.
       const hidden = (name: string) => seen !== undefined && unnamedSecret(name, before.worldBible, read);
       const told = [...people, ...state_operations.filter((operation) => operation.op === "add_known_npc")].map(
-        ({ name }) => findPerson(before.npcs, name)?.name ?? name,
+        ({ name }) => findNamed(before.npcs, name)?.name ?? name,
       );
       const unread = new Set(told.filter((name) => !before.pcKnown.npcs.includes(name) && hidden(name))).size;
       if (unread > 0) log.info("turn", "People the page never names kept out of the Journal", { attempt, generation, count: unread });
@@ -1856,7 +1857,7 @@ async function narrate(
           // By the name the person had, as a merge may name them by part of it.
           merged: [...state_operations, ...(upkept ?? [])].flatMap((operation) =>
             operation.op === "merge_npc"
-              ? [[findPerson(introducedBefore.state.npcs, operation.name)?.name ?? operation.name, operation.into] as [string, string]]
+              ? [[findNamed(introducedBefore.state.npcs, operation.name)?.name ?? operation.name, operation.into] as [string, string]]
               : [],
           ),
         });
@@ -2044,7 +2045,7 @@ export function withoutRelearned<Operation extends StateOperation>(
   narrated: StateOperation[],
   { npcs, npcParts }: Pick<State, "npcs" | "npcParts">,
 ) {
-  const who = (name: string) => findPerson(npcs, name)?.name ?? name;
+  const who = (name: string) => findNamed(npcs, name)?.name ?? name;
   const learned = narrated.flatMap((operation) => (operation.op === "npc_learns" ? [operation] : []));
   // Nor the part of a thread they hold already, which Upkeep isn't sent, so it looks new as they tell it.
   const holds = (name: string, fact: string) => Object.hasOwn(npcParts, name) && npcParts[name]!.some((part) => alike(part, fact));

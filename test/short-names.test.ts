@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { applyOperations, endPassingLooks, openingState, type State } from "../src/state-applier";
+import { applyOperations, endPassingLooks, introduce, openingState, type State } from "../src/state-applier";
 
 const court: State = {
   ...openingState,
@@ -36,12 +36,14 @@ test("a shorter name two people share finds neither", () => {
 
 test("looks for a son not yet added never go to his father, whose name holds his", () => {
   const forge: State = { ...openingState, npcs: [{ name: "Thomas Owen Price", appearance: "a grey-bearded smith" }] };
-  for (const name of ["Owen Price", "Owen", "Price"]) {
+  for (const name of ["Owen Price", "Owen"]) {
     const { next, refused } = applyOperations(forge, [{ op: "update_npc", name, appearance: "a young man in an apron", portrait: true }]);
     expect(refused).toEqual([{ op: "update_npc", reason: "no such NPC" }]);
     expect(next.npcs[0]!.appearance).toBe("a grey-bearded smith");
   }
-  expect(applyOperations(forge, [{ op: "update_npc", name: "Thomas", appearance: "a smith, soot-black", portrait: true }]).refused).toEqual([]);
+  // His given name or his surname alone is him, as a reply calls someone it has met.
+  for (const name of ["Thomas", "Price"])
+    expect(applyOperations(forge, [{ op: "update_npc", name, appearance: "a smith, soot-black", portrait: true }]).refused).toEqual([]);
 });
 
 test("a passing change given under a shorter name isn't ended at once", () => {
@@ -49,4 +51,63 @@ test("a passing change given under a shorter name isn't ended at once", () => {
   const next = applyOperations({ ...court, scene: { location: "The court", visibleCast: [] } }, operations).next;
   expect(endPassingLooks(court, next, operations)).toBe(0);
   expect(next.npcs[0]!.usual).toBe("a slight woman in grey silk");
+});
+
+const forge: State = {
+  ...openingState,
+  scene: { location: "The forge", visibleCast: [] },
+  npcs: [{ name: "Thomas Owen Price", appearance: "a grey-bearded smith in an apron", usual: "a grey-bearded smith" }],
+  pcKnown: { ...openingState.pcKnown, npcs: ["Thomas Owen Price"], summaries: { "Thomas Owen Price": "The smith." } },
+};
+
+test("no operation takes a son not yet added for his father, whose name holds his", () => {
+  const { next } = applyOperations({ ...forge, pcKnown: { ...forge.pcKnown, npcs: [] } }, [
+    { op: "add_known_npc", name: "Owen Price" },
+    { op: "set_scene", location: "The forge", visible_cast: ["Owen Price"] },
+  ]);
+  expect(next.pcKnown.npcs).toEqual([]);
+  expect(next.scene.visibleCast).toEqual([]);
+  const summary = applyOperations(forge, [{ op: "set_known_npc_summary", name: "Owen Price", summary: "The smith's son." }]).next;
+  expect(summary.pcKnown.summaries).toEqual({ "Thomas Owen Price": "The smith." });
+  // His father's passing change still ends when he leaves view, as the update was the son's.
+  const operations = [{ op: "update_npc" as const, name: "Owen Price", appearance: "a young man", portrait: true }];
+  const after = structuredClone(forge);
+  expect(endPassingLooks(forge, after, operations)).toBe(1);
+});
+
+test("a shorter name finds someone by a given name however short, past a rank, or before an epithet", () => {
+  const market: State = {
+    ...openingState,
+    npcs: [
+      { name: "Li Wei", appearance: "a tea seller" },
+      { name: "Constable Owen Price", appearance: "a constable" },
+      { name: "Hamid, keeper of the sluice", appearance: "an old man" },
+      { name: "Sherlock Holmes", appearance: "a lean man" },
+    ],
+  };
+  const { next, refused } = applyOperations(market, [
+    { op: "update_npc", name: "Li", appearance: "a tea seller, laughing", portrait: true },
+    { op: "update_npc", name: "Owen Price", appearance: "a constable in a cape", portrait: true },
+    { op: "update_npc", name: "Hamid", appearance: "an old man, muddy", portrait: true },
+    { op: "set_scene", location: "The market", visible_cast: ["Holmes"] },
+  ]);
+  expect(refused).toEqual([]);
+  expect(next.npcs.map(({ appearance }) => appearance)).toEqual(["a tea seller, laughing", "a constable in a cape", "an old man, muddy", "a lean man"]);
+  expect(next.scene.visibleCast).toEqual(["Sherlock Holmes"]);
+  // Someone listed by their surname alone is the one there, not a second person.
+  const listed = introduce(market, [{ name: "Holmes", appearance: "a lean man, wet" }], "Ash", []);
+  expect(listed.state.npcs).toHaveLength(4);
+});
+
+test("a son named in a reply is added and known as himself, not found as his father", () => {
+  const { pcKnown, ...rest } = forge;
+  const { state, operations } = introduce(
+    { ...rest, pcKnown: { ...pcKnown, npcs: [] } },
+    [{ name: "Owen Price", appearance: "a young man" }],
+    "Ash",
+    [{ op: "add_known_npc", name: "Owen Price" }],
+    (name) => name === "Thomas Owen Price",
+  );
+  expect(state.npcs.map(({ name }) => name)).toEqual(["Thomas Owen Price", "Owen Price"]);
+  expect([...state.pcKnown.npcs, ...operations.flatMap((operation) => (operation.op === "add_known_npc" ? [operation.name] : []))]).toContain("Owen Price");
 });

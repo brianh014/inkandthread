@@ -98,7 +98,7 @@ export function restyledBy(before: State, after: State): (Npc | null)[] {
   // By their lasting looks, as wet hair, a mark or a pose redrew one every Turn. Only a change a head and shoulders frame shows, as soot to the wrists redrew a portrait that then drew it on the neck.
   // Never the dead, as a death wound recorded on someone killed redrew their portrait.
   const npcs = after.npcs.filter(
-    // Not someone's first looks, as an Important Character added without looks has the New Story form's portrait, the player's choice.
+    // Never from no looks, as an Important Character added without looks has the New Story form's portrait, the player's choice.
     (person) =>
       !isBody(after, person.name) &&
       before.npcs.some((npc) => npc.name === person.name && usualLooks(npc).trim() && chestUp(usualLooks(npc)) !== chestUp(usualLooks(person))),

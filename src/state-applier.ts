@@ -1434,13 +1434,20 @@ export function introduce(
   const known = (name: string) => findPerson(state.npcs, name)?.name;
   // An Important Character listed with no looks joins anyway, by their full name, their looks to come by update_npc, as one whose
   // Lore Entry the Narrator could see was taken as already there and went unrecorded for thirty Messages. Not one the reply adds.
-  const important = (name: string) => {
-    const full = findPerson(
+  // Nor one listed again with looks, or whose given name someone has. By any form of their name, as an add of a short one beside
+  // the full one would be refused for a shared given name.
+  const castMember = (name: string) =>
+    findPerson(
       cast.map((each) => ({ name: each })),
       name,
     )?.name;
-    // By any form of their name, as the reply's add_npc of a short one beside the full one would refuse it for a shared given name.
-    return full && operations.some((operation) => operation.op === "add_npc" && findPerson([{ name: full }], operation.name)) ? undefined : full;
+  const given = new Set([pcName, ...state.npcs.map(({ name }) => name)].map(givenName));
+  const important = (name: string) => {
+    const full = castMember(name);
+    const first = full && givenName(full);
+    if (!full || (first && given.has(first))) return undefined;
+    const added = operations.some((operation) => operation.op === "add_npc" && findPerson([{ name: full }], operation.name));
+    return added || people.some((person) => person.appearance.trim() && castMember(person.name) === full) ? undefined : full;
   };
   // A list of people is never worth a Turn, so anyone else with no looks waits until they're named again. Each name once, the
   // first listing, as a second add_npc would give them its looks.

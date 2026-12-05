@@ -1348,6 +1348,24 @@ test("an Important Character listed with no looks joins by their full name and g
   const short = introduce(openingState, [{ name: "Shen Yü", appearance: "" }], "Ash", [{ op: "add_npc", name: "Shen", appearance: "tall" }], undefined, cast);
   expect([short.bare, short.refused.length]).toEqual([0, 0]);
 
+  // Listed twice, by a short name and the full one, it is the listing with looks that counts.
+  for (const people of [
+    [
+      { name: "Shen", appearance: "" },
+      { name: "Shen Yü", appearance: "tall" },
+    ],
+    [
+      { name: "Shen Yü", appearance: "" },
+      { name: "Shen", appearance: "tall" },
+    ],
+  ]) {
+    const twice = introduce(openingState, people, "Ash", [], undefined, cast);
+    expect([twice.bare, twice.refused.length, twice.state.npcs.length]).toEqual([0, 0, 1]);
+  }
+  // Nor one whose given name someone already has, as that would refuse a reply that named her rightly.
+  const shenLo = { ...openingState, npcs: [{ name: "Shen Lo", appearance: "tall" }] };
+  expect(introduce(shenLo, [{ name: "Shen Yü", appearance: "" }], "Ash", [], undefined, cast).refused).toEqual([]);
+
   // Her update_npc in the same reply is no longer refused, and someone merged into her gives her their looks.
   expect(applyOperations(listed.state, [{ op: "update_npc", name: "Shen Yü", appearance: "tall", portrait: null }]).refused).toEqual([]);
   const merged = applyOperations(listed.state, [

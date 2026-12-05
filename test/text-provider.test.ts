@@ -1365,7 +1365,24 @@ test("an Important Character listed with no looks joins by their full name and g
   // Nor one whose given name someone already has, as that would refuse a reply that named her rightly.
   const shenLo = { ...openingState, npcs: [{ name: "Shen Lo", appearance: "tall" }] };
   expect(introduce(shenLo, [{ name: "Shen Yü", appearance: "" }], "Ash", [], undefined, cast).refused).toEqual([]);
-  // Nor one whose given name someone in the same reply has, by add_npc or listed with looks, nor a second looks-less one.
+  // Nor one whose given name someone in the same reply has, by add_npc or listed with looks, nor a second looks-less one. The
+  // reply's other operations for her go too, as an update would be refused and a short name would find the other.
+  const lo = { op: "add_npc" as const, name: "Shen Lo", appearance: "tall" };
+  const updated = introduce(
+    openingState,
+    [{ name: "Shen Yü", appearance: "" }],
+    "Ash",
+    [
+      lo,
+      { op: "update_npc", name: "Shen Yü", appearance: "grey silk", portrait: false },
+      { op: "npc_dies", name: "Shen" },
+      { op: "add_known_npc", name: "Shen Lo" },
+    ],
+    undefined,
+    cast,
+  );
+  expect([updated.refused, updated.waiting, updated.operations]).toEqual([[], 1, [lo, { op: "add_known_npc", name: "Shen Lo" }]]);
+  expect(applyOperations(updated.state, updated.operations).refused).toEqual([]);
   const addsLo = introduce(
     openingState,
     [{ name: "Shen Yü", appearance: "" }],

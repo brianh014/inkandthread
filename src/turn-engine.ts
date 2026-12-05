@@ -1799,7 +1799,7 @@ async function narrate(
           const passing = passingLooks([...state_operations, ...(upkept ?? [])]).size;
           if (passing > 0) log.info("images", "Portraits left for a passing change", { count: passing });
           if (passingEnded > 0) log.info("turn", "Passing looks ended", { count: passingEnded });
-          if (cut + kept.cut > 0) log.info("turn", "Looks filter cut", { narrator: cut, upkeep: kept.cut });
+          if (introduced.cut + cut + kept.cut > 0) log.info("turn", "Looks filter cut", { narrator: introduced.cut + cut, upkeep: kept.cut });
           return next;
         },
         offered,

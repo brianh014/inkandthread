@@ -1411,8 +1411,11 @@ export function introduce(
     }
     return [{ op: "add_npc" as const, reason: "a given name someone already has" }];
   });
+  const introduced = applyOperations(state, introductions);
   return {
-    state: applyOperations(state, introductions).next,
+    state: introduced.next,
+    // For the Looks filter's log line, as the people a reply names are added here.
+    cut: introduced.cut,
     operations: operations.filter(
       (operation) =>
         (operation.op !== "add_known_npc" || !unread(operation.name)) &&

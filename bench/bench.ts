@@ -74,7 +74,7 @@ const BENCH = import.meta.dir;
 const DEFAULT_WORLD = "adventure.json";
 // The app's version, then the iteration on it: bump the iteration whenever the prompts, the rubric, a world or how a Turn is
 // checked and retried change, and start it again at 1 when the app's version changes. A chart compares only runs of one version.
-const BENCH_ITERATION = 28;
+const BENCH_ITERATION = 29;
 const BENCH_VERSION = `${VERSION}.${BENCH_ITERATION}`;
 // The length a chart compares, as a longer story scores differently; runs of another length are left out.
 const CHART_ROUNDS = 120;
@@ -141,7 +141,7 @@ const COVERAGE: [string, string[]][] = [
   ["Item picked up or put on", ["ops.add_item", "upkeep.add_item"]],
   ["Item lost or taken off", ["ops.remove_item", "upkeep.remove_item"]],
   ["Story Time moved", ["ops.set_story_time", "upkeep.set_story_time"]],
-  ["PC hurt or changed", ["ops.set_health", "ops.add_status", "ops.set_pc_appearance"]],
+  ["PC hurt or changed", ["ops.set_health", "upkeep.set_health", "ops.add_status", "upkeep.add_status", "ops.set_pc_appearance", "upkeep.set_pc_appearance"]],
   ["Scene picture", ["images.scene"]],
   ["Portrait", ["images.portrait"]],
   ["Scene Memory", ["end.sceneMemories"]],

@@ -29,20 +29,6 @@ const summaryOf = async (id: string) => ((await app.get(`/saves/${id}/journal`).
 const playTurn = (id: string) => app.post(`/saves/${id}/turns`, { input: "I wait." });
 const lastSystem = () => prompts.at(-1)!.findLast(({ role }) => role === "system")!.content as string;
 
-test("each finished Turn's recent_summary becomes the Journal's recent summary, and a blank one keeps the last", async () => {
-  const recent = (text: string | null) => JSON.stringify({ check: null, narration: "Rain.", state_operations: [], recent_summary: text });
-  play(recent("Ash reached the docks."), recent(null));
-  const id = await app.createSave();
-  const journal = async () => (await app.get(`/saves/${id}/journal`).then((r) => r.json())) as { summary: string; recentSummary: string };
-
-  await playTurn(id);
-  expect(await journal()).toMatchObject({ recentSummary: "Ash reached the docks." });
-  await playTurn(id);
-
-  expect((await journal()).recentSummary).toBe("Ash reached the docks.");
-  expect(lastSystem()).not.toContain("recentSummary");
-});
-
 test("the rules every story needs are built in, the fixed ones in the cached start, so Model Instructions can stay short", async () => {
   play(summed("Ash reached the docks."));
   const id = await app.createSave();
@@ -82,8 +68,6 @@ test("the rules every story needs are built in, the fixed ones in the cached sta
     expect(start).not.toContain(rule);
   }
   expect(start).toContain("Where the PC is somewhere a Plot Thread's now would show, it shows in passing");
-  // As a PC whose form listed no outfit wore nothing in the state, so undressing changed nothing and their portrait never updated.
-  expect(start).toContain("When the inventory lists nothing the PC wears while they have clothes on, add what they have on");
 
   // The pace of a reply, then what's true right now, are the last things the Narrator reads before the player's words.
   expect(lastSystem()).toMatch(/from looks_in_view below\.\nRight now, from the current state: \{"inventory":.*"scene":.*"looks_in_view":.*"storyTime":.*\}$/);

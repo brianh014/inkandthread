@@ -82,7 +82,7 @@ test("State Upkeep records what the reply showed and the Narrator missed, after 
   expect(Object.keys(sent.state)).not.toContain("plot_threads");
   // The long lists first and what changes every Turn last, so the provider's cache reaches past the lists.
   expect(Object.keys(sent.state).slice(0, 3)).toEqual(["pc_name", "known_facts", "npc_knows"]);
-  expect(Object.keys(sent.state).at(-1)).toBe("story_time");
+  expect(Object.keys(sent.state).at(-1)).toBe("recent_summary");
   expect(Object.keys(sent.state)).not.toContain("worldBible");
   expect(log).toContain('"operations":["set_scene","remove_item","remove_item"],"dropped":0,"putDown":1,"putDownNotHeld":1');
   expect(log).toContain('"upkeepRefused":1');
@@ -607,7 +607,9 @@ test("State Upkeep gives every reply's time in a Turn where the Narrator moved n
   expect((await turn(id)).ok).toBe(true);
   // Named as the reply shows it, as on DeepSeek the clock sat at early afternoon through 30 rounds while the light went amber.
   expect(upkeep.prompts[0]![0]!.content).toContain("showing the light, a meal or the hour moved on");
-  expect(JSON.stringify(upkeep.schemas[0])).toContain('"required":["state_operations","put_down","story_time"]');
+  // As a PC whose form listed no outfit wore nothing in the state, so undressing changed nothing and their portrait never updated.
+  expect(upkeep.prompts[0]![0]!.content).toContain("When the inventory lists nothing the PC wears while they have clothes on, add what they have on");
+  expect(JSON.stringify(upkeep.schemas[0])).toContain('"required":["state_operations","put_down","story_time","recent_summary"]');
   expect(store().latestState(id).storyTime).toMatchObject({ day: 1, date: "1st of Thaw", timeOfDay: "night" });
 
   // Not asked of a Turn whose Narrator moved time, which Upkeep would move again.
@@ -617,6 +619,22 @@ test("State Upkeep gives every reply's time in a Turn where the Narrator moved n
   // A reply without it keeps its operations.
   expect((await turn(id)).ok).toBe(true);
   expect(store().latestState(id).inventory.carrying).toContain("a key");
+});
+
+test("State Upkeep's recent summary becomes the Journal's, carrying on the last, and a blank one keeps the last", async () => {
+  const summed = (recent_summary: string) => JSON.stringify({ state_operations: [], recent_summary });
+  const { upkeep } = play([narration("Ash reaches the docks."), narration("Ash waits.")], [summed("Ash reached the docks."), summed(" ")]);
+  const id = createSave();
+  const journal = async () => (await fetch(new URL(`/saves/${id}/journal`, server.url)).then((r) => r.json())) as { recentSummary: string };
+
+  expect((await turn(id)).ok).toBe(true);
+  expect((await journal()).recentSummary).toBe("Ash reached the docks.");
+  expect((await turn(id)).ok).toBe(true);
+
+  expect((await journal()).recentSummary).toBe("Ash reached the docks.");
+  // Sent the last, as it sees only two replies, and told to carry it on.
+  expect(JSON.parse(upkeep.prompts[1]!.at(-1)!.content).state.recent_summary).toBe("Ash reached the docks.");
+  expect(JSON.stringify(upkeep.schemas[1])).toContain("recent_summary carried on");
 });
 
 test("an operation State Upkeep may not give, or a broken one, is dropped and the rest kept, with no second call", async () => {

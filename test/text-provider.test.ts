@@ -387,7 +387,6 @@ test("a server that isn't OpenRouter gets schema mode but no routing, which a st
     "narration",
     "state_operations",
     "people",
-    "recent_summary",
     "scene_changed",
     "visual_description",
     "chapter_ends",
@@ -1536,7 +1535,6 @@ test("the log shows how each reply went, and none of the story", async () => {
     narration: "The tide rises.",
     state_operations: [],
     people: [{ name: "Ada", appearance: "tall" }],
-    recent_summary: "A wet day.",
   };
   play([[delta(JSON.stringify(reply)), finished, "data: [DONE]\n\n"]]);
   const id = await app.createSave();
@@ -1547,7 +1545,6 @@ test("the log shows how each reply went, and none of the story", async () => {
     expect(log).toContain(fact);
   }
   expect(log).toContain('"people":1');
-  expect(log).toContain('"recentSummary":true');
   expect(log).toContain('"attempts":1');
   for (const story of ["The tide rises", "A wet day", "I wade forward", "Ada"]) expect(log).not.toContain(story);
 });

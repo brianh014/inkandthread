@@ -21,6 +21,9 @@
 //   bun bench judge <run folder> --by <model> --scores <scores.json>   (scores for a --judge self run, one entry per play)
 //   bun bench keep <run folder>        copies the run's numbers, never its story, to bench/results to commit
 //   bun bench table [--csv]            every kept and recent run, side by side
+//   bun bench counts <run, play or Saves folder> [--phrase "I'll not"]...   what code counts on each play's page (repeats,
+//                                      word limits, speech, Checks...) overall and by thirds, from a copy of its Save, with the
+//                                      words its replies lean on; a run records the same numbers in result.json as text.*
 //   bun bench chart [--rounds N]       the kept, judged, drawn Choices runs of one length (120) as charts, with a pick of bench
 //                                      version, score and story, to bench/charts/bench-chart.html
 //   bun bench live --label <name> --turns N [--world <file> | --random [--theme <name>] | --from <Saves folder> --world <its world>] [--draw] [--yes]
@@ -67,6 +70,7 @@ import { liveFile, livePlay, randomStory, sendAction } from "./live";
 import { resultFiles } from "./result-files";
 import { capsOf, GENRES, type GenreKey, JUDGE_RULES, JudgeReply, MISTAKES, RUBRIC, RUBRIC_VERSION, scorePlay } from "./rubric";
 import { stateFaults } from "./state-checks";
+import { difficultyRank, leanWords, phraseRate, readLogged, textCounts } from "./text-counts";
 import { type Call, tokenTable, tokenUse } from "./token-use";
 
 const BENCH = import.meta.dir;
@@ -681,11 +685,11 @@ async function openPlay(
       add("turns");
       add(`turns.${turn.kind}`);
       add("retries", (turn.attempts as number) - 1);
-      const check = turn.check as { outcome: string; difficulty: number } | false;
+      const check = turn.check as { outcome: string; difficulty: string } | false;
       if (check) {
         add("checks.asked");
         add(`checks.${check.outcome}`);
-        add("checks.difficultySum", check.difficulty);
+        add("checks.difficultySum", difficultyRank(check.difficulty));
       }
       for (const op of turn.operations as string[]) add(`ops.${op}`);
       for (const op of (turn.upkeep as string[] | undefined) ?? []) {
@@ -774,6 +778,8 @@ async function openPlay(
         [...logged("Operations ignored"), ...logged("Upkeep operations dropped")].flatMap(({ reason }) => String(reason).split(", ")),
       ),
     );
+    // What the page itself shows by thirds of the story, only the rounds played on a kept Save's.
+    Object.assign(flat, textCounts(saves.messages(id), saves.checks(id), saves.read(id).pc.name, logged, resumed?.message));
     // The last Message, so a judge's mistake can't be placed past the story.
     flat.messages = saves.messages(id).at(-1)?.id ?? 0;
     if (resumed) flat["continued.round"] = resumed.round;
@@ -1503,6 +1509,48 @@ function keep() {
   console.log(`Kept as ${relative(process.cwd(), target)}. Commit it to compare with later.`);
 }
 
+/**
+ * The text counts of each play in a run, play or Saves folder, its kept Save read from a copy so it is never changed, with
+ * the words its replies lean on and any --phrase "I'll not" per 100 replies, which are the story's and so only printed.
+ */
+function counts() {
+  const folder = args[1];
+  if (!folder || !existsSync(folder)) fail("Give a run, play or Saves folder.");
+  const savesIn = (path: string): string[] =>
+    readdirSync(path).some((name) => name.endsWith(".sqlite"))
+      ? [path]
+      : existsSync(join(path, "Saves"))
+        ? [join(path, "Saves")]
+        : readdirSync(path, { withFileTypes: true }).flatMap((entry) =>
+            entry.isDirectory() && entry.name.startsWith("play-") ? savesIn(join(path, entry.name)) : [],
+          );
+  const phrases = args.flatMap((arg, at) => (args[at - 1] === "--phrase" ? [arg] : []));
+  for (const found of savesIn(folder)) {
+    const copy = mkdtempSync(join(tmpdir(), "bench-counts-"));
+    cpSync(found, copy, { recursive: true });
+    const saves = saveStore(copy);
+    if (saves.list().length === 0) fail(`${found} holds no Save.`);
+    for (const { id } of saves.list()) {
+      const messages = saves.messages(id);
+      const flat = textCounts(messages, saves.checks(id), saves.read(id).pc.name, readLogged(join(dirname(found), "inkandthread.log")));
+      console.log(`
+${relative(process.cwd(), found)} ${id}: ${messages.filter(({ role }) => role === "narrator").length} replies`);
+      console.log(`${"".padEnd(24)}${["all", "first", "middle", "last"].map((label) => label.padStart(8)).join("")}`);
+      for (const key of Object.keys(flat).filter((key) => !/\.(first|middle|last)$/.test(key)))
+        console.log(
+          `${key.slice("text.".length).padEnd(24)}${["", ".first", ".middle", ".last"].map((third) => String(flat[`${key}${third}`] ?? "").padStart(8)).join("")}`,
+        );
+      console.log(
+        `leaned on (per 100 replies, x the average word): ${leanWords(messages)
+          .map(({ word, per100, times }) => `${word} ${per100} (x${times})`)
+          .join(", ")}`,
+      );
+      for (const phrase of phrases) console.log(`"${phrase}": ${phraseRate(messages, phrase)} per 100 replies`);
+    }
+    rmSync(copy, { recursive: true, force: true });
+  }
+}
+
 function table() {
   const found = allResults();
   if (flag("--csv")) {
@@ -1532,7 +1580,17 @@ function table() {
     }
     return;
   }
-  const columns = ["cost.perRound", "timing.firstText.median", "timing.reply.median", "timing.turn.median", "checks.asked", "coverage.fired", "judge.overall"];
+  const columns = [
+    "cost.perRound",
+    "timing.firstText.median",
+    "timing.reply.median",
+    "timing.turn.median",
+    "checks.asked",
+    "text.repeat4",
+    "text.over180",
+    "coverage.fired",
+    "judge.overall",
+  ];
   console.log(["date".padEnd(17), "kept", "narrator".padEnd(30), "rounds x runs", ...columns].join("  "));
   for (const { path, result } of found) {
     const cells = columns.map((key) => {
@@ -1618,5 +1676,6 @@ else if (command === "judge") judgeRun();
 else if (command === "grade") grade();
 else if (command === "keep") keep();
 else if (command === "table") table();
+else if (command === "counts") counts();
 else if (command === "chart") chart();
-else fail("Use: bun bench run | live | do | grade | judge | keep | table | chart (see the top of bench/bench.ts).");
+else fail("Use: bun bench run | live | do | grade | judge | keep | table | counts | chart (see the top of bench/bench.ts).");

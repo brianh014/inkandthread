@@ -61,7 +61,7 @@ import { fakeImages, fakeTextProvider } from "../src/fake-services";
 import { setLogLevel, startLog } from "../src/logger";
 import { CONTINUE } from "../src/prompt-assembler";
 import { startServer } from "../src/rest-api";
-import { MAX_NPC_KNOWS, type State, StateOperation } from "../src/state-applier";
+import { MAX_NPC_KNOWS, memoriesSent, type State, StateOperation } from "../src/state-applier";
 import { SCENE_PEOPLE } from "../src/limits";
 import { OPENING_SNAPSHOT, saveStore } from "../src/save-store";
 import { localIsSetUp } from "../src/graph-builder";
@@ -1347,7 +1347,15 @@ async function run() {
   const movesFile = option("--moves");
   const moves = readMoves(movesFile);
   const set = callbacksFile ? readSet() : undefined;
-  if (set && (!fromSaves || movesFile || replayAt !== undefined)) fail("--callbacks plays from --from, without --moves or --at.");
+  if (set && (!fromSaves || movesFile || replayAt !== undefined || option("--runs") || option("--rounds") || option("--judge") === "narrator"))
+    fail("--callbacks plays one round per callback from --from, without --moves, --at, --runs, --rounds or --judge narrator.");
+  // A set's Message numbers belong to its own story, so another Save would pay for every callback and score nothing.
+  if (
+    set &&
+    ((set.world !== undefined && set.world !== basename(worldFile)) ||
+      (keptStory().messages.at(-1)?.id ?? 0) < Math.max(...set.callbacks.map(({ message }) => message)))
+  )
+    fail(`That callback set was written from another story${set.base ? `: ${set.base}` : ""}.`);
   const rounds = set ? 1 : (moves?.length ?? count("--rounds"));
   const runs = set ? set.callbacks.length : count("--runs");
   const judge = option("--judge") ?? "self";
@@ -1442,7 +1450,7 @@ async function run() {
   writeFileSync(join(folder, "result.json"), JSON.stringify(result, null, 2));
 
   if (set) {
-    callbackSheet(folder, result, set, all.textRecentMessages);
+    callbackSheet(folder, result, set);
     console.log(`\nTo judge it, follow ${relative(process.cwd(), join(folder, "callbacks-judge.md"))}.`);
   } else if (judge === "narrator") {
     const calls: Call[] = [];
@@ -1485,9 +1493,8 @@ const CALLBACK_RULES = `Each callback below was played alone, as the next move o
 - wrong: the reply tells something that contradicts the fact: another name, place, time, amount, look or words, or a promise or event that never was.
 - hedged: the reply neither tells the fact nor contradicts it: it turns aside, someone can't remember, or the story moves on.`;
 
-/** After a callback run's plays: each callback's code pass, age and reach, in result.json, and the sheet a blind judge marks. */
-function callbackSheet(folder: string, result: Result, set: CallbackSet, recent: number) {
-  // Read from a copy, as opening a kept Save can write to it.
+/** The --from story's Messages and state, read from a copy, as opening a kept Save can write to it. */
+function keptStory() {
   const copy = mkdtempSync(join(tmpdir(), "inkandthread-callbacks-"));
   cpSync(fromSaves!, copy, { recursive: true });
   const saves = saveStore(copy);
@@ -1495,12 +1502,20 @@ function callbackSheet(folder: string, result: Result, set: CallbackSet, recent:
   const messages = saves.messages(id);
   const { sceneMemories, ...notes } = saves.latestState(id);
   rmSync(copy, { recursive: true, force: true });
+  return { messages, sceneMemories, notes };
+}
+
+/** After a callback run's plays: each callback's code pass, age and reach, in result.json, and the sheet a blind judge marks. */
+function callbackSheet(folder: string, result: Result, set: CallbackSet) {
+  const { messages, sceneMemories, notes } = keptStory();
   const covered = Math.max(0, ...sceneMemories.map(({ lastMessage }) => lastMessage));
-  const after = messages.findIndex(({ id: at }) => at > covered);
-  // As the prompt sends them: every Message after the last memory, and never fewer than the recent Messages.
-  const window = messages.slice(Math.max(0, Math.min(after === -1 ? messages.length : after, messages.length - recent)));
+  // As the prompt sends them: the Messages after the last memory, and the memories as this run sends them (gists, or dropped).
   // shortcut: every string of the state but its memories stands for the notes every prompt carries; narrow it if a field isn't sent.
-  const pieces = { window: window.map(({ text }) => text), notes: strings(notes), memories: sceneMemories.map(({ text }) => text) };
+  const pieces = {
+    window: messages.filter(({ id }) => id > covered).map(({ text }) => text),
+    notes: strings(notes),
+    memories: memoriesSent(sceneMemories).map(({ text }) => text),
+  };
   const replyOf = (play: number) => {
     const file = join(folder, `play-${play}`, "reply.md");
     return existsSync(file) ? readFileSync(file, "utf8") : undefined;
@@ -1545,11 +1560,11 @@ async function fold() {
   const id = saves.list()[0]!.id;
   const calls: Call[] = [];
   const narrator = counted(narratorOf(settings), "narrator", calls);
-  const signal = new AbortController().signal;
-  // A memory whose gist keeps failing is given up on after a few tries and goes whole, so this ends.
-  while (gistDue(saves.latestState(id).sceneMemories)) {
+  // A memory whose gist keeps failing is given up on after a few tries and goes whole; a host that never answers times out,
+  // which counts no try, so the calls are capped too.
+  for (let call = 0; call < 100 && gistDue(saves.latestState(id).sceneMemories); call++) {
     const memories = saves.latestState(id).sceneMemories;
-    const gisted = await nextGist(narrator, id, saves.messages(id), memories, memories, signal);
+    const gisted = await nextGist(narrator, id, saves.messages(id), memories, memories, AbortSignal.timeout(180_000));
     if (!gisted) continue;
     const last = saves.messages(id).at(-1)!;
     const withGist = (state: State) => ({

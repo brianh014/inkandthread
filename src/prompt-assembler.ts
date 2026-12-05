@@ -795,11 +795,11 @@ const RESULTS: Record<Check["degree"], string> = {
   clean: "The PC succeeds, and the stakes don't come true: when it rests on how someone takes it, they welcome it.",
   mixed: "The PC succeeds at a cost, the stakes coming true in part: when it rests on how someone takes it, they welcome it with some hurt or doubt.",
   plain:
-    "The PC fails, and the stakes come true: when it rests on how someone takes it, they put it off, turn it aside or refuse it, as that person would; otherwise it goes wrong, now or, where it can only show later, through a flaw this narration hints at." +
+    "The PC fails, and the stakes come true: when it rests on how someone takes it, they keep back what the move asked of them, putting it off, turning it aside or refusing it, as that person would; otherwise it goes wrong, now or, where it can only show later, through a flaw this narration hints at." +
     FAILED +
     ", and how anyone feels about the PC only if the move wronged them.",
   bad:
-    "The PC fails badly, and the stakes come true in full: when it rests on how someone takes it, they resist, refuse or stop it, as that person would; otherwise it goes wrong badly." +
+    "The PC fails badly, and the stakes come true in full: when it rests on how someone takes it, they keep back what the move asked of them, resisting, refusing or stopping it, as that person would; otherwise it goes wrong badly." +
     FAILED +
     ".",
 };
@@ -846,15 +846,12 @@ export function handover(secrets: ReturnType<typeof secretsAbout>): Prompt {
 }
 
 export function resultInstruction({ stakes, at_most, outcome, degree }: Check): Prompt[number] {
-  // Last and plain, where a success can't miss it. A failure's too, as stakes written as what someone must give came true on
-  // one: he gave the name and refused only to swear to it.
-  const ceiling = !at_most
-    ? ""
-    : outcome === "success"
+  // Last and plain, where a success can't miss it.
+  const ceiling =
+    outcome === "success" && at_most
       ? `
 The most anyone it touches gives is this: ${/[.!?]$/.test(at_most) ? at_most : `${at_most}.`} Whatever the move asked beyond it, they refuse.`
-      : `
-What the move asked of them, they don't give.`;
+      : "";
   return {
     role: "system",
     content: `The Check is resolved: ${JSON.stringify({ stakes, outcome, degree })}

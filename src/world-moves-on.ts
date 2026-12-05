@@ -485,7 +485,10 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     knows: [],
     mark: null,
   });
-  /** A faulted rewrite whose old now is faulted too, which a revert can't mend. */
+  /**
+   * A faulted rewrite whose old now is faulted too, which a revert can't mend. Never for a secret, as an old now counts as known.
+   * By place too, against the scene now, as one placing someone the PC has since met elsewhere is stale, and was kept four rounds.
+   */
   const oldFaulted = (change: ThreadMove) =>
     change.thread !== null && !!threadsNow[change.thread]?.trim() && nowFaults([change]).length > 0 && nowFaults([oldOf(change.thread)]).length > 0;
   let nowsAsked = false;
@@ -589,7 +592,13 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
       first = sorted(plot_threads);
       firstHeld = { held: heldNow, again: heldAgain };
       if (lateForNows || misfires) {
-        log.info("world", "Faulted nows not asked again", { save: id, ...(lateForNows && { late: true }), ...(misfires && { misfires }), ...countOf(unfit) });
+        log.info("world", "Faulted nows not asked again", {
+          save: id,
+          ...(lateForNows && { late: true }),
+          ...(misfires && { misfires }),
+          ...(bothFaulted > 0 && { oldFaulted: bothFaulted }),
+          ...countOf(unfit),
+        });
         return;
       }
       nowsSent = true;

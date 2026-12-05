@@ -812,7 +812,7 @@ test("a failed Check's result call has only the failure's words, and nothing of 
   expect(result).not.toContain("The PC succeeds");
   expect(result).not.toContain("She names the ship.");
   // As stakes written as what she must give came true on a failure.
-  expect(result).toContain("What the move asked of them, they don't give.");
+  expect(result).toContain("they keep back what the move asked of them");
 });
 
 test("a Check takes two calls, and the second receives the outcome and degree", async () => {

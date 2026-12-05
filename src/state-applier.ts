@@ -1444,19 +1444,32 @@ export function introduce(
   // An Important Character listed with no looks joins anyway, by their full name, their looks to come by update_npc, as one whose
   // Lore Entry the Narrator could see was taken as already there and went unrecorded for thirty Messages. Not one the reply adds.
   // Nor one listed again with looks, or whose given name someone has. By any form of their name, as an add of a short one beside
-  // the full one would be refused for a shared given name.
+  // the full one would be refused for a shared given name. Someone this reply adds, or another listed here, counts too, as
+  // only the reply's own adds are the Narrator's to answer for.
   const castMember = (name: string) =>
     findPerson(
       cast.map((each) => ({ name: each })),
       name,
     )?.name;
-  const given = new Set([pcName, ...state.npcs.map(({ name }) => name)].map(givenName));
+  const addedNames = [
+    ...operations.flatMap((operation) => (operation.op === "add_npc" ? [operation.name] : [])),
+    ...people.flatMap((person) => (person.appearance.trim() ? [person.name] : [])),
+  ];
+  const given = new Set([pcName, ...state.npcs.map(({ name }) => name), ...addedNames].map(givenName));
+  // Those held back by a given name someone has.
+  const waiting = new Set<string>();
   const important = (name: string) => {
     const full = castMember(name);
-    const first = full && givenName(full);
-    if (!full || (first && given.has(first))) return undefined;
+    if (!full) return undefined;
     const added = operations.some((operation) => operation.op === "add_npc" && findPerson([{ name: full }], operation.name));
-    return added || people.some((person) => person.appearance.trim() && castMember(person.name) === full) ? undefined : full;
+    if (added || people.some((person) => person.appearance.trim() && castMember(person.name) === full)) return undefined;
+    const first = givenName(full);
+    if (first && given.has(first)) {
+      waiting.add(full);
+      return undefined;
+    }
+    if (first) given.add(first);
+    return full;
   };
   // A list of people is never worth a Turn, so anyone else with no looks waits until they're named again. Each name once, the
   // first listing, as a second add_npc would give them its looks.
@@ -1500,9 +1513,16 @@ export function introduce(
     cut: introduced.cut,
     // For its log line: Important Characters added with no looks.
     bare: introductions.filter((operation) => operation.op === "add_npc" && !operation.appearance.trim()).length,
+    // For its log line: Important Characters held back by a given name someone has.
+    waiting: waiting.size,
     operations: operations.filter(
       (operation) =>
         (operation.op !== "add_known_npc" || !unread(operation.name)) &&
+        // Not one held back, as an update would be refused and a short name would find the other with it, but someone named so exactly.
+        (operation.op === "add_npc" ||
+          !("name" in operation) ||
+          !waiting.has(castMember(operation.name) ?? "") ||
+          [...state.npcs.map(({ name }) => name), ...addedNames].includes(operation.name)) &&
         !introductions.some((done) => done.op === operation.op && "name" in done && "name" in operation && done.name === operation.name),
     ),
     refused,

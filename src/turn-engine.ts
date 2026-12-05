@@ -1836,6 +1836,7 @@ async function narrate(
           if (passingEnded > 0) log.info("turn", "Passing looks ended", { count: passingEnded });
           if (introduced.cut + cut + kept.cut > 0) log.info("turn", "Looks filter cut", { narrator: introduced.cut + cut, upkeep: kept.cut });
           if (introduced.bare > 0) log.info("turn", "Important Characters added without looks", { count: introduced.bare });
+          if (introduced.waiting > 0) log.info("turn", "Important Characters held back for a shared given name", { count: introduced.waiting });
           return next;
         },
         offered,

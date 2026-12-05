@@ -349,12 +349,20 @@ export function findNamed<Npc extends { name: string }>(npcs: Npc[], mark: strin
   const found = findPerson(npcs, mark);
   if (!found || found.name.toLowerCase() === mark.toLowerCase()) return found;
   // Their name before any epithet, as in "Hamid, keeper of the sluice", without an initial, as in "J. Robert Oppenheimer".
-  // shortcut: a word before the given name that isn't a title, as in "Old Tom Barker", hides it; list such words if one misleads.
-  const own = nameWords(found.name.split(",")[0]!).filter((word) => !TITLES.has(word) && word.length > 1);
+  const full = found.name.split(",")[0]!;
+  const all = nameWords(full).filter((word) => word.length > 1);
+  // Without titles and epithets while two words remain, as "Prince Aldric Varn" and "Old Tom Barker" weren't found as "Aldric"
+  // and "Tom", but "Earl Hines" is still Earl (#268).
+  const named = all.filter((word) => !TITLES.has(word) && !LEADING.has(word));
+  const own = named.length >= 2 ? named : all;
   const words = nameWords(mark);
-  // Or their surname alone, and anyone named by titles alone, as "The Captain".
-  return own.length === 0 || words.includes(own[0]!) || (words.length === 1 && words[0] === own.at(-1)) ? found : undefined;
+  // Or their surname alone, the last word before a trailing epithet too, as "Owen Kade the Elder" is Kade.
+  const surnames = [own.at(-1), nameWords(full.split(/\s+the\s+/i)[0]!).at(-1)];
+  return words.includes(own[0]!) || (words.length === 1 && surnames.includes(words[0])) ? found : undefined;
 }
+
+// Epithets and titles that are also names (Old Man, Neil Young, Earl Hines, Duke Ellington), so kept out of TITLES.
+const LEADING = new Set(["old", "young", "big", "little", "king", "queen", "prince", "duke", "baron", "earl", "major"]);
 
 const itemWords = (item: string) =>
   ` ${
@@ -1682,7 +1690,7 @@ export function introduce(
 
 // Articles and titles only: words such as "old" describe someone rather than stand before their name.
 const TITLES = new Set(
-  "the a an mr mrs ms miss mx dr doctor sir dame lady lord madam officer detective captain father mother sister brother aunt uncle reverend rev sergeant inspector lieutenant colonel commander admiral professor constable corporal princess duchess baroness".split(
+  "the a an mr mrs ms miss mx dr doctor sir dame lady lord madam officer detective captain father mother sister brother aunt uncle reverend rev sergeant inspector lieutenant colonel commander admiral professor constable corporal princess duchess baroness count countess emperor empress".split(
     " ",
   ),
 );

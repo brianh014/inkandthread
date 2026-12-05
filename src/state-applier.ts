@@ -345,8 +345,9 @@ const DROPPED_WORDS = 3;
 const ASIDE_KEPT = 8;
 const looksWords = (looks: string) => looks.toLowerCase().match(/\p{L}{4,}/gu) ?? ([] as string[]);
 // Every word, as "red hair" and "tan hair" differ by a short one.
-const allWords = (looks: string) => new Set(looks.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
-const sameWords = (one: string, other: string) => allWords(one).symmetricDifference(allWords(other)).size === 0;
+// Every word in order, as "red hair" and "tan hair" differ by a short one, and "grey hair, black beard" isn't "black hair, grey beard".
+const allWords = (looks: string) => (looks.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(" ");
+const sameWords = (one: string, other: string) => allWords(one) === allWords(other);
 const mostlyIn = (was: string, now: string) => {
   const words = looksWords(was);
   return words.filter((word) => looksWords(now).includes(word)).length >= words.length * 0.7;
@@ -644,8 +645,11 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
       const npc = findNpc(state, operation.name);
       if (!npc) return "no such NPC";
       const appearance = lasting(operation.appearance);
-      // Not a passing change told again as lasting, as State Upkeep, sent the looks with it, restated them and they stayed for good.
-      if (npc.usual !== undefined && operation.portrait !== false && sameWords(appearance, npc.appearance)) return "already there";
+      // A passing change, or one told again in much the same words without saying the portrait should show it, as State Upkeep,
+      // sent the passing looks, restated them and they stayed for good.
+      const passing =
+        operation.portrait === false ||
+        (npc.usual !== undefined && operation.portrait !== true && mostlyIn(appearance, npc.appearance) && mostlyIn(npc.appearance, appearance));
       // The looks before a change dropped words of them, kept until most are back, as clothes taken off came back invented.
       // shortcut: by words, so looks reworded rather than reduced keep a stale `was` a while; compare by meaning if one misleads.
       if (npc.was && mostlyIn(npc.was, appearance)) delete npc.was;
@@ -654,7 +658,7 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
         npc.was = usualLooks(npc);
       // A passing change keeps the lasting looks aside, as one stored for good, a jacket held shut over letters, was repeated in
       // every prompt after and pulled the letters back into it.
-      if (operation.portrait === false) npc.usual ??= npc.appearance;
+      if (passing) npc.usual ??= npc.appearance;
       else delete npc.usual;
       npc.appearance = appearance;
       return;
@@ -865,6 +869,9 @@ const DAY_PARTS: [RegExp, number][] = [
 // shortcut: by these words; add one when another passing state sticks.
 const PASSING =
   /\b(?:holding|carrying|carried|clutch(?:ing|ed)|gripp(?:ing|ed)|kneeling|crouching|sitting|seated|lying|leaning|standing (?:at|in|by|on|beside|over|before)|gone (?:out|off|away|into|to|back)|in (?:his|her|their|one) (?:other )?hand|in hand|held (?:high|low|up|out)(?! by)|soaked|sodden|drenched|dripping|damp|rain-\w+|mud-(?!brown|colou?red)\w+|windblown|caked|crusted|drained|ashen|flushed|(?:wrists|hands|arms|ankles) (?:bound|tied)|(?:bound|tied) (?:before|behind)|manacled|shackled|in irons|(?:taken|pulled|shrugged) off|(?:coat|jacket|cloak|hat|cap|shirt|boots) off|bare-?foot(?:ed)?|folded (?:over|on|across)|left (?:below|behind)|(?:under|over|across) (?:his|her|their|one|an?) arms?|under the other|rain\s+\w+ing|tucked(?! into (?:[\w'-]+ ){0,3}(?:boots|trousers|breeches|skirts?|pants|jeans)\b))\b/i;
+// What is worn, so the words before something held are kept only when they name it.
+const WORN =
+  /\b(?:wearing|dressed|in (?:an?|his|her|their)|coat|jacket|jerkin|tunic|shirt|blouse|robe|mantle|cloak|cape|dress|gown|skirt|trousers|breeches|hose|kirtle|boots|sandals|shoes|hat|cap|helmet|hood|scarf|shawl|belt|sash|vest|waistcoat|apron|smock|uniform|armou?r|gloves|collar|necklace|pendant|earrings?|at (?:his|her|their) (?:waist|belt|hip|throat|neck)|on an? (?:chain|cord|thong|strap))\b/i;
 // Dirt, wet and how a garment sits for now, which say nothing of what comes before them, so only they go.
 const FOR_NOW = /\b(?:wet|dusty(?!-)|dust(?!-(?:gr[ae]y|brown|colou?red))|muddied|bare feet|hood (?:up|down)|rime)\b/i;
 // Dirt and wet on what the next words name, as a "dusty blue officer's coat" lost the whole coat from looks in five plays, and a
@@ -899,14 +906,17 @@ const lasting = (appearance: string) => {
       // Before a named owner's thing too, as "a mantle with Yusuf's cord tucked inside it" lost the mantle.
       const parts = clause.split(/(?=\s(?:and|with (?:an?|the|his|her|their|wet|rime|bare|hood|\p{Lu}[\p{L}'’]*))\s)/u);
       // From the first part that passes, until one is worn again, so the clothes before a thing held stay, as a key at the
-      // waist went with the casket under one arm. shortcut: "his hat and gloves under his arm" keeps "his hat", as a kept
-      // garment costs less than clothes lost; tell held lists apart if one shows in a portrait.
+      // waist went with the casket under one arm. A list held together goes whole, as "a sword and shield in hand", where
+      // nothing before what is held is worn. shortcut: "his hat and gloves under his arm" keeps "his hat", as a kept
+      // garment costs less than clothes lost; tell held lists apart better if one shows in a portrait.
       let passing = false;
-      const kept = parts.filter((part) => {
+      const kept: string[] = [];
+      for (const part of parts) {
+        if (!passing && PASSING.test(part) && !WORN.test(kept.join(""))) kept.length = 0;
         if (PASSING.test(part) || FOR_NOW.test(part)) passing = true;
         else if (/^\s+and\s+(?:wearing|dressed|in)\s/i.test(part)) passing = false;
-        return !passing;
-      });
+        if (!passing) kept.push(part);
+      }
       // Without its "and" or "with" where what came before it went.
       const text = kept[0] === parts[0] ? kept.join("") : kept.join("").replace(/^\s+(?:and|with)\s+/i, " ");
       return text.trim() ? [text] : [];
@@ -1085,27 +1095,35 @@ export function applyOperations(state: State, operations: StateOperation[], pcTr
     became: new Map(),
     held: new Set([...state.inventory.wearing, ...state.inventory.carrying].map(itemWords)),
   };
+  // Each time the Looks filter took something out of looks it stored, for its log line.
+  let cut = 0;
   const refusals = operations.flatMap(({ ...operation }) => {
     if (isRepeat(next, operation)) repeats++;
     const reason = apply(next, operation, threads, pcTraits);
+    if (!reason && (operation.op === "add_npc" || operation.op === "update_npc") && lasting(operation.appearance) !== operation.appearance.trim()) cut++;
     return reason ? [{ op: operation.op, reason }] : [];
   });
-  // A passing change lasts until a new place, a new day or the person leaving view, but not one given in these operations.
-  const given = new Set(operations.flatMap((operation) => (operation.op === "update_npc" && operation.portrait === false ? [operation.name] : [])));
-  const moved = () => next.scene.location !== state.scene.location || next.storyTime?.day !== state.storyTime?.day;
-  let passed = 0;
-  for (const npc of next.npcs)
-    if (npc.usual !== undefined && !given.has(npc.name) && (moved() || !next.scene.visibleCast.includes(npc.name))) {
+  return { next, refused: refusals.filter((refusal) => !isHarmless(refusal)), ignored: refusals.filter(isHarmless), repeats, cut };
+}
+
+/**
+ * Ends the passing changes to looks of a Turn that went from `before` to `after`, in place, at a new place, a new day or the
+ * person leaving view, but not one the Turn's `operations` gave. Once a Turn, after the Narrator's operations and State Upkeep's,
+ * as each alone would end what the other gave. Returns how many ended.
+ */
+export function endPassingLooks(before: State, after: State, operations: StateOperation[]) {
+  const given = new Set(operations.flatMap((operation) => (operation.op === "update_npc" ? [operation.name] : [])));
+  const moved = () =>
+    after.scene.location !== before.scene.location || (!!before.storyTime && !!after.storyTime && after.storyTime.day !== before.storyTime.day);
+  let ended = 0;
+  for (const npc of after.npcs)
+    if (npc.usual !== undefined && !given.has(npc.name) && (moved() || !after.scene.visibleCast.includes(npc.name))) {
       npc.appearance = npc.usual;
       delete npc.usual;
       if (npc.was && mostlyIn(npc.was, npc.appearance)) delete npc.was;
-      passed++;
+      ended++;
     }
-  // Each time the Looks filter took something out, for its log line.
-  const cut = operations.filter(
-    (operation) => (operation.op === "add_npc" || operation.op === "update_npc") && lasting(operation.appearance) !== operation.appearance,
-  ).length;
-  return { next, refused: refusals.filter((refusal) => !isHarmless(refusal)), ignored: refusals.filter(isHarmless), repeats, passed, cut };
+  return ended;
 }
 
 export type World = Pick<State, "worldBible" | "worldRules" | "plotThreads">;

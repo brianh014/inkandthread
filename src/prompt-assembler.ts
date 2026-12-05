@@ -662,7 +662,7 @@ export function assembleTurn({
   // like any other, as naming it gone called a secret that still holds untrue (ticket 162), and its text stays above anyway.
   const whole: Partial<View> = {
     lore: { ...Object.fromEntries(worldBible.map((entry) => [entry.title, loreLine(entry)])), ...view.lore },
-    npcs: Object.fromEntries(currentState.npcs.map((npc) => [npc.name, JSON.stringify(npc)])),
+    npcs: Object.fromEntries(currentState.npcs.map(({ usual: _usual, ...npc }) => [npc.name, JSON.stringify(npc)])),
   };
   const { messages: story, seen } = segment(recent, shownBefore, sceneMemories.length, toPrompt(pc.name, currentState.npcs));
   const shown: Shown = seen ? changesSince(seen, view, whole) : { full: true, memories: sceneMemories.length, parts: changesSince({}, view).parts };

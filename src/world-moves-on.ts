@@ -434,8 +434,8 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   // A telling to "her" or "him" in a sentence naming no one but the teller, as a now had someone "shown her the letter" with
   // the PC called by her trade alone. Someone a thread names and only a Lore Entry knows counts too, as "take Ghadra aside and
   // tell her" read as the PC told while Ghadra was yet to be met, and froze her thread for 25 rounds of reverts. No one named
-  // in what is told counts, up to the next comma, colon or semicolon, as "tells her where Rosalind hid it" counted Rosalind and
-  // hid a leak to the PC.
+  // in what is told counts, up to the next comma, colon, semicolon or "and" starting a new clause, as "tells her where
+  // Rosalind hid it" counted Rosalind and hid a leak to the PC.
   // shortcut: a thread's place or group with a Lore Entry counts as well; count only people if tellings to the PC slip through.
   // shortcut: a listener named only in an earlier sentence isn't counted; carry names across sentences if threads freeze on it.
   const toldSomeone = new RegExp(String.raw`\b${told}\s+(?:her|him|them)\b`, "iu");
@@ -450,7 +450,7 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
       if (toldPcByName.test(sentence)) return true;
       const at = sentence.search(toldSomeone);
       if (at < 0) return false;
-      const end = sentence.slice(at).search(/[,:;]/);
+      const end = sentence.slice(at).search(/[,:;]|\s(?:and|but|then|while)\s+(?!\p{Lu})/u);
       const outside = `${sentence.slice(0, at)} ${end < 0 ? "" : sentence.slice(at + end)}`;
       return people(outside).length + unmet(outside).length <= 1;
     },

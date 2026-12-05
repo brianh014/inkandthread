@@ -2083,10 +2083,12 @@ test("a now that tells 'her' a secret naming someone the PC has yet to meet only
   expect(told.prompts[2]!.at(-1)!.content).toContain("the now of plot_threads[1]: a now has the PC told, or telling, what only a secret holds");
 });
 
-test("a now that tells 'her' something and names the listener only after it, past a comma, isn't the PC told it", async () => {
+test.each([
+  "After telling her the vicar forbids them, Tobias leaves Rosalind at the boathouse.",
+  "Tobias tells her the vicar forbids them and leaves Rosalind at the boathouse.",
+])("a now that tells 'her' something and names the listener only after it isn't the PC told it: %s", async (parting) => {
   const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
   const hidden = "Rosalind Vane and Tobias love each other, though the vicar forbids it.";
-  const parting = "After telling her the vicar forbids them, Tobias leaves Rosalind at the boathouse.";
   const told = play(narration("Ash walks to the quay.", nextDay(), setNow(hidden)), moved(change(hidden, parting)), narration("Ash waits."));
   const id = store().create({
     worldBrief: "A harbour town",

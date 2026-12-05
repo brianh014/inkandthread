@@ -76,6 +76,8 @@ test("at the world's moving on the Scribe adds Lore for what the replies establi
   expect(bible.find(({ title }) => title === "Mother Gray")).toMatchObject({ keywords: ["Mother Gray", "ferrywoman", "the ferry"], alwaysOn: false });
   expect(bible.find(({ title }) => title === "Gulls")?.content).toBe("Gulls nest on the dome.");
   expect(log).toContain('"named":3,"added":1,"dropped":2');
+  // Thinking off, as a few entries need little.
+  expect(scribe.thinkingOff[scribe.prompts.findIndex((prompt) => JSON.stringify(prompt).includes("latest_replies"))]).toBe(true);
   // The Scribe never reads a thread's secret.
   expect(scribe.prompts.some((prompt) => JSON.stringify(prompt).includes("rob the library"))).toBe(false);
   folder.remove();

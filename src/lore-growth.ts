@@ -17,7 +17,8 @@ const Reply = z.object({ named: z.preprocess((named) => named ?? [], z.array(z.s
 /**
  * Lore for what the page established, written at the same pause as the world moving on, by the Scribe, from the replies alone,
  * so no thread's secret reaches it. Its own call, as the Narrator added Lore once in 200 bench Turns and State Upkeep, held to
- * what one reply shows happening, once in 50. Applies as a hidden World Change to the next Message; any failure adds nothing.
+ * what one reply shows happening, once in 50. Thinking off, as DeepSeek thought a median 4,200 tokens to add one or two entries.
+ * Applies as a hidden World Change to the next Message; any failure adds nothing.
  */
 export async function growLore(provider: TextProvider, saves: SaveStore, id: string, signal: AbortSignal) {
   const basedOn = saves.latestMessageId(id);
@@ -44,6 +45,7 @@ export async function growLore(provider: TextProvider, saves: SaveStore, id: str
     const { named, entries } = await askForJson(provider, prompt, Reply, "The Scribe refused to keep the World Bible.", signal, {
       call: "lore",
       reviewer: true,
+      thinkingOff: true,
     });
     // An entry's title or keyword, as a title an entry's keyword already finds is the same thing again.
     const titles = new Set(state.worldBible.flatMap(({ title, keywords }) => [title, ...keywords].map((word) => word.toLowerCase())));

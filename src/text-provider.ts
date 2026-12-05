@@ -419,7 +419,8 @@ export function textProvider(
 
     try {
       const useSchema = schema !== undefined && (await supportsSchema(url, textModel, headers, signal));
-      withThinking = textThinking !== "default" && (await takesReasoning(url, textModel, textApiKey, headers, signal, schema !== undefined));
+      // At Default too for a call asked to think not at all, as DeepSeek left to itself thought 4,000 tokens and more on a few numbers.
+      withThinking = (textThinking !== "default" || off) && (await takesReasoning(url, textModel, textApiKey, headers, signal, schema !== undefined));
       // Whether a try stopped by a time given alone can be asked again without thinking, which at Default is sent a level.
       offable = withThinking || (!!thinkingMs && !thinkingBudget && (await takesReasoning(url, textModel, textApiKey, headers, signal, schema !== undefined)));
       // shortcut: a refused budget goes down the level path below still sending it; drop it there if a host refuses one.
@@ -434,6 +435,8 @@ export function textProvider(
         await response.body?.cancel();
         offRefused.add(modelKey);
         off = false;
+        // Default sends no level, so nothing of thinking.
+        if (textThinking === "default") withThinking = false;
         log.warning("text", "Thinking off refused", { ...named, model: textModel, status: response.status });
         response = await send(useSchema, askUsage);
       }

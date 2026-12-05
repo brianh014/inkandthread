@@ -852,6 +852,21 @@ test("a hurried call is sent thinking off, and a model that refuses it is sent i
   expect(log).toContain("Thinking off refused");
 });
 
+test("at Default, a call asked to think not at all is sent thinking off, and nothing of thinking once the model refuses that", async () => {
+  const thinking = { data: [{ id: "fake/model", supported_parameters: ["reasoning"] }] };
+  const said = [delta("Done."), "data: [DONE]\n\n"];
+  const refused = new Response(JSON.stringify({ error: { message: "Reasoning is mandatory" } }), { status: 400 });
+  play([said, refused, said], thinking, scriptedDice(), true);
+  const settings = settingsStore(join(folder.path, "settings.json"));
+  settings.update({ textThinking: "default" });
+  const send = () => textProvider(settings)([{ role: "user", content: "Hi" }], { thinkingOff: true, onText: () => {}, signal: new AbortController().signal });
+
+  expect(await send()).toBe("Done.");
+  expect(await send()).toBe("Done.");
+
+  expect(provider.requests.map(({ body }) => body.reasoning)).toEqual([{ enabled: false }, { enabled: false }, undefined]);
+});
+
 test("a call asked to think not at all, of a model that refuses that, isn't stopped by the thinking budget, as it is the last try", async () => {
   const thinking = { data: [{ id: "fake/model", supported_parameters: ["reasoning"] }] };
   const hmm = `data: ${JSON.stringify({ choices: [{ delta: { reasoning: "Hmm. " } }] })}\n\n`;

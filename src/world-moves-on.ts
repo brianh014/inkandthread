@@ -11,6 +11,7 @@ import {
   clockOf,
   closestThread,
   findPerson,
+  givenName,
   hourOf,
   isBody,
   type ListChange,
@@ -718,9 +719,14 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   const threadTexts = plotThreads.flatMap((truth) => [truth, threadsNow[truth] ?? "", threadsPlan[truth] ?? ""]).join("\n");
   // By full or given name only, never a surname alone, as the PC's kin or anyone sharing a surname with someone on the page would
   // never count as gone.
-  const ownNames = (name: string) => nameForms(name).slice(0, 2);
+  const ownNames = (name: string) => {
+    const given = givenName(name);
+    return [name, ...name.split(/\s+/).filter((word) => given !== undefined && word.toLowerCase().replace(/\.$/, "") === given)];
+  };
   const namedIn = (text: string) => (name: string) => ownNames(name).some((form) => mentions(text, form, "u"));
   const pcOwn = ownNames(saves.read(id).pc.name ?? "");
+  // The player's latest move too, as someone they just asked after is no one gone.
+  const lately = [threadTexts, played, messages.findLast(({ role }) => role === "player")?.text ?? ""];
   const outOfStory = state.pcKnown.npcs
     .flatMap((known) => {
       // Met only, by the name they were met by, so the dead are told under any form, and an add naming one is no unmet person.
@@ -729,10 +735,12 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
         person !== undefined &&
         !ownNames(person).some((form) => pcOwn.includes(form)) &&
         !isBody(state, person) &&
-        !state.dead.some((dead) => ownNames(dead).some((form) => ownNames(person).includes(form))) &&
-        ![threadTexts, played].some((text) => namedIn(text)(person));
+        !state.dead.some((dead) => findPerson(state.npcs, dead)?.name === person) &&
+        !lately.some((text) => namedIn(text)(person));
       return gone ? [{ known, person, at: messages.findLastIndex(({ text }) => namedIn(text)(person)) }] : [];
     })
+    // Once each, as two names the PC knows may be one person.
+    .filter(({ person }, at, all) => all.findIndex((other) => other.person === person) === at)
     .toSorted((one, other) => one.at - other.at)
     .slice(0, OUT_OF_STORY)
     .map(({ known, person }) => {
@@ -742,9 +750,14 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     });
   // What the PC waits on that a thread's people or one of those could bring: Loose Ends naming them, newest first, never one
   // opened in the last few replies, which the scene in play is still answering.
-  const bringers = [...people(threadTexts), ...outOfStory.map(({ name }) => name)];
+  // shortcut: read as the move starts, so one the Journal check beside it closes may still be sent (logged as usedEndsClosed);
+  // have the move wait for that check if plans bring settled ends.
+  const bringers = [
+    ...state.npcs.map(({ name }) => name).filter((name) => !isBody(state, name) && namedIn(threadTexts)(name)),
+    ...outOfStory.map(({ name }) => name),
+  ];
   const waitsOn = olderLooseEnds(saves, id)
-    .filter((end) => people(end).some((name) => bringers.includes(name)))
+    .filter((end) => bringers.some(namedIn(end)))
     .toReversed()
     .slice(0, WAITS_ON);
   // A model can't be prompted out of its own most average pick, so a thread added mid-story is handed one as world creation is.
@@ -1019,8 +1032,10 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     // shortcut: a Journal check still running when the move ends isn't counted; read its "Journal checked" line if that matters.
     const keptTexts = kept.flatMap(({ truth, now }) => (now === null ? [] : [now, truth ?? ""])).concat(Object.values(plan));
     const outOfStoryUsed = outOfStory.filter(({ name }) => keptTexts.some((text) => namedIn(text)(name))).length;
+    // Only plans this move wrote, not one standing from before.
+    const newPlans = kept.flatMap((change) => (locked.has(change) || change.now === null ? [] : [plan[change.thread ?? change.truth!] ?? ""]));
     const endsUsed = waitsOn.filter((end) =>
-      Object.values(plan).some((each) => people(end).some((name) => namedIn(each)(name)) && echoes(deedWords(end), each) >= 1),
+      newPlans.some((each) => bringers.some((name) => namedIn(end)(name) && namedIn(each)(name)) && echoes(deedWords(end), each) >= 1),
     );
     const endsClosed = endsUsed.filter((end) => !saves.latestState(id).looseEnds.includes(end)).length;
     log.info("world", "World moved on", () => ({

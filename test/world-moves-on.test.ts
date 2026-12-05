@@ -2430,16 +2430,16 @@ test("a move is sent what the PC waits on of the threads' people, and who has dr
       dead: ["Tom Reed"],
       pcKnown: { facts: [], npcs: ["Kit", "Mara Vell", "Bea Ash", "Captain Tom Reed", "Lena"], summaries: { "Mara Vell": "Ash owes Mara a debt." } },
       npcKnows: { "Mara Vell": ["Ash came to the city by boat.", "Ash lied to her about the debt."] },
-      looseEnds: ["Whether Kit will return the stolen map.", "Whether the tide comes early.", "Whether Lena keeps her word."],
+      looseEnds: ["Whether Kit will return the stolen map.", "Whether the tide comes early.", "Whether Lena keeps her word.", "Whether Ash can pay the toll."],
       worldBible: [],
     },
   });
   expect((await turn(id, "I walk.")).ok).toBe(true);
 
   const sent = JSON.parse(told.prompts[1]!.at(-1)!.content);
-  // Only the end naming a thread's person; never the dead under another form, nor Lena, on the page.
+  // Only the end naming a thread's person; never one naming only the PC, whose surname Bea shares, nor Lena, on the page.
   expect(sent.pc_waits_on).toEqual(["Whether Kit will return the stolen map."]);
-  // Bea shares the PC's surname alone, so she still counts as gone.
+  // Bea shares the PC's surname alone, so she still counts as gone; never Tom, dead under another form.
   expect(sent.out_of_story).toEqual([{ name: "Mara Vell", journal: "Ash owes Mara a debt.", knows: "Ash lied to her about the debt." }, { name: "Bea Ash" }]);
   expect(told.prompts[1]![0]!.content).toContain("those in out_of_story first");
 });

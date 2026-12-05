@@ -52,8 +52,7 @@ export function settledOf(entries: string[], settled: number[], playersOwn: stri
 }
 
 /** The open Loose Ends not opened in the latest few replies, which a pause may close, and World Moves On sends as what the PC waits on. */
-export function olderLooseEnds(saves: SaveStore, id: string) {
-  const { then, state } = journalOf(saves, id);
+export function olderLooseEnds(saves: SaveStore, id: string, { then, state } = journalOf(saves, id)) {
   return state.looseEnds.filter((end) => then?.looseEnds.includes(end));
 }
 
@@ -103,9 +102,10 @@ export async function closeLooseEnds(provider: TextProvider, saves: SaveStore, i
   const basedOn = saves.latestMessageId(id);
   const { looseEnds, summary } = saves.latestState(id);
   if (looseEnds.length < CHECK_LOOSE_ENDS) return;
-  const { wrote, replies } = journalOf(saves, id);
+  const journal = journalOf(saves, id);
+  const { wrote, replies } = journal;
   // Only those it may close, as a short list is mostly ones just opened, which would count as guesses.
-  const ends = olderLooseEnds(saves, id).filter((end) => !wrote("looseEnd").includes(end));
+  const ends = olderLooseEnds(saves, id, journal).filter((end) => !wrote("looseEnd").includes(end));
   if (ends.length === 0) return;
   const started = Date.now();
   try {

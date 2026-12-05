@@ -48,7 +48,7 @@ function play(...replies: (string | Error | Promise<string>)[]) {
 const THIEF = "A thief plans to rob the library at the next high tide.";
 const store = () => saveStore(savesDir);
 // A Turn writes a thread's now only once it has one, as it can't see the truth to start one.
-const createSave = (facts: string[] = [], now?: string) =>
+const createSave = (facts: string[] = [], now?: string, threads = [THIEF]) =>
   store().create({
     worldBrief: "A drowned city",
     pc: { name: "Ash" },
@@ -57,7 +57,7 @@ const createSave = (facts: string[] = [], now?: string) =>
       scene: { location: "The library", visibleCast: [] },
       summary: "",
       worldRules: ["The city has one boat."],
-      plotThreads: [THIEF],
+      plotThreads: threads,
       ...(now && { threadsNow: { [THIEF]: now } }),
       pcKnown: { facts, npcs: [] },
       worldBible: [
@@ -247,6 +247,19 @@ test("a move reads the Lore Entries the story names too, not only its threads', 
   expect((await turn(id, "I look out.")).ok).toBe(true);
 
   expect(told.prompts[1]!.at(-1)!.content).toContain("Gulls nest");
+});
+
+test("a move is handed a secret Spark for any thread it adds, as world creation is, and logs it only when one was added", async () => {
+  const told = play(narration("Ash climbs the dome.", nextDay()), moved(), narration("Ash looks out."));
+  const id = createSave([], undefined, [THIEF, "A smuggler pays the harbour watch.", "The mayor's seal is forged.", "A tide gauge was moved."]);
+  const log = await logOf(async () => {
+    expect((await turn(id, "I climb to the dome.")).ok).toBe(true);
+    expect((await turn(id, "I look out.")).ok).toBe(true);
+  }, "info");
+  expect(JSON.parse(told.prompts[1]!.at(-1)!.content).new_thread_spark).toEqual(expect.any(String));
+  expect(told.prompts[1]![0]!.content).toContain("its truth built on new_thread_spark");
+  expect(log).toContain("World moved on");
+  expect(log).not.toContain('"spark":');
 });
 
 test("a move is told which of each thread's people are with the PC, so it never puts them elsewhere", async () => {

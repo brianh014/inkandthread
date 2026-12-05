@@ -586,6 +586,9 @@ const distinct = <T>(items: ArrayLike<T>, count: number) => {
   return [...drawn];
 };
 
+/** A secret Spark for a thread World Moves On adds mid-story, which gets none of the world's own (ticket 176). */
+export const drawSecretSpark = () => pick(SPARKS.secret);
+
 type SparkKind = keyof typeof SPARKS | "nameLetters";
 export type Sparks = Partial<Record<SparkKind, string>>;
 

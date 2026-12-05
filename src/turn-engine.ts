@@ -438,7 +438,7 @@ const ResponseShape = z.object({
     ),
     stakes: z
       .string()
-      .describe("in a few words, what could go wrong in the doing itself, not in what it leads to, and how anyone it touches would truly take it"),
+      .describe("in a few words, what could go wrong for the PC in the doing itself, not in what it leads to, and how anyone it touches would truly take it"),
     at_most: z
       .string()
       .nullable()

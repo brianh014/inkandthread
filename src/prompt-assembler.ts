@@ -846,12 +846,15 @@ export function handover(secrets: ReturnType<typeof secretsAbout>): Prompt {
 }
 
 export function resultInstruction({ stakes, at_most, outcome, degree }: Check): Prompt[number] {
-  // Last and plain, where a success can't miss it.
-  const ceiling =
-    outcome === "success" && at_most
+  // Last and plain, where a success can't miss it. A failure's too, as stakes written as what someone must give came true on
+  // one: he gave the name and refused only to swear to it.
+  const ceiling = !at_most
+    ? ""
+    : outcome === "success"
       ? `
 The most anyone it touches gives is this: ${/[.!?]$/.test(at_most) ? at_most : `${at_most}.`} Whatever the move asked beyond it, they refuse.`
-      : "";
+      : `
+What the move asked of them, they don't give.`;
   return {
     role: "system",
     content: `The Check is resolved: ${JSON.stringify({ stakes, outcome, degree })}

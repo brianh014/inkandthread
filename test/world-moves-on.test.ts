@@ -702,6 +702,86 @@ test("a now with only a fault that mostly misfires is not asked again, and keeps
   expect(store().latestState(id).npcKnows.Ferryman).toBeUndefined();
 });
 
+test("a reverted now keeps only the parts owed that tell nothing the reverted now alone held", async () => {
+  const drowned = "Silas Grout drowned the harbourmaster on Hale's orders, and Pike saw it.";
+  const told = play(
+    narration(
+      "Ash meets the sexton in the crypt.",
+      { op: "add_npc", name: "Silas Grout", appearance: "a huge man" },
+      { op: "add_npc", name: "Hale", appearance: "a thin vicar" },
+      { op: "add_npc", name: "Pike", appearance: "a fishwife" },
+      { op: "set_scene", location: "The crypt", visible_cast: ["Silas Grout"] },
+      nextDay(),
+    ),
+    moved({
+      ...change(drowned, "Grout is at the cottage, burying a lantern."),
+      knows: [
+        { name: "Silas Grout", knows: "He held the harbourmaster under." },
+        { name: "Hale", knows: "He gave the order to drown the harbourmaster." },
+        { name: "Pike", knows: "She saw Grout bury a lantern at the cottage." },
+      ],
+    }),
+    narration("Ash waits."),
+  );
+  const id = store().create({
+    worldBrief: "A harbour town",
+    pc: { name: "Ash" },
+    opening: {
+      scene: { location: "The quay", visibleCast: [] },
+      summary: "",
+      plotThreads: [drowned],
+      threadsNow: { [drowned]: "Hale keeps to the vicarage." },
+      worldBible: [],
+    },
+  });
+
+  const log = await logOf(async () => {
+    for (const input of ["I meet him.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
+  }, "info");
+
+  expect(told.prompts).toHaveLength(3);
+  expect(log).toMatch(/Faulted nows reverted .*"partsDropped":1/);
+  const { npcKnows, threadsNow } = store().latestState(id);
+  expect(threadsNow[drowned]).toBe("Hale keeps to the vicarage.");
+  expect(npcKnows.Hale).toEqual(["He gave the order to drown the harbourmaster."]);
+  expect(npcKnows.Pike).toBeUndefined();
+});
+
+test("a now with only a fault that mostly misfires is asked again when its old now has a fault too, as a revert can't mend it", async () => {
+  const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
+  const part = { name: "Silas Grout", knows: "He held the harbourmaster under for the vicar." };
+  const told = play(
+    narration(
+      "Ash meets the sexton in the crypt.",
+      { op: "add_npc", name: "Silas Grout", appearance: "a huge man" },
+      { op: "set_scene", location: "The crypt", visible_cast: ["Silas Grout"] },
+      nextDay(),
+    ),
+    moved({ ...change(drowned, "Grout is at the cottage, pulling at the stones."), knows: [part] }),
+    moved({ ...change(drowned, "Grout stands in the crypt with Ash, saying nothing."), knows: [part] }),
+    narration("Ash waits."),
+  );
+  const id = store().create({
+    worldBrief: "A harbour town",
+    pc: { name: "Ash" },
+    opening: {
+      scene: { location: "The quay", visibleCast: [] },
+      summary: "",
+      plotThreads: [drowned],
+      threadsNow: { [drowned]: "Grout is at the mill, grinding." },
+      worldBible: [],
+    },
+  });
+
+  const log = await logOf(async () => {
+    for (const input of ["I meet him.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
+  }, "info");
+
+  expect(told.prompts).toHaveLength(4);
+  expect(log).toMatch(/Nows asked again .*"oldFaulted":1/);
+  expect(store().latestState(id).threadsNow[drowned]).toBe("Grout stands in the crypt with Ash, saying nothing.");
+});
+
 test("a re-ask for a missing part that fails leaves the move as it first came", async () => {
   const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
   play(

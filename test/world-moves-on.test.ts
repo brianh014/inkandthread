@@ -2426,9 +2426,13 @@ test("a move is sent what the PC waits on of the threads' people, and who has dr
       worldRules: [],
       plotThreads: [THIEF],
       threadsNow: { [THIEF]: "Kit watches the library stacks." },
-      npcs: ["Kit", "Mara Vell", "Bea Ash", "Captain Tom Reed", "Lena"].map((name) => ({ name, appearance: "a stranger" })),
+      npcs: ["young picker", "Kit", "Mara Vell", "Bea Ash", "Captain Tom Reed", "Lena"].map((name) => ({ name, appearance: "a stranger" })),
       dead: ["Tom Reed"],
-      pcKnown: { facts: [], npcs: ["Kit", "Mara Vell", "Bea Ash", "Captain Tom Reed", "Lena"], summaries: { "Mara Vell": "Ash owes Mara a debt." } },
+      pcKnown: {
+        facts: [],
+        npcs: ["young picker", "Kit", "Mara Vell", "Bea Ash", "Captain Tom Reed", "Lena"],
+        summaries: { "Mara Vell": "Ash owes Mara a debt." },
+      },
       npcKnows: { "Mara Vell": ["Ash came to the city by boat.", "Ash lied to her about the debt."] },
       looseEnds: ["Whether Kit will return the stolen map.", "Whether the tide comes early.", "Whether Lena keeps her word.", "Whether Ash can pay the toll."],
       worldBible: [],
@@ -2439,7 +2443,8 @@ test("a move is sent what the PC waits on of the threads' people, and who has dr
   const sent = JSON.parse(told.prompts[1]!.at(-1)!.content);
   // Only the end naming a thread's person; never one naming only the PC, whose surname Bea shares, nor Lena, on the page.
   expect(sent.pc_waits_on).toEqual(["Whether Kit will return the stolen map."]);
-  // Bea shares the PC's surname alone, so she still counts as gone; never Tom, dead under another form.
+  // Bea shares the PC's surname alone, so she still counts as gone; never Tom, dead under another form. Named people before the
+  // young picker, known only by an epithet, though he was gone as long.
   expect(sent.out_of_story).toEqual([{ name: "Mara Vell", journal: "Ash owes Mara a debt.", knows: "Ash lied to her about the debt." }, { name: "Bea Ash" }]);
   expect(told.prompts[1]![0]!.content).toContain("those in out_of_story first");
 });

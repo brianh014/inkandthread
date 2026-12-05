@@ -742,7 +742,9 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     })
     // Once each, as two names the PC knows may be one person.
     .filter(({ person }, at, all) => all.findIndex((other) => other.person === person) === at)
-    .toSorted((one, other) => one.at - other.at)
+    // Named people first, as one known only by an epithet ("young picker") is seldom worth bringing back; they fill in when no one named is gone.
+    // shortcut: a capitalised epithet ("Young Picker") still reads as a name; tell epithets by the Lore or looks if those come first.
+    .toSorted((one, other) => Number(givenName(one.person) === undefined) - Number(givenName(other.person) === undefined) || one.at - other.at)
     .slice(0, OUT_OF_STORY)
     .map(({ known, person }) => {
       const journal = state.pcKnown.summaries?.[known];
@@ -1067,7 +1069,11 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       // Loose Ends sent as what the PC waits on, and people sent as dropped out, with how many of each it used.
       ...(waitsOn.length > 0 && { waitsOn: waitsOn.length, waitsOnUsed: endsUsed.length }),
       ...(endsClosed > 0 && { usedEndsClosed: endsClosed }),
-      ...(outOfStory.length > 0 && { outOfStory: outOfStory.length, outOfStoryUsed }),
+      ...(outOfStory.length > 0 && {
+        outOfStory: outOfStory.length,
+        outOfStoryNamed: outOfStory.filter(({ name }) => givenName(name) !== undefined).length,
+        outOfStoryUsed,
+      }),
       ...(marked.size > 0 && { marks: marked.size }),
       // Marks on no place given, naming someone, or already held.
       ...(unmarked > 0 && { marksDropped: unmarked }),

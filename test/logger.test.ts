@@ -185,11 +185,11 @@ test("an older Save logs its upgrade only once it's done", async () => {
 
 test("a refused operation gives a reason, and a repeat is counted, not refused", () => {
   const { refused } = applyOperations(openingState, [
-    { op: "remove_item", item: "ZQX" },
+    { op: "set_health", health: "at 50%" },
     { op: "update_npc", name: "ZQX", appearance: "tall", portrait: null },
   ]);
   expect(refused).toEqual([
-    { op: "remove_item", reason: "not held" },
+    { op: "set_health", reason: "has a number" },
     { op: "update_npc", reason: "no such NPC" },
   ]);
 
@@ -213,7 +213,7 @@ test("a stranger with no record or a repeated status is ignored, so the Turn isn
 
 test("a refused Turn logs why, a retry its generation, and a repeat a count", async () => {
   const provider = fakeOpenAi([
-    [`data: ${JSON.stringify({ id: "gen-bad", choices: [{ delta: { content: narration("ZQX.", { op: "remove_item", item: "ZQX" }) } }] })}\n\n`],
+    [`data: ${JSON.stringify({ id: "gen-bad", choices: [{ delta: { content: narration("ZQX.", { op: "set_health", health: "at 50%" }) } }] })}\n\n`],
     [delta(narration("A line.", { op: "set_health", health: "ZQX" }, { op: "set_health", health: "ZQX" }))],
   ]);
   const settingsPath = join(folder.path, "settings.json");
@@ -223,7 +223,7 @@ test("a refused Turn logs why, a retry its generation, and a repeat a count", as
 
   const line = await logOf(() => app.post(`/saves/${id}/turns`, { input: "ZQX" }).then((r) => r.text()));
 
-  expect(line).toContain("refused operations: remove_item: not held");
+  expect(line).toContain("refused operations: set_health: has a number");
   expect(line).toContain('"generation":"gen-bad"');
   expect(line).toMatch(/Looping operations dropped .*"sent":2,"kept":1/);
   expect(line).toContain('"kind":"turn"');

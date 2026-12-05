@@ -310,3 +310,14 @@ test("a night's words past midnight are the next day however far the count is sh
   for (const words of ["a few minutes to midnight", "nearly midnight", "not yet midnight"])
     expect([words, after(night(47.5), words, 0.2).day]).toEqual([words, 2]);
 });
+
+test("words before noon after words past it are refused as earlier than now, and past noon to before the next one isn't", () => {
+  const pastNoon = at({ day: 1, date: "1st of Lowtide", timeOfDay: "a little past the half past noon", hours: 12.75 });
+  const back = applyOperations(pastNoon, [set(0, null, "a little before the noon tide", 0.1)]);
+  expect(back.next.storyTime).toEqual(pastNoon.storyTime);
+  expect(back.ignored).toEqual([{ op: "set_story_time", reason: "earlier than now" }]);
+  expect(
+    applyOperations(at({ ...pastNoon.storyTime!, timeOfDay: "nearly noon", hours: 11.75 }), [set(0, null, "just past noon", 0.5)]).next.storyTime?.timeOfDay,
+  ).toBe("just past noon");
+  expect(hourOf("the afternoon")).toBe(15);
+});

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import { MIN_CHAPTER_MESSAGES } from "../src/save-routes";
+import { settingsStore } from "../src/settings-store";
 import { scriptedTextProvider, startApp, tempFolder } from "./support";
 
 let folder: ReturnType<typeof tempFolder>;
@@ -134,6 +135,8 @@ test("a long chapter is offered to end where the Narrator starts a new Scene, th
   });
   const short = 10;
   const long = 40;
+  // Counted for a window of 80, the old default, so the Scene Memory call comes where the script has it.
+  settingsStore(join(folder.path, "settings.json")).update({ textRecentMessages: 80 });
   play(
     ...Array.from({ length: short - 1 }, () => quiet),
     moved,

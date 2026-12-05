@@ -1227,7 +1227,7 @@ test("always-on Lore Entries spend the token budget first, and keyword-activated
   expect(added).not.toContain("small-content");
 });
 
-test("Plot Threads and world_rules spend the token budget too", async () => {
+test("Plot Threads and world_rules leave a Turn's Lore budget alone, so the entries they bring still come", async () => {
   const { app, prompts } = play(narration("Rain."));
   const id = await app.createSave();
   seed(id, {
@@ -1239,7 +1239,7 @@ test("Plot Threads and world_rules spend the token budget too", async () => {
 
   await app.post(`/saves/${id}/turns`, { input: "I open the vault." });
 
-  expect(contents(prompts[0]).join()).not.toContain("small-content");
+  expect(contents(prompts[0]).join()).toContain("small-content");
 });
 
 test("world_rules come after the story so far, with the instruction to fail violations in character", async () => {

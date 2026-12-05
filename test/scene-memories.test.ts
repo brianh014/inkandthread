@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { assemblePrompt, type Prompt } from "../src/prompt-assembler";
 import { saveStore } from "../src/save-store";
 import { openingState, StateOperation, type WorldUpdate } from "../src/state-applier";
+import { settingsStore } from "../src/settings-store";
 import { ContentRefused } from "../src/turn-engine";
 import { cachedSave, logOf, narration, scriptedDice, scriptedTextProvider, startApp, tempFolder } from "./support";
 
@@ -15,6 +16,8 @@ let prompts: Prompt[];
 beforeEach(() => {
   folder = tempFolder();
   savesDir = join(folder.path, "Saves");
+  // Counted for a window of 80, the old default, which a player may still choose.
+  settingsStore(join(folder.path, "settings.json")).update({ textRecentMessages: 80 });
 });
 
 afterEach(async () => {

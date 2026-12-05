@@ -20,8 +20,9 @@ const sent = (messages: Message[], windowMessages?: number) =>
     promptStyle: null,
   }).filter(({ role }) => role !== "system").length - 1;
 
-test("Settings' recent Messages decide how many are sent in full, with 80 for a Save that has none", () => {
-  expect(sent(story(120))).toBe(80);
+test("Settings' recent Messages decide how many are sent in full, with 40 for a Save that has none", () => {
+  expect(sent(story(120))).toBe(40);
+  expect(sent(story(120), 80)).toBe(80);
   expect(sent(story(120), 40)).toBe(40);
   expect(sent(story(120), 200)).toBe(120);
 });

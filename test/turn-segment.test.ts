@@ -3,12 +3,13 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { assembleTurn, changesSince, type Shown } from "../src/prompt-assembler";
 import { type Message, saveStore } from "../src/save-store";
-import { openingState, type State } from "../src/state-applier";
+import { openingState, type State, type WorldEdit } from "../src/state-applier";
 import { logOf, tempFolder } from "./support";
 
 const view = (lore: Record<string, string> = {}, facts: string[] = []) => ({
   lore,
   npcs: {},
+  knows: {},
   facts: Object.fromEntries(facts.map((fact) => [fact, ""])),
   known: {},
   summaries: {},
@@ -55,7 +56,12 @@ const pairs = (count: number): Message[] =>
 const entry = (title: string, content: string) => ({ title, keywords: [title], content, alwaysOn: false });
 
 /** Plays `turns` Turns, each storing what it added, as the Save does, and returns each Turn's prompt and addition. */
-function play(turns: number, stateAt: (turn: number) => State, sceneMemories: (turn: number) => State["sceneMemories"] = () => []) {
+function play(
+  turns: number,
+  stateAt: (turn: number) => State,
+  sceneMemories: (turn: number) => State["sceneMemories"] = () => [],
+  journalEdits: (turn: number) => WorldEdit[] = () => [],
+) {
   const shownBefore = new Map<number, Shown>();
   const sent = [];
   for (let turn = 0; turn < turns; turn++) {
@@ -69,6 +75,7 @@ function play(turns: number, stateAt: (turn: number) => State, sceneMemories: (t
       responseSchema: "{}",
       promptStyle: null,
       shownBefore,
+      journalEdits: journalEdits(turn),
     });
     sent.push(turnSent);
     // The move is the next Message stored, so what this Turn added goes with it.
@@ -117,6 +124,38 @@ test("a new Scene Memory starts a new segment, as it changes the front anyway", 
   const memories = (turn: number) => (turn >= 3 ? [{ firstMessage: 1, lastMessage: 2, text: "Ash arrived." }] : []);
   const sent = play(5, state, memories);
   expect(sent.map(({ shown }) => !!shown.full)).toEqual([true, false, false, true, false]);
+});
+
+test("a rewritten Story Summary waits for the next segment, so no second copy goes beside the first", () => {
+  const state = (turn: number): State => ({ ...structuredClone(openingState), summary: turn >= 2 ? "Ash crossed the bridge." : "Ash arrived." });
+  const memories = (turn: number) => (turn >= 3 ? [{ firstMessage: 1, lastMessage: 2, text: "Ash arrived." }] : []);
+  const sent = play(4, state, memories);
+  expect(sent[2]!.shown.parts.summary).toBeUndefined();
+  expect(text(sent[2]!.prompt)).not.toContain("Ash crossed the bridge.");
+  expect(sent[3]!.shown.full).toBe(true);
+  expect(text(sent[3]!.prompt)).toContain("Ash crossed the bridge.");
+});
+
+test("a Story Summary the player edited, or the segment's first, is sent at once", () => {
+  const edited = "Ash never crossed the bridge.";
+  const state = (turn: number): State => ({ ...structuredClone(openingState), summary: turn >= 2 ? edited : turn >= 1 ? "Ash arrived." : "" });
+  const sent = play(3, state, undefined, (turn) => (turn === 2 ? [{ edit: "summary", text: edited }] : []));
+  expect(sent[1]!.shown.parts.summary).toEqual({ "": "Ash arrived." });
+  expect(sent[2]!.shown.parts.summary).toEqual({ "": edited });
+});
+
+test("what people in view know goes in the segment, not the fresh tail, and is sent again when it grows", () => {
+  const state = (turn: number): State => ({
+    ...structuredClone(openingState),
+    npcs: [{ name: "Thorne", appearance: "tall" }],
+    scene: { location: "Quay", visibleCast: ["Thorne"] },
+    npcKnows: { Thorne: turn >= 2 ? ["Saw Ash at the quay.", "Ash took the key."] : ["Saw Ash at the quay."] },
+  });
+  const sent = play(3, state);
+  expect(text(sent[0]!.prompt.slice(0, -2))).toContain("Saw Ash at the quay.");
+  expect(sent[0]!.prompt.at(-2)!.content).not.toContain("Saw Ash at the quay.");
+  expect(sent[1]!.shown.parts.knows).toBeUndefined();
+  expect(sent[2]!.shown.parts.knows).toEqual({ Thorne: JSON.stringify(["Saw Ash at the quay.", "Ash took the key."]) });
 });
 
 test("a segment starts again once what later Turns added passes its cap", () => {

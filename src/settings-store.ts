@@ -150,6 +150,8 @@ const IMAGE_TIED = Object.keys(ImageProfile.shape) as (keyof typeof ImageProfile
 const PutAway = z.object({
   textProfiles: z.record(z.string(), TextProfile.catch({})).catch({}),
   imageProfiles: z.record(z.string(), ImageProfile.catch({})).catch({}),
+  // Set once a stored 80 recent Messages, the old default every saved file held, has been read as the new one (ticket 173).
+  recentReset: z.boolean().optional().catch(undefined),
 });
 export type TextProfile = z.infer<typeof TextProfile>;
 export type ImageProfile = z.infer<typeof ImageProfile>;
@@ -190,7 +192,7 @@ const defaults = {
   reviewBaseUrl: "https://openrouter.ai/api/v1",
   reviewApiKey: "",
   reviewThinking: "same",
-  textRecentMessages: 80,
+  textRecentMessages: 40,
   answerRejectWords: 120,
   imageProvider: "openrouter",
   imageModel: "",
@@ -296,6 +298,12 @@ export function settingsStore(path: string) {
     const typed = stored.comfySteps != null || stored.comfyCfg != null;
     // The Stage box is no longer offered (its code is kept), so a stored pick of it reads as Prose.
     if (stored.chatStyle === "stage") stored.chatStyle = "prose";
+    // Every file saved before the default fell to 40 holds 80, so 80 reads as unset once; one typed after stays.
+    if (!stored.recentReset) {
+      if (stored.textRecentMessages === 80) delete stored.textRecentMessages;
+      for (const profile of Object.values(stored.textProfiles)) if (profile.textRecentMessages === 80) delete profile.textRecentMessages;
+      stored.recentReset = true;
+    }
     const all = { ...defaults, comfyDefaults: !typed, ...stored };
     // What is in use is filed too, which a file from before the profiles has only as the settings in use.
     return {

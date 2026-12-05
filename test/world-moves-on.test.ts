@@ -18,6 +18,8 @@ let server: ReturnType<typeof startServer>;
 beforeEach(() => {
   folder = tempFolder();
   savesDir = join(folder.path, "Saves");
+  // Counted for a window of 80, the old default, so long stories call no Scene Memory the scripts don't hold.
+  settingsStore(join(folder.path, "settings.json")).update({ textRecentMessages: 80 });
 });
 afterEach(async () => {
   await server.stop(true);

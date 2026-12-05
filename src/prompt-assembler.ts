@@ -19,9 +19,13 @@ import { z } from "zod";
 export type Prompt = { role: "system" | "user" | "assistant"; content: string }[];
 
 /** The default for Settings' recent Messages, which a Save without one falls back to. */
-export const WINDOW_MESSAGES = 80;
+export const WINDOW_MESSAGES = 40;
 export const MEMORY_MESSAGES = 20;
 export const LORE_TOKEN_BUDGET = 6000;
+// A Turn's Lore Entries alone, as nearly every entry matches something in the window and the Plot Threads, so the budget alone
+// decided how much went: ~55 entries (~5k tokens) every Turn, while a reply names one or two (ticket 173). The Plot Threads and
+// world_rules no longer spend it, so the entries of the people the plot brings on, ranked last, still find room.
+export const TURN_LORE_TOKENS = 4000;
 // Rarely enough that it costs little, often enough that the Journal's Story Summary keeps up.
 export const SUMMARY_EVERY = 5;
 
@@ -412,7 +416,7 @@ export function knowsOfPresent(state: Pick<State, "scene" | "npcs" | "npcKnows">
   return Object.fromEntries(Object.entries(npcKnows).filter(([name]) => present.has(name)));
 }
 
-const SEGMENT_PARTS = ["lore", "npcs", "facts", "known", "summaries", "world_rules", "summary"] as const;
+const SEGMENT_PARTS = ["lore", "npcs", "knows", "facts", "known", "summaries", "world_rules", "summary"] as const;
 type SegmentPart = (typeof SEGMENT_PARTS)[number];
 // Each part by key: an entry's title, a person's name, a fact itself, with its text, or "" in these parts for a key alone, such
 // as a person by name with no looks, which adds nothing to one already shown.
@@ -470,11 +474,12 @@ const GONE_NAMES: Partial<Record<SegmentPart, string>> = {
   facts: "known facts",
   known: "people known",
   summaries: "what the PC knows of",
+  knows: "npcKnows of",
 };
 
 /** A Turn's addition as the Narrator reads it, or null for none. */
 function segmentNote({ full, parts, gone = {} }: Shown): Prompt[number] | null {
-  const { lore, npcs, facts, known, summaries, world_rules: rules, summary } = parts;
+  const { lore, npcs, knows, facts, known, summaries, world_rules: rules, summary } = parts;
   const pcKnown = {
     ...(facts && { facts: keys(facts) }),
     ...(known && { npcs: keys(known) }),
@@ -489,6 +494,10 @@ function segmentNote({ full, parts, gone = {} }: Shown): Prompt[number] | null {
       `npcs: [${Object.entries(npcs)
         .map(([name, npc]) => npc || JSON.stringify({ name }))
         .join(",")}]`,
+    knows &&
+      `npcKnows: {${Object.entries(knows)
+        .map(([name, known]) => `${JSON.stringify(name)}:${known}`)
+        .join(",")}}`,
     Object.keys(pcKnown).length > 0 && `pcKnown: ${JSON.stringify(pcKnown)}`,
     Object.keys(ended).length > 0 && `No longer so, so set these aside: ${JSON.stringify(ended)}`,
     // An emptied list is sent as one, as only a missing key would say so and the note names no gone rules (ticket 162).
@@ -642,8 +651,7 @@ export function assembleTurn({
   const activeEntries = activateLore(
     worldBible,
     [...truths.flatMap((truth) => [truth, threadsNow[truth] ?? "", threadsPlan[truth] ?? ""]), ...opening, ...recent.map(({ text }) => text), input].join("\n"),
-    // Plot Threads and world_rules are always-on too, so they spend the budget before any Lore Entry.
-    LORE_TOKEN_BUDGET - estimateTokens(JSON.stringify([plotThreads, worldRules])),
+    TURN_LORE_TOKENS,
   );
   // Only added to or rewritten, never taken back, so they go in the segment, which a provider's cache keeps from Turn to Turn.
   const { npcs: _npcs, pcKnown, ...tailState } = restOfState;
@@ -651,6 +659,9 @@ export function assembleTurn({
   const view: View = {
     lore: Object.fromEntries(activeEntries.map((entry) => [entry.title, loreLine(entry)])),
     npcs: Object.fromEntries(lookedNpcs.map((npc) => [npc.name, Object.keys(npc).length > 1 ? JSON.stringify(npc) : ""])),
+    // In the segment, not the tail, as only what someone learns changes it, and the tail is never cached (ticket 173). Once shown,
+    // someone's stays until the segment starts again, like a Lore Entry.
+    knows: Object.fromEntries(Object.entries(npcKnows).map(([name, known]) => [name, JSON.stringify(known)])),
     facts: Object.fromEntries(pcKnown.facts.map((fact) => [fact, ""])),
     known: Object.fromEntries(pcKnown.npcs.map((name) => [name, ""])),
     summaries: pcKnown.summaries ?? {},
@@ -663,9 +674,16 @@ export function assembleTurn({
   const whole: Partial<View> = {
     lore: { ...Object.fromEntries(worldBible.map((entry) => [entry.title, loreLine(entry)])), ...view.lore },
     npcs: Object.fromEntries(currentState.npcs.map(({ usual: _usual, ...npc }) => [npc.name, JSON.stringify(npc)])),
+    knows: { ...Object.fromEntries(Object.entries(allKnows).map(([name, known]) => [name, JSON.stringify(known)])), ...view.knows },
   };
   const { messages: story, seen } = segment(recent, shownBefore, sceneMemories.length, toPrompt(pc.name, currentState.npcs));
-  const shown: Shown = seen ? changesSince(seen, view, whole) : { full: true, memories: sceneMemories.length, parts: changesSince({}, view).parts };
+  // The Scribe's rewrites of the Story Summary wait for the next segment, as each was added whole beside the last, about 1.2k
+  // tokens a Turn of copies (ticket 173), and what it adds since is in the Messages word for word. Not the first, nor one the
+  // player wrote in the Journal, which the Narrator must follow at once.
+  const held = !!seen?.summary?.[""] && !!summary && !journalEdits.some(({ edit }) => edit === "summary");
+  const shown: Shown = seen
+    ? changesSince(seen, held ? { ...view, summary: seen.summary! } : view, whole)
+    : { full: true, memories: sceneMemories.length, parts: changesSince({}, view).parts };
   const note = segmentNote(shown);
   const prompt: Prompt = [
     {
@@ -696,7 +714,7 @@ Scene Memories of the story so far, oldest first, each opening with the date and
       // Sent fresh each Turn and never kept, after the segment, as the provider's cache only covers an unchanged start: the Plot
       // Threads first, whole, as their labels are positional and shift when one is removed, but kept far from the end.
       content: `Plot Threads: ${JSON.stringify(plotThreads)}
-Current state, apart from its npcs and pcKnown, given above, and its inventory, scene and storyTime, which come last: ${JSON.stringify({ ...tailState, npcKnows })}${startInstruction(startingHook, messages, importantCharacters)}${toneLine(tone)}${
+Current state, apart from its npcs, npcKnows and pcKnown, given above, and its inventory, scene and storyTime, which come last: ${JSON.stringify(tailState)}${startInstruction(startingHook, messages, importantCharacters)}${toneLine(tone)}${
         heard
           ? `
 Give each person in how_they_speak below the voice their earlier lines there show, never saying those lines again.`

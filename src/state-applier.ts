@@ -692,7 +692,10 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
       return;
     }
     case "update_npc": {
-      const npc = findNpc(state, operation.name);
+      // By a shorter form of their name too, as a reply's "Shen" for "Shen Yü" was refused as no such NPC, but only one starting
+      // as theirs does, so a son "Owen Price" not yet added never takes his father "Thomas Owen Price"'s looks.
+      const found = findPerson(state.npcs, operation.name);
+      const npc = found && nameForms(found.name)[1] === nameForms(operation.name)[1] ? found : undefined;
       if (!npc) return "no such NPC";
       const appearance = lasting(operation.appearance);
       // A passing change, or one told again in much the same words without saying the portrait should show it, as State Upkeep,
@@ -741,7 +744,8 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
     }
     case "set_scene": {
       // The cast only steers images, so a name the state lacks is left out rather than failing the Turn.
-      const visibleCast = [...new Set(operation.visible_cast)].filter((name) => findNpc(state, name));
+      // By their names in the state, as a shorter one left them out of the picture.
+      const visibleCast = [...new Set(operation.visible_cast.flatMap((name) => findPerson(state.npcs, name)?.name ?? []))];
       state.scene = { location: operation.location, visibleCast };
       return;
     }
@@ -755,14 +759,18 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
     case "remove_known_fact":
       take(state.pcKnown.facts, operation.fact);
       return;
-    case "add_known_npc":
-      if (!findNpc(state, operation.name)) return "no such NPC";
-      addOnce(state.pcKnown.npcs, operation.name);
+    case "add_known_npc": {
+      const npc = findPerson(state.npcs, operation.name);
+      if (!npc) return "no such NPC";
+      addOnce(state.pcKnown.npcs, npc.name);
       return;
-    case "set_known_npc_summary":
-      if (!state.pcKnown.npcs.includes(operation.name)) return "NPC not known";
-      state.pcKnown.summaries = { ...state.pcKnown.summaries, [operation.name]: operation.summary };
+    }
+    case "set_known_npc_summary": {
+      const name = findPerson(state.npcs, operation.name)?.name ?? operation.name;
+      if (!state.pcKnown.npcs.includes(name)) return "NPC not known";
+      state.pcKnown.summaries = { ...state.pcKnown.summaries, [name]: operation.summary };
       return;
+    }
     case "add_loose_end":
       addOnce(state.looseEnds, operation.loose_end);
       return;
@@ -1126,9 +1134,9 @@ const [MORNING, NIGHT] = [2, 6];
 /** Where in the day a time of day falls, in order, or undefined for words that don't say. */
 export const dayPart = (timeOfDay = "") => DAY_PARTS.find(([words]) => words.test(timeOfDay))?.[1];
 
-const isRepeat = ({ pcKnown, looseEnds }: State, operation: StateOperation) =>
+const isRepeat = ({ pcKnown, looseEnds, npcs }: State, operation: StateOperation) =>
   (operation.op === "add_known_fact" && pcKnown.facts.includes(operation.fact)) ||
-  (operation.op === "add_known_npc" && pcKnown.npcs.includes(operation.name)) ||
+  (operation.op === "add_known_npc" && pcKnown.npcs.includes(findPerson(npcs, operation.name)?.name ?? operation.name)) ||
   (operation.op === "add_loose_end" && looseEnds.includes(operation.loose_end));
 
 // None of these contradict the narration, so they aren't worth a whole response. Someone nameless is added once they're named.
@@ -1172,7 +1180,9 @@ export function applyOperations(state: State, operations: StateOperation[], pcTr
  * as each alone would end what the other gave. Returns how many ended.
  */
 export function endPassingLooks(before: State, after: State, operations: StateOperation[]) {
-  const given = new Set(operations.flatMap((operation) => (operation.op === "update_npc" ? [operation.name] : [])));
+  const given = new Set(
+    operations.flatMap((operation) => (operation.op === "update_npc" ? [findPerson(after.npcs, operation.name)?.name ?? operation.name] : [])),
+  );
   const moved = () =>
     after.scene.location !== before.scene.location || (!!before.storyTime && !!after.storyTime && after.storyTime.day !== before.storyTime.day);
   let ended = 0;
@@ -1517,7 +1527,8 @@ export function introduce(
     waiting: waiting.size,
     operations: operations.filter(
       (operation) =>
-        (operation.op !== "add_known_npc" || !unread(operation.name)) &&
+        // By the name it will be known by, as apply takes a shorter one for the whole.
+        (operation.op !== "add_known_npc" || !unread(findPerson(state.npcs, operation.name)?.name ?? operation.name)) &&
         // Not one held back, as an update would be refused and a short name would find the other with it, but someone named so exactly.
         (operation.op === "add_npc" ||
           !("name" in operation) ||

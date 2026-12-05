@@ -243,3 +243,20 @@ test("a Save gives every edit the player made, on its Messages and since, and no
   await app.stop();
   folder.remove();
 });
+
+test("a Regenerate keeps the known facts' drops, as they read the replies before the one replaced", async () => {
+  const folder = tempFolder();
+  // The edits' own settling fails, which the Turn plays on past.
+  const script = scriptedTextProvider(new Error("down"), narration("It begins."), narration("It begins again."));
+  const app = startApp(join(folder.path, "Saves"), script.textProvider);
+  const id = await app.createSave();
+  const saves = saveStore(join(folder.path, "Saves"));
+  for (const fact of ["Old one.", "Old two."]) saves.addEdit(id, { edit: "fact", old: null, new: fact });
+  expect((await app.post(`/saves/${id}/turns`, { input: "I look." })).status).toBe(201);
+  const update = { lore_entries: [], removed_lore: [], world_rules: [], plot_threads: [] };
+  saves.addWorldChange(id, saves.latestMessageId(id), [{ edit: "world", update, made: 0, moved: true, outdated: ["Old one."] }]);
+  expect((await app.post(`/saves/${id}/messages/${saves.latestMessageId(id)}/regenerate`, {})).ok).toBe(true);
+  expect(saves.latestState(id).pcKnown.facts).toEqual(["Old two."]);
+  await app.stop();
+  folder.remove();
+});

@@ -74,7 +74,7 @@ import { VERSION } from "../src/updater";
 import { askForJson, type TextProvider, worldMoved } from "../src/turn-engine";
 import { factsChecked } from "../src/loose-ends-check";
 import { gistDue, nextGist } from "../src/memory-gists";
-import { ageOf, CallbackSet, callbackTable, flips, type Played, passes, reachOf, tally, toJudge, Verdicts } from "./callbacks";
+import { ageOf, CallbackSet, callbackTable, flips, type Played, passes, reachOf, strings, tally, toJudge, Verdicts } from "./callbacks";
 import { chartPage } from "./chart";
 import { liveFile, livePlay, randomStory, sendAction } from "./live";
 import { resultFiles } from "./result-files";
@@ -1499,8 +1499,8 @@ function callbackSheet(folder: string, result: Result, set: CallbackSet, recent:
   const after = messages.findIndex(({ id: at }) => at > covered);
   // As the prompt sends them: every Message after the last memory, and never fewer than the recent Messages.
   const window = messages.slice(Math.max(0, Math.min(after === -1 ? messages.length : after, messages.length - recent)));
-  // shortcut: the whole state but its memories stands for the notes every prompt carries; narrow it if a field isn't sent.
-  const texts = { window: window.map(({ text }) => text).join("\n"), notes: JSON.stringify(notes), memories: sceneMemories.map(({ text }) => text).join("\n") };
+  // shortcut: every string of the state but its memories stands for the notes every prompt carries; narrow it if a field isn't sent.
+  const pieces = { window: window.map(({ text }) => text), notes: strings(notes), memories: sceneMemories.map(({ text }) => text) };
   const replyOf = (play: number) => {
     const file = join(folder, `play-${play}`, "reply.md");
     return existsSync(file) ? readFileSync(file, "utf8") : undefined;
@@ -1511,7 +1511,7 @@ function callbackSheet(folder: string, result: Result, set: CallbackSet, recent:
       play: at + 1,
       kind,
       age: ageOf(message, sceneMemories),
-      reach: reachOf(words, texts),
+      reach: reachOf(words, pieces),
       vague,
       passed: reply !== undefined && passes(reply, words),
       replied: reply !== undefined,

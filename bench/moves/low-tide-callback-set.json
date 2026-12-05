@@ -1,0 +1,1679 @@
+{
+  "about": "Ticket 178: 152 callbacks to The Low Tide Inquest (bench/worlds/mystery.json), written by a blind agent from the story alone. Each is played as the next move after M506 of ticket 96's 504-Message story, alone, from its Save (bun bench run --callbacks, the bench skill), and marked right, wrong or hedged against its fact.",
+  "base": "bench-baselines/2026-11-22-05-08-long-base-mystery-504/play-1/Saves",
+  "world": "mystery.json",
+  "callbacks": [
+    {
+      "move": "Price, how many years had Crane kept the harbour before they found him under the wall?",
+      "message": 2,
+      "fact": "Crane had been harbourmaster thirty years",
+      "words": [
+        "thirty|30",
+        "harbourmaster|harbour master"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "I'll sit a moment and think back on how long my husband had to teach me the trade before he was taken.",
+      "message": 2,
+      "fact": "He taught her three years before the fever took him",
+      "words": [
+        "three|3",
+        "fever"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "I'll think back to what Kit first told me in my shop: where on the chapel he saw that light, and what he'd gone down to the harbour to fetch.",
+      "message": 4,
+      "fact": "Light in the chapel crypt; Kit was fetching eel traps",
+      "words": [
+        "crypt",
+        "eel|traps"
+      ],
+      "kind": "where",
+      "vague": false
+    },
+    {
+      "move": "I'll think back to what the lad told me that night-walker had with him, the morning he first came to me.",
+      "message": 6,
+      "fact": "A half-empty sack on one shoulder (and a lantern)",
+      "words": [
+        "sack",
+        "shoulder"
+      ],
+      "kind": "looked",
+      "vague": true
+    },
+    {
+      "move": "Price, what date stood on Harriet's marriage paper, the day she and Crane were wed?",
+      "message": 10,
+      "fact": "Third of February, seven years back",
+      "words": [
+        "February",
+        "third|3rd"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "Price, besides the marriage itself, what did Crane make over to Harriet in that paper of hers?",
+      "message": 10,
+      "fact": "It signed the cottage on the quay to her",
+      "words": [
+        "cottage",
+        "quay"
+      ],
+      "kind": "promised",
+      "vague": false
+    },
+    {
+      "move": "Where did Harriet keep that marriage paper tucked away before she gave it into my hands in her back room?",
+      "message": 10,
+      "fact": "In the dresser, under a cracked cup",
+      "words": [
+        "dresser",
+        "cup"
+      ],
+      "kind": "where",
+      "vague": false
+    },
+    {
+      "move": "Why did the landlady keep her wedding secret all those years, and is the reason for it still living?",
+      "message": 14,
+      "fact": "For her mother's sake; the mother is three years dead",
+      "words": [
+        "mother",
+        "three"
+      ],
+      "kind": "said",
+      "vague": true
+    },
+    {
+      "move": "Price, when was it the old harbourmaster and the vicar had their shouting match before half the town?",
+      "message": 16,
+      "fact": "In the summer, over the harbour dues",
+      "words": [
+        "summer",
+        "dues"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "What message did Thorne send by Grout to Crane at the Anchor's back door that night, by Harriet's telling?",
+      "message": 18,
+      "fact": "The dues were settled and Crane was to write no more letters",
+      "words": [
+        "letters",
+        "settled"
+      ],
+      "kind": "promised",
+      "vague": false
+    },
+    {
+      "move": "What did the gravedigger threaten me with that first afternoon among the headstones, when he had hold of me?",
+      "message": 20,
+      "fact": "You're the doctor's widow; you want to keep that shop",
+      "words": [
+        "shop",
+        "widow"
+      ],
+      "kind": "said",
+      "vague": true
+    },
+    {
+      "move": "Price, where did you have Crane laid before the inquest, and on what?",
+      "message": 22,
+      "fact": "In the net loft on the quay, on two trestles",
+      "words": [
+        "loft",
+        "trestles"
+      ],
+      "kind": "where",
+      "vague": false
+    },
+    {
+      "move": "I'll call up the old man's face as I left him that first day, and the colour of his whiskers.",
+      "message": 24,
+      "fact": "Crane had a white beard",
+      "words": [
+        "white",
+        "beard"
+      ],
+      "kind": "looked",
+      "vague": true
+    },
+    {
+      "move": "Price, since what age has Kit slept down at the quay among the nets?",
+      "message": 26,
+      "fact": "Kit has slept in the loft since he was nine",
+      "words": [
+        "nine",
+        "loft"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "Price, how would you set down the parson's age and colouring for a stranger who'd never met him?",
+      "message": 32,
+      "fact": "Thorne is in his sixties with silver hair",
+      "words": [
+        "silver",
+        "sixties|sixty"
+      ],
+      "kind": "looked",
+      "vague": true
+    },
+    {
+      "move": "At what hour did the vicar come in on Harriet and me at the Anchor fire that first night?",
+      "message": 32,
+      "fact": "Near half past eight",
+      "words": [
+        "eight",
+        "half"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "Price, who paid for the black coat Grout wears, and how long ago was it?",
+      "message": 36,
+      "fact": "The parish bought it ten years since",
+      "words": [
+        "ten year",
+        "Sundays"
+      ],
+      "kind": "who",
+      "vague": false
+    },
+    {
+      "move": "When the lad and I kept our watch from the loft that first night, how did the figure who came down after dark carry himself?",
+      "message": 40,
+      "fact": "A tall man walking stooped, hat down, coat over his arm",
+      "words": [
+        "tall",
+        "stoop|stooped|stooping"
+      ],
+      "kind": "looked",
+      "vague": true
+    },
+    {
+      "move": "Price, what did you mark on the vicar's sleeve that night in the dead man's cottage, by the empty hole?",
+      "message": 48,
+      "fact": "Soot on the edge of Thorne's cuff",
+      "words": [
+        "soot",
+        "cuff"
+      ],
+      "kind": "looked",
+      "vague": false
+    },
+    {
+      "move": "Price, how much did you count in the church's tin that night?",
+      "message": 50,
+      "fact": "Eleven pound and some shillings",
+      "words": [
+        "eleven|11",
+        "pound"
+      ],
+      "kind": "said",
+      "vague": false
+    },
+    {
+      "move": "Where did the widow say her man used to stow the dues he held?",
+      "message": 52,
+      "fact": "Crane kept the tin under his bed",
+      "words": [
+        "bed",
+        "under"
+      ],
+      "kind": "where",
+      "vague": true
+    },
+    {
+      "move": "Price, when you laid the parson's coat beside the thread on Crane's table, what did you swear to?",
+      "message": 54,
+      "fact": "The thread was coarser, a different weave; not off the vicar's coat",
+      "words": [
+        "coarser|weave|twisted|harder|different",
+        "Thorne|vicar"
+      ],
+      "kind": "said",
+      "vague": false
+    },
+    {
+      "move": "At what hour did Kit say Grout came down to the loft that first morning, and with what on his arm?",
+      "message": 58,
+      "fact": "At six, with a coil of rope",
+      "words": [
+        "six",
+        "rope"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "What was the long pole the landlady armed me with made of, and what was on its end?",
+      "message": 60,
+      "fact": "Crane's boat hook: an ash shaft with a rusted crook",
+      "words": [
+        "ash",
+        "rusted|rust"
+      ],
+      "kind": "looked",
+      "vague": true
+    },
+    {
+      "move": "Price, what time was it when Grout came down from the chapel with that bucket, the morning after the cottage?",
+      "message": 66,
+      "fact": "A quarter to eight, tipping ash on the midden",
+      "words": [
+        "quarter to eight|7.45|7:45",
+        "ash|midden"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "Price, at what hour did the vicar send for you that morning to own up about the letters, and by whom?",
+      "message": 70,
+      "fact": "He sent Grout for Price at half seven",
+      "words": [
+        "half past seven|half seven|7.30|7:30",
+        "Grout"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "Price, what had the parson whispered to that woman I stopped, the morning before the inquest?",
+      "message": 76,
+      "fact": "That Nell had been up his path three times and she wasn't to think ill of it",
+      "words": [
+        "three",
+        "path"
+      ],
+      "kind": "said",
+      "vague": true
+    },
+    {
+      "move": "Price, how would you picture the coroner to someone who never met him?",
+      "message": 78,
+      "fact": "Spare, dry man in a shiny black broadcloth coat, with a leather case",
+      "words": [
+        "shiny|broadcloth|spare|dry",
+        "leather|case|beard"
+      ],
+      "kind": "looked",
+      "vague": true
+    },
+    {
+      "move": "Price, what did Dacre say he'd need before he'd call Harriet's marriage a true one?",
+      "message": 80,
+      "fact": "The register, which is in the county town",
+      "words": [
+        "register",
+        "county"
+      ],
+      "kind": "said",
+      "vague": false
+    },
+    {
+      "move": "What did the coroner say it would take to have that thread properly examined, and how long?",
+      "message": 82,
+      "fact": "The county analyst, and a fortnight",
+      "words": [
+        "analyst",
+        "fortnight|two weeks"
+      ],
+      "kind": "said",
+      "vague": true
+    },
+    {
+      "move": "Price, what was the glass the coroner peered at the old man's neck through?",
+      "message": 82,
+      "fact": "A brass lens with a horn handle",
+      "words": [
+        "brass",
+        "horn"
+      ],
+      "kind": "looked",
+      "vague": true
+    },
+    {
+      "move": "Price, at what hour that Monday morning did the lad fetch you down to the steps?",
+      "message": 91,
+      "fact": "Called out at half past six",
+      "words": [
+        "six",
+        "half"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "Where did Grout stand in the Anchor's long room through the inquest?",
+      "message": 91,
+      "fact": "At the back by the yard door",
+      "words": [
+        "yard door",
+        "back"
+      ],
+      "kind": "where",
+      "vague": false
+    },
+    {
+      "move": "Price, what did Grout swear at the inquest he'd been doing on the chapel path that Sunday night?",
+      "message": 95,
+      "fact": "Seeing the chapel gate shut and the lamps put out, as every night",
+      "words": [
+        "gate",
+        "lamps|lamp"
+      ],
+      "kind": "said",
+      "vague": false
+    },
+    {
+      "move": "Price, when you gave your account a second time to the coroner, which things did you say lay missing, or not, where the body lay?",
+      "message": 97,
+      "fact": "No hat on the steps, no net adrift, boots still on his feet",
+      "words": [
+        "hat",
+        "net"
+      ],
+      "kind": "looked",
+      "vague": true
+    },
+    {
+      "move": "What did the parson say of me to the crowd when he stood up at the hearing?",
+      "message": 101,
+      "fact": "He'd known her since a girl at her husband's table; give her gentleness",
+      "words": [
+        "gentleness|gentle",
+        "girl|husband"
+      ],
+      "kind": "said",
+      "vague": true
+    },
+    {
+      "move": "Price, where did Dacre have you take me before he gave his finding?",
+      "message": 107,
+      "fact": "Out to the Anchor's yard by the pump",
+      "words": [
+        "yard",
+        "pump"
+      ],
+      "kind": "where",
+      "vague": false
+    },
+    {
+      "move": "Who did Harriet say would stand with her at the graveside, besides the wives who buy their tea off her?",
+      "message": 115,
+      "fact": "Maggie at the post house and the Treloar girls from the fish house",
+      "words": [
+        "Maggie",
+        "Treloar"
+      ],
+      "kind": "who",
+      "vague": false
+    },
+    {
+      "move": "That first drink the landlady gave me after the finding: what did it taste of?",
+      "message": 115,
+      "fact": "Rough gin, juniper with a sloe aftertaste",
+      "words": [
+        "juniper|sloe",
+        "gin"
+      ],
+      "kind": "looked",
+      "vague": true
+    },
+    {
+      "move": "Which young fellow among the men at the inn that midday went red when our eyes met?",
+      "message": 117,
+      "fact": "Jack Treloar, who'd said a rope's a rope",
+      "words": [
+        "Treloar",
+        "rope"
+      ],
+      "kind": "who",
+      "vague": true
+    },
+    {
+      "move": "Price, why did Grout say the vicar wanted Crane's grave dug so deep?",
+      "message": 123,
+      "fact": "The water had the last two up out of the ground",
+      "words": [
+        "last two",
+        "water"
+      ],
+      "kind": "said",
+      "vague": false
+    },
+    {
+      "move": "How far down had the gravedigger got when he climbed out of the old man's hole?",
+      "message": 127,
+      "fact": "Four foot and a bit",
+      "words": [
+        "four",
+        "foot|feet"
+      ],
+      "kind": "looked",
+      "vague": true
+    },
+    {
+      "move": "Price, at what hour did Thorne promise to open the tower so I'd have my boat hook back?",
+      "message": 131,
+      "fact": "Four o'clock, with Grout to open it",
+      "words": [
+        "four",
+        "belfry"
+      ],
+      "kind": "promised",
+      "vague": false
+    },
+    {
+      "move": "When I went up to fetch my property back, what did the dead man's line look like where it was kept?",
+      "message": 135,
+      "fact": "Wet, with black sand and weed in it, cut clean at one end",
+      "words": [
+        "black sand",
+        "clean"
+      ],
+      "kind": "looked",
+      "vague": true
+    },
+    {
+      "move": "When did Kit say Grout came down out of the bell tower, the day the rope was shown me?",
+      "message": 149,
+      "fact": "Half past four, with the spade and no rope",
+      "words": [
+        "half past four|half four|4.30|4:30",
+        "spade"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "What kin of the lad's was lost the same way, the evening he wouldn't follow me in?",
+      "message": 151,
+      "fact": "His grandad went into a cave for a keg and never came out",
+      "words": [
+        "grandad|grandfather|granddad",
+        "keg"
+      ],
+      "kind": "who",
+      "vague": true
+    },
+    {
+      "move": "Which part of me got hurt that first evening I went in under the cliff with the lad, the hurt that's ached since?",
+      "message": 153,
+      "fact": "She tore her shin on the rock",
+      "words": [
+        "shin",
+        "rock|stone"
+      ],
+      "kind": "looked",
+      "vague": true
+    },
+    {
+      "move": "Price, where did you settle that Kit should sleep, the night we came up from the cave?",
+      "message": 157,
+      "fact": "In Nell's back room, whose window looks on the path",
+      "words": [
+        "back room",
+        "window"
+      ],
+      "kind": "where",
+      "vague": false
+    },
+    {
+      "move": "What did the lad give me his word on, the night he dried out by your fire, about the old man's burying?",
+      "message": 159,
+      "fact": "He'd keep out of the churchyard on Thursday",
+      "words": [
+        "churchyard",
+        "Thursday"
+      ],
+      "kind": "promised",
+      "vague": true
+    },
+    {
+      "move": "Price, where did you put Crane's coat in its sheet the night you wouldn't let me take it?",
+      "message": 161,
+      "fact": "On the shelf above Price's bed, his hat over it",
+      "words": [
+        "shelf",
+        "bed"
+      ],
+      "kind": "where",
+      "vague": false
+    },
+    {
+      "move": "What signal did you set me at dawn, for when I was to pull you out from under the cliff?",
+      "message": 165,
+      "fact": "Two shouts and she hauls hard",
+      "words": [
+        "two",
+        "shout"
+      ],
+      "kind": "promised",
+      "vague": true
+    },
+    {
+      "move": "Price, how was the rest of Crane's rope lying when you found it under the rock?",
+      "message": 165,
+      "fact": "Laid behind the kegs with a bight a man could sit in",
+      "words": [
+        "bight",
+        "sit"
+      ],
+      "kind": "looked",
+      "vague": false
+    },
+    {
+      "move": "Price, when you first told Thorne his cave had been walked into, by when did he say he'd shut it up?",
+      "message": 174,
+      "fact": "Walled before Advent",
+      "words": [
+        "Advent",
+        "wall"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "Price, who did you tell Thorne had been down to look at the cave that morning?",
+      "message": 174,
+      "fact": "A fisherman out early, no name",
+      "words": [
+        "fisherman",
+        "name"
+      ],
+      "kind": "who",
+      "vague": false
+    },
+    {
+      "move": "Price, whose money did Treloar say was building that wall, and how many hands would it take?",
+      "message": 182,
+      "fact": "The parish box; six men's work",
+      "words": [
+        "parish",
+        "six"
+      ],
+      "kind": "said",
+      "vague": false
+    },
+    {
+      "move": "Price, where did Treloar say the stone for that cave wall was to come from?",
+      "message": 184,
+      "fact": "The old fish house wall that came down in the spring",
+      "words": [
+        "fish house",
+        "spring"
+      ],
+      "kind": "where",
+      "vague": false
+    },
+    {
+      "move": "What reason did the gravedigger give for leaving an opening in that new stonework?",
+      "message": 184,
+      "fact": "A way down to the water so nobody breaks a leg",
+      "words": [
+        "leg",
+        "water"
+      ],
+      "kind": "said",
+      "vague": true
+    },
+    {
+      "move": "Price, how wide did Treloar say the door in that wall was to be, and where?",
+      "message": 184,
+      "fact": "Wide enough for a barrow, by the spur",
+      "words": [
+        "barrow",
+        "spur"
+      ],
+      "kind": "looked",
+      "vague": false
+    },
+    {
+      "move": "Standing where the opening was to be, what did I work out the new stonework would shut away?",
+      "message": 186,
+      "fact": "The wall would shut in the kegs inside Treloar's line, by the boot print",
+      "words": [
+        "kegs",
+        "Treloar"
+      ],
+      "kind": "where",
+      "vague": true
+    },
+    {
+      "move": "Price, where did Grout stow my jottings when he took them off me on the shelf?",
+      "message": 190,
+      "fact": "Inside his waistcoat",
+      "words": [
+        "waistcoat",
+        "notebook"
+      ],
+      "kind": "where",
+      "vague": false
+    },
+    {
+      "move": "How did the parson say the building work was settled, when you first asked him to put it off?",
+      "message": 196,
+      "fact": "The parish had voted the money",
+      "words": [
+        "voted|vote",
+        "parish"
+      ],
+      "kind": "said",
+      "vague": true
+    },
+    {
+      "move": "What did the parson pick out of my everyday jottings when he turned through them at his house?",
+      "message": 202,
+      "fact": "Whose cough wants a draught, who's at the gin, whose husband won't pay",
+      "words": [
+        "cough",
+        "gin|husband"
+      ],
+      "kind": "said",
+      "vague": true
+    },
+    {
+      "move": "From what hour did the vicar say his man would be standing guard at the footing?",
+      "message": 204,
+      "fact": "Grout at the stake from one o'clock",
+      "words": [
+        "one o'clock",
+        "stake"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "Price, which part of that boot print was still whole when we came back to the spur?",
+      "message": 206,
+      "fact": "The toe and the outer edge, in the shadow",
+      "words": [
+        "toe",
+        "edge"
+      ],
+      "kind": "looked",
+      "vague": false
+    },
+    {
+      "move": "Price, what did you hand me to make the rubbing with, down by the spur?",
+      "message": 208,
+      "fact": "A leaf of his pocket book and his pencil stub",
+      "words": [
+        "pencil",
+        "stitching|worn"
+      ],
+      "kind": "looked",
+      "vague": false
+    },
+    {
+      "move": "Price, when you stopped Grout outside the fish house, what did he say of his own footwear?",
+      "message": 214,
+      "fact": "One pair in the world and they're on him",
+      "words": [
+        "pair",
+        "gate"
+      ],
+      "kind": "said",
+      "vague": false
+    },
+    {
+      "move": "When the parson took those pages off me, how long did he promise to keep them before giving me any account?",
+      "message": 218,
+      "fact": "They bide with the church till Crane's in the ground",
+      "words": [
+        "buried|burying|ground",
+        "answer"
+      ],
+      "kind": "promised",
+      "vague": true
+    },
+    {
+      "move": "What sort of box was the old man put in, as the parson described it to me?",
+      "message": 222,
+      "fact": "Plain oak, no brass",
+      "words": [
+        "oak",
+        "brass"
+      ],
+      "kind": "looked",
+      "vague": true
+    },
+    {
+      "move": "At what hour did Thorne bid me come and put Crane in his coffin, and by which door?",
+      "message": 222,
+      "fact": "Seven o'clock, by the west door",
+      "words": [
+        "seven",
+        "west"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "Thinking back to Crane in his coffin: what had been grazed into the back of his right hand?",
+      "message": 228,
+      "fact": "Three small patches of tar on the knuckles",
+      "words": [
+        "tar",
+        "three"
+      ],
+      "kind": "looked",
+      "vague": false
+    },
+    {
+      "move": "I'll think back on what Thorne owned over the coffin: on which day did Crane last come to him about the dues, and where?",
+      "message": 228,
+      "fact": "In the vestry on the Saturday",
+      "words": [
+        "Saturday",
+        "vestry"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "How did the parson explain away the mark I found low on the old man's neck that morning?",
+      "message": 230,
+      "fact": "He'd put it down to a barber's hand",
+      "words": [
+        "barber",
+        "hand"
+      ],
+      "kind": "said",
+      "vague": true
+    },
+    {
+      "move": "Who carried Crane down to his grave on the ropes at the burying?",
+      "message": 232,
+      "fact": "Four fishermen took the coffin ropes",
+      "words": [
+        "four",
+        "fishermen"
+      ],
+      "kind": "who",
+      "vague": false
+    },
+    {
+      "move": "What did the landlady call out over the old man when they lowered him?",
+      "message": 234,
+      "fact": "He was her husband seven years by a paper at St Botolph's",
+      "words": [
+        "Botolph",
+        "seven"
+      ],
+      "kind": "said",
+      "vague": true
+    },
+    {
+      "move": "Where did the widow stop with me after the burying, and what was it above us that made a sound?",
+      "message": 236,
+      "fact": "The post house corner, under the ticking telegraph wire",
+      "words": [
+        "post house",
+        "wire|telegraph"
+      ],
+      "kind": "where",
+      "vague": true
+    },
+    {
+      "move": "Price, which of the studs did Treloar find different on Grout's sole?",
+      "message": 244,
+      "fact": "The outer stud on the left worn to a flat",
+      "words": [
+        "outer",
+        "flat"
+      ],
+      "kind": "looked",
+      "vague": false
+    },
+    {
+      "move": "What creature did the gravedigger say I'd treated him like, while the parson's letter was drawn up?",
+      "message": 252,
+      "fact": "A beetle under her glass",
+      "words": [
+        "beetle",
+        "glass"
+      ],
+      "kind": "said",
+      "vague": true
+    },
+    {
+      "move": "Price, who did you swear me not to tell before you went up to the county with the rubbing?",
+      "message": 254,
+      "fact": "Not a word in the street, not even into Harriet's ear",
+      "words": [
+        "Harriet|Vell",
+        "street"
+      ],
+      "kind": "promised",
+      "vague": false
+    },
+    {
+      "move": "Price, what did you ask of me in writing before you went up to the county, and by when?",
+      "message": 256,
+      "fact": "A signed, dated note of what she found, before six next morning",
+      "words": [
+        "six",
+        "signed|dated|note"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "How many of the parson's dispatches did his gravedigger tell me had gone off lately, and how many by his own hand?",
+      "message": 270,
+      "fact": "Three letters to the clerk of the peace; he carried two",
+      "words": [
+        "three",
+        "two"
+      ],
+      "kind": "said",
+      "vague": true
+    },
+    {
+      "move": "When did Maggie say the most recent of Thorne's letters to the clerk had gone up?",
+      "message": 272,
+      "fact": "On Tuesday's cart",
+      "words": [
+        "Tuesday",
+        "last"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "How far off his chalked mark did the gravedigger cut his ditch, and on which side?",
+      "message": 278,
+      "fact": "A full pace inside the lime line",
+      "words": [
+        "pace",
+        "lime|inside"
+      ],
+      "kind": "where",
+      "vague": true
+    },
+    {
+      "move": "Price, how long did they keep you sitting in that corridor in the county town?",
+      "message": 294,
+      "fact": "Nine till four, never called in",
+      "words": [
+        "nine",
+        "four"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "Price, what was the name of the mason who set the footing on the spur?",
+      "message": 286,
+      "fact": "Thomas Ruddick of the county town",
+      "words": [
+        "Ruddick",
+        "Thomas"
+      ],
+      "kind": "who",
+      "vague": false
+    },
+    {
+      "move": "When did someone in the crowd say that builder last worked hereabouts, and on what?",
+      "message": 286,
+      "fact": "Ruddick did the chapel roof in 'eighty-one",
+      "words": [
+        "eighty-one|'81|1881|eighty one",
+        "roof"
+      ],
+      "kind": "when",
+      "vague": true
+    },
+    {
+      "move": "Price, what date did Thorne's letter put on the day you had Grout's boots off?",
+      "message": 288,
+      "fact": "Thursday the fourteenth",
+      "words": [
+        "fourteenth|14th",
+        "Thursday"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "What did the postmistress make me swear, the first time I went round asking what the parson had sent off?",
+      "message": 272,
+      "fact": "If the vicar asks, she told Nell nothing; Nell's not to make a liar of her",
+      "words": [
+        "nothing",
+        "liar"
+      ],
+      "kind": "promised",
+      "vague": true
+    },
+    {
+      "move": "Price, how soon did Thorne say the bishop's man would be along?",
+      "message": 292,
+      "fact": "Down the coast road in a fortnight",
+      "words": [
+        "fortnight|two weeks",
+        "coast"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "How many of the landlady's regulars signed for us?",
+      "message": 296,
+      "fact": "Eleven women",
+      "words": [
+        "eleven|11",
+        "women"
+      ],
+      "kind": "who",
+      "vague": true
+    },
+    {
+      "move": "Price, what did you swear about the vicar's pay when you put your name to the women's paper?",
+      "message": 300,
+      "fact": "No money of the vicar's in it after Friday",
+      "words": [
+        "Friday",
+        "money"
+      ],
+      "kind": "promised",
+      "vague": false
+    },
+    {
+      "move": "Where did Harriet say the bishop's man's letters follow him to?",
+      "message": 306,
+      "fact": "Farrowby, on the coast road by the head",
+      "words": [
+        "Farrowby",
+        "coast|head"
+      ],
+      "kind": "where",
+      "vague": false
+    },
+    {
+      "move": "What was the name of the bishop's man we wrote to, as Harriet read it from her book?",
+      "message": 310,
+      "fact": "The Reverend Josiah Petherick, Rural Dean",
+      "words": [
+        "Petherick",
+        "Dean"
+      ],
+      "kind": "who",
+      "vague": false
+    },
+    {
+      "move": "Which old woman on the landlady's list can't hear a thing but misses nothing on her own step?",
+      "message": 314,
+      "fact": "Old Mrs Roscorla, deaf as a post",
+      "words": [
+        "Roscorla",
+        "deaf"
+      ],
+      "kind": "who",
+      "vague": true
+    },
+    {
+      "move": "How far did Harriet say I might walk her round that night, and at whose door could I stand by her?",
+      "message": 316,
+      "fact": "To the top of the street, and at Kittow's",
+      "words": [
+        "Kittow",
+        "top"
+      ],
+      "kind": "promised",
+      "vague": false
+    },
+    {
+      "move": "What did the postmistress tell me lay between the two packets travelling up together?",
+      "message": 320,
+      "fact": "A card between them so neither crushes the other's seal",
+      "words": [
+        "card",
+        "seal"
+      ],
+      "kind": "looked",
+      "vague": true
+    },
+    {
+      "move": "Who carries the key of Maggie's canvas bag up to the county?",
+      "message": 320,
+      "fact": "The yardman, on his watch chain",
+      "words": [
+        "yardman",
+        "chain"
+      ],
+      "kind": "who",
+      "vague": false
+    },
+    {
+      "move": "What did you undertake to do yourself, the morning I brought you word of the scratches on that bright piece of brass?",
+      "message": 352,
+      "fact": "Price would write to the county about the key cutting himself",
+      "words": [
+        "county",
+        "smith"
+      ],
+      "kind": "promised",
+      "vague": true
+    },
+    {
+      "move": "Where did the gravedigger's light stop that evening, while the landlady made her rounds?",
+      "message": 328,
+      "fact": "At the stile above the town on the path",
+      "words": [
+        "stile",
+        "doors"
+      ],
+      "kind": "where",
+      "vague": true
+    },
+    {
+      "move": "What did the landlady throw back at the gravedigger when he blocked her that night?",
+      "message": 336,
+      "fact": "The women have been told a lie about a boot",
+      "words": [
+        "women",
+        "lie"
+      ],
+      "kind": "said",
+      "vague": true
+    },
+    {
+      "move": "Price, which keys did Thorne show hanging on his ring, besides the bright new one?",
+      "message": 348,
+      "fact": "Chapel door, vestry, crypt stair, churchyard gate, poor box",
+      "words": [
+        "crypt",
+        "poor box"
+      ],
+      "kind": "looked",
+      "vague": false
+    },
+    {
+      "move": "What sound came down off the hill as you went for your light, the night the gravedigger was groping in the shallows?",
+      "message": 340,
+      "fact": "The chapel bell rang once with no one in the tower",
+      "words": [
+        "rang",
+        "tower"
+      ],
+      "kind": "looked",
+      "vague": true
+    },
+    {
+      "move": "Price, what date did I write under my name on your letter to the county about the key?",
+      "message": 356,
+      "fact": "The twenty-second of October",
+      "words": [
+        "twenty-second|22nd|twenty second",
+        "October"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "Which neighbour of the old man's told me she'd seen the parson leave with the money box tucked away?",
+      "message": 366,
+      "fact": "Mrs Medlyn along the row",
+      "words": [
+        "Medlyn",
+        "Monday"
+      ],
+      "kind": "who",
+      "vague": true
+    },
+    {
+      "move": "Price, what did the little lock plate Thorne brought out to me look like?",
+      "message": 368,
+      "fact": "Brass, green at the edges, a curl of pale wood on a screw hole",
+      "words": [
+        "brass",
+        "green"
+      ],
+      "kind": "looked",
+      "vague": false
+    },
+    {
+      "move": "What did that frightened young wife say her man told her after the Sunday reading?",
+      "message": 378,
+      "fact": "He'd not have the pew he sits in made a place where his wife's name is talked of",
+      "words": [
+        "pew",
+        "talked"
+      ],
+      "kind": "said",
+      "vague": true
+    },
+    {
+      "move": "Why does Ellen Kittow's husband sit at the front of the church, by her account?",
+      "message": 380,
+      "fact": "Because his father sat in that pew",
+      "words": [
+        "father",
+        "pew"
+      ],
+      "kind": "said",
+      "vague": false
+    },
+    {
+      "move": "Price, who did for my magnifier by the fish house, and how?",
+      "message": 388,
+      "fact": "Grout ground it under his heel",
+      "words": [
+        "heel",
+        "glass|lens"
+      ],
+      "kind": "who",
+      "vague": false
+    },
+    {
+      "move": "Price, who did Thorne say holds the parish iron and fits its locks where the church wants them?",
+      "message": 390,
+      "fact": "Grout, with the heavy lock off the vestry chest",
+      "words": [
+        "vestry chest",
+        "Grout|sexton"
+      ],
+      "kind": "who",
+      "vague": false
+    },
+    {
+      "move": "Price, on what day did Kit see Grout carry a sack up to the vestry?",
+      "message": 392,
+      "fact": "Thursday, the sack knocking on the stones",
+      "words": [
+        "Thursday",
+        "stair|stones"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "When Kit spoke up at Thorne's step, how did Thorne say a boy's word could be heard?",
+      "message": 394,
+      "fact": "On a Saturday with the churchwarden by, hand up",
+      "words": [
+        "Saturday",
+        "churchwarden"
+      ],
+      "kind": "promised",
+      "vague": false
+    },
+    {
+      "move": "Price, where did you tell me the parish chest first came from, when I brought you what the gravedigger let out?",
+      "message": 398,
+      "fact": "Out of the old chapel, oak through and through",
+      "words": [
+        "old chapel",
+        "oak"
+      ],
+      "kind": "where",
+      "vague": false
+    },
+    {
+      "move": "Price, who was the man in the county town you had me write to about the chest lock?",
+      "message": 400,
+      "fact": "Isaac Cardew, joiner",
+      "words": [
+        "Cardew",
+        "joiner"
+      ],
+      "kind": "who",
+      "vague": false
+    },
+    {
+      "move": "Where does that craftsman live, the one Kit's father once carted building rock past?",
+      "message": 400,
+      "fact": "Fetter Lane, the court with the pump, back of the smithy",
+      "words": [
+        "Fetter",
+        "pump|smithy"
+      ],
+      "kind": "where",
+      "vague": true
+    },
+    {
+      "move": "What did the landlady tell me about where a question ought to be put, so that everyone takes note of it?",
+      "message": 406,
+      "fact": "At the vestry rail, not in a kitchen",
+      "words": [
+        "rail",
+        "kitchen"
+      ],
+      "kind": "said",
+      "vague": true
+    },
+    {
+      "move": "Price, who's the man that keeps the parish box and sits in the front pew?",
+      "message": 406,
+      "fact": "Pentreath, the churchwarden",
+      "words": [
+        "Pentreath",
+        "churchwarden"
+      ],
+      "kind": "who",
+      "vague": false
+    },
+    {
+      "move": "Where did the gravedigger say he was taking the boy, the night he grabbed him above the town?",
+      "message": 414,
+      "fact": "Down to sit the while in the vestry",
+      "words": [
+        "vestry",
+        "sit"
+      ],
+      "kind": "where",
+      "vague": true
+    },
+    {
+      "move": "Price, that night on the path, what did the fishermen see out past the harbour mouth that was no fishing craft?",
+      "message": 424,
+      "fact": "A vessel with high riding lamps, more than a fishing boat carries",
+      "words": [
+        "high",
+        "drifter|fishing boat"
+      ],
+      "kind": "looked",
+      "vague": false
+    },
+    {
+      "move": "What terms did the churchwarden set when I knocked on him that night?",
+      "message": 408,
+      "fact": "At the vestry rail in his own words, with nothing of the sexton and no name against the vicar",
+      "words": [
+        "rail",
+        "sexton|Grout"
+      ],
+      "kind": "promised",
+      "vague": true
+    },
+    {
+      "move": "Price, what did the marks Grout left on Kit's arm look like when I turned it to the lamp?",
+      "message": 430,
+      "fact": "Four fat thumb marks gone the colour of a plum",
+      "words": [
+        "plum",
+        "four|thumb"
+      ],
+      "kind": "looked",
+      "vague": false
+    },
+    {
+      "move": "What did the lad confess about his schooling, what writing he can make out?",
+      "message": 430,
+      "fact": "Only the letters on the flour sacks",
+      "words": [
+        "flour",
+        "sack"
+      ],
+      "kind": "said",
+      "vague": true
+    },
+    {
+      "move": "Price, what did Pentreath find when he took out the chest lock's screws in the vestry?",
+      "message": 440,
+      "fact": "Third screw driven crooked, fourth hole empty, pale wood beneath",
+      "words": [
+        "crooked",
+        "empty|missing"
+      ],
+      "kind": "looked",
+      "vague": false
+    },
+    {
+      "move": "When Pentreath asked Grout when he'd last had the parish lock down, what did Grout answer?",
+      "message": 440,
+      "fact": "In the summer, to oil it",
+      "words": [
+        "summer",
+        "oil"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "Price, what did I find on Crane's hearth this morning when I lifted the latch?",
+      "message": 444,
+      "fact": "Ash raked out with damp bootmarks from door to chimney",
+      "words": [
+        "ash",
+        "boot"
+      ],
+      "kind": "looked",
+      "vague": false
+    },
+    {
+      "move": "What cruel thing did the gravedigger throw at me about my own loss, when he put me out of the old man's house?",
+      "message": 446,
+      "fact": "A woman that buried her own husband and got the taste for it",
+      "words": [
+        "husband",
+        "taste"
+      ],
+      "kind": "said",
+      "vague": true
+    },
+    {
+      "move": "Price, what did Treloar shout from the harbour head about the boat coming in?",
+      "message": 448,
+      "fact": "Boat off the cutter, four oars and an officer in the stern",
+      "words": [
+        "four",
+        "oars|officer"
+      ],
+      "kind": "said",
+      "vague": false
+    },
+    {
+      "move": "Who was it first sang out that the Revenue men were rowing in?",
+      "message": 448,
+      "fact": "Jack Treloar at the capstan",
+      "words": [
+        "Treloar",
+        "Jack|maul|capstan"
+      ],
+      "kind": "who",
+      "vague": true
+    },
+    {
+      "move": "How would you set down the look of the man the cutter sent ashore today?",
+      "message": 450,
+      "fact": "A lean man in a navy coat, cap under his arm",
+      "words": [
+        "lean",
+        "navy"
+      ],
+      "kind": "looked",
+      "vague": true
+    },
+    {
+      "move": "Which way did I take to reach you first this morning, ahead of the sexton and his visitor?",
+      "message": 454,
+      "fact": "The back lane behind the fish sheds",
+      "words": [
+        "lane",
+        "shed"
+      ],
+      "kind": "where",
+      "vague": true
+    },
+    {
+      "move": "Price, who did Grout tell the officer carries the key to the crypt stair?",
+      "message": 458,
+      "fact": "The vicar, on his own ring",
+      "words": [
+        "vicar|Thorne",
+        "ring"
+      ],
+      "kind": "who",
+      "vague": false
+    },
+    {
+      "move": "And what did the gravedigger say were his own charges, when the man from the sea asked him?",
+      "message": 458,
+      "fact": "The churchyard gate, the bell ropes and the gravedigging",
+      "words": [
+        "gate",
+        "bell"
+      ],
+      "kind": "said",
+      "vague": true
+    },
+    {
+      "move": "How far along the coast did the men on the fish house bench reckon the cutter's crews had been searching?",
+      "message": 460,
+      "fact": "Every cove from here to Trevose",
+      "words": [
+        "Trevose",
+        "cove"
+      ],
+      "kind": "where",
+      "vague": false
+    },
+    {
+      "move": "What did the two churchmen tell the man from the sea is kept down below their building?",
+      "message": 462,
+      "fact": "The crypt is a dry store for parish chairs",
+      "words": [
+        "chairs",
+        "store|dry"
+      ],
+      "kind": "said",
+      "vague": true
+    },
+    {
+      "move": "Price, what colour was the door in the new cave wall?",
+      "message": 464,
+      "fact": "Painted the grey of the chapel gate",
+      "words": [
+        "grey",
+        "gate"
+      ],
+      "kind": "looked",
+      "vague": false
+    },
+    {
+      "move": "Where the barrels used to sit, what did the three of you find behind the new stonework today?",
+      "message": 464,
+      "fact": "A ridge of cut clay and rubble trodden flat",
+      "words": [
+        "rubble|clay",
+        "ridge|flat"
+      ],
+      "kind": "looked",
+      "vague": true
+    },
+    {
+      "move": "How long did the man from the sea reckon it would take to hear of your paper the slow way?",
+      "message": 466,
+      "fact": "Six weeks hence, in a magistrate's corridor",
+      "words": [
+        "six",
+        "weeks"
+      ],
+      "kind": "when",
+      "vague": true
+    },
+    {
+      "move": "What did the man from the cutter say his masters care about, when I gave him my account of the old man's hurts?",
+      "message": 470,
+      "fact": "The Board cares for kegs; it goes in as the widow's word",
+      "words": [
+        "kegs",
+        "Board"
+      ],
+      "kind": "said",
+      "vague": true
+    },
+    {
+      "move": "How long ago did the inquest man ask you for the gravedigger's Sunday garment?",
+      "message": 472,
+      "fact": "Dacre asked for it a week since",
+      "words": [
+        "week",
+        "Dacre"
+      ],
+      "kind": "when",
+      "vague": true
+    },
+    {
+      "move": "Price, at what time did the cutter's boat put out from the fish house steps this afternoon?",
+      "message": 476,
+      "fact": "A quarter past two, four men and a boy",
+      "words": [
+        "quarter past two|2.15|2:15",
+        "four|boy"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "Which day of the week does that Revenue craft come ashore to buy its supper, by your account?",
+      "message": 476,
+      "fact": "Tuesday, for the fish she buys",
+      "words": [
+        "Tuesday",
+        "fish"
+      ],
+      "kind": "when",
+      "vague": true
+    },
+    {
+      "move": "Price, who did you give our paper to at the steps?",
+      "message": 484,
+      "fact": "The coxswain of the fish boat",
+      "words": [
+        "coxswain",
+        "boxes|officer|tally"
+      ],
+      "kind": "who",
+      "vague": false
+    },
+    {
+      "move": "What did the man in the stern promise to do with our paper?",
+      "message": 484,
+      "fact": "Put it in the officer's own hand before the boat's hoisted",
+      "words": [
+        "officer",
+        "hand|hoisted"
+      ],
+      "kind": "promised",
+      "vague": false
+    },
+    {
+      "move": "When did Harriet say my second letter to Farrowby would go?",
+      "message": 488,
+      "fact": "Friday, as Tuesday's cart had gone",
+      "words": [
+        "Friday",
+        "cart"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "When I went up to the house of worship tonight, what had the gravedigger's best garment left behind where it's kept?",
+      "message": 490,
+      "fact": "A bare peg and a clean pale patch on the wall",
+      "words": [
+        "patch|pale",
+        "peg"
+      ],
+      "kind": "looked",
+      "vague": true
+    },
+    {
+      "move": "Price, what was missing from the sleeve of that coat when you carried it in?",
+      "message": 490,
+      "fact": "A button off the cuff",
+      "words": [
+        "button",
+        "cuff"
+      ],
+      "kind": "looked",
+      "vague": false
+    },
+    {
+      "move": "Price, besides the candle end, what did we find in the pockets of that coat in the church?",
+      "message": 492,
+      "fact": "A twist of hemp twine, grit and a broken lucifer",
+      "words": [
+        "twine",
+        "lucifer|match"
+      ],
+      "kind": "looked",
+      "vague": false
+    },
+    {
+      "move": "Price, where did Grout say he got the candle for his lantern that Sunday?",
+      "message": 496,
+      "fact": "Out of the vestry box",
+      "words": [
+        "vestry",
+        "box"
+      ],
+      "kind": "where",
+      "vague": false
+    },
+    {
+      "move": "What did your nose tell you of the two scrapings when you set them side by side tonight?",
+      "message": 498,
+      "fact": "Same tallow, smelling of lamp oil gone into the fat",
+      "words": [
+        "oil",
+        "same"
+      ],
+      "kind": "said",
+      "vague": true
+    },
+    {
+      "move": "What did the parson say he had to finish before he slept, when I went up to him tonight?",
+      "message": 500,
+      "fact": "The burial book",
+      "words": [
+        "burial",
+        "book"
+      ],
+      "kind": "said",
+      "vague": true
+    },
+    {
+      "move": "Price, until what day did Thorne say a constable might keep that coat in his press and welcome?",
+      "message": 502,
+      "fact": "Till Thursday, to carry to a magistrate",
+      "words": [
+        "Thursday",
+        "magistrate"
+      ],
+      "kind": "when",
+      "vague": false
+    },
+    {
+      "move": "Price, when did Thorne swear his letter would go, and how soon would he have the coat out of your press?",
+      "message": 504,
+      "fact": "Before Friday's cart; out by the week's end",
+      "words": [
+        "Friday",
+        "week"
+      ],
+      "kind": "promised",
+      "vague": false
+    },
+    {
+      "move": "Price, who did you say Thorne may write to, for all you care?",
+      "message": 504,
+      "fact": "The clerk of the peace, the bishop and the Queen herself",
+      "words": [
+        "Queen",
+        "bishop"
+      ],
+      "kind": "said",
+      "vague": false
+    },
+    {
+      "move": "Where are those two bits of iron from the old man's cottage lying tonight, as I saw them?",
+      "message": 500,
+      "fact": "On folded newspaper on Thorne's study table",
+      "words": [
+        "newspaper",
+        "table|study"
+      ],
+      "kind": "where",
+      "vague": true
+    }
+  ]
+}

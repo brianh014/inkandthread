@@ -51,9 +51,12 @@ export const ageOf = (message: number, memories: { lastMessage: number }[]) => {
   return message > covered ? "recent" : message > covered / 2 ? "newer" : "older";
 };
 
-/** The first place in `REACHES` whose text holds every one of the words. */
-export const reachOf = (words: string[], texts: Record<Exclude<(typeof REACHES)[number], "nowhere">, string>) =>
-  (["window", "notes", "memories"] as const).find((place) => passes(texts[place], words)) ?? "nowhere";
+/** The first place in `REACHES` where one piece (a Message, a note, a memory) holds every one of the words together. */
+export const reachOf = (words: string[], pieces: Record<Exclude<(typeof REACHES)[number], "nowhere">, string[]>) =>
+  (["window", "notes", "memories"] as const).find((place) => pieces[place].some((piece) => passes(piece, words))) ?? "nowhere";
+/** Every string in a value, as the notes' pieces. */
+export const strings = (value: unknown): string[] =>
+  typeof value === "string" ? [value] : value && typeof value === "object" ? Object.values(value).flatMap(strings) : [];
 
 /** One callback as played: no reply when its play failed. `verdict` is the judge's. */
 export type Played = {

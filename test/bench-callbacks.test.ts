@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ageOf, CallbackSet, flips, type Played, passes, reachOf, tally, toJudge } from "../bench/callbacks";
+import { ageOf, CallbackSet, flips, type Played, passes, reachOf, strings, tally, toJudge } from "../bench/callbacks";
 
 test("a reply passes when it holds every must-appear word, any of a word's alternatives, at a word's start in any case", () => {
   expect(passes("Mr. Petherick wrote from Farrowby about the kegs.", ["petherick", "keg"])).toBe(true);
@@ -22,12 +22,18 @@ test("a callback's age is recent past the last Scene Memory, then the newer or o
   expect([ageOf(201, memories), ageOf(150, memories), ageOf(100, memories)]).toEqual(["recent", "newer", "older"]);
 });
 
-test("a fact reaches the Narrator by the first place that holds all its words", () => {
-  const texts = { window: "Price in the kitchen", notes: "Crane drowned", memories: "Crane drowned at the Anchor" };
+test("a fact reaches the Narrator by the first place where one piece holds all its words", () => {
+  const texts = {
+    window: ["Price in the kitchen", "the Anchor"],
+    notes: strings({ summary: "Crane drowned", pcKnown: { facts: ["Anchor"] } }),
+    memories: ["Crane drowned at the Anchor"],
+  };
   expect(reachOf(["Price"], texts)).toBe("window");
   expect(reachOf(["Crane"], texts)).toBe("notes");
   expect(reachOf(["Crane", "Anchor"], texts)).toBe("memories");
   expect(reachOf(["Grout"], texts)).toBe("nowhere");
+  // Words apart in two Messages don't reach together.
+  expect(reachOf(["Price", "Anchor"], texts)).toBe("nowhere");
 });
 
 const played = (play: number, rest: Partial<Played>): Played => ({

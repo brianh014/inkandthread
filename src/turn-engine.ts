@@ -493,6 +493,9 @@ const SCHEMAS = {
   // An Edit's narration is the player's, so no one's aims are asked for a story the model doesn't write.
   edit: jsonSchemaOf(ResponseShape.omit({ wants: true }).extend({ check: z.null(), narration: z.string().describe("the story's next moment, never empty") })),
 };
+// The prompt's copy without its required lists and additionalProperties, 1,500 characters a Turn (ticket 174): every field is
+// required, as the prompt says, and the provider is sent the schema whole. shortcut: drops a field named so too; none is.
+const SCHEMA_TEXT = JSON.stringify(SCHEMAS.any, (key, value) => (key === "required" || key === "additionalProperties" ? undefined : value));
 
 /**
  * A text field without JSON punctuation or invisible characters a model left at its end, such as `:null,`, `]]}` or `"],`.
@@ -786,7 +789,7 @@ function turnPrompt(
       state.sceneMemories.map(({ firstMessage }) => firstMessage),
     ),
     input,
-    responseSchema: JSON.stringify(SCHEMAS.any),
+    responseSchema: SCHEMA_TEXT,
     promptStyle: picture ? promptStyle(current) : null,
     scenePeople: current.scenePeople,
     // Only the window's are read, and it starts after the latest Scene Memory, if any.

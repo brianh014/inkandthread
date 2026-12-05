@@ -49,26 +49,32 @@ export const plainMessage = ({ role, text }: Pick<Message, "role" | "text">) => 
 // A Continue is an instruction, and must never read as the PC's own words.
 const playerWords = (pc: string, text: string) => (isContinueInput(text) ? CONTINUE_INPUT : inCharacter(pc, text));
 
+// Replies sent whole, newest first, as the form a new reply copies. Fixed, so each older one changes once, as it passes the last of them.
+const WHOLE_REPLIES = 2;
+
 const toPrompt =
-  (pc: string, npcs: State["npcs"]) =>
-  ({ role, text }: Message): Prompt[number] =>
+  (pc: string, npcs: State["npcs"], whole: Set<number>) =>
+  ({ id, role, text }: Message): Prompt[number] =>
     role === "player"
       ? { role: "user", content: playerWords(pc, text) }
-      : // The same key order as a new reply, because the Narrator copies what it sees and streaming needs check first.
-        {
-          role: "assistant",
-          content: JSON.stringify({
-            check: null,
-            narration: text,
-            state_operations: [],
-            // In every reply, by name only, as a list only the newest kept changed each reply as it aged, which uncached every Message after
-            // it. Built from the state now, so a reply still changes when someone it names joins the state or is merged, which is rare.
-            people: npcs.filter(({ name }) => text.includes(name)).map(({ name }) => ({ name, appearance: "" })),
-            scene_changed: false,
-            visual_description: "",
-            chapter_ends: false,
-          }),
-        };
+      : // Older ones as the narration alone, as the JSON around it, every field empty, was about 0.6k tokens a Turn (ticket 174).
+        !whole.has(id)
+        ? { role: "assistant", content: text }
+        : // The same key order as a new reply, because the Narrator copies what it sees and streaming needs check first.
+          {
+            role: "assistant",
+            content: JSON.stringify({
+              check: null,
+              narration: text,
+              state_operations: [],
+              // In every reply, by name only, as a list only the newest kept changed each reply as it aged, which uncached every Message after
+              // it. Built from the state now, so a reply still changes when someone it names joins the state or is merged, which is rare.
+              people: npcs.filter(({ name }) => text.includes(name)).map(({ name }) => ({ name, appearance: "" })),
+              scene_changed: false,
+              visual_description: "",
+              chapter_ends: false,
+            }),
+          };
 
 /** The most a reply may run, apart from the opening, which the fix's check shares. */
 export const REPLY_WORDS = 350;
@@ -489,7 +495,7 @@ function segmentNote({ full, parts, gone = {} }: Shown): Prompt[number] | null {
     Object.entries(gone).flatMap(([part, items]) => (GONE_NAMES[part as SegmentPart] ? [[GONE_NAMES[part as SegmentPart], items]] : [])),
   );
   const lines = [
-    lore && `Lore Entries: [${Object.values(lore).join(",")}]`,
+    lore && `Lore Entries, a title and its content each:\n${Object.values(lore).join("\n")}`,
     npcs &&
       `npcs: [${Object.entries(npcs)
         .map(([name, npc]) => npc || JSON.stringify({ name }))
@@ -655,7 +661,8 @@ export function assembleTurn({
   );
   // Only added to or rewritten, never taken back, so they go in the segment, which a provider's cache keeps from Turn to Turn.
   const { npcs: _npcs, pcKnown, ...tailState } = restOfState;
-  const loreLine = ({ title, content, hidden }: LoreEntry) => JSON.stringify({ title, content, ...(hidden && { secret: true }) });
+  // A line each, not JSON, which cost about 7 tokens an entry (ticket 174); on one line, so an entry's own break can't split it.
+  const loreLine = ({ title, content, hidden }: LoreEntry) => `- ${title}${hidden ? " (marked secret)" : ""}: ${content.replace(/\s*\n\s*/g, " ")}`;
   const view: View = {
     lore: Object.fromEntries(activeEntries.map((entry) => [entry.title, loreLine(entry)])),
     npcs: Object.fromEntries(lookedNpcs.map((npc) => [npc.name, Object.keys(npc).length > 1 ? JSON.stringify(npc) : ""])),
@@ -676,7 +683,21 @@ export function assembleTurn({
     npcs: Object.fromEntries(currentState.npcs.map(({ usual: _usual, ...npc }) => [npc.name, JSON.stringify(npc)])),
     knows: { ...Object.fromEntries(Object.entries(allKnows).map(([name, known]) => [name, JSON.stringify(known)])), ...view.knows },
   };
-  const { messages: story, seen } = segment(recent, shownBefore, sceneMemories.length, toPrompt(pc.name, currentState.npcs));
+  const { messages: story, seen } = segment(
+    recent,
+    shownBefore,
+    sceneMemories.length,
+    toPrompt(
+      pc.name,
+      currentState.npcs,
+      new Set(
+        recent
+          .filter(({ role }) => role === "narrator")
+          .slice(-WHOLE_REPLIES)
+          .map(({ id }) => id),
+      ),
+    ),
+  );
   // The Scribe's rewrites of the Story Summary wait for the next segment, as each was added whole beside the last, about 1.2k
   // tokens a Turn of copies (ticket 173), and what it adds since is in the Messages word for word. Not the first, nor one the
   // player wrote in the Journal, which the Narrator must follow at once.

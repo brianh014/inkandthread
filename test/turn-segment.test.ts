@@ -92,7 +92,9 @@ test("each Turn's prompt starts with the last one's, up to its fresh tail, and a
   expect(sent[0]!.shown.full).toBe(true);
   for (let turn = 1; turn < sent.length; turn++) {
     const before = sent[turn - 1]!.prompt;
-    expect(text(sent[turn]!.prompt).startsWith(text(before.slice(0, -2)))).toBe(true);
+    // Up to the reply that passes the newest two, sent whole, which changes once to its narration alone.
+    const aging = before.findIndex(({ role, content }) => role === "assistant" && content.startsWith("{"));
+    expect(text(sent[turn]!.prompt).startsWith(text(before.slice(0, aging === -1 ? -2 : aging)))).toBe(true);
     expect(sent[turn]!.shown.full).toBeUndefined();
   }
   expect(sent.slice(1).map(({ shown }) => shown.parts)).toEqual([{}, {}, {}, {}]);

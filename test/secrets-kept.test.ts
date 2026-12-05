@@ -58,7 +58,7 @@ test("the narrating call sends a thread by its label and now, and a Lore Entry's
   expect(sent).toContain("NOW-MARK");
   expect(sent).toContain('"thread":"1"');
   expect(sent).toContain("A grey man who tends the light.");
-  expect(sent).toContain('"secret":true');
+  expect(sent).toContain("(marked secret)");
   expect(sent).not.toContain("TRUTH-MARK");
   expect(sent).not.toContain("HIDDEN-MARK");
   expect(JSON.stringify(schemas[0])).not.toContain("TRUTH-MARK");

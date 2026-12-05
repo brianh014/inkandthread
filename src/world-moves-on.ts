@@ -432,9 +432,19 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     ? new RegExp(String.raw`\b${told}\s+(?:${pc})\b|\b(?:${pc})\s+(?:has\s+|had\s+)?(?:${told}|learn(?:s|ed|t)?|heard|hears|was told|found out)\b`, "iu")
     : /$^/;
   // A telling to "her" or "him" in a sentence naming no one but the teller, as a now had someone "shown her the letter" with
-  // the PC called by her trade alone.
+  // the PC called by her trade alone. Someone a thread names and only a Lore Entry knows counts too, as "take Ghadra aside and
+  // tell her" read as the PC told while Ghadra was yet to be met, and froze her thread for 25 rounds of reverts.
+  // shortcut: a thread's place or group with a Lore Entry counts as well; count only people if tellings to the PC slip through.
   const toldSomeone = new RegExp(String.raw`\b${told}\s+(?:her|him|them)\b`, "iu");
-  const toldPc = { test: (sentence: string) => toldPcByName.test(sentence) || (toldSomeone.test(sentence) && people(sentence).length <= 1) };
+  const met = state.npcs.flatMap(({ name }) => nameForms(name));
+  const unmet = (sentence: string) =>
+    named(sentence).filter(
+      (forms) =>
+        !forms.some((form) => met.includes(form) || isBody(state, form)) && plotThreads.some((truth) => forms.some((form) => mentions(truth, form, "u"))),
+    );
+  const toldPc = {
+    test: (sentence: string) => toldPcByName.test(sentence) || (toldSomeone.test(sentence) && people(sentence).length + unmet(sentence).length <= 1),
+  };
   const pcKnew = [state.worldBrief, state.summary, ...state.worldRules, ...journal, ...messages.map(({ text }) => text)].join("\n");
   /**
    * Whether a now tells as done the plan it had, by two of the plan's own long words (or its one) that its old now lacked, as a

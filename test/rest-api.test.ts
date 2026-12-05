@@ -797,7 +797,7 @@ test("the most someone would give, rated before the roll, goes to the result cal
   expect(result).not.toContain("The PC fails");
 });
 
-test("a failed Check's result call has only the failure's words, and no ceiling", async () => {
+test("a failed Check's result call has only the failure's words, and nothing of what they would give", async () => {
   const { app, prompts } = playWithDice(
     [6],
     JSON.stringify({ check: { action: "Ask Mara who paid", difficulty: "Hard", stakes: "She shuts the door.", at_most: "She names the ship." } }),
@@ -811,6 +811,8 @@ test("a failed Check's result call has only the failure's words, and no ceiling"
   expect(result).toContain("it changes what the PC can try next");
   expect(result).not.toContain("The PC succeeds");
   expect(result).not.toContain("She names the ship.");
+  // As stakes written as what she must give came true on a failure.
+  expect(result).toContain("they keep back what the move asked of them");
 });
 
 test("a Check takes two calls, and the second receives the outcome and degree", async () => {

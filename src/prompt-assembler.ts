@@ -795,11 +795,11 @@ const RESULTS: Record<Check["degree"], string> = {
   clean: "The PC succeeds, and the stakes don't come true: when it rests on how someone takes it, they welcome it.",
   mixed: "The PC succeeds at a cost, the stakes coming true in part: when it rests on how someone takes it, they welcome it with some hurt or doubt.",
   plain:
-    "The PC fails, and the stakes come true: when it rests on how someone takes it, they put it off, turn it aside or refuse it, as that person would; otherwise it goes wrong, now or, where it can only show later, through a flaw this narration hints at." +
+    "The PC fails, and the stakes come true: when it rests on how someone takes it, they keep back what the move asked of them, putting it off, turning it aside or refusing it, as that person would; otherwise it goes wrong, now or, where it can only show later, through a flaw this narration hints at." +
     FAILED +
     ", and how anyone feels about the PC only if the move wronged them.",
   bad:
-    "The PC fails badly, and the stakes come true in full: when it rests on how someone takes it, they resist, refuse or stop it, as that person would; otherwise it goes wrong badly." +
+    "The PC fails badly, and the stakes come true in full: when it rests on how someone takes it, they keep back what the move asked of them, resisting, refusing or stopping it, as that person would; otherwise it goes wrong badly." +
     FAILED +
     ".",
 };

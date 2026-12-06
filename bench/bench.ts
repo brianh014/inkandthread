@@ -57,6 +57,8 @@
 //   bun bench pictures --label <name> | judge <A> <B> | tally <folder>   ticket 92's picture bench: redraws a fixed set of
 //                                Scene Images from kept Saves at fixed seeds on local ComfyUI, for a blind judge to compare two
 //                                runs pair by pair (usage at the top of bench/pictures.ts)
+//   bun bench upkeep --label <name> [--upkeep-thinking on|off] [--against <run folder>] [...]   ticket 262's pick-up set: State
+//                                Upkeep replayed alone on kept replies, marked by code (usage at the top of bench/upkeep-set.ts)
 import { closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
@@ -82,6 +84,7 @@ import { ageOf, CallbackSet, callbackTable, flips, type Played, passes, reachOf,
 import { chartPage } from "./chart";
 import { liveFile, livePlay, randomStory, sendAction } from "./live";
 import { pictures } from "./pictures";
+import { upkeepSet } from "./upkeep-set";
 import { resultFiles } from "./result-files";
 import { capsOf, GENRES, type GenreKey, JUDGE_RULES, JudgeReply, MISTAKES, RUBRIC, RUBRIC_VERSION, scorePlay } from "./rubric";
 import { keptBeside, pastRunFor } from "./estimate";
@@ -1914,4 +1917,18 @@ else if (command === "table") table();
 else if (command === "counts") counts();
 else if (command === "chart") chart();
 else if (command === "pictures") await pictures(args.slice(1));
-else fail("Use: bun bench run | live | do | grade | judge | callbacks | fold | keep | table | counts | chart | pictures (see the top of bench/bench.ts).");
+else if (command === "upkeep") {
+  const { settings, models } = setUp();
+  const scribe = fake ? fakeTextProvider : withCommand(reviewerSettings(settings), textProvider(reviewerSettings(settings)));
+  await upkeepSet(settings, scribe, models, {
+    label: option("--label"),
+    set: option("--set"),
+    plays: option("--plays"),
+    thinking: option("--upkeep-thinking"),
+    against: option("--against"),
+    yes: flag("--yes"),
+  });
+} else
+  fail(
+    "Use: bun bench run | live | do | grade | judge | callbacks | fold | keep | table | counts | chart | pictures | upkeep (see the top of bench/bench.ts).",
+  );

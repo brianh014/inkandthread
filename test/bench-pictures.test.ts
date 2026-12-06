@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { better, type Drawn, type Key, marginOf, PictureSet, pairUp, plainPng, portraitFile, SEEDS, tally } from "../bench/pictures";
+import { better, type Drawn, type Key, marginOf, numberedAs, PictureSet, pairUp, plainPng, portraitFile, renumbered, SEEDS, tally } from "../bench/pictures";
 
 const drawn = (file: string): Drawn => {
   const [, world, message, seed] = file.match(/^(.+)-M(\d+)-s(\d+)\.png$/)!;
@@ -93,4 +93,27 @@ test("a portrait's file is named by its real format, so an uploaded JPEG isn't a
   const webp = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]);
   expect(portraitFile("adventure", "Mara Vey", webp)).toBe("portraits/adventure-Mara-Vey.webp");
   expect(portraitFile("adventure", "Mara", new Uint8Array([1, 2, 3]))).toBe("portraits/adventure-Mara.png");
+});
+
+test("a stored prompt's images are whom Simple Local numbered then: those with a portrait by then, PC first under the limit, in its order", () => {
+  const all = () => true;
+  const two = "the person from image 1, tall, greets the person from image 2. The same person from image 1 smiles.";
+  expect(numberedAs(two, ["Ana", null], all)).toEqual(["Ana", null]);
+  // Ana's portrait came later, and the limit of two kept the PC and Bo.
+  expect(numberedAs(two, [null, "Ana", "Bo"], (person) => person !== "Ana")).toEqual([null, "Bo"]);
+  // The limit of one kept the PC, whoever came first.
+  expect(numberedAs("Ana waits as the person from image 1 walks in.", ["Ana", null], all)).toEqual([null]);
+  expect(numberedAs("A quiet street at dusk.", [null], all)).toEqual([]);
+  // More numbers than portraits then, or numbers with a gap, can't be told.
+  expect(numberedAs(two, [null, "Ana"], (person) => person === null)).toBeUndefined();
+  expect(numberedAs("the person from image 1 and the person from image 3", [null, "Ana"], all)).toBeUndefined();
+});
+
+test("a stored prompt is renumbered to today's order, and one whose portrait isn't sent today points at no image", () => {
+  const prompt = "the person from image 1, tall, greets the person from image 2. The same person from image 1 smiles.";
+  expect(renumbered(prompt, ["Ana", null], ["Ana", null])).toBe(prompt);
+  expect(renumbered(prompt, ["Ana", null], [null, "Ana"])).toBe(
+    "the person from image 2, tall, greets the person from image 1. The same person from image 2 smiles.",
+  );
+  expect(renumbered(prompt, ["Ana", null], [null])).toBe("a person, tall, greets the person from image 1. The same person smiles.");
 });

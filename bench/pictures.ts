@@ -103,17 +103,25 @@ async function drawSet(args: string[]) {
   const started = Date.now();
   for (const [world, { saves: savesFolder, messages }] of Object.entries(set.worlds)) {
     const { saves, id } = openSaves(savesFolder);
-    // Only scenePayload is used, which draws nothing itself.
+    // Only scenePayload and referenced are used, which draw nothing themselves.
     const pipeline = imagePipeline(saves, { local: draw } as unknown as Record<string, ImageAdapter>, settings);
+    const portraitAt = new Map(saves.portraits(id).map(({ npc, messageId }) => [npc, messageId]));
     for (const message of messages) {
-      const prompt = saves.gallery(id).find(({ kind, ref }) => kind === "scene" && ref === message)?.prompt;
+      const stored = saves.gallery(id).find(({ kind, ref }) => kind === "scene" && ref === message)?.prompt;
       const pictured = saves.pictured(id, { kind: "scene", ref: message });
-      if (!prompt || !pictured) fail(`${world}: no Scene Image with its prompt and people at Message ${message}.`);
+      if (!stored || !pictured) fail(`${world}: no Scene Image with its prompt and people at Message ${message}.`);
+      // Renumbered to today's order, as the stored prompt's numbers are those it was drawn with, and only those it numbered are
+      // sent, as a portrait drawn since has no number in it; so a change to whose portraits go in, or their order, is judged fairly.
+      const was = numberedAs(stored, pictured, (person) => (portraitAt.get(person) ?? Number.POSITIVE_INFINITY) <= message);
+      if (!was) console.warn(`${world} M${message}: whom its images were can't be told, so it is drawn as stored.`);
+      const sent = was ? pictured.filter((person) => was.includes(person)) : pictured;
+      const prompt = was ? renumbered(stored, was, pipeline.referenced(id, sent)) : stored;
+      if (prompt !== stored) console.log(`${world} M${message}: its images renumbered to today's order.`);
       for (const seed of seeds) {
-        const payload = { ...pipeline.scenePayload(id, prompt, pictured), seed };
+        const payload = { ...pipeline.scenePayload(id, prompt, sent), seed };
         // shortcut: today's portraits, so one redrawn, renamed or gone since differs from the original's; the same for both runs, so fair.
-        const portraits = pictured.filter((person) => saves.portraitOf(id, person)).length;
-        if (payload.reference_images.length < Math.min(portraits, pictured.length))
+        const portraits = sent.filter((person) => saves.portraitOf(id, person)).length;
+        if (payload.reference_images.length < portraits)
           console.warn(`${world} M${message}: ${payload.reference_images.length} of ${portraits} portraits sent, by the Settings' limit.`);
         const at = Date.now();
         const file = `${world}-M${message}-s${seed}.png`;
@@ -130,6 +138,31 @@ async function drawSet(args: string[]) {
   }
   console.log(`Drew ${run.pictures.length} pictures in ${((Date.now() - started) / 60_000).toFixed(1)} minutes into ${folder}.`);
 }
+
+type Pictured = (string | null)[];
+// Any case, as a mark opening a sentence may be capitalised.
+const IMAGE = /\b(the) (same )?person from image (\d+)/gi;
+
+/**
+ * Whom a stored Scene Image prompt numbers as image 1, 2 and on, as Simple Local numbered them when it was drawn: of those
+ * pictured who had a portrait by then, the PC first under the limit, in the prompt's order. Undefined when that can't be told.
+ * shortcut: assumes Simple Local drew the Saves, as the set's were, and a portrait from the scene's own Turn came before it; store
+ * whom each image was with the scene if a set comes from another mode.
+ */
+export function numberedAs(prompt: string, pictured: Pictured, hadPortrait: (person: string | null) => boolean) {
+  const numbers = new Set([...prompt.matchAll(IMAGE)].map((match) => Number(match[3])));
+  const portrayed = pictured.filter(hadPortrait);
+  const kept = [...portrayed.filter((person) => person === null), ...portrayed.filter((person) => person !== null)].slice(0, numbers.size);
+  const ordered = portrayed.filter((person) => kept.includes(person));
+  return ordered.length === numbers.size && ordered.every((_, at) => numbers.has(at + 1)) ? ordered : undefined;
+}
+
+/** The prompt with each "image N" pointing at the same person in today's order, `now`, or at no image where theirs isn't sent. */
+export const renumbered = (prompt: string, was: Pictured, now: Pictured) =>
+  prompt.replace(IMAGE, (_, the: string, same: string | undefined, number: string) => {
+    const image = now.indexOf(was[Number(number) - 1]!) + 1;
+    return image ? `${the} ${same ?? ""}person from image ${image}` : same ? `${the} same person` : the === "The" ? "A person" : "a person";
+  });
 
 type Drew = Pick<Run, "seeds" | "pictures">;
 /** The pictures both runs drew of one scene at the same place in their seeds, each pair's sides shuffled so X is A or B by chance. */

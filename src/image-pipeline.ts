@@ -744,6 +744,8 @@ export function imagePipeline(
   const pipeline = {
     /** The request a Scene Image's prompt is drawn from, so the picture bench redraws a stored one as the app would. */
     scenePayload,
+    /** Whose portraits a Scene Image sends, in its images' order, so the picture bench renumbers a stored prompt to it. */
+    referenced,
     ready: () => Boolean(ready()),
     /** Whether any Save, or the New Story form, has a picture drawing or waiting. */
     busy: () => work.size > 0 || drawingEarly > 0,

@@ -1,7 +1,7 @@
 // What code can count on a play's page without a judge: worn words, repeats, rules kept and Checks, by thirds of the story,
 // as rates to compare run against run, never faults or a pass mark (a count is not quality).
 import { existsSync, readFileSync } from "node:fs";
-import { CheckRequest } from "../src/check-resolver";
+import { CheckRequest, resolveCheck } from "../src/check-resolver";
 import { countWords } from "../src/limits";
 import { REPLY_WORDS } from "../src/prompt-assembler";
 import { PC_LINE, spokenLineFault } from "../src/turn-engine";
@@ -22,6 +22,16 @@ export function readLogged(file: string): Logged {
 
 /** A Check's difficulty as 1 (Easy) to 4 (Very Hard), not its target, which the app retunes (Moderate went to 8). */
 export const difficultyRank = (difficulty: string) => CheckRequest.shape.difficulty.options.indexOf(difficulty as never) + 1;
+
+/** The bench's near-miss margin, as the bench server rolls with it. */
+export const NEAR_MISS = 3;
+/** A difficulty's chance of failing on a fair d20, by the app's own resolver, so it follows any retune of the targets. */
+export const failChance = (difficulty: string, margin = NEAR_MISS) =>
+  difficultyRank(difficulty) === 0
+    ? 0
+    : Array.from({ length: 20 }, (_, at) => resolveCheck({ action: "-", difficulty: difficulty as never }, () => at + 1, margin)).filter(
+        ({ outcome }) => outcome === "failure",
+      ).length / 20;
 
 const SPEAKER = /^\s*\[([^[\]]+)\]:(.*)$/;
 const words = (text: string) =>
@@ -143,6 +153,8 @@ export function textCounts(messages: Message[], checks: Check[], pcName: string,
     if (rank > 0) {
       count("ranked", third);
       count("difficulty", third, rank);
+      count("expectedFailed", third, failChance(check.difficulty));
+      if (rank >= 3) count("hard", third);
     }
   }
   for (const turn of logged("Turn committed")) if (Number(turn.message) > after) count("retries", thirdOfId(Number(turn.message)), Number(turn.attempts) - 1);
@@ -179,6 +191,10 @@ export function textCounts(messages: Message[], checks: Check[], pcName: string,
   put("checks.per10", rate("checks", 10));
   put("checks.failedShare", rate("checksFailed", 100, "checks"));
   put("checks.difficulty", rate("difficulty", 1, "ranked"));
+  // The fail share the difficulties asked would give on fair dice: the Narrator's part, apart from the dice's luck.
+  // shortcut: today's targets, so plays from before 2026-12-03 (Moderate at 10, not 8) read about 10 points low; compare within one side of it.
+  put("checks.expectedFailShare", rate("expectedFailed", 100, "ranked"));
+  put("checks.hardShare", rate("hard", 100, "ranked"));
   // From the log alone, so over the play, not by thirds.
   for (const key of ["pcLineRetries", "longSpeechKept", "pcLinePassed"]) flat[`text.${key}`] = round(rate(key, 100)());
   flat["text.voices.shared"] = round(sharedVoice(lines.filter(({ third }) => third !== undefined)));

@@ -118,3 +118,21 @@ test("a play continued from a kept Save counts only what it played on, knowing w
   expect(counts["text.newSpeakers"]).toBe(50);
   expect(counts["text.checks.per10"]).toBe(0);
 });
+
+test("Checks by thirds: the fail share fair dice would give the difficulties asked, and the share Hard or harder", () => {
+  const replies = Array.from({ length: 6 }, () => "A deed.");
+  const check = (messageId: number, difficulty: string, outcome: string) => ({ messageId, difficulty, outcome });
+  // Two replies a third: Messages 2 and 4 first, 6 and 8 middle, 10 and 12 last.
+  const counts = textCounts(
+    story(replies),
+    [check(2, "Easy", "success"), check(4, "Moderate", "failure"), check(6, "Hard", "failure"), check(10, "Very Hard", "success")],
+    "Nell",
+  );
+  // On a d20 with the near-miss band of 3: Easy fails on 1, Moderate 1-4, Hard 1-11, Very Hard 1-16.
+  expect(counts["text.checks.expectedFailShare.first"]).toBe(12.5);
+  expect(counts["text.checks.expectedFailShare.middle"]).toBe(55);
+  expect(counts["text.checks.expectedFailShare.last"]).toBe(80);
+  expect(counts["text.checks.failedShare.first"]).toBe(50);
+  expect(counts["text.checks.hardShare.first"]).toBe(0);
+  expect(counts["text.checks.hardShare"]).toBe(50);
+});

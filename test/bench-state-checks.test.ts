@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
-import { stateFaults } from "../bench/state-checks";
-import type { State } from "../src/state-applier";
+import { knowsChanges, stateFaults } from "../bench/state-checks";
+import { KEEP_KNOWS } from "../src/knowledge-folds";
+import { MAX_NPC_KNOWS, type State } from "../src/state-applier";
 
 const state = (fields: Partial<State>) => ({ storyTime: null, npcKnows: {}, looseEnds: [], ...fields }) as State;
 const at = (day: number, timeOfDay: string) => ({ day, date: "Monday", timeOfDay });
@@ -48,4 +49,22 @@ test("a Loose End resolved and then back on a Turn counts as reopened, but not w
     ])["stateFaults.looseEndReopened"];
   expect(reopened("choice")).toBe(1);
   expect(reopened("edit")).toBe(0);
+});
+
+test("the transcript calls a lost knows entry folded only when a fold could have made the list", () => {
+  const facts = (n: number, tag = "fact") => Array.from({ length: n }, (_, i) => `${tag} ${i}`);
+  // A Regenerate replacing someone's one entry is no fold.
+  expect(knowsChanges("Kit", ["Nell has the key."], ["Nell lost the key."])).toEqual([
+    "Kit now knows: Nell lost the key.",
+    "Kit no longer knows: Nell has the key.",
+  ]);
+  // Nor is a Regenerate replacing a long list whole.
+  expect(knowsChanges("Kit", facts(8), facts(8, "other")).filter((line) => line.includes("folded"))).toEqual([]);
+  // A fold: the oldest entries into one summary first, the newest kept.
+  const was = facts(13);
+  const lines = knowsChanges("Kit", was, ["summary", ...was.slice(-KEEP_KNOWS)]);
+  expect(lines.filter((line) => line.startsWith("Kit has folded into a summary:"))).toHaveLength(13 - KEEP_KNOWS);
+  // A full list dropping its oldest for a new one is the cap making room.
+  const full = facts(MAX_NPC_KNOWS);
+  expect(knowsChanges("Kit", full, [...full.slice(1), "new"])).toContain("Kit has dropped, for room: fact 0");
 });

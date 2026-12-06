@@ -62,7 +62,7 @@ import { fakeImages, fakeTextProvider } from "../src/fake-services";
 import { log, setLogLevel, startLog } from "../src/logger";
 import { CONTINUE, messageWindow } from "../src/prompt-assembler";
 import { startServer } from "../src/rest-api";
-import { MAX_NPC_KNOWS, memoriesSent, type State, StateOperation } from "../src/state-applier";
+import { memoriesSent, type State, StateOperation } from "../src/state-applier";
 import { SCENE_PEOPLE } from "../src/limits";
 import { OPENING_SNAPSHOT, saveStore } from "../src/save-store";
 import { localIsSetUp } from "../src/graph-builder";
@@ -81,7 +81,7 @@ import { liveFile, livePlay, randomStory, sendAction } from "./live";
 import { resultFiles } from "./result-files";
 import { capsOf, GENRES, type GenreKey, JUDGE_RULES, JudgeReply, MISTAKES, RUBRIC, RUBRIC_VERSION, scorePlay } from "./rubric";
 import { keptBeside, pastRunFor } from "./estimate";
-import { stateFaults } from "./state-checks";
+import { knowsChanges, stateFaults } from "./state-checks";
 import { NEAR_MISS, difficultyRank, leanWords, phraseRate, readLogged, textCounts } from "./text-counts";
 import { type Call, tokenTable, tokenUse } from "./token-use";
 import { playDice, seeded } from "./dice";
@@ -469,15 +469,7 @@ function hiddenChanges(before: State, after: State) {
   diff("Loose End", before.looseEnds, after.looseEnds);
   diff("Died", before.dead ?? [], after.dead ?? []);
   for (const name of new Set([...Object.keys(before.npcKnows), ...Object.keys(after.npcKnows)])) {
-    const [was, now] = [before.npcKnows[name] ?? [], after.npcKnows[name] ?? []];
-    for (const text of now.filter((item) => !was.includes(item))) lines.push(`${name} now knows: ${text}`);
-    // Shown too, as a judge took a fact a Regenerate dropped for one it kept.
-    // A full list that dropped its oldest for a new one is the cap making room, as judges read "no longer knows" as knowledge wiped.
-    const room = was.length >= MAX_NPC_KNOWS && now.length >= MAX_NPC_KNOWS;
-    // A fold puts its summary first, where the entries it stands for were, and nothing else adds an entry there.
-    const folded = was.length > 0 && now.length > 0 && !was.includes(now[0]!);
-    for (const text of was.filter((item) => !now.includes(item)))
-      lines.push(`${name} ${folded ? "has folded into a summary" : room ? "has dropped, for room" : "no longer knows"}: ${text}`);
+    lines.push(...knowsChanges(name, before.npcKnows[name] ?? [], after.npcKnows[name] ?? []));
   }
   // Its words too, as a long story is judged on lore staying true, and an entry rewritten keeps its title.
   diff(

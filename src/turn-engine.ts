@@ -49,7 +49,7 @@ import {
 } from "./state-applier";
 import { duePlan, nearPc, offeredEarlier, PAST_HOURS, planOffered, replyBefore } from "./due-plans";
 import { countWords, withinLimit } from "./limits";
-import { knownChoices, secretWords, unreadIn, withoutTheDead, withoutUnread, writeChoices } from "./known-choices";
+import { knownChoices, leftSent, secretWords, unreadIn, withoutLeftBehind, withoutTheDead, withoutUnread, writeChoices } from "./known-choices";
 import { estimateTokens, wholeWord } from "./lore-activation";
 import { type Upkeep, upkeepOperations } from "./state-upkeep";
 import { keepSummary, summaryDue } from "./story-summary";
@@ -1351,6 +1351,7 @@ export async function newChoices(
         place: state.scene.location,
         present: state.scene.visibleCast.filter((name) => state.pcKnown.npcs.includes(name)),
         ...(state.dead.some((name) => state.pcKnown.npcs.includes(name)) && { dead: state.dead.filter((name) => state.pcKnown.npcs.includes(name)) }),
+        ...leftSent(state),
       },
       // The latest only, as every press adds three and the prompt must stay lean; code checks against them all below.
       offered: offered.slice(-OFFERED_SENT),
@@ -1361,7 +1362,7 @@ export async function newChoices(
     if (!signal.aborted) log.warning("turn", "New Choices failed", { save: id, message: messageId, asked: before.asked + 1, ...errorFields(error) });
     throw error;
   });
-  const alive = written && withoutTheDead(written, state, storyInLog);
+  const alive = written && withoutLeftBehind(withoutTheDead(written, state, storyInLog), state, reply.text, storyInLog);
   const seen = [save.startingHook ?? "", ...earlier.map(({ text }) => text), about.pc, about.theme].join("\n");
   // Unlike each other too, as five asked for can hold the same approach in other words.
   const unlike = forThePc(alive && knownChoices(alive, state, seen, reply.text, storyInLog), save.pc.name)
@@ -1649,10 +1650,11 @@ async function narrate(
             present: narrated.next.scene.visibleCast.filter((name) => narrated.next.pcKnown.npcs.includes(name)),
             // So a Choice dropped for asking something of one isn't written again. Only once someone has died, to keep the call lean.
             ...(knownDead.length > 0 && { dead: knownDead }),
+            ...leftSent(narrated.next),
           },
         }).then((written) => {
           const storyInLog = upkeep?.settings.read().storyInLog ?? false;
-          const alive = written && withoutTheDead(written, { ...narrated.next, dead }, storyInLog);
+          const alive = written && withoutLeftBehind(withoutTheDead(written, { ...narrated.next, dead }, storyInLog), narrated.next, narration, storyInLog);
           // Held to what the PC knows, as a Choice may still build on a word only the secrets hold.
           return alive && upkeep && seen !== undefined
             ? knownChoices(alive, narrated.next, [seen(), about?.pc ?? "", about?.theme ?? ""].join(" "), narration, storyInLog)

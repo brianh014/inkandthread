@@ -157,8 +157,8 @@ export const echoes = (words: string[], text: string) => words.filter((word) => 
 /**
  * Whether a plan is an old one's deed again, by two of the old one's deed words, as "search the chimney at seven" came back as
  * "search the chimney at half past". shortcut: by words, so a deed put off in other words isn't caught, and a new deed on the
- * same two things (hiding the ledger in the stacks it was to be searched for in) loses its plan until the next move; compare
- * by meaning if the bench shows either.
+ * same two things away from the PC (hiding the ledger in the stacks it was to be searched for in) loses its plan until the next
+ * move; compare by meaning if the bench shows either.
  */
 export const sameDeed = (old: string, plan: string) => echoes(deedWords(old), plan) >= 2;
 
@@ -933,7 +933,16 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     // for the same goal in other words.
     const locked = new Set(kept.filter(keepsPlan));
     const notTaken = [...locked].filter((change) => change.plan && change.plan !== threadsPlan[change.thread!]).length;
-    const putOff = new Set(kept.filter(({ thread, plan }) => thread !== null && !!plan && fell.has(thread) && sameDeed(threadsPlan[thread] ?? "", plan)));
+    const echoing = kept.filter(({ thread, plan }) => thread !== null && !!plan && fell.has(thread) && sameDeed(threadsPlan[thread] ?? "", plan));
+    // Never one whose now tells the deed done, or one with the PC or those with them for a deed that wasn't, as either is word of
+    // the deed reaching the PC, which the prompt asks for and which tells the deed in its words: a plan for the PC's new companion
+    // was dropped on two (ticket 212).
+    // shortcut: a deed put off with the PC's name added, or a now that only readies it, slips through; compare by meaning if seen.
+    const followUp = ({ thread, plan, now }: ThreadMove) => {
+      const old = threadsPlan[thread!]!;
+      return shownDone(old, threadsNow[thread!] ?? "", now ?? "") || (near(plan!) === 2 && near(old) < 2);
+    };
+    const putOff = new Set(echoing.filter((change) => !followUp(change)));
     const plan = Object.fromEntries(
       kept.flatMap((change) =>
         change.now === null
@@ -1100,6 +1109,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       // Marks on no place given, naming someone, or already held.
       ...(unmarked > 0 && { marksDropped: unmarked }),
       ...(putOff.size > 0 && { putOff: putOff.size }),
+      ...(echoing.length > putOff.size && { followUps: echoing.length - putOff.size }),
       // Plans the move gave for threads whose plan stood, so were not taken.
       ...(notTaken > 0 && { planKept: notTaken }),
       ...(withoutParts > 0 && { withoutPart: withoutParts }),

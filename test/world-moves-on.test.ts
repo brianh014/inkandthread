@@ -1040,6 +1040,29 @@ test("a deed whose time has come reaches the move as a due deed, and one given a
   expect(log).toContain('"putOff":1');
 });
 
+test.each([
+  ["comes to the PC", "The thief has the ledger.", "Kit will meet Ash at the dock, running from the library stacks."],
+  [
+    "follows a now that tells the deed",
+    "The thief robbed the library stacks at noon.",
+    "The thief will hide the ledger from the library stacks at the vicarage.",
+  ],
+])("a plan for a due deed that %s keeps its plan, though it tells the deed in the deed's words", async (_, now, word) => {
+  play(narration("Ash waits.", hoursOn(4, "noon")), moved({ ...change(THIEF, now), plan: word, plan_in_hours: 3 }), narration("Ash waits on."));
+  const id = planned(11);
+
+  const log = await logOf(async () => {
+    expect((await turn(id, "I wait.")).ok).toBe(true);
+    expect((await turn(id, "I wait on.")).ok).toBe(true);
+  }, "info");
+
+  const state = store().latestState(id);
+  expect(state.threadsPlan[THIEF]).toBe(word);
+  expect(state.threadsDue[THIEF]).toBe(15);
+  expect(log).not.toContain('"putOff"');
+  expect(log).toContain('"followUps":1');
+});
+
 test("a thread whose own plan falls due in the move isn't closed by it, so word of the deed can reach the page first", async () => {
   play(
     narration("Ash waits.", hoursOn(4, "noon")),

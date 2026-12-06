@@ -933,16 +933,13 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     // for the same goal in other words.
     const locked = new Set(kept.filter(keepsPlan));
     const notTaken = [...locked].filter((change) => change.plan && change.plan !== threadsPlan[change.thread!]).length;
+    // Never one with the PC or those with them for a deed that wasn't, as that is word of the deed reaching the PC, which the prompt
+    // asks for and which tells the deed in its words: a plan for the PC's new companion was dropped on two (ticket 212). Not by the
+    // now telling the deed, as a now telling why it didn't happen has the same words.
+    // shortcut: a deed put off that names the PC or their company anyway (its doer now in the scene, or "after Ash sleeps") keeps
+    // its new hour; compare by meaning if moves slip through that way.
     const echoing = kept.filter(({ thread, plan }) => thread !== null && !!plan && fell.has(thread) && sameDeed(threadsPlan[thread] ?? "", plan));
-    // Never one whose now tells the deed done, or one with the PC or those with them for a deed that wasn't, as either is word of
-    // the deed reaching the PC, which the prompt asks for and which tells the deed in its words: a plan for the PC's new companion
-    // was dropped on two (ticket 212).
-    // shortcut: a deed put off with the PC's name added, or a now that only readies it, slips through; compare by meaning if seen.
-    const followUp = ({ thread, plan, now }: ThreadMove) => {
-      const old = threadsPlan[thread!]!;
-      return shownDone(old, threadsNow[thread!] ?? "", now ?? "") || (near(plan!) === 2 && near(old) < 2);
-    };
-    const putOff = new Set(echoing.filter((change) => !followUp(change)));
+    const putOff = new Set(echoing.filter(({ thread, plan }) => !(near(plan!) === 2 && near(threadsPlan[thread!]!) < 2)));
     const plan = Object.fromEntries(
       kept.flatMap((change) =>
         change.now === null
@@ -954,6 +951,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
               : [[change.thread ?? change.truth!, change.plan] as const],
       ),
     );
+    const followUps = echoing.filter((change) => !putOff.has(change) && plan[change.thread!] === change.plan).length;
     const knows: Record<string, string[]> = {};
     // Nothing for someone with the PC, as they learn only on the page, which npc_learns records: a move gave the chief "Vik is
     // alive" in the very room where the PC saw him learn nothing, and a first part given there was told at once (ticket 113).
@@ -1109,7 +1107,8 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       // Marks on no place given, naming someone, or already held.
       ...(unmarked > 0 && { marksDropped: unmarked }),
       ...(putOff.size > 0 && { putOff: putOff.size }),
-      ...(echoing.length > putOff.size && { followUps: echoing.length - putOff.size }),
+      // Plans echoing a due deed kept as word of it reaching the PC.
+      ...(followUps > 0 && { followUps }),
       // Plans the move gave for threads whose plan stood, so were not taken.
       ...(notTaken > 0 && { planKept: notTaken }),
       ...(withoutParts > 0 && { withoutPart: withoutParts }),

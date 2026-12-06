@@ -1497,7 +1497,7 @@ async function run() {
   writeFileSync(join(folder, "result.json"), JSON.stringify(result, null, 2));
 
   if (set) {
-    callbackSheet(folder, result, set);
+    callbackSheet(folder, result, set, settings.read().textRecentMessages);
     console.log(`\nTo judge it, follow ${relative(process.cwd(), join(folder, "callbacks-judge.md"))}.`);
   } else if (judge === "narrator") {
     const calls: Call[] = [];
@@ -1554,11 +1554,10 @@ function keptStory() {
 }
 
 /** After a callback run's plays: each callback's code pass, age and reach, in result.json, and the sheet a blind judge marks. */
-function callbackSheet(folder: string, result: Result, set: CallbackSet) {
+function callbackSheet(folder: string, result: Result, set: CallbackSet, windowMessages: number) {
   const { messages, sceneMemories, notes, memoryStart } = keptStory();
-  // The app's default window, as the bench sets no textRecentMessages; pass it here if a run ever does.
-  const window = messageWindow(messages, sceneMemories, memoryStart);
-  const windowStart = window[0]?.id ?? messages.length + 1;
+  const window = messageWindow(messages, sceneMemories, memoryStart, windowMessages);
+  const windowStart = window[0]?.id ?? (messages.at(-1)?.id ?? 0) + 1;
   // As the prompt sends them: the Messages it sends whole, and the memories as this run sends them (gists, or dropped).
   // shortcut: every string of the state but its memories stands for the notes every prompt carries; narrow it if a field isn't sent.
   const pieces = {

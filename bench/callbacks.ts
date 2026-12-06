@@ -4,7 +4,7 @@
 import { z } from "zod";
 
 export const KINDS = ["who", "where", "when", "said", "looked", "promised"] as const;
-/** How far back the source is: after the last Scene Memory (sent whole), or in the newer or older half of the memories. */
+/** How far back the source is: in the Messages the prompt sends whole, or in the newer or older half of what came before. */
 export const AGES = ["recent", "newer", "older"] as const;
 /**
  * Where the fact's words still reach the Narrator, the first of: the Messages sent whole, the notes every prompt carries (the

@@ -24,6 +24,20 @@ test("a callback's age is recent from the window's start, then the newer or olde
   expect([ageOf(201, 201), ageOf(150, 201), ageOf(100, 201)]).toEqual(["recent", "newer", "older"]);
 });
 
+test("a fact reaches the Narrator by the first place where one piece holds all its words", () => {
+  const texts = {
+    window: ["Price in the kitchen", "the Anchor"],
+    notes: strings({ summary: "Crane drowned", pcKnown: { facts: ["Anchor"] } }),
+    memories: ["Crane drowned at the Anchor"],
+  };
+  expect(reachOf(["Price"], texts)).toBe("window");
+  expect(reachOf(["Crane"], texts)).toBe("notes");
+  expect(reachOf(["Crane", "Anchor"], texts)).toBe("memories");
+  expect(reachOf(["Grout"], texts)).toBe("nowhere");
+  // Words apart in two Messages don't reach together.
+  expect(reachOf(["Price", "Anchor"], texts)).toBe("nowhere");
+});
+
 test("with no Scene Memory, a callback reaches the window only from the Messages the prompt sends whole (ticket 203)", () => {
   const messages = Array.from({ length: 60 }, (_, at) => ({ id: at + 1, role: "narrator", text: `Message ${at + 1}` })) as Message[];
   const sheet = (memoryStart: number) => {

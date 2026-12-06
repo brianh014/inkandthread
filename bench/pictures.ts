@@ -14,7 +14,7 @@ import { comfyImages } from "../src/comfyui";
 import { localIsSetUp } from "../src/graph-builder";
 import type { ImageAdapter } from "../src/image-adapter";
 import { imagePipeline, LIKENESS, pcLooks, pcNow } from "../src/image-pipeline";
-import { imageType, saveStore } from "../src/save-store";
+import { extension, saveStore } from "../src/save-store";
 import { settingsStore } from "../src/settings-store";
 
 const ROOT = dirname(import.meta.dir);
@@ -125,10 +125,11 @@ async function drawSet(args: string[]) {
         if (payload.reference_images.length < portraits)
           console.warn(`${world} M${message}: ${payload.reference_images.length} of ${portraits} portraits sent, by the Settings' limit.`);
         const at = Date.now();
-        const file = `${world}-M${message}-s${seed}.png`;
+        const name = `${world}-M${message}-s${seed}`;
         // One that fails is left out, and the judge pairs only what both runs drew, so a long run isn't lost to one picture.
-        const bytes = await draw(payload, AbortSignal.timeout(10 * 60_000)).catch((error) => console.error(`${file} failed: ${error}`));
+        const bytes = await draw(payload, AbortSignal.timeout(10 * 60_000)).catch((error) => console.error(`${name} failed: ${error}`));
         if (!bytes) continue;
+        const file = `${name}.${extension(bytes)}`;
         writeFileSync(join(folder, file), bytes);
         run.pictures.push({ file, world, message, seed, prompt, references: payload.reference_images.length, ms: Date.now() - at });
         // After every picture, so a run stopped part way keeps what it drew.
@@ -220,15 +221,18 @@ function judgePairs(nameA: string, nameB: string) {
     const [bytesA, bytesB] = [readFileSync(join(a!.folder, drawnA.file)), readFileSync(join(b!.folder, drawnB.file))];
     const [bytesX, bytesY] = x === "A" ? [bytesA, bytesB] : [bytesB, bytesA];
     key.push({ pair, file: drawnA.file, x, same: Buffer.compare(bytesA, bytesB) === 0 });
-    writeFileSync(join(folder, `p${pair}-X.png`), plainPng(bytesX));
-    writeFileSync(join(folder, `p${pair}-Y.png`), plainPng(bytesY));
+    const [fileX, fileY] = [`p${pair}-X.${extension(bytesX)}`, `p${pair}-Y.${extension(bytesY)}`];
+    // A judge could tell the runs apart by their files' formats, so whoever runs it is told.
+    if (extension(bytesX) !== extension(bytesY)) console.warn(`Pair ${pair}: the runs drew in different formats, which the judge can see.`);
+    writeFileSync(join(folder, fileX), plainPng(bytesX));
+    writeFileSync(join(folder, fileY), plainPng(bytesY));
     if (scene !== `${drawnA.world}-${drawnA.message}`) {
       scene = `${drawnA.world}-${drawnA.message}`;
       lines.push(...sceneHeader(set, drawnA.world, drawnA.message, folder));
     }
     lines.push(`### Pair ${pair}`, "");
     if (X.prompt !== Y.prompt) lines.push(`Prompt for X: ${X.prompt}`, "", `Prompt for Y: ${Y.prompt}`, "");
-    lines.push(`- X: p${pair}-X.png`, `- Y: p${pair}-Y.png`, "");
+    lines.push(`- X: ${fileX}`, `- Y: ${fileY}`, "");
   }
   writeFileSync(join(folder, "pairs.md"), lines.join("\n"));
   writeFileSync(keyOf(folder), JSON.stringify({ a: a!.folder, b: b!.folder, pairs: key }, null, 2));
@@ -239,9 +243,12 @@ function judgePairs(nameA: string, nameB: string) {
 // Beside the judge's folder, not in it, so the judge never sees which side is which.
 const keyOf = (folder: string) => `${resolve(folder)}.key.json`;
 
-/** A portrait's file for the judge, named by its real format, as an upload can be a JPEG or WebP that some readers refuse as .png. */
-export const portraitFile = (world: string, person: string | null, bytes: Uint8Array) =>
-  `portraits/${safe(world)}-${safe(person ?? "pc")}.${imageType(bytes)?.split("/")[1] ?? "png"}`;
+/**
+ * A portrait's file for the judge, named by its real format, as an upload can be a JPEG or WebP that some readers refuse as .png,
+ * and by its id, as two names `safe` folds alike, such as "Anne Marie" and "Anne-Marie", would overwrite each other.
+ */
+export const portraitFile = (world: string, person: string | null, ref: number, bytes: Uint8Array) =>
+  `portraits/${safe(world)}-${safe(person ?? "pc")}-${ref}.${extension(bytes)}`;
 
 const opened = new Map<string, ReturnType<typeof openSaves>>();
 /** The scene's story, prompt and people, once before its pairs. */
@@ -256,7 +263,9 @@ function sceneHeader(set: z.infer<typeof PictureSet>, world: string, message: nu
         ? pcLooks(pcNow(pc, state), state.inventory.wearing)
         : (state.npcs.find(({ name }) => name === person)?.appearance ?? "(not in the Lore)");
     const portrait = saves.portraitOf(id, person);
-    const file = portrait ? portraitFile(world, person, portrait.bytes) : "";
+    // Matched by exact name, as portraitOf matches.
+    const ref = saves.portraits(id).find(({ npc }) => npc === person)?.id ?? 0;
+    const file = portrait ? portraitFile(world, person, ref, portrait.bytes) : "";
     if (portrait) writeFileSync(join(folder, file), plainPng(portrait.bytes));
     return `- ${person ?? `${pc.name} (the PC)`}: ${looks}${portrait ? ` Portrait: ${file}` : " (no portrait)"}`;
   });
@@ -312,7 +321,7 @@ export function tally(key: Key[], verdicts: z.infer<typeof Verdicts>) {
     // The same picture on both sides can't be better, whatever the judge said.
     const winner = verdict === "tie" || keyed.same ? "ties" : (verdict === "X") === (keyed.x === "A") ? "a" : "b";
     const world = keyed.file.split("-M")[0]!;
-    const scene = keyed.file.replace(/-s\d+\.png$/, "");
+    const scene = keyed.file.replace(/-s\d+\.\w+$/, "");
     worlds[world] ??= zero();
     scenes[scene] ??= zero();
     for (const count of [all, worlds[world], scenes[scene]]) {

@@ -69,7 +69,7 @@ import { CONTINUE, messageWindow, WINDOW_MESSAGES } from "../src/prompt-assemble
 import { startServer } from "../src/rest-api";
 import { memoriesSent, type State, StateOperation } from "../src/state-applier";
 import { SCENE_PEOPLE } from "../src/limits";
-import { OPENING_SNAPSHOT, saveStore } from "../src/save-store";
+import { extension, OPENING_SNAPSHOT, saveStore } from "../src/save-store";
 import { localIsSetUp } from "../src/graph-builder";
 import { reviewerSettings, settingsStore } from "../src/settings-store";
 import { withCommand } from "../src/command-provider";
@@ -852,8 +852,8 @@ async function openPlay(
     const switches = memorySwitches();
     const memory = switches ? ` The oldest Scene Memories ${switches.drop ? "dropped" : "sent as gists"} past ${switches.ceiling ?? "the app's"} tokens.` : "";
     const setup = `Narrator host: ${textHost ? `${textHost}${textHostFallback ? ", falling back" : ", no fallback"}` : "any"}. Recent Messages: ${textRecentMessages}.${memory}`;
-    writeFileSync(join(folder, "transcript.md"), transcript(world, saves, id, steps, setup, resumed));
-    if (draw) keepPictures(saves, id, join(folder, "pictures"));
+    const kept = draw ? keepPictures(saves, id, join(folder, "pictures")) : undefined;
+    writeFileSync(join(folder, "transcript.md"), transcript(world, saves, id, steps, setup, kept, resumed));
     // A callback keeps only its reply, as 150 copies of a long Save are gigabytes.
     const reply = saves.messages(id).findLast(({ role, id: at }) => role === "narrator" && at > (resumed?.message ?? 0));
     if (callbacksFile && reply) writeFileSync(join(folder, "reply.md"), reply.text);
@@ -928,16 +928,23 @@ async function play(
   return finish(world, rounds);
 }
 
-/** Each drawn picture as a file named as the transcript names it, so a judge can look at it. */
+/**
+ * Each drawn picture as a file, named by its real format and, for a portrait, its id as well, as two names `safe` folds alike
+ * would overwrite each other. The names by gallery entry, for the transcript.
+ */
 function keepPictures(saves: ReturnType<typeof saveStore>, id: string, into: string) {
   mkdirSync(into, { recursive: true });
+  const names = new Map<string, string>();
   for (const { kind, ref, npc } of saves.gallery(id)) {
     const bytes =
       kind === "scene" ? saves.sceneImage(id, ref) : kind === "portrait" ? saves.portrait(id, ref) : kind === "original" ? saves.original(id, ref) : undefined;
-    if (bytes) writeFileSync(join(into, pictureName(kind, ref, npc)), bytes);
+    if (!bytes) continue;
+    const name = `${kind}-${kind === "scene" ? ref : `${safe(npc ?? "pc")}-${ref}`}.${extension(bytes)}`;
+    writeFileSync(join(into, name), bytes);
+    names.set(`${kind}-${ref}`, name);
   }
+  return names;
 }
-const pictureName = (kind: string, ref: number, npc: string | null) => `${kind}-${kind === "scene" ? ref : safe(npc ?? "pc")}.png`;
 
 function transcript(
   world: z.infer<typeof World>,
@@ -945,6 +952,7 @@ function transcript(
   id: string,
   steps: Step[],
   setup: string,
+  kept: Map<string, string> | undefined,
   resumed?: { message: number; round: number; state: State },
 ) {
   const checks = new Map(saves.checks(id).map((check) => [check.messageId, check]));
@@ -964,7 +972,8 @@ function transcript(
       const check = checks.get(messageId);
       const rolled = check ? `\n\n> Hidden Check: ${check.action} (difficulty ${check.difficulty}, rolled ${check.roll}): ${check.outcome}` : "";
       const scene = scenes.get(messageId);
-      const drawn = draw ? `\n>\n> Picture: pictures/${pictureName("scene", messageId, null)}` : "";
+      const file = kept?.get(`scene-${messageId}`);
+      const drawn = file ? `\n>\n> Picture: pictures/${file}` : "";
       const pictured = scene ? `\n\n> Picture prompt: ${scene}${drawn}` : "";
       // Numbered, so a Scene Memory's range of Messages can be found in the story.
       const bench = benched.get(messageId);
@@ -975,10 +984,10 @@ function transcript(
     });
   const portraits = gallery
     .filter(({ kind }) => kind === "portrait" || kind === "original")
-    .map(
-      ({ kind, ref, npc, prompt }) =>
-        `- ${npc ?? world.save.pc.name}${kind === "original" ? " (first portrait)" : ""}: ${prompt ?? "(no prompt kept)"}${draw ? ` (pictures/${pictureName(kind, ref, npc)})` : ""}`,
-    );
+    .map(({ kind, ref, npc, prompt }) => {
+      const file = kept?.get(`${kind}-${ref}`);
+      return `- ${npc ?? world.save.pc.name}${kind === "original" ? " (first portrait)" : ""}: ${prompt ?? "(no prompt kept)"}${file ? ` (pictures/${file})` : ""}`;
+    });
   const timeline = steps.map(({ round, action, input, ok, hidden, offered }) => {
     const lines = [...(offered ? [`Offered: ${offered.map((choice) => `"${choice}"`).join(", ")}`] : []), ...hidden];
     return `- Round ${round}, ${action}${input ? ` "${input}"` : ""}${ok ? "" : " (failed)"}${lines.map((line) => `\n  - ${line}`).join("")}`;

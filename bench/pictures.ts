@@ -13,7 +13,7 @@ import { z } from "zod";
 import { comfyImages } from "../src/comfyui";
 import { localIsSetUp } from "../src/graph-builder";
 import type { ImageAdapter } from "../src/image-adapter";
-import { imagePipeline, pcLooks, pcNow } from "../src/image-pipeline";
+import { imagePipeline, LIKENESS, pcLooks, pcNow } from "../src/image-pipeline";
 import { imageType, saveStore } from "../src/save-store";
 import { settingsStore } from "../src/settings-store";
 
@@ -111,7 +111,8 @@ async function drawSet(args: string[]) {
       const pictured = saves.pictured(id, { kind: "scene", ref: message });
       if (!stored || !pictured) fail(`${world}: no Scene Image with its prompt and people at Message ${message}.`);
       // Renumbered to today's order, as the stored prompt's numbers are those it was drawn with, and only those it numbered are
-      // sent, as a portrait drawn since has no number in it; so a change to whose portraits go in, or their order, is judged fairly.
+      // sent, as a portrait drawn since has no number in it; so a change that reorders or drops portraits is judged fairly. One that
+      // sends more can't be, as the prompt names no one it didn't number.
       const was = numberedAs(stored, pictured, (person) => (portraitAt.get(person) ?? Number.POSITIVE_INFINITY) <= message);
       if (!was) console.warn(`${world} M${message}: whom its images were can't be told, so it is drawn as stored.`);
       const sent = was ? pictured.filter((person) => was.includes(person)) : pictured;
@@ -141,28 +142,34 @@ async function drawSet(args: string[]) {
 
 type Pictured = (string | null)[];
 // Any case, as a mark opening a sentence may be capitalised.
-const IMAGE = /\b(the) (same )?person from image (\d+)/gi;
+const IMAGE = /\b(the) (same )?person from image (\d+)(, )?/gi;
 
 /**
- * Whom a stored Scene Image prompt numbers as image 1, 2 and on, as Simple Local numbered them when it was drawn: of those
- * pictured who had a portrait by then, the PC first under the limit, in the prompt's order. Undefined when that can't be told.
- * shortcut: assumes Simple Local drew the Saves, as the set's were, and a portrait from the scene's own Turn came before it; store
- * whom each image was with the scene if a set comes from another mode.
+ * Whom a stored Scene Image prompt numbers as image 1, 2 and on, as Simple Local numbered them when it was drawn: those pictured
+ * who had a portrait by then, in the prompt's order. Undefined when their count isn't the prompt's numbers, so a guess never
+ * points a number at the wrong face: a portrait from the scene's own Message drawn after it, or a scene the limit cut.
+ * shortcut: assumes Simple Local drew the Saves, as the set's were; store whom each image was with the scene if a set comes from
+ * another mode or has more people than the limit.
  */
 export function numberedAs(prompt: string, pictured: Pictured, hadPortrait: (person: string | null) => boolean) {
   const numbers = new Set([...prompt.matchAll(IMAGE)].map((match) => Number(match[3])));
   const portrayed = pictured.filter(hadPortrait);
-  const kept = [...portrayed.filter((person) => person === null), ...portrayed.filter((person) => person !== null)].slice(0, numbers.size);
-  const ordered = portrayed.filter((person) => kept.includes(person));
-  return ordered.length === numbers.size && ordered.every((_, at) => numbers.has(at + 1)) ? ordered : undefined;
+  return portrayed.length === numbers.size && portrayed.every((_, at) => numbers.has(at + 1)) ? portrayed : undefined;
 }
 
-/** The prompt with each "image N" pointing at the same person in today's order, `now`, or at no image where theirs isn't sent. */
-export const renumbered = (prompt: string, was: Pictured, now: Pictured) =>
-  prompt.replace(IMAGE, (_, the: string, same: string | undefined, number: string) => {
+/**
+ * The prompt with each "image N" pointing at the same person in today's order, `now`, or, where theirs isn't sent, written as
+ * the app writes someone with no image: their looks alone, and no likeness sentence once no one is sent.
+ */
+export function renumbered(prompt: string, was: Pictured, now: Pictured) {
+  const text = prompt.replace(IMAGE, (_, the: string, same: string | undefined, number: string, looks: string | undefined) => {
     const image = now.indexOf(was[Number(number) - 1]!) + 1;
-    return image ? `${the} ${same ?? ""}person from image ${image}` : same ? `${the} same person` : the === "The" ? "A person" : "a person";
+    if (image) return `${the} ${same ?? ""}person from image ${image}${looks ?? ""}`;
+    if (same) return `${the} same person${looks ?? ""}`;
+    return looks ? "" : the === "The" ? "A person" : "a person";
   });
+  return was.some((person) => now.includes(person)) ? text : text.replace(` ${LIKENESS}`, "");
+}
 
 type Drew = Pick<Run, "seeds" | "pictures">;
 /** The pictures both runs drew of one scene at the same place in their seeds, each pair's sides shuffled so X is A or B by chance. */

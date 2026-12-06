@@ -213,7 +213,7 @@ export function expandMarks(text: string, npcs: Npc[], pcName: string, reference
   return { prompt: sentences.filter((sentence, at) => sentences.indexOf(sentence) === at).join(" "), pictured };
 }
 
-const LIKENESS = "The people from the images are the same people with their faces preserved, dressed and posed as written here.";
+export const LIKENESS = "The people from the images are the same people with their faces preserved, dressed and posed as written here.";
 
 const NOT_A_NAME = new Set([
   "The",

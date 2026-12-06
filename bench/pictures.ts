@@ -21,7 +21,8 @@ const ROOT = dirname(import.meta.dir);
 const RUNS = join(import.meta.dir, "runs", "pictures");
 const SET = join(import.meta.dir, "pictures", "set.json");
 export const SEEDS = [11, 22, 33];
-// Better by this many pairs of 72 (scaled to the pair count), as two runs of one setup came out within it.
+// Better by this many pairs of 72, scaled to the pair count.
+// shortcut: a first guess, as two runs at one seed draw alike; measure it with one setup drawn at other seeds when a result is close.
 const MARGIN = 10 / 72;
 
 export const PictureSet = z.object({

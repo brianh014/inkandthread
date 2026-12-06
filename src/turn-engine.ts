@@ -1487,10 +1487,11 @@ async function narrate(
         }
       }
       if (edited !== undefined || !none) return;
-      const narration = narrationSoFar(visible);
+      // Without an opening field's name in brackets, as when saved, so it never shows and then goes.
+      const narration = narrationSoFar(visible).replace(OPENING_TAG, "");
       // Held, as no story starts so and isJsonObject refuses it, so the player never sees it stream and restart.
-      // Nor bare space, which would start the stream before the mark is seen.
-      if (!narration.trim() || /^\s*[,:{]/.test(narration)) return;
+      // Nor bare space, which would start the stream before the mark is seen, nor a lowercase word in brackets until its line ends.
+      if (!narration.trim() || /^\s*(?:[,:{]|\[[a-z_]*\]?[ \t]*$)/.test(narration)) return;
       if (narration.length <= narrationSent) return;
       emit("narration", { text: narration.slice(narrationSent) });
       narrationSent = narration.length;

@@ -2150,6 +2150,23 @@ test("narration that starts as JSON is never streamed, so the player sees no res
   expect(events.map(({ event }) => event)).toEqual(["reply", "done"]);
 });
 
+test("a field's name in brackets opening the narration is never streamed, so it never shows and then goes", async () => {
+  const parts = ['{"check":null,"narration":"[che', "ck]", "\\n\\nShe ", 'waits.","state_operations":[]}'];
+  app = startApp(savesDir, async (_prompt, { onText }) => {
+    parts.forEach(onText);
+    return parts.join("");
+  });
+  const id = await app.createSave();
+  const response = await fetch(app.url(`/saves/${id}/turns`), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+    body: JSON.stringify({ input: "I wait." }),
+  });
+
+  const events = await turnEvents(response);
+  expect(events.filter(({ event }) => event === "narration").map(({ data }) => data.text)).toEqual(["She ", "waits."]);
+});
+
 test("a stream of a replacement follows the Turn's contract, restarting after an invalid attempt", async () => {
   const replies = [narration("Rain."), `{"check":null,"narration":"Sn`, narration("Snow.")];
   app = startApp(savesDir, async (_prompt, { onText }) => {

@@ -7,6 +7,7 @@ import {
   knownChoices,
   leftBehind,
   leftSent,
+  takenBack,
   unknownWords,
   unreadIn,
   withoutLeftBehind,
@@ -494,4 +495,29 @@ test("an ordinary word the secrets hold, such as cannot or mistake, isn't taken 
   const secret = { ...state, plotThreads: ["The clerk cannot admit his mistake to the council."] };
   const choices = ["I say I cannot stay.", "I own my mistake.", "I go before the whole council."];
   expect(unknownWords(choices, secret, "Tamsin rides ahead.")).toEqual([[], [], []]);
+});
+
+test("a thing set aside comes back when the move takes or keeps it where it was left, and not when only looked at, asked about or held already", () => {
+  const wrapper = { item: "sealed wrapper with the roster and false wax inside", slot: "carrying" as const, place: "The Yao house" };
+  const boots = { item: "pair of boots", slot: "wearing" as const, place: "The inn" };
+  const state = { inventory: { wearing: ["felt cap"], carrying: ["grey letter"], setAside: [wrapper, boots] } };
+  // Where the PC was when the move began, though the reply has them on the road.
+  const here = ["The Yao house", "The market road"];
+  expect(takenBack("Let us set out now by the market road, and I will keep the wrapper in my sleeve.", state, here)).toEqual([wrapper]);
+  expect(takenBack("I keep silent about the wrapper in my sleeve and give my name.", state, here)).toEqual([wrapper]);
+  expect(takenBack("Let me take back the wrapper from the table.", state, here)).toEqual([wrapper]);
+  // Not someone else's taking, nor looking or asking, nor one left elsewhere.
+  for (const move of [
+    "I ask Du Lan to wait and keep the wrapper safe.",
+    "I take a look at the wrapper on the table.",
+    "I keep an eye on the wrapper.",
+    "Should I take the wrapper?",
+  ])
+    expect(takenBack(move, state, here)).toEqual([]);
+  expect(takenBack("I will keep the wrapper in my sleeve.", state, ["The Academy gate"])).toEqual([]);
+  // Nor when another of it is held, nor when two of it were left.
+  const held = { inventory: { ...state.inventory, carrying: ["paper wrapper of tea"] } };
+  expect(takenBack("I will keep the wrapper in my sleeve.", held, here)).toEqual([]);
+  const two = { inventory: { ...state.inventory, setAside: [wrapper, { ...wrapper, item: "oilcloth wrapper" }] } };
+  expect(takenBack("I will keep the wrapper in my sleeve.", two, here)).toEqual([]);
 });

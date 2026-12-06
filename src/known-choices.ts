@@ -496,6 +496,41 @@ export function leftBehind(choices: string[], { inventory, scene }: Pick<State, 
 export const leftSent = ({ inventory }: Pick<State, "inventory">) =>
   inventory.setAside?.length ? { left: inventory.setAside.map(({ item, place }) => ({ item, place })) } : {};
 
+// The PC's own taking, at the move's start or after "I", "I will" or "let me", with nothing between it and the thing but "back"
+// or "up", never "ask her to take", "take a look at" or "keep an eye on"; or the thing "in my" sleeve, pocket or hand.
+const TAKING = "take|pick|keep|pocket|tuck|carry|grab|gather|lift|retrieve|fetch";
+const TAKES = (noun: string) => {
+  const thing = String.raw`(?:[\p{L}'’-]+\s+){0,2}${named(noun).source}`;
+  return new RegExp(
+    String.raw`(?:^|\bI\s+(?:will\s+)?|\bI'll\s+|\bme\s+)(?:${TAKING})\s+(?:back\s+|up\s+)?(?:the|my)\s+${thing}|\b(?:the|my)\s+${thing}\s+(?:in|into|inside|under)\s+my\b`,
+    "iu",
+  );
+};
+
+/**
+ * The things set aside that the player's move takes back, as State Upkeep with thinking off gave no add_item for a wrapper the
+ * move kept in the PC's sleeve, and the Narrator then wrote it still on the table. Only one left where the PC was or now is, never
+ * one whose head noun something held shares, as a second letter taken isn't the one left behind, nor two of one noun, and never
+ * in a question, which only asks.
+ * shortcut: English and these verbs only, as ON_ME is; a thing taken back in other words is left to Upkeep.
+ */
+export function takenBack(move: string, { inventory }: Pick<State, "inventory">, places: string[]) {
+  if (move.trim().endsWith("?")) return [];
+  const here = places.map((place) => place.trim().toLowerCase());
+  const held = [...inventory.wearing, ...inventory.carrying].join(" ");
+  const aside = inventory.setAside ?? [];
+  return aside.filter(({ item, place }) => {
+    const noun = headNoun(item);
+    return (
+      noun.length >= 3 &&
+      here.includes(place.trim().toLowerCase()) &&
+      !named(noun).test(held) &&
+      aside.filter((other) => headNoun(other.item) === noun).length === 1 &&
+      TAKES(noun).test(move)
+    );
+  });
+}
+
 /** Choices without those claiming a thing left elsewhere is on the PC. */
 export function withoutLeftBehind(choices: string[], state: Pick<State, "inventory" | "scene">, reply: string, storyInLog = false) {
   const left = leftBehind(choices, state, reply);

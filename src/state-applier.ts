@@ -1203,7 +1203,11 @@ function clockHours(was: StoryTime | null, day: number, timeOfDay: string, passe
   const [from, to] = fromTo(was, timeOfDay, passed);
   // Forward within the day, or on through the night into the small hours, as words going back from evening to the next morning
   // are a story starting over, not a night passing, but "11 pm" to "1 am" is two hours.
-  const byWords = from === undefined || to === undefined ? 0 : to >= from ? to - from : nightWraps(from, to) ? to + 24 - from : 0;
+  const step = from === undefined || to === undefined ? 0 : to >= from ? to - from : nightWraps(from, to) ? to + 24 - from : 0;
+  // Less what the clock already ran past the old words, as a clock at eleven under "night" (ten) moved on to "night, hours before
+  // dawn" (eleven) landed on midnight with the day unrolled.
+  const lead = from === undefined || was?.hours === undefined ? 0 : wrap(was.hours - from);
+  const byWords = Math.max(0, step - (lead < 12 ? lead : 0));
   // More than the days passed allow is the running total, as a reply gave 29.65 hours since the opening for a quarter hour's talk.
   const fits = passed !== null && passed <= (day - (was?.day ?? 1) + 1) * 24;
   // A first Story Time is its own hour, as hours_passed then counts from nothing the clock had.
@@ -1235,7 +1239,8 @@ const HOURS: [RegExp, number][] = [
   [/night/, 22],
 ];
 
-// Grey light in the night is the dawn coming, as "the window greying" after midnight named no hour; at dusk or in rain it isn't.
+// Grey light in the night is the dawn coming, as "the window greying" after midnight named no hour; at dusk or in rain it isn't,
+// nor before ten, as grey rain at half past eight rolled the day to the next dawn.
 const DAWN_GREY = /\bgr[ae]y(?:ing\b| light| dawn)|first gr[ae]y/;
 // A part of the day said only as what's to come, as "night, hours before dawn" isn't dawn.
 const UNTIL_WORDS = String.raw`\b(?:before|until|till|towards?|short of|not yet|waiting for) (?:the )?(?:\p{L}+ )?`;
@@ -1249,7 +1254,7 @@ function hourAhead(timeOfDay: string, now: number) {
   const words = timeOfDay.toLowerCase().replace(UNTIL, "");
   // The start of the morning, as "early morning, still dark" in the small hours read as nine.
   if (/\bearly morning\b/.test(words)) return 6;
-  return hourOf(words, now) ?? ((now >= 20 || now < 5) && DAWN_GREY.test(words) ? 5.5 : undefined);
+  return hourOf(words, now) ?? ((now >= 22 || now < 5) && DAWN_GREY.test(words) ? 5.5 : undefined);
 }
 
 const NUMBER_WORDS = ["twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven"];

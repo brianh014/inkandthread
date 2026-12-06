@@ -130,6 +130,13 @@ test("a Choice where the PC says or sends word of their own name is kept, and on
     "I see that Nour is pale and kneel beside her.",
     "I grab the rope — Nour is slipping — and haul.",
     "I say nothing and pull Nour back.",
+    "I say nothing and I pull Nour back.",
+    "I tell Nour that I'm leaving.",
+    "I send word to Nour that the gate is shut.",
+    "I say goodbye to Nour and leave.",
+    "I nod and say yes while Nour packs.",
+    "I grab the rope: Nour is slipping.",
+    "I'm a fool, Nour, forgive me.",
   ];
   for (const choice of others) expect([choice, forThePc([choice, "I wait."], "Nour Kamari")]).toEqual([choice, ["I wait."]]);
 });

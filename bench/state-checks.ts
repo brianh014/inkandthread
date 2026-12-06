@@ -49,10 +49,11 @@ export function knowsChanges(name: string, was: string[], now: string[]) {
   // Shown too, as a judge took a fact a Regenerate dropped for one it kept.
   // A full list that dropped its oldest for a new one is the cap making room, as judges read "no longer knows" as knowledge wiped.
   const room = was.length >= MAX_NPC_KNOWS && now.length >= MAX_NPC_KNOWS;
-  // A fold puts its summary first, where the entries it stands for were, and keeps the KEEP_KNOWS newest after it, so a short
-  // list whose one entry a Regenerate replaced isn't one.
-  // shortcut: a merge of two long lists also puts a new entry first, so its drops read as folded; read the Save's folded World Change if that misleads a judge.
-  const folded = was.length > 0 && now.length > KEEP_KNOWS && !was.includes(now[0]!);
+  // A fold puts its summary first, where the entries it stands for were, and keeps the KEEP_KNOWS newest after it, so neither a
+  // short list whose one entry a Regenerate replaced nor a list a Regenerate replaced whole is one.
+  // shortcut: a merge of two long lists, or a Regenerate undoing a fold, also puts a new entry before old ones, so its drops read
+  // as folded; read the Save's folded World Change if that misleads a judge.
+  const folded = was.length > 0 && now.length > KEEP_KNOWS && !was.includes(now[0]!) && now.slice(1).some((fact) => was.includes(fact));
   for (const text of was.filter((item) => !now.includes(item)))
     lines.push(`${name} ${folded ? "has folded into a summary" : room ? "has dropped, for room" : "no longer knows"}: ${text}`);
   return lines;

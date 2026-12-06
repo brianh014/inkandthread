@@ -58,6 +58,8 @@ test("the transcript calls a lost knows entry folded only when a fold could have
     "Kit now knows: Nell lost the key.",
     "Kit no longer knows: Nell has the key.",
   ]);
+  // Nor is a Regenerate replacing a long list whole.
+  expect(knowsChanges("Kit", facts(8), facts(8, "other")).filter((line) => line.includes("folded"))).toEqual([]);
   // A fold: the oldest entries into one summary first, the newest kept.
   const was = facts(13);
   const lines = knowsChanges("Kit", was, ["summary", ...was.slice(-KEEP_KNOWS)]);

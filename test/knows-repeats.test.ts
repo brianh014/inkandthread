@@ -33,3 +33,41 @@ test("a part World Moves On gives again in other words replaces the old part and
   expect(next.npcKnows.Kit).toEqual([AGAIN]);
   expect(next.npcParts.Kit).toEqual([AGAIN]);
 });
+
+test("a merge or rename keeps who holds a thread's part under the new name, by a shorter form of the old too", () => {
+  const truth = "Silas Grout drowned the harbourmaster.";
+  const state: State = {
+    ...structuredClone(openingState),
+    plotThreads: [truth],
+    npcs: [
+      { name: "Ferryman Joe", appearance: "a bent old man" },
+      { name: "Martha Grout", appearance: "a thin woman" },
+    ],
+    npcParts: { "Ferryman Joe": ["He saw the boat go out."] },
+    npcKnows: { "Ferryman Joe": ["He saw the boat go out."] },
+    threadParts: { [truth]: ["Ferryman", "Martha Grout"] },
+    threadUnknowing: { [truth]: ["Ferryman Joe", "Grout"] },
+  };
+
+  const { next } = applyOperations(state, [{ op: "merge_npc", name: "Ferryman Joe", into: "Old Tam" }]);
+
+  expect(next.threadParts[truth]).toEqual(["Old Tam", "Martha Grout"]);
+  // Still Martha's, as the short form names someone else.
+  expect(next.threadUnknowing[truth]).toEqual(["Old Tam", "Grout"]);
+  expect(next.npcParts["Old Tam"]).toEqual(["He saw the boat go out."]);
+});
+
+test("a World Change that rewrites a thread's truth keeps who holds its parts under the new truth", () => {
+  const [old, truth] = ["Silas Grout drowned the harbourmaster.", "Silas Grout drowned the harbourmaster for his ledger."];
+  const state: State = {
+    ...structuredClone(openingState),
+    plotThreads: [old],
+    threadParts: { [old]: ["Silas Grout"] },
+    threadUnknowing: { [old]: ["Ferryman"] },
+  };
+
+  const next = applyEdit(state, { edit: "world", update: { ...empty, plot_threads: [{ old, new: truth }] }, parts: { [truth]: ["Martha Grout"] } });
+
+  expect(next.threadParts).toEqual({ [truth]: ["Silas Grout", "Martha Grout"] });
+  expect(next.threadUnknowing).toEqual({ [truth]: ["Ferryman"] });
+});

@@ -639,6 +639,13 @@ function relearn(knows: string[], parts: string[], fact: string) {
 }
 
 function mergeNpcKnows(state: State, name: string, into: string) {
+  // Who holds a thread's part under the new name too, by a shorter form of the old as World Moves On wrote it, unless that form
+  // still names someone else, as "Old Tam" shares no word with "Ferryman" and was asked for his part again.
+  const theirs = (entry: string) => entry === name || (findPerson([{ name }], entry) !== undefined && !findPerson(state.npcs, entry));
+  const renamed = (record: Record<string, string[]>) =>
+    Object.fromEntries(Object.entries(record).map(([truth, names]) => [truth, [...new Set(names.map((entry) => (theirs(entry) ? into : entry)))]]));
+  state.threadParts = renamed(state.threadParts);
+  state.threadUnknowing = renamed(state.threadUnknowing);
   if (Object.hasOwn(state.npcParts, name)) {
     const { [name]: given = [], ...parts } = state.npcParts;
     state.npcParts = { ...parts, [into]: [...new Set([...own(parts, into), ...given])] };
@@ -1653,13 +1660,21 @@ export function applyEdit(state: State, edit: WorldEdit): State {
         if (Object.hasOwn(npcKnows, name))
           npcKnows[name] = [into, ...npcKnows[name]!.filter((fact) => fact !== into && (!knew.includes(fact) || own(npcParts, name).includes(fact)))];
       // Under the name of someone met, or as named until they are, when add_npc takes it up.
-      const byThread = (old: Record<string, string[]>, added: Record<string, string[]> = {}) =>
-        Object.fromEntries(
+      // A truth a World Change rewrites keeps who holds its parts, as the Turn's rewrite does, or they were asked for them again.
+      const rewrites = edit.update.plot_threads.flatMap(({ old, new: truth }) => (old !== null && truth !== null && old !== truth ? [{ old, truth }] : []));
+      const byThread = (record: Record<string, string[]>, added: Record<string, string[]> = {}) => {
+        const old = rewrites.reduce((kept, { old, truth }) => {
+          if (!Object.hasOwn(kept, old)) return kept;
+          const { [old]: names = [], ...others } = kept;
+          return { ...others, [truth]: [...own(others, truth), ...names] };
+        }, record);
+        return Object.fromEntries(
           merged.plotThreads.flatMap((truth) => {
             const names = [...new Set([...own(old, truth), ...own(added, truth)])];
             return names.length > 0 ? [[truth, names]] : [];
           }),
         );
+      };
       const threadParts = byThread(state.threadParts, edit.parts);
       const threadUnknowing = byThread(state.threadUnknowing, edit.unknowing);
       const settled = new Set(edit.settled);

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ageOf, CallbackSet, flips, type Played, passes, reachOf, strings, tally, toJudge } from "../bench/callbacks";
 
@@ -77,3 +78,33 @@ test("the kept callback sets read, with no must-appear word in its own move", ()
   const set = CallbackSet.parse(JSON.parse(readFileSync(join(import.meta.dir, "..", "bench", "moves", "low-tide-callback-set.json"), "utf8")));
   expect(set.callbacks.length).toBeGreaterThanOrEqual(140);
 });
+
+test("a callback play on the fakes asks only for the reply, and still commits it, so its reply.md is written", async () => {
+  const bench = join(import.meta.dir, "..", "bench", "bench.ts");
+  const world = join(import.meta.dir, "..", "bench", "worlds", "mystery.json");
+  const temp = mkdtempSync(join(tmpdir(), "inkandthread-callback-"));
+  // In a process of its own, as a player runs it; it gets the environment the test run started with. Its own failed pictures
+  // (the Image Prompts it refuses) are kept off the test's output.
+  const benchRun = async (...flags: string[]) => {
+    const run = Bun.spawn([process.execPath, bench, "run", "--fake", "--yes", "--world", world, ...flags], { stdout: "pipe", stderr: "ignore" });
+    const out = await new Response(run.stdout).text();
+    const folder = out.match(/Run saved in (.+?)\. To keep it/)?.[1];
+    if (!folder) throw new Error(out);
+    return folder;
+  };
+  const made: string[] = [temp];
+  try {
+    const story = await benchRun("--rounds", "1", "--runs", "1", "--label", "test-story");
+    made.push(story);
+    const set = join(temp, "set.json");
+    const callback = { move: "I think back to the start.", message: 1, fact: "The opening.", words: ["zebra"], kind: "looked", vague: false };
+    writeFileSync(set, JSON.stringify({ callbacks: [callback] }));
+    const played = await benchRun("--callbacks", set, "--from", join(story, "play-1", "Saves"), "--label", "test-callback");
+    made.push(played);
+    expect(readFileSync(join(played, "play-1", "reply.md"), "utf8")).not.toBe("");
+    const { plays } = JSON.parse(readFileSync(join(played, "result.json"), "utf8"));
+    expect(Object.keys(plays[0]).filter((key) => key.startsWith("calls."))).toEqual(["calls.narrator.turn"]);
+  } finally {
+    for (const folder of made) rmSync(folder, { recursive: true, force: true });
+  }
+}, 120_000);

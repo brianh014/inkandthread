@@ -28,6 +28,7 @@ import {
   ListChange,
   SecretLoreEntryReply,
   withHidden,
+  named,
   namesSomething,
   openingState,
   type State,
@@ -1136,6 +1137,7 @@ export async function reviewScenePrompt(
   signal: AbortSignal,
   cast: { name: string; looks: string }[] = [],
   moment = "",
+  pc = "",
 ) {
   // Closed, as a Narrator left one open and every review that closed it was refused for adding a mark.
   const description = /\{[^{}]*$/.test(written) ? `${written.trimEnd()}}` : written;
@@ -1144,17 +1146,21 @@ export async function reviewScenePrompt(
   const marks = marksOf(description);
   const names = cast.map(({ name }) => name);
   const kept = (prompt: string) => asWritten(prompt, marks, names, description);
-  const peopleIn = (prompt: string) => new Set(marksOf(prompt).flatMap((mark) => (mark.startsWith("[") ? [mark.slice(1).split(":")[0]!.trim()] : []))).size;
+  const peopleOf = (prompt: string) => new Set(marksOf(prompt).flatMap((mark) => (mark.startsWith("[") ? [mark.slice(1).split(":")[0]!.trim()] : [])));
+  const peopleIn = (prompt: string) => peopleOf(prompt).size;
+  const hasPc = (prompt: string) => !!pc && [...peopleOf(prompt)].some((person) => named(pc, person));
   // Held to the Settings' count here too, as a Narrator told "at most two" still pictured a whole hut's crew in six scenes of ten.
   const most = context.settings.read().scenePeople;
   const crowded = style === "prose" && peopleIn(description) > most;
+  // Not with one place, which would leave the PC alone in every crowded picture.
+  const keepPc = crowded && most >= 2 && hasPc(description);
   const reply = z.object({ prompt: atMost(limit).refine((prompt) => keepsMarks(marks, marksOf(kept(prompt)), names, description), "changed a mark") });
   const form =
     style === "prose"
       ? "Copy every part in square brackets and the sentence in curly braces exactly, each where it was, except that you may take out whoever shouldn't be in the picture, with their part in square brackets."
       : "Keep it as comma-separated keyword phrases.";
   const fewer = crowded
-    ? `It pictures more than ${most} people, which an image model merges or drops, so first take out all but the ${most} the moment is most about${most >= 2 ? ", keeping the PC when they are part of it" : ""}, with their parts in square brackets and whatever else says they are there, leaving them out of view.
+    ? `It pictures more than ${most} people, which an image model merges or drops, so first take out all but the ${most} the moment is most about${keepPc ? `, keeping ${pc}, the PC, when they are part of it` : ""}, with their parts in square brackets and whatever else says they are there, leaving them out of view.
 `
     : "";
   const prompt: Prompt = [
@@ -1170,7 +1176,8 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(reply))
     const reviewed = withoutStrayQuote(
       kept((await askForJson(context.textProvider, prompt, reply, REFUSAL, signal, { call: "scenePrompt", picture: true })).prompt),
     ).trim();
-    if (crowded) log.info("images", "A crowded picture cut", { from: peopleIn(description), to: peopleIn(reviewed), most });
+    if (crowded)
+      log.info("images", "A crowded picture cut", { from: peopleIn(description), to: peopleIn(reviewed), most, ...(keepPc && { pcKept: hasPc(reviewed) }) });
     if (cast.length > 0) {
       const marked = marksOf(reviewed).filter((mark) => !marks.includes(mark)).length;
       log.info("images", "People left unmarked in a picture's prompt", { unmarked: cast.length, marked });

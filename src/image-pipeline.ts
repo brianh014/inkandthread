@@ -449,6 +449,8 @@ export type PictureReviewer = (
   cast?: { name: string; looks: string }[],
   /** The story's words the picture is of, to tell them by. */
   moment?: string,
+  /** The PC's name, for a picture the Narrator wrote, so a crowded one keeps them. */
+  pc?: string,
 ) => Promise<string>;
 
 export function imagePipeline(
@@ -587,7 +589,7 @@ export function imagePipeline(
     // shortcut: the first in view, the PC first; pick by who the moment names if the wrong ones get the places.
     const cast = portrayed.slice(0, Math.max(0, settings.read().scenePeople - shown.length));
     const moment = cast.length > 0 ? saves.messages(id).find((message) => message.id === messageId)?.text : undefined;
-    const reviewed = await reviewPicture(marked, style, signal, cast, moment);
+    const reviewed = await reviewPicture(marked, style, signal, cast, moment, byNoun ? pcName : undefined);
     // Those the review left unmarked, by a noun only they fit, the PC's sex also from their background, as their looks may not say it.
     // All in view, not only the cast, as a man the count left out was the one the noun meant and the PC's face went on him (ticket 153).
     // That can mark past the Settings' count, but only someone the prompt already pictures. Only the cast where the scene doesn't say

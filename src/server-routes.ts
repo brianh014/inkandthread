@@ -99,7 +99,7 @@ export function serverRoutes(given: ServerOptions, local: LocalImages) {
     adapters,
     settings,
     options.writePicture ?? ((ask, style, _template, signal) => writePicturePrompt(options, ask, style, signal)),
-    options.reviewPicture ?? ((description, style, signal, cast, moment) => reviewScenePrompt(options, description, style, signal, cast, moment)),
+    options.reviewPicture ?? ((description, style, signal, cast, moment, pc) => reviewScenePrompt(options, description, style, signal, cast, moment, pc)),
   );
   const context: ServerContext = { options, saves, turns, images, builds, scribe };
 

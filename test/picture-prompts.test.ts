@@ -426,3 +426,18 @@ test("a picture with more people than Settings allow is cut by its review to tho
   await reviewScenePrompt({ textProvider: roomy.textProvider, settings }, crowd, "prose", new AbortController().signal);
   expect(roomy.prompts[0]![0]!.content).not.toContain("take out all but");
 });
+
+test("a crowded picture's review keeps the PC it marks, but not with one place nor when not told who the PC is", async () => {
+  const crowd = "[Ash: a short person in grey] kneels, [Bo: a tall man in red] stands, [Cy: a girl in blue] sits. {The same people.}";
+  const settings = settingsStore(join(folder.path, "settings.json"));
+  const reviewOf = async (pc?: string) => {
+    const script = scriptedTextProvider(checked(crowd));
+    await reviewScenePrompt({ textProvider: script.textProvider, settings }, crowd, "prose", new AbortController().signal, [], "", pc);
+    return script.prompts[0]![0]!.content;
+  };
+  expect(await reviewOf("Ash")).toContain("the moment is most about, keeping Ash, the PC, when they are part of it");
+  expect(await reviewOf()).not.toContain("the PC");
+  expect(await reviewOf("Dee")).not.toContain("the PC");
+  settings.update({ scenePeople: 1 });
+  expect(await reviewOf("Ash")).not.toContain("the PC");
+});

@@ -36,6 +36,8 @@ test("at the world's moving on the Scribe adds Lore for what the replies establi
         { title: "Gulls", keywords: ["gull", "gulls", "birds"], content: "Gulls are spies." },
         // Keyed to an older entry's title, which would recall it whenever that is named.
         { title: "The gull roost", keywords: ["Gulls", "gull roost", "the roost", "dome roost"], content: "The roost sits on the dome's broken north rib." },
+        // Left with one keyword once those that are another entry's title, this reply's own included, go.
+        { title: "The dome", keywords: ["Gulls", "Mother Gray", "dome"], content: "The dome cracked in the flood and leans to the north." },
         // Tells no more than its name.
         { title: "The ferry rope", keywords: ["rope", "ferry rope", "line"], content: "The ferry has a rope." },
       ],
@@ -78,7 +80,7 @@ test("at the world's moving on the Scribe adds Lore for what the replies establi
   expect(bible.find(({ title }) => title === "Mother Gray")).toMatchObject({ keywords: ["Mother Gray", "ferrywoman", "the ferry"], alwaysOn: false });
   expect(bible.find(({ title }) => title === "Gulls")?.content).toBe("Gulls nest on the dome.");
   expect(bible.find(({ title }) => title === "The gull roost")?.keywords).toEqual(["gull roost", "the roost", "dome roost"]);
-  expect(log).toContain('"named":3,"added":2,"dropped":2,"unkeyed":1');
+  expect(log).toContain('"named":3,"added":2,"dropped":3,"unkeyed":1');
   // Thinking off, as a few entries need little.
   expect(scribe.thinkingOff[scribe.prompts.findIndex((prompt) => JSON.stringify(prompt).includes("latest_replies"))]).toBe(true);
   // The Scribe never reads a thread's secret.

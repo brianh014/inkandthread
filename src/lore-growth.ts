@@ -47,10 +47,13 @@ export async function growLore(provider: TextProvider, saves: SaveStore, id: str
       reviewer: true,
       thinkingOff: true,
     });
-    // No keyword that is an older entry's title, as one keyed to a person's name was recalled whenever they were named, pinning the
-    // mood of the scene it was written in to them; it is still found by its own words.
-    const older = new Set(state.worldBible.map(({ title }) => title.toLowerCase()));
-    const unkeyed = entries.map((entry) => entry && { ...entry, keywords: entry.keywords.filter((word) => !older.has(word.toLowerCase())) });
+    // No keyword that is another entry's title, as one keyed to a person's name was recalled whenever they were named, pinning the
+    // mood of the scene it was written in to them; it is still found by its own words, if three are left, as an entry needs.
+    const others = [...state.worldBible, ...entries].flatMap((entry) => (entry ? [entry.title.toLowerCase()] : []));
+    const unkeyed = entries.map((entry) => {
+      const keywords = entry?.keywords.filter((word) => word.toLowerCase() === entry.title.toLowerCase() || !others.includes(word.toLowerCase()));
+      return entry && keywords && keywords.length >= 3 ? { ...entry, keywords } : null;
+    });
     // An entry's title or keyword, as a title an entry's keyword already finds is the same thing again.
     const titles = new Set(state.worldBible.flatMap(({ title, keywords }) => [title, ...keywords].map((word) => word.toLowerCase())));
     // Never one already there, as a World Change replaces the entry with its title, nor one that tells nothing, such as "Owen

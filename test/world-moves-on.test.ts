@@ -760,6 +760,49 @@ test("a reverted now keeps only the parts owed that tell nothing the reverted no
   expect(npcKnows.Pike).toBeUndefined();
 });
 
+test("a first now, and an add's, stand without the sentences that give a secret away, and a plan left empty drops with its hour", async () => {
+  const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
+  const poisoned = "Pike the fishwife poisoned the well to drive the ferryman out.";
+  play(
+    narration(
+      "Ash walks the quay.",
+      { op: "add_npc", name: "Silas Grout", appearance: "a huge man" },
+      { op: "add_npc", name: "Pike", appearance: "a fishwife" },
+      { op: "set_scene", location: "The quay", visible_cast: [] },
+      nextDay(),
+    ),
+    moved(
+      {
+        ...change(drowned, "Silas Grout has scrubbed the harbourmaster's blood from his boat; he is mending nets at the slip."),
+        plan: "At dusk Grout will sink the harbourmaster's ledger off the point.",
+        plan_in_hours: 6,
+        knows: [{ name: "Silas Grout", knows: "He did the vicar's bidding at the slip." }],
+      },
+      {
+        ...change(null, "Pike has poisoned the well at the square. The square is quiet.", poisoned),
+        knows: [{ name: "Pike", knows: "She tipped something into the well." }],
+      },
+    ),
+    narration("Ash waits."),
+  );
+  const id = store().create({
+    worldBrief: "A harbour town",
+    pc: { name: "Ash" },
+    opening: { scene: { location: "The quay", visibleCast: [] }, summary: "", plotThreads: [drowned], worldBible: [] },
+  });
+
+  const log = await logOf(async () => {
+    for (const input of ["I walk.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
+  }, "info");
+
+  expect(log).toContain('"secretsHeldBack":3');
+  const { threadsNow, threadsPlan, threadsDue } = store().latestState(id);
+  expect(threadsNow[drowned]).toBe("he is mending nets at the slip.");
+  expect(threadsPlan[drowned]).toBeUndefined();
+  expect(threadsDue[drowned]).toBeUndefined();
+  expect(threadsNow[poisoned]).toBe("The square is quiet.");
+});
+
 test("a now with only a fault that mostly misfires is not asked again though its old now has a fault too, which is logged", async () => {
   const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
   const part = { name: "Silas Grout", knows: "He held the harbourmaster under for the vicar." };

@@ -513,6 +513,21 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
         faults.push("a now tells as done a plan whose people were with the PC");
       return faults;
     });
+  const sentencesOf = (text: string) => text.split(/(?<=[.!?;])\s+|\n+/);
+  /**
+   * The sentences of a now and its plan that the two secret checks fault, each by its own test, an add's own truth counted
+   * secret too, as it isn't among the threads yet.
+   */
+  const leaks = (change: ThreadMove) => {
+    const plan = keepsPlan(change) ? "" : (change.plan ?? "");
+    const named = people(`${change.now}\n${plan}`);
+    const hidden = change.thread === null ? `${secrets}\n${change.truth}` : secrets;
+    const known = named.length > 0 ? theirs(named, change) : null;
+    return [...sentencesOf(change.now ?? ""), ...sentencesOf(plan)].filter(
+      (sentence) =>
+        (known !== null && secretWords(sentence, hidden, known).length > 0) || (toldPc.test(sentence) && secretWords(sentence, hidden, pcKnew).length > 0),
+    );
+  };
   /** A thread's old now and plan, checked as a rewrite is. */
   const oldOf = (thread: string): ThreadMove => ({
     thread,
@@ -883,7 +898,23 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     // vicar a ledger only a secret knew of, and on the bench retold unseen scenes at the PC's own place and turned threads back.
     // An add has no old one to keep, so it stands, as does a thread with no now yet, such as one a World Change just rewrote.
     const reverted = sent.filter((change) => change.thread !== null && change.now !== null && !!threadsNow[change.thread]?.trim() && faulted(change));
-    const kept = sent.filter((change) => !reverted.includes(change));
+    // Yet without the sentences that give away a secret, as a first now that told one stood, counted as known from then on, and
+    // reached the Turn (ticket 228). One left empty reads as no now yet, and a plan left empty drops with its hour.
+    let heldBack = 0;
+    const kept = sent
+      .filter((change) => !reverted.includes(change))
+      .map((change) => {
+        const out = change.now === null ? [] : leaks(change);
+        if (out.length === 0) return change;
+        heldBack += out.length;
+        const without = (text: string) =>
+          sentencesOf(text)
+            .filter((sentence) => !out.includes(sentence))
+            .join(" ");
+        const now = without(change.now!);
+        const plan = keepsPlan(change) ? change.plan : now.trim() && change.plan ? without(change.plan) : "";
+        return plan?.trim() ? { ...change, now, plan } : { ...change, now, plan: null, plan_in_hours: null };
+      });
     // Yet the parts it gave those its thread owes one stand, as a part is of the truth, not the now, and a re-ask for a part was
     // thrown away with the faulted now it repeated. Only theirs, as anyone else's could carry the secret the now was faulted for.
     // Nor one telling what only the reverted now held, as kept parts told people its unseen deeds.
@@ -1126,6 +1157,8 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       dropped: countOf(faults),
       ...(nowFaults(kept).length > 0 && { nowsKept: countOf(nowFaults(kept)) }),
       ...(reverted.length > 0 && { nowsReverted: reverted.length }),
+      // Sentences of nows and plans with no old now to keep, left out for giving a secret away.
+      ...(heldBack > 0 && { secretsHeldBack: heldBack }),
       ...(overflow > 0 && { overflow }),
       ms: Date.now() - started,
     }));

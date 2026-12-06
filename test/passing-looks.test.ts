@@ -83,8 +83,18 @@ test("the Looks filter takes out only what is held from where it starts, and cou
     "a tally-cord wound round one hand",
   ])
     expect(looksOf(`${dressed}, ${held}`)).toEqual([dressed, 1]);
-  const kept = "a woman, grey hair held in a bun, a shawl held shut at her throat";
-  expect(looksOf(kept)).toEqual([kept, 0]);
+  expect(looksOf(`${dressed}, a ledger open in his lap, his right glove off and held in his left hand`)).toEqual([dressed, 1]);
+  // Clothes, a face, a scar and a shawl worn over a shoulder stay.
+  for (const kept of [
+    "a woman, grey hair held in a bun, a shawl held shut at her throat",
+    "a man, dark eyes set on either side of a hooked nose",
+    "a woman, a white scar running beside her left eye",
+    "a woman, a long velvet gown pooling at her feet",
+    "a man, grey breeches patched on his knees",
+    "a man, a bandage wound round one hand",
+    "a man, a grey shawl folded over one shoulder",
+  ])
+    expect(looksOf(kept)).toEqual([kept, 0]);
 });
 
 test("the PC's looks told again in the same words change nothing, but a word changed does", () => {

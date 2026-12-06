@@ -33,3 +33,43 @@ test("a part World Moves On gives again in other words replaces the old part and
   expect(next.npcKnows.Kit).toEqual([AGAIN]);
   expect(next.npcParts.Kit).toEqual([AGAIN]);
 });
+
+test("a merge or rename keeps who holds a thread's part under the new name, by another form of the old too", () => {
+  const truth = "Silas Grout drowned the harbourmaster.";
+  const state: State = {
+    ...structuredClone(openingState),
+    plotThreads: [truth],
+    npcs: [
+      { name: "Joe Grout", appearance: "a bent old ferryman" },
+      { name: "Martha Grout", appearance: "a thin woman" },
+    ],
+    npcParts: { "Joe Grout": ["He saw the boat go out."] },
+    npcKnows: { "Joe Grout": ["He saw the boat go out."] },
+    threadParts: { [truth]: ["Joe", "Martha Grout"] },
+    threadUnknowing: { [truth]: ["Ferryman Joe Grout", "Grout"] },
+  };
+
+  const { next } = applyOperations(state, [{ op: "merge_npc", name: "Joe Grout", into: "Old Tam" }]);
+
+  expect(next.threadParts[truth]).toEqual(["Old Tam", "Martha Grout"]);
+  // Not "Grout", which could be Martha.
+  expect(next.threadUnknowing[truth]).toEqual(["Old Tam", "Grout"]);
+  expect(next.npcParts["Old Tam"]).toEqual(["He saw the boat go out."]);
+});
+
+test("a World Change that rewrites a thread's truth keeps its question and who holds its parts under the new truth", () => {
+  const [old, truth] = ["Silas Grout drowned the harbourmaster.", "Silas Grout drowned the harbourmaster for his ledger."];
+  const state: State = {
+    ...structuredClone(openingState),
+    plotThreads: [old],
+    threadsQuestion: { [old]: "Who drowned the harbourmaster?" },
+    threadParts: { [old]: ["Silas Grout"] },
+    threadUnknowing: { [old]: ["Ferryman"] },
+  };
+
+  const next = applyEdit(state, { edit: "world", update: { ...empty, plot_threads: [{ old, new: truth }] }, parts: { [truth]: ["Martha Grout"] } });
+
+  expect(next.threadsQuestion).toEqual({ [truth]: "Who drowned the harbourmaster?" });
+  expect(next.threadParts).toEqual({ [truth]: ["Silas Grout", "Martha Grout"] });
+  expect(next.threadUnknowing).toEqual({ [truth]: ["Ferryman"] });
+});

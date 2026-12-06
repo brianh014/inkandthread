@@ -1288,18 +1288,21 @@ export function hourOf(timeOfDay: string, near?: number) {
   const words = timeOfDay.toLowerCase();
   // The part of the day the words are in, not one they say is still to come, as "night, hours before dawn" at eleven read as dawn
   // and rolled the day; that one only where they name no other. Between the two, the hour `near` itself, as that night is the
-  // small hours too; outside them, whichever is nearer it.
-  const ahead = words.replace(STILL_AHEAD, "");
-  let named = partOf(ahead);
-  const until = named === undefined ? undefined : partOf(words.match(STILL_AHEAD)?.join(" ") ?? "");
-  if (until === undefined) named = partOf(words);
-  else if (near !== undefined) {
+  // small hours too; outside them, whichever is nearer it. Not where the part they're in comes after it, as "early morning, before
+  // dawn" isn't nine.
+  const part = partOf(words.replace(STILL_AHEAD, ""));
+  const coming = part === undefined ? undefined : partOf(words.match(STILL_AHEAD)?.join(" ") ?? "");
+  const until = coming !== undefined && wrap(coming - part!) <= 12 ? coming : undefined;
+  let named = until === undefined ? partOf(words) : part;
+  if (until !== undefined && near !== undefined) {
     const now = wrap(near);
-    named = wrap(now - named!) < wrap(until - named!) ? now : apart(named!, now) <= apart(until, now) ? named : until;
+    named = wrap(now - part!) < wrap(until - part!) ? now : apart(part!, now) <= apart(until, now) ? part : until;
   }
   const bare = bareHourOf(words);
-  // A bare hour by the part still to come, as "night, before dawn, about five" is five in the morning.
-  const by = until ?? named ?? near;
+  // A bare hour between the two, as "night, before dawn, about five" is five in the morning and "about eleven" eleven at night.
+  const between = bare !== undefined && until !== undefined ? [bare, bare + 12].find((hour) => wrap(hour - part!) <= wrap(until - part!)) : undefined;
+  if (between !== undefined) return between;
+  const by = named ?? near;
   if (bare === undefined || by === undefined) return named;
   // Morning's or evening's, whichever is nearer round the clock.
   return apart(bare, by) <= apart(bare + 12, by) ? bare : bare + 12;

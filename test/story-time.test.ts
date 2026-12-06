@@ -389,6 +389,7 @@ test("words only naming what's to come, repeated, or going back from the evening
   expect([hourOf("night, hours before dawn"), hourOf("night, hours before dawn", 2), hourOf("an hour before dawn", 23)]).toEqual([22, 2, 5.95]);
   // Past both, the nearer; and a bare hour by the part to come, from the first Story Time too.
   expect([hourOf("night, hours before dawn", 7), hourOf("night, before dawn, about five"), hourOf("evening, before night, about nine")]).toEqual([5.95, 5, 21]);
+  expect([hourOf("night, long before dawn, about eleven", 22.8), hourOf("early morning, before dawn")]).toEqual([23, 5.95]);
   expect(applyOperations(at(null), [set(0, "23rd of Lowtide", "night, before dawn, about five", 0)]).next.storyTime!.hours).toBe(5);
   const before = { day: 2, date: "24th of Lowtide", timeOfDay: "deep in the night, before dawn", hours: 26.35 };
   expect(applyOperations(at(before), [set(0, null, before.timeOfDay, 0.1)]).next.storyTime!.hours).toBeCloseTo(26.45);

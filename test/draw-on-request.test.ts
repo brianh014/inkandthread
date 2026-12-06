@@ -1,7 +1,10 @@
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { join } from "node:path";
+import type { ImageAdapter } from "../src/image-adapter";
+import { imagePipeline } from "../src/image-pipeline";
 import { saveStore } from "../src/save-store";
+import { settingsStore } from "../src/settings-store";
 import { ContentRefused, TextProviderFailed, type TextProvider } from "../src/turn-engine";
 import { png, scriptedDice, scriptedImages, scriptedTextProvider, startApp, tempFolder } from "./support";
 
@@ -336,6 +339,18 @@ test("the keyword Prompt Style gets short phrases and no marks", async () => {
   const keywords = written.prompts.at(-1)![0]!.content;
   expect(keywords).toContain("comma-separated keyword phrases");
   expect(keywords).not.toContain("[Name: phrase]");
+});
+
+test("FLUX.2, which has no negative prompt, is asked in the prompt for an unsigned picture, and other image models are not", async () => {
+  await play([]);
+  const settings = settingsStore(join(folder.path, "settings.json"));
+  const pipeline = imagePipeline(saveStore(savesDir), {} as Record<string, ImageAdapter>, settings);
+  const payload = () => pipeline.scenePayload("any", "A wet street", []);
+  expect(payload()).toMatchObject({ prompt: "A wet street", negative_prompt: expect.stringContaining("signatures") });
+  settings.update({ imageProvider: "local", comfyMode: "simple", comfyFamily: "flux2" });
+  expect(payload().prompt).toBe("A wet street\nAn unsigned picture with no writing anywhere.");
+  settings.update({ comfyFamily: "sd" });
+  expect(payload().prompt).toBe("A wet street");
 });
 
 test("a failed text call says so once, hands back the words, draws nothing and logs none of the story", async () => {

@@ -53,9 +53,12 @@ type Work = { running?: Job & { controller: AbortController }; queue: Job[]; wai
 type Moment = Pick<Scene, "description" | "npcs" | "inView" | "wearing">;
 
 // Sent as the negative prompt, because a Scene Image must not show the player a Check's numbers or dice either.
-const AVOID = "text, captions, letters, numbers, dice";
+const AVOID = "text, captions, letters, numbers, signatures, watermarks, dice";
 // Not AVOID, as a cover shows its title.
-const COVER_AVOID = "captions, author names, subtitles, taglines, labels, character names, dice";
+const COVER_AVOID = "captions, author names, subtitles, taglines, labels, character names, signatures, watermarks, dice";
+// FLUX.2's graph has no negative prompt, and painted Art Styles drew a signature without this (ticket 256).
+// Said as what to draw, not as AVOID's list, as naming dice or letters in the prompt could draw them.
+const UNSIGNED = "An unsigned picture with no writing anywhere.";
 
 const castOf = ({ scene }: State) => JSON.stringify(scene.visibleCast.toSorted());
 
@@ -559,7 +562,8 @@ export function imagePipeline(
   const scenePayload = (id: string, prompt: string, pictured: Pictured): ImagePayload => {
     const people = references(id, pictured);
     const reference_images = referenced(id, pictured).map((person) => people.find((each) => each.person === person)!.image);
-    return { prompt, negative_prompt: AVOID, aspect_ratio: "16:9", reference_images, style_preset: "" };
+    const unsigned = drawingFamily(settings.read()) === "flux2" ? `${prompt}\n${UNSIGNED}` : prompt;
+    return { prompt: unsigned, negative_prompt: AVOID, aspect_ratio: "16:9", reference_images, style_preset: "" };
   };
 
   // `byNoun` off for a picture the player asked for, as the stranger they name may share a kind with someone in view.

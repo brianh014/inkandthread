@@ -1,7 +1,8 @@
 // Ticket 92's picture bench: redraws a fixed set of Scene Images from kept Saves, from their stored prompts at fixed seeds, on
 // local ComfyUI, so a change to the image side (model, workflow, AVOID, references) is judged by the pictures alone, with no
 // story played. A blind judge compares two runs pair by pair. It can't test how prompts are written (expandMarks, the review,
-// artStyleFor's wording), as the prompts are already written; regenerating them from fixed scenes is a later version.
+// artStyleFor's wording), as the prompts are already written.
+// shortcut: stored prompts only, so prompt rules go untested; regenerate prompts from the fixed scenes when a prompt change needs it.
 //   bun bench pictures --label <name> [--set bench/pictures/set.json] [--settings bench/settings.json]
 //   bun bench pictures judge <run A> <run B>      writes pairs.md for a blind judge, the pictures shuffled as X and Y
 //   bun bench pictures tally <judge folder>       reads the judge's verdicts.json and says which run drew better
@@ -68,7 +69,11 @@ function localSettings(given: string) {
 }
 
 async function drawSet(args: string[]) {
-  const option = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+  const option = (name: string) => {
+    if (!args.includes(name)) return undefined;
+    const value = args[args.indexOf(name) + 1];
+    return value && !value.startsWith("--") ? value : fail(`${name} needs a value.`);
+  };
   const label = option("--label") ?? fail("Give the run a --label.");
   const setFile = resolve(option("--set") ?? SET);
   const set = PictureSet.parse(JSON.parse(readFileSync(setFile, "utf8")));
@@ -103,13 +108,15 @@ async function drawSet(args: string[]) {
       if (!prompt || !pictured) fail(`${world}: no Scene Image with its prompt and people at Message ${message}.`);
       for (const seed of SEEDS) {
         const payload = { ...pipeline.scenePayload(id, prompt, pictured), seed };
-        // Today's portraits, so one renamed or gone since sends fewer; the same for both runs, but worth seeing.
+        // shortcut: today's portraits, so one redrawn, renamed or gone since differs from the original's; the same for both runs, so fair.
         const portraits = pictured.filter((person) => saves.portraitOf(id, person)).length;
         if (payload.reference_images.length < Math.min(portraits, pictured.length))
           console.warn(`${world} M${message}: ${payload.reference_images.length} of ${portraits} portraits sent, by the Settings' limit.`);
         const at = Date.now();
-        const bytes = await draw(payload, AbortSignal.timeout(10 * 60_000));
         const file = `${world}-M${message}-s${seed}.png`;
+        // One that fails is left out, and the judge pairs only what both runs drew, so a long run isn't lost to one picture.
+        const bytes = await draw(payload, AbortSignal.timeout(10 * 60_000)).catch((error) => console.error(`${file} failed: ${error}`));
+        if (!bytes) continue;
         writeFileSync(join(folder, file), bytes);
         run.pictures.push({ file, world, message, seed, prompt, references: payload.reference_images.length, ms: Date.now() - at });
         // After every picture, so a run stopped part way keeps what it drew.
@@ -153,6 +160,8 @@ const readRun = (name: string): Run => {
 function judgePairs(nameA: string, nameB: string) {
   const [a, b] = [readRun(nameA), readRun(nameB)] as (Run & { folder: string })[];
   const folder = join(RUNS, `judge-${safe(basename(a!.folder))}-${safe(basename(b!.folder))}`);
+  // Shuffled afresh, so a new key would read old verdicts wrong.
+  if (existsSync(folder)) fail(`${folder} is there already: delete it to judge again.`);
   mkdirSync(join(folder, "portraits"), { recursive: true });
   const pairs = pairUp(a!.pictures, b!.pictures, Math.random);
   if (pairs.length === 0) fail("The two runs drew no picture in common.");
@@ -177,10 +186,13 @@ function judgePairs(nameA: string, nameB: string) {
     lines.push(`- X: p${pair}-X.png`, `- Y: p${pair}-Y.png`, "");
   }
   writeFileSync(join(folder, "pairs.md"), lines.join("\n"));
-  writeFileSync(join(folder, "key.json"), JSON.stringify({ a: a!.folder, b: b!.folder, pairs: key }, null, 2));
+  writeFileSync(keyOf(folder), JSON.stringify({ a: a!.folder, b: b!.folder, pairs: key }, null, 2));
   console.log(`${pairs.length} pairs in ${join(folder, "pairs.md")}; ${key.filter(({ same }) => same).length} are the same picture on both sides.`);
   console.log(`Give a blind judge only that folder's pairs.md and pictures, then: bun bench pictures tally ${folder}`);
 }
+
+// Beside the judge's folder, not in it, so the judge never sees which side is which.
+const keyOf = (folder: string) => `${resolve(folder)}.key.json`;
 
 const opened = new Map<string, ReturnType<typeof openSaves>>();
 /** The scene's story, prompt and people, once before its pairs. */
@@ -220,7 +232,7 @@ function sceneHeader(set: z.infer<typeof PictureSet>, world: string, message: nu
 const JUDGE_BRIEF = `# Picture pairs
 
 Each pair is two pictures drawn from the same prompt for the same moment of a story, X and Y. Judge each pair on its own,
-against the moment, the prompt, the people's looks and portraits, and the Art Style. Don't open key.json.
+against the moment, the prompt, the people's looks and portraits, and the Art Style.
 
 For each picture, list its faults first, each major or minor:
 - the wrong person, the wrong number of people, or two people merged into one
@@ -271,8 +283,10 @@ export function better({ pairs, a, b, aMajors, bMajors }: Count) {
 }
 
 function tallyJudged(folder: string) {
-  const key = JSON.parse(readFileSync(join(folder, "key.json"), "utf8")) as { a: string; b: string; pairs: Key[] };
+  const key = JSON.parse(readFileSync(keyOf(folder), "utf8")) as { a: string; b: string; pairs: Key[] };
   const verdicts = Verdicts.parse(JSON.parse(readFileSync(join(folder, "verdicts.json"), "utf8")));
+  const judged = verdicts.map(({ pair }) => pair).toSorted((a, b) => a - b);
+  if (judged.join() !== key.pairs.map(({ pair }) => pair).join()) fail(`verdicts.json must judge each of the ${key.pairs.length} pairs once.`);
   const { worlds, all } = tally(key.pairs, verdicts);
   const row = (name: string, { pairs, a, b, ties, aMajors, bMajors, aMinors, bMinors }: Count) =>
     [name.padEnd(12), ...[pairs, a, b, ties, aMajors, bMajors, aMinors, bMinors].map((value) => String(value).padStart(8))].join(" ");
@@ -291,6 +305,8 @@ function tallyJudged(folder: string) {
 }
 
 export async function pictures(args: string[]) {
+  // So Ctrl+C still clears the temporary copies, of the Settings' keys among them.
+  process.on("SIGINT", () => process.exit(130));
   if (args[0] === "judge") return judgePairs(args[1] ?? fail("Give two runs."), args[2] ?? fail("Give two runs."));
   if (args[0] === "tally") return tallyJudged(args[1] ?? fail("Give the judge folder."));
   return drawSet(args);

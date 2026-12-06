@@ -1,0 +1,9 @@
+{
+  "about": "Ticket 92's picture set: 6 Scene Images from each of the four 120-round GLM-5.3 --draw runs of 2026-12-04, one to three people, the PC alone, day and night, across each story. None of their scenes lacks a portrait, so the PC-alone scenes stand in for one with few references.",
+  "worlds": {
+    "adventure": { "saves": "../bench-baselines/2026-12-04-15-16-adventure-glm53-120/play-1/Saves", "messages": [4, 53, 84, 130, 156, 184] },
+    "mystery": { "saves": "../bench-baselines/2026-12-04-16-28-mystery-glm53-120/play-1/Saves", "messages": [2, 24, 43, 81, 88, 182] },
+    "horror": { "saves": "../bench-baselines/2026-12-04-17-37-horror-glm53-120/play-1/Saves", "messages": [6, 40, 61, 168, 194, 222] },
+    "romance": { "saves": "../bench-baselines/2026-12-04-18-38-romance-glm53-120/play-1/Saves", "messages": [2, 10, 59, 120, 202, 234] }
+  }
+}

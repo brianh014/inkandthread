@@ -54,6 +54,9 @@
 //                                --against counts the callbacks one run got right and the other wrong, each way
 //   bun bench fold <Saves folder> --memory-ceiling <tokens> --out <folder>   a copy of a kept Save with every gist that
 //                                ceiling needs written, as a gist is written one a Turn and a one-round play would fold none
+//   bun bench pictures --label <name> | judge <A> <B> | tally <folder>   ticket 92's picture bench: redraws a fixed set of
+//                                Scene Images from kept Saves at fixed seeds on local ComfyUI, for a blind judge to compare two
+//                                runs pair by pair (usage at the top of bench/pictures.ts)
 import { closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
@@ -78,6 +81,7 @@ import { gistDue, nextGist } from "../src/memory-gists";
 import { ageOf, CallbackSet, callbackTable, flips, type Played, passes, reachOf, strings, tally, toJudge, Verdicts } from "./callbacks";
 import { chartPage } from "./chart";
 import { liveFile, livePlay, randomStory, sendAction } from "./live";
+import { pictures } from "./pictures";
 import { resultFiles } from "./result-files";
 import { capsOf, GENRES, type GenreKey, JUDGE_RULES, JudgeReply, MISTAKES, RUBRIC, RUBRIC_VERSION, scorePlay } from "./rubric";
 import { keptBeside, pastRunFor } from "./estimate";
@@ -1909,4 +1913,5 @@ else if (command === "keep") keep();
 else if (command === "table") table();
 else if (command === "counts") counts();
 else if (command === "chart") chart();
-else fail("Use: bun bench run | live | do | grade | judge | callbacks | fold | keep | table | counts | chart (see the top of bench/bench.ts).");
+else if (command === "pictures") await pictures(args.slice(1));
+else fail("Use: bun bench run | live | do | grade | judge | callbacks | fold | keep | table | counts | chart | pictures (see the top of bench/bench.ts).");

@@ -399,3 +399,26 @@ test("grey light is dawn only in the night, so grey at dusk or in the day is no 
     expect(next.storyTime!.hours).toBeCloseTo(62.1);
   }
 });
+
+test("the count never runs past an hour the words haven't reached, so a plan due at it doesn't fall early", () => {
+  const before = { day: 1, date: "9th of Shravan", timeOfDay: "a little before ten", hours: 9.9 };
+  // A reply's hours past ten under words still before it hold at the words' hour, and again for the next.
+  const held = applyOperations(at(before), [set(0, null, "a little before ten", 0.3)]).next.storyTime!;
+  expect(held.hours).toBeCloseTo(9.95);
+  expect(applyOperations(at(held), [set(0, null, "a little before ten", 0.1)]).next.storyTime!.hours).toBeCloseTo(9.95);
+  // Nearly midnight stays the day it is.
+  const midnight = applyOperations(at({ ...before, timeOfDay: "nearly midnight", hours: 23.8 }), [set(0, null, "five to twelve", 0.4)]).next.storyTime!;
+  expect([midnight.day, midnight.hours]).toEqual([1, expect.closeTo(23 + 55 / 60)]);
+  // Parts of the day said before their hour too, and never back from where the clock already was.
+  expect(applyOperations(at({ ...before, timeOfDay: "late morning", hours: 11.9 }), [set(0, null, "nearly noon", 0.3)]).next.storyTime!.hours).toBeCloseTo(
+    11.95,
+  );
+  expect(applyOperations(at({ ...before, timeOfDay: "night", hours: 22.4 }), [set(0, null, "a little before ten", 0.1)]).next.storyTime!.hours).toBeCloseTo(
+    22.4,
+  );
+  expect(applyOperations(at({ ...before, hours: 10.1 }), [set(0, null, "a little before ten", 0.1)]).next.storyTime!.hours).toBeCloseTo(10.1);
+  // Words reaching the hour, or past it, or more than an hour behind, leave the count as it is.
+  expect(applyOperations(at(before), [set(0, null, "just past ten", 0.3)]).next.storyTime!.hours).toBeCloseTo(10.2);
+  expect(applyOperations(at(before), [set(0, null, "about ten", 0.3)]).next.storyTime!.hours).toBeCloseTo(10.2);
+  expect(applyOperations(at(before), [set(0, null, "a little before ten", 1.5)]).next.storyTime!.hours).toBeCloseTo(11.4);
+});

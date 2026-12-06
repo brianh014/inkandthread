@@ -981,7 +981,14 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
           : hourAhead(time_of_day, byCount % 24);
       const ahead = target === undefined ? 0 : (((target - byCount) % 24) + 24) % 24;
       const lagged = ahead > DRIFT_HOURS && ahead < 12;
-      const hours = lagged ? byCount + ahead - (exactHour(time_of_day) ? 0 : 1) : byCount;
+      // Never past an hour the words haven't reached, as the count ran to six past ten under "a little before ten" and a plan due
+      // at ten fell while the page was still before it: held at any time of the words off the hour, "nearly noon" or "half past
+      // nine", once the count passes the next whole hour. Only within the hour after them, as words further behind are left
+      // stale; and never back from the clock as it was.
+      const short = lagged ? undefined : hourOf(time_of_day, byCount % 24);
+      const over = short === undefined ? 0 : (((byCount - short) % 24) + 24) % 24;
+      const held = short !== undefined && Math.ceil(short) > short && over >= Math.ceil(short) - short && over <= 1;
+      const hours = lagged ? byCount + ahead - (exactHour(time_of_day) ? 0 : 1) : held ? Math.max(before?.hours ?? 0, byCount - over) : byCount;
       // Past midnight on the clock is a new day, as a reply from ten at night to three in the morning gave no days or date, and
       // the story stayed on Monday to the end.
       // Only where the words go back past midnight, or, naming no hour, where this reply's own hours crossed it, as hours

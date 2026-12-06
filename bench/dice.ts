@@ -27,5 +27,6 @@ export function playDice(seed: number, index: number, world: string) {
 
 /** A play's Choice picks, the world mixed in as the dice do, so worlds at one --seed don't share one pattern of picks (ticket 205). */
 export function playPicks(seed: number, index: number, world: string) {
-  return seeded(((seed * 1000 + index) >>> 0) ^ hash(world));
+  // Their own hash of the world, as at --seed 0 the plain one would give the dice's stream.
+  return seeded(((seed * 1000 + index) >>> 0) ^ hash(`${world} picks`));
 }

@@ -16,4 +16,7 @@ test("plays of different worlds at one seed pick different Choices, and the same
   expect(rolls(playPicks(1, 1, "adventure.json"))).toEqual(adventure);
   expect(rolls(playPicks(1, 1, "mystery.json"))).not.toEqual(adventure);
   expect(rolls(playPicks(1, 2, "adventure.json"))).not.toEqual(adventure);
+  // Apart from the dice, even at --seed 0, so which Choice is picked never moves with how a Check rolls.
+  const d20 = (pick: () => number) => () => Math.floor(pick() * 20) + 1;
+  expect(rolls(d20(playPicks(0, 1, "adventure.json")))).not.toEqual(rolls(playDice(0, 1, "adventure.json")));
 });

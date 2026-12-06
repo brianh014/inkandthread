@@ -82,7 +82,7 @@ The `[lane]` says who does the work: `browser`, `server` (code only), `narrator`
 9. `[server]` `parseReply()` with Zod, then format fixes only, never the story: `threadsByLabel()`, `withoutLoop()` (30 operations, 60 opening), `withoutFields()`, `withKnownSpeakers()`.
 10. `[server]` Accept or write again, at most `MAX_ATTEMPTS` (3), each retry told why (`couldNotUse()`), the player shown a `restart` with the reason:
     - Written again: declined or wordless, JSON as narration, a fragment, the previous reply copied, a note about the Turn, a spoken line for the PC, state operations refused, the story restarted, an opening with speech in the prose, a picture without `set_scene` when there is no Scribe.
-    - Dropped and logged: thread changes not allowed, deaths the page never shows, people the page never names kept from the Journal, field names in the picture prompt, a long speech. The last try keeps most faults.
+    - Dropped and logged: thread changes not allowed, deaths the page never shows, people the page never names kept from the Journal, field names in the picture prompt, a long speech, an opening without someone its Starting Hook names (only its count). The last try keeps most faults.
 11. `[browser]` `emit("reply")`: the text is final and nothing changes it after. Logs "Reply shown". A Stop from here skips only the follow-ups.
 12. Side by side, so a slow one waits once:
     - `[scribe]` `upkeepOperations()` (`src/state-upkeep.ts`, 25 s limit): scene, inventory, status, story time, the recent summary, known facts, Loose Ends, looks. Filtered by `journalRead()`, `groundedNotes()`, `withoutRelearned()`. A failure keeps the Narrator's state, and the status and recent summary stay as they were.

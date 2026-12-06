@@ -1069,7 +1069,9 @@ export async function playTurn(
     seen: () => [saves.read(id).startingHook ?? "", ...messages.map(({ text }) => text)].join("\n"),
     hookPeople:
       kind === "opening"
-        ? (saves.read(id).importantCharacters ?? []).map(({ name }) => name).filter((name) => (saves.read(id).startingHook ?? "").includes(name))
+        ? ((save) => (save.importantCharacters ?? []).map(({ name }) => name).filter((name) => peopleLeftOut(save.startingHook ?? "", [name]).length === 0))(
+            saves.read(id),
+          )
         : [],
     memory,
     due,
@@ -1547,9 +1549,6 @@ async function narrate(
       // The opening sets the book's voice, which every reply copies, so speech it leaves in the prose is written again there alone:
       // checked on every reply, it doubled a Turn's calls on a model that writes speech in the prose, and the retry didn't change it.
       const inline = edited === undefined && kind === "opening" && speechOutsideLines(narration) ? INLINE_SPEECH : undefined;
-      // Only logged, never written again: the hook says how the story starts, and who it names may come as the player's moves reach them.
-      const leftOut = edited === undefined && kind === "opening" ? peopleLeftOut(narration, hookPeople).length : 0;
-      if (leftOut > 0) log.info("turn", "Opening left out people its Starting Hook names", { attempt, generation, count: leftOut });
       // A long speech is only logged, as rewriting it restarted too many Turns the player could see.
       const noted = edited === undefined && isNoteAboutTurn(narration) ? NOTE_ABOUT_TURN : undefined;
       const fault = attempt < MAX_ATTEMPTS ? (noted ?? (upkeep ? undefined : unplaced) ?? (spoken === LONG_SPEECH ? undefined : spoken) ?? inline) : undefined;
@@ -1573,6 +1572,9 @@ async function narrate(
       const narrated = applyOperations(introducedBefore.state, introducedBefore.operations, pcTraits);
       const clashesBefore = attempt < MAX_ATTEMPTS ? introducedBefore.refused : [];
       if (clashesBefore.length > 0 || narrated.refused.length > 0) throw new InvalidResponse(undefined, { cause: [...clashesBefore, ...narrated.refused] });
+      // Only logged, never written again: the hook says how the story starts, and who it names may come as the player's moves reach them.
+      const leftOut = edited === undefined && kind === "opening" ? peopleLeftOut(narration, hookPeople).length : 0;
+      if (leftOut > 0) log.info("turn", "Opening left out people its Starting Hook names", { attempt, generation, count: leftOut });
       // Both together, as a reply that did so had started the story over, while either alone was a sound reply's slip.
       const restarted = narrated.repeats > 0 && narrated.ignored.some(({ reason }) => reason === "earlier than now");
       if (restarted && attempt < MAX_ATTEMPTS) throw new InvalidResponse(undefined, { cause: RESTARTED });

@@ -8,6 +8,7 @@ import {
   leftBehind,
   leftSent,
   unknownWords,
+  unreadIn,
   withoutLeftBehind,
   withoutTheDead,
   withoutUnread,
@@ -47,6 +48,15 @@ test("an everyday word, or another form of one the page used, isn't taken for a 
   // "sooner" is read as "soon"; "silent" and "lantern" pass once the page has used them, and are caught while it hasn't.
   expect(unknownWords(choices, secret, "She will be back soon, silent, with a lantern.")).toEqual([[], [], [], ["oilskin"]]);
   expect(unknownWords(choices, secret, "She will be back soon.")).toEqual([[], ["silent"], ["lantern"], ["oilskin"]]);
+});
+
+test('a plural in -ses counts its singular as read, and the singular its plural, as "cases" is a case', () => {
+  const unread = unreadIn("Cases of horses stood by the boxes.");
+  expect(["case", "horse", "box", "cases"].filter(unread)).toEqual([]);
+  expect(unread("crate")).toBe(true);
+  expect(["cases", "horses", "boxes"].filter(unreadIn("A case, a horse and a box."))).toEqual([]);
+  const secret = { ...state, plotThreads: ["The smugglers stole the horses from the stable."] };
+  expect(unknownWords(["I follow the horses."], secret, "A horse stands saddled.")).toEqual([[]]);
 });
 
 test("an everyday word the secrets happen to hold isn't taken for something the PC never heard of", () => {

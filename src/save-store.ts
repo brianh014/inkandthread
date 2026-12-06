@@ -527,6 +527,9 @@ export function imageType(bytes: Uint8Array) {
   return undefined;
 }
 
+/** A picture file's extension by its real format, PNG when unknown. */
+export const extension = (bytes: Uint8Array) => ({ "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" })[imageType(bytes) ?? "image/png"];
+
 const storedImage = z.instanceof(Uint8Array).refine((bytes) => imageType(bytes) !== undefined);
 const redrawable = { prompt: z.string().nullable(), redraws: z.number().int().nonnegative() };
 

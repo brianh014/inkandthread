@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Choices, imageType, InvalidSave, PcDetails, type SaveStore } from "./save-store";
+import { Choices, extension, imageType, InvalidSave, PcDetails, type SaveStore } from "./save-store";
 import { StateSections } from "./state-applier";
 
 /**
@@ -217,8 +217,6 @@ export async function unzipFiles(bytes: Uint8Array, maxBytes: number) {
   }
   return files;
 }
-
-const extension = (bytes: Uint8Array) => ({ "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" })[imageType(bytes) ?? "image/png"];
 
 const pictured = (text: string | null) => (text === null ? null : (JSON.parse(text) as (string | null)[]));
 

@@ -5,6 +5,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join } from "node:path";
 import { z } from "zod";
 import { CONTINUE } from "../src/prompt-assembler";
+import { extension } from "../src/save-store";
 import { TONES, toneText } from "../src/tones";
 import { ART_STYLES } from "../src/web/art-styles";
 import type { PcDraft } from "../src/web/api";
@@ -132,8 +133,9 @@ export function livePlay({ url, id, folder, turns, first, draw, send, finish }: 
       if (!response.ok) continue;
       shown.add(key);
       mkdirSync(join(folder, "seen"), { recursive: true });
-      const file = join(folder, "seen", `${key}.png`);
-      writeFileSync(file, await response.bytes());
+      const bytes = await response.bytes();
+      const file = join(folder, "seen", `${key}.${extension(bytes)}`);
+      writeFileSync(file, bytes);
       lines.push(`New picture, ${kind}${kind === "scene" ? ` of M${ref}` : ""}, "${caption}": ${file}`);
     }
     const { failure } = await get<{ failure?: string }>("/requested-images/failure");

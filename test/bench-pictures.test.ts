@@ -45,7 +45,7 @@ test("the tally turns X and Y back into A and B, by world", () => {
   const key: Key[] = [
     { pair: 1, file: "horror-M6-s11.png", x: "A", same: false },
     { pair: 2, file: "horror-M6-s22.png", x: "B", same: false },
-    { pair: 3, file: "romance-M2-s11.png", x: "B", same: true },
+    { pair: 3, file: "romance-M2-s11.jpg", x: "B", same: true },
   ];
   const { worlds, scenes, all } = tally(key, [
     { pair: 1, X: none, Y: { majors: ["two merged"], minors: [] }, verdict: "X", why: "" },
@@ -56,6 +56,7 @@ test("the tally turns X and Y back into A and B, by world", () => {
   expect(worlds.horror).toMatchObject({ pairs: 2, a: 1, b: 1 });
   expect(worlds.romance).toMatchObject({ pairs: 1, ties: 1 });
   expect(scenes["horror-M6"]).toMatchObject({ pairs: 2, a: 1, b: 1 });
+  expect(scenes["romance-M2"]).toMatchObject({ pairs: 1, ties: 1 });
 });
 
 const count = (a: number, b: number) => ({ pairs: a + b, a, b, ties: 0, aMajors: 0, bMajors: 0, aMinors: 0, bMinors: 0 });
@@ -90,10 +91,15 @@ test("a PNG loses its text chunks, where ComfyUI writes the graph it ran, and ke
 });
 
 test("a portrait's file is named by its real format, so an uploaded JPEG isn't a .png", () => {
-  expect(portraitFile("adventure", null, new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("portraits/adventure-pc.jpeg");
+  expect(portraitFile("adventure", null, 1, new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("portraits/adventure-pc-1.jpg");
   const webp = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]);
-  expect(portraitFile("adventure", "Mara Vey", webp)).toBe("portraits/adventure-Mara-Vey.webp");
-  expect(portraitFile("adventure", "Mara", new Uint8Array([1, 2, 3]))).toBe("portraits/adventure-Mara.png");
+  expect(portraitFile("adventure", "Mara Vey", 2, webp)).toBe("portraits/adventure-Mara-Vey-2.webp");
+  expect(portraitFile("adventure", "Mara", 3, new Uint8Array([1, 2, 3]))).toBe("portraits/adventure-Mara-3.png");
+});
+
+test("two people whose names fold to the same file name keep their own portraits", () => {
+  const png = new Uint8Array([1, 2, 3]);
+  expect(portraitFile("adventure", "Anne Marie", 4, png)).not.toBe(portraitFile("adventure", "Anne-Marie", 5, png));
 });
 
 test("a stored prompt's images are whom Simple Local numbered then: those with a portrait by then, in its order", () => {

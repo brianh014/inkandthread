@@ -1706,6 +1706,7 @@ async function narrate(
                 signal,
                 timed,
                 before.storyTime,
+                before.scene.location,
               ).then((result) => {
                 if (!result) return result;
                 upkeptSummary = result.recentSummary;

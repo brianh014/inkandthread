@@ -212,6 +212,8 @@ export async function upkeepOperations(
   timed = false,
   /** Story Time when the reply began, before the Narrator moved it. */
   began?: State["storyTime"],
+  /** Where the PC was when the reply began, before the Narrator moved them. */
+  wasAt = state.scene.location,
 ) {
   const model = modelName(reviewerSettings(settings).read());
   if (!model) return undefined;
@@ -319,7 +321,11 @@ export async function upkeepOperations(
     const [wasHeld, notHeld] = [true, false].map((want) => removes.filter(({ item }) => held.some((thing) => sameItem(thing, item)) === want));
     // What the move took back, in its own words and slot, as Upkeep with thinking off seldom gave it; never on a failed Check,
     // where the move was only tried.
-    const back = (check?.outcome === "failure" ? [] : takenBack(input, state, reply)).map(({ item, slot }) => ({ op: "add_item" as const, slot, item }));
+    const back = (check?.outcome === "failure" ? [] : takenBack(input, state, [wasAt, state.scene.location])).map(({ item, slot }) => ({
+      op: "add_item" as const,
+      slot,
+      item,
+    }));
     // Only of those sent, so never over the player's own line nor for someone the PC doesn't know.
     const sent = given.filter(
       (operation): operation is StateOperation =>

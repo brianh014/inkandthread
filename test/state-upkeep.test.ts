@@ -859,7 +859,7 @@ test("the player's line on a person outlives the reply that gives them their ful
 
 test("a thing set aside that the move keeps comes back in its own words and slot, though Upkeep gave no add_item", async () => {
   play([narration("Ash slips the wrapper into her sleeve and goes out.")], [upkept({ op: "set_scene", location: "The library", visible_cast: [] })]);
-  const wrapper = { item: "sealed wrapper", slot: "carrying" as const, place: "The reading room" };
+  const wrapper = { item: "sealed wrapper", slot: "carrying" as const, place: "The library" };
   const id = store().create({
     worldBrief: "A drowned city",
     pc: { name: "Ash" },

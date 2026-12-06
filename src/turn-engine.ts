@@ -615,6 +615,9 @@ const NAMES = [...new Set([...keysOf(SCHEMAS.any), ...keysOf(jsonSchemaOf(z.arra
 const NAME_LINE = String.raw`[ \t]*>?[ \t]*"?(?:${NAMES.join("|")})"?:?[ \t]*(?=\r?\n|$)`;
 const NAME_TAIL = new RegExp(String.raw`^${NAME_LINE}(?:(?:\s*\n[^\n]{1,60}){0,3}\s*\n[ \t]*[{}])?\s*(?![\s\S])`, "m");
 const OPENING_NAME = new RegExp(String.raw`^\s*${NAME_LINE}\s*`);
+// A field's name in brackets alone on the reply's first line, as "[check]" once opened a narration, goes with no tail, as no
+// story opens so. Only the schema's names, so a sound such as "[silence]" stands.
+const OPENING_TAG = new RegExp(String.raw`^\s*\[(?:${NAMES.join("|")})\][ \t]*(?:\r?\n|$)\s*`);
 const FIELD_LINE = new RegExp(
   String.raw`^\s*(?:"wants"\s*:|"?(?:(?:${FIELDS.join("|")})"?\s*:|(?:${FIELDS.filter((field) => field.includes("_")).join("|")})))`,
   "m",
@@ -627,7 +630,7 @@ const DANGLING_TAG = /\s*\n[ \t]*\[[^[\]\n]+\]:[ \t]*$/;
 const withoutFields = (reply: string) => {
   const tail = reply.search(NAME_TAIL);
   // Its opening name goes only with such a tail, as a story may open on a lowercase word.
-  const narration = tail < 0 ? reply : reply.slice(0, tail).replace(OPENING_NAME, "");
+  const narration = (tail < 0 ? reply : reply.slice(0, tail).replace(OPENING_NAME, "")).replace(OPENING_TAG, "");
   const at = narration.search(FIELD_LINE);
   const story = at < 0 ? narration : narration.slice(0, at);
   // Whole JSON is left for isJsonObject to refuse.

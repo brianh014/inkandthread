@@ -372,8 +372,28 @@ test("a count moved on past midnight to the words rolls the day once, with the d
   expect(applyOperations(at(night), [set(1, "24th of Lowtide", "morning", 0.5)]).next.storyTime).toMatchObject({ day: 2, date: "24th of Lowtide" });
 });
 
-test("grey weather is no hour, so a grey afternoon isn't refused as going back", () => {
-  for (const words of ["overcast and grey", "a grey, wet afternoon"]) {
+test("words only naming what's to come, repeated, or going back from the evening to dawn don't move the count on", () => {
+  const night = { day: 1, date: "23rd of Lowtide", timeOfDay: "night", hours: 23 };
+  // Not on to dawn, whatever day the words before dawn are read as.
+  expect(applyOperations(at(night), [set(0, null, "night, hours before dawn", 0.1)]).next.storyTime!.hours).toBeLessThanOrEqual(24);
+  expect(applyOperations(at({ ...night, hours: 21 }), [set(0, null, "night, waiting until dawn", 0.1)]).next.storyTime!.hours).toBeLessThanOrEqual(24);
+  const before = { day: 2, date: "24th of Lowtide", timeOfDay: "deep in the night, before dawn", hours: 26.35 };
+  expect(applyOperations(at(before), [set(0, null, before.timeOfDay, 0.1)]).next.storyTime!.hours).toBeCloseTo(26.45);
+  expect(applyOperations(at({ ...night, timeOfDay: "evening", hours: 19 }), [set(0, null, "dawn", 0.1)]).ignored).toEqual([
+    { op: "set_story_time", reason: "earlier than now" },
+  ]);
+  // Early morning is the start of the morning, not nine.
+  expect(
+    applyOperations(at({ ...before, timeOfDay: "the small hours", hours: 26 }), [set(0, null, "early morning, still dark", 0.1)]).next.storyTime!.hours,
+  ).toBeCloseTo(29);
+});
+
+test("grey light is dawn only in the night, so grey at dusk or in the day is no hour and isn't refused as going back", () => {
+  expect(applyOperations(at({ ...DUSK, timeOfDay: "dusk", hours: 66.5 }), [set(0, null, "the last grey light", 0.1)]).next.storyTime).toMatchObject({
+    day: 3,
+    hours: 66.6,
+  });
+  for (const words of ["overcast and grey", "a grey, wet afternoon", "grey light, rain on the shutters"]) {
     const { next, ignored } = applyOperations(at({ ...DUSK, timeOfDay: "afternoon", hours: 62 }), [set(0, null, words, 0.1)]);
     expect(ignored).toEqual([]);
     expect(next.storyTime!.hours).toBeCloseTo(62.1);

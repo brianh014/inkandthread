@@ -10,13 +10,13 @@ const SEX = /\b(?:woman|girl|lady|female|man|boy|gentleman|male)\b(?!['’]s)/i;
 const FEMALE = /woman|girl|lady|female/i;
 /**
  * Whether looks tell a woman (true), a man (false) or neither, by the first word for one, or else by more "she" than "he" or
- * the other way, as a Lore Entry told of an examiner only as "she".
+ * the other way, as a Lore Entry told of an examiner only as "she". Never "her" or "his", which are as often someone else's.
  */
 export const sheIn = (looks: string) => {
   const sex = looks.match(SEX)?.[0];
   if (sex !== undefined) return FEMALE.test(sex);
   const count = (pronoun: RegExp) => looks.match(pronoun)?.length ?? 0;
-  const she = count(/\b(?:she|her|hers|herself)\b/giu) - count(/\b(?:he|him|his|himself)\b/giu);
+  const she = count(/\bshe\b/giu) - count(/\bhe\b/giu);
   return she === 0 ? undefined : she > 0;
 };
 

@@ -393,18 +393,25 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   // "Steward Vasudev Rao" and every word of his thread charged to the steward. `name` may be someone not met, kept as it is.
   const isPerson = (name: string, person: string) => name === person || findPerson(state.npcs, name)?.name === person;
   // By the one person, either way, as a met "Mara Vell" was taken as given the part of a "Jon Vell" she isn't.
+  // shortcut: a short name two met people share ("Rao") is given to neither; match within the thread's people if re-asks show it.
   const given = (name: string, to: string[]) => to.some((other) => isPerson(other, name) || isPerson(name, other));
   // The met people a text names, each by a run of capitalised words on one line that is all their name, or that with an
-  // ordinary word opening it ("Then Rao"), as a met "Mara Vell" was owed a part of a thread about "Jon Vell". Never the dead,
-  // who learn nothing, as a dead man was asked twice for what he knew.
+  // ordinary word opening it ("Then Rao"), as a met "Mara Vell" was owed a part of a thread about "Jon Vell", or whose whole
+  // name is the run's first word, as someone met as "Tobias" is the thread's "Tobias Grout". Never the dead, who learn
+  // nothing, as a dead man was asked twice for what he knew.
   const people = (text: string) => [
     ...new Set(
-      (text.match(/\p{Lu}[\p{L}'’-]*(?:[^\S\n]+\p{Lu}[\p{L}'’-]*)*/gu) ?? []).flatMap((run) => {
-        const words = run.replace(/['’]s$/u, "").split(/\s+/);
-        const person =
-          findPerson(state.npcs, words.join(" ")) ?? (words.length > 1 && common(words[0]!) ? findPerson(state.npcs, words.slice(1).join(" ")) : undefined);
-        return person && !isBody(state, person.name) ? [person.name] : [];
-      }),
+      // A run ends at an owner, as "Rao's Lantern" names Rao.
+      (text.match(/\p{Lu}[\p{L}'’-]*(?:[^\S\n]+\p{Lu}[\p{L}'’-]*)*/gu) ?? [])
+        .flatMap((whole) => whole.split(/(?<=['’]s)\s+/u))
+        .flatMap((run) => {
+          const words = run.replace(/['’]s$/u, "").split(/\s+/);
+          const person =
+            findPerson(state.npcs, words.join(" ")) ??
+            (words.length > 1 && common(words[0]!) ? findPerson(state.npcs, words.slice(1).join(" ")) : undefined) ??
+            state.npcs.find(({ name }) => name === words[0]);
+          return person && !isBody(state, person.name) ? [person.name] : [];
+        }),
     ),
   ];
   // Their part held, not only listed, as someone with the PC was listed for a part that never reached them (ticket 206).
@@ -529,7 +536,7 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   // Rosalind hid it" counted Rosalind and hid a leak to the PC.
   // shortcut: a thread's place or group with a Lore Entry counts as well; count only people if tellings to the PC slip through.
   // shortcut: a listener named only in an earlier sentence isn't counted; carry names across sentences if threads freeze on it.
-  const toldSomeone = new RegExp(String.raw`\b${told}\s+(her|him|them)\b`, "iu");
+  const toldSomeone = new RegExp(String.raw`\b${told}\s+(her|him|them)\b`, "giu");
   const met = state.npcs.flatMap(({ name }) => nameForms(name));
   const unmet = (sentence: string) =>
     named(sentence).filter(
@@ -549,15 +556,20 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
    */
   const listener = (before: string, she: boolean) => {
     const runs = [...before.replace(notGiven, (owner) => " ".repeat(owner.length)).matchAll(new RegExp(NAME_RUN, "gu"))].flatMap((match) => {
-      const pc = match[0].split(/\s+/).some((word) => pcForms.includes(word));
-      const forms = pc ? pcForms : (people(match[0]).map(nameForms)[0] ?? unmet(match[0])[0]);
+      // The PC by the whole run, after anyone met, so a met "Jon Vell" isn't a PC "Mara Vell".
+      const npc = people(match[0]).map(nameForms)[0];
+      const pc = !npc && findPerson([{ name: pcSave.name }], match[0]) !== undefined;
+      const forms = npc ?? (pc ? pcForms : unmet(match[0])[0]);
       return forms ? [{ at: match.index, end: match.index + match[0].length, pc, forms }] : [];
     });
     const asked = /\bto\s+$/u.test(before) ? [...before.matchAll(ASKED)].at(-1)?.index : undefined;
     const subject = runs[0] && !PRONOUN.test(before.slice(0, runs[0].at)) ? runs[0] : undefined;
     const last = runs.at(-1);
-    const nextTo = last && !/[,;]|\b(?:and|but|then|while|or)\b/iu.test(before.slice(last.end)) ? last : undefined;
-    const tellers = asked === undefined ? [subject, nextTo] : runs.filter(({ at }) => at > asked);
+    const gap = before.slice(last?.end ?? 0);
+    const nextTo = last && !/[,;]|\b(?:and|but|then|while|or)\b/iu.test(gap) ? last : undefined;
+    // "Ash meets Mara, who tells her": Mara alone tells.
+    const who = last && /^\s*,?\s*who\b/iu.test(gap) ? last : undefined;
+    const tellers = asked !== undefined ? runs.filter(({ at }) => at > asked) : who ? [who] : [subject, nextTo];
     const others = runs.filter((run) => !tellers.includes(run));
     if (others.some(({ pc }) => pc)) return "pc";
     return others.some(({ forms }) => sheIs(forms) === she) ? "other" : undefined;
@@ -565,19 +577,19 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   const toldPc = {
     test: (sentence: string) => {
       if (toldPcByName.test(sentence)) return true;
-      const found = sentence.match(toldSomeone);
-      if (!found) return false;
-      const at = found.index!;
-      const pronoun = found[1]!.toLowerCase();
-      if (pronoun !== "them") {
-        const she = pronoun === "her";
-        if (pcShe === !she) return false;
-        const who = listener(sentence.slice(0, at), she);
-        if (who !== undefined) return who === "pc";
-      }
-      const end = sentence.slice(at).search(/[,:;]|\s(?:and|but|then|while)\s+(?!\p{Lu})/u);
-      const outside = `${sentence.slice(0, at)} ${end < 0 ? "" : sentence.slice(at + end)}`;
-      return mentioned(outside).length + unmet(outside).length <= 1;
+      // Each telling, as "tells him nothing and shows her the ledger" tells the PC in its second.
+      return [...sentence.matchAll(toldSomeone)].some(({ index: at, 1: word }) => {
+        const pronoun = word!.toLowerCase();
+        if (pronoun !== "them") {
+          const she = pronoun === "her";
+          if (pcShe === !she) return false;
+          const who = listener(sentence.slice(0, at), she);
+          if (who !== undefined) return who === "pc";
+        }
+        const end = sentence.slice(at).search(/[,:;]|\s(?:and|but|then|while)\s+(?!\p{Lu})/u);
+        const outside = `${sentence.slice(0, at)} ${end < 0 ? "" : sentence.slice(at + end)}`;
+        return mentioned(outside).length + unmet(outside).length <= 1;
+      });
     },
   };
   const pcKnew = [state.worldBrief, state.summary, ...state.worldRules, ...journal, ...messages.map(({ text }) => text)].join("\n");

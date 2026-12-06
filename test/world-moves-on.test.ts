@@ -2505,6 +2505,8 @@ test.each([
   ["beside a man", "She leaves Tobias at the inn and tells her the ledger lies up the cottage chimney.", undefined],
   ["by name before it", "Tobias finds Ash at the quay and tells her the ledger lies up the cottage chimney.", undefined],
   ["beside an owner", "She finds Tobias's sister and tells her the ledger lies up the cottage chimney.", undefined],
+  ["in a second telling", "Tobias tells him nothing and shows her the ledger up the cottage chimney.", "Female, seventeen."],
+  ["by someone met in a clause on the PC", "Ash meets Rosalind, who tells her the ledger lies up the cottage chimney.", undefined],
   [
     "a man, when the PC is one, though his coat is a woman's",
     "The ferryman will tell him the ledger lies up the cottage chimney.",

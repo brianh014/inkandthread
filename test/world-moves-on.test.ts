@@ -1207,6 +1207,22 @@ test("a plan whose hour is ahead gives way when the move shows its deed done ear
   expect(state.threadsDue[THIEF]).toBe(15);
 });
 
+test("a plan whose hour is ahead gives way when the move's now tells part of its deed and its plan the rest, but not when re-timed", async () => {
+  const plan = "The thief will row the skiff to the chapel, burn the ledger and flee.";
+  const split = { ...change(THIEF, "The thief has rowed the skiff out past the harbour wall."), plan: "The thief will burn the ledger in the chapel." };
+  // The now's word in the plan too, as the deed put off with the skiff readied.
+  const retimed = { ...change(THIEF, "The thief has bailed the skiff."), plan: "The thief will row the skiff to the chapel at midnight." };
+  play(narration("Ash waits.", hoursOn(4, "noon")), moved({ ...split, plan_in_hours: 3 }), narration("Ash waits on."));
+  const id = planned(20, plan);
+  const other = planned(20, plan);
+  for (const input of ["I wait.", "I wait on."]) expect((await turn(id, input)).ok).toBe(true);
+  play(narration("Ash waits.", hoursOn(4, "noon")), moved({ ...retimed, plan_in_hours: 12 }), narration("Ash waits on."));
+  for (const input of ["I wait.", "I wait on."]) expect((await turn(other, input)).ok).toBe(true);
+
+  expect(store().latestState(id)).toMatchObject({ threadsPlan: { [THIEF]: split.plan }, threadsDue: { [THIEF]: 15 } });
+  expect(store().latestState(other)).toMatchObject({ threadsPlan: { [THIEF]: plan }, threadsDue: { [THIEF]: 20 } });
+});
+
 test("a plan is its doer's, the person it names first, so one aimed at someone with the PC keeps its hour", async () => {
   play(narration("Kit comes down the dock to Ash.", { op: "set_scene", location: "The dock", visible_cast: ["Kit"] }));
   const plan = "At dusk Thorne will take Kit from the dock.";

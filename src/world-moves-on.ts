@@ -608,14 +608,19 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
    * Whether a thread keeps the plan it has, whatever the move gave: one whose hour is still ahead, as moves re-timed one again
    * and again before it came, or swapped it for the same goal in other words. It gives way once the move's own now or the latest
    * replies show its deed done, by two of its words, as one kept fell due again for a ledger already burned, and one shared word
-   * ("radio") freed a plan to be put off again.
+   * ("radio") freed a plan to be put off again. So does one whose deed the move split, its now telling part of it and its new
+   * plan the rest, each by a word of the deed the other lacks, as a dealer kept "will take a rickshaw and sign the register"
+   * after his now had him in the rickshaw and the move's plan had him sign (ticket 229). A re-timed deed has the now's word too.
    * shortcut: done by words, so a now that only readies the deed frees it; compare by meaning if moves slip through that way.
    */
-  const keepsPlan = ({ thread, now }: ThreadMove) => {
+  const keepsPlan = ({ thread, now, plan: next }: ThreadMove) => {
     if (thread === null || now === null || !ahead.has(thread)) return false;
     const plan = threadsPlan[thread]!;
     const was = threadsNow[thread] ?? "";
-    return !shownDone(plan, was, now) && !shownDone(plan, was, shown);
+    const words = deedWords(plan).filter((word) => !mentions(was, word));
+    const only = (text: string, other: string) => words.filter((word) => echoes([word], text) > 0 && echoes([word], other) === 0).length > 0;
+    const split = !!next && only(now, next) && only(next, now);
+    return !split && !shownDone(plan, was, now) && !shownDone(plan, was, shown);
   };
   /** Why a now or plan can't stand: it waits on the PC, puts someone with the PC somewhere else, hands its people a secret, or tells as done a plan whose people were with the PC. */
   const nowFaults = (kept: ThreadMove[]) =>

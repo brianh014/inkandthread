@@ -672,6 +672,7 @@ type ThreadsSoFar = {
   renamed?: Set<string>;
   addedBefore?: Set<string>;
   retold?: number;
+  secretsTold?: number;
 };
 
 /**
@@ -907,13 +908,27 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
       const entry = state.worldBible.find((lore) => lore.title === title);
       // Always-on entries bypass the token budget, so the Narrator can't grow one.
       if (entry?.alwaysOn) return;
+      const before = entry ? wordsOf(entry.content) : new Set<string>();
       if (entry) Object.assign(entry, { keywords, content });
       else state.worldBible.push({ title, keywords, content, alwaysOn: false });
-      // A secret the rewrite has told, its words now mostly in the content, is no longer kept, so play can settle it.
+      // Each sentence of a secret the rewrite has told, its words mostly among those the rewrite added, is no longer kept, so
+      // play can settle it; the rest stays kept, as dropping the whole lost what was never told. By added words, as the entry's
+      // own names are always in it. shortcut: splits only at . ! ? then a space, so a quote's end or "Mr." joins sentences, the
+      // safe side; split better if an untold part is dropped with a told one.
       if (entry?.hidden) {
-        const told = wordsOf(content);
-        const secret = [...wordsOf(entry.hidden)];
-        if (secret.filter((word) => told.has(word)).length * 2 >= secret.length) delete entry.hidden;
+        const added = wordsOf(content).difference(before);
+        const pieces = entry.hidden.split(/(?<=[.!?])(\s+)/);
+        let told = 0;
+        for (let at = 0; at < pieces.length; at += 2) {
+          const secret = [...wordsOf(pieces[at]!)];
+          if (secret.length === 0 || secret.filter((word) => added.has(word)).length * 2 < secret.length) continue;
+          pieces[at] = pieces[at + 1] = "";
+          told++;
+        }
+        const kept = pieces.join("").trim();
+        if (kept) entry.hidden = kept;
+        else delete entry.hidden;
+        threads.secretsTold = (threads.secretsTold ?? 0) + told;
       }
       return;
     }
@@ -1436,6 +1451,7 @@ export function applyOperations(state: State, operations: StateOperation[], pcTr
     putDown,
     added,
     retold: threads.retold ?? 0,
+    secretsTold: threads.secretsTold ?? 0,
   };
 }
 

@@ -60,7 +60,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { z } from "zod";
 import { fakeImages, fakeTextProvider } from "../src/fake-services";
 import { log, setLogLevel, startLog } from "../src/logger";
-import { CONTINUE, messageWindow } from "../src/prompt-assembler";
+import { CONTINUE, messageWindow, WINDOW_MESSAGES } from "../src/prompt-assembler";
 import { startServer } from "../src/rest-api";
 import { memoriesSent, type State, StateOperation } from "../src/state-applier";
 import { SCENE_PEOPLE } from "../src/limits";
@@ -260,8 +260,8 @@ type Result = {
   continued?: { from: string; round: number; at?: number; tone?: string };
   /** RUBRIC_VERSION it was judged by; absent on runs judged before the second, whose scores don't compare. */
   rubric?: number;
-  /** --memory-ceiling and --memory-drop, which change what the Narrator is sent, so charts leave such a run out. */
-  memory?: { ceiling?: number; drop?: boolean };
+  /** --memory-ceiling and --memory-drop, and recent Messages other than the app's default, which change what the Narrator is sent, so charts leave such a run out. */
+  memory?: { ceiling?: number; drop?: boolean; recent?: number };
   /** A --callbacks run's callbacks, in the set's order, with the judge's verdicts once given. */
   callbacks?: Played[];
   plays: Flat[];
@@ -1169,7 +1169,8 @@ function setUp(world?: Pick<z.infer<typeof World>, "modelInstructions" | "imageI
   // the prompts; with none set up, as an OpenRouter model, which takes prose prompts.
   const temp = mkdtempSync(join(tmpdir(), "inkandthread-bench-"));
   const settingsPath = join(temp, "settings.json");
-  if (!fake) copyFileSync(given, settingsPath);
+  // Marked as past the app's one-time reading of a stored 80 recent Messages as the new default, so the window plays as written.
+  if (!fake) writeFileSync(settingsPath, JSON.stringify({ ...JSON.parse(readFileSync(given, "utf8")), recentReset: true }), { mode: 0o600 });
   const remove = () => rmSync(temp, { recursive: true, force: true });
   process.on("exit", remove);
   process.on("SIGINT", () => process.exit(130));
@@ -1415,7 +1416,10 @@ async function run() {
 
   const { dollars, how } = fake ? { dollars: 0, how: "the fakes cost nothing" } : await estimate(provider, models, all, rounds, runs);
   const pinned = all.textHost ? ` on ${all.textHost}${all.textHostFallback ? " (falling back)" : ""}` : "";
-  console.log(`${runs} play(s) of ${rounds} rounds on ${provider} ${models.narrator}${pinned}, reviewer ${models.reviewer}.`);
+  console.log(
+    `${runs} play(s) of ${rounds} rounds on ${provider} ${models.narrator}${pinned}, reviewer ${models.reviewer}, ${all.textRecentMessages} recent Messages.`,
+  );
+  const memory = { ...memorySwitches(), ...(all.textRecentMessages !== WINDOW_MESSAGES && { recent: all.textRecentMessages }) };
   console.log(dollars === null ? `Estimated cost: ${how}.` : `Estimated cost: about $${dollars.toFixed(2)} (${how}).`);
   if (!flag("--yes") && prompt("Start? [y/N]")?.trim().toLowerCase() !== "y") fail("Not started.");
 
@@ -1437,7 +1441,7 @@ async function run() {
     seed,
     rounds,
     runs,
-    ...(memorySwitches() && { memory: memorySwitches() }),
+    ...(Object.keys(memory).length > 0 && { memory }),
     ...(fromSaves && {
       continued: {
         from: relative(process.cwd(), fromSaves).replaceAll("\\", "/"),

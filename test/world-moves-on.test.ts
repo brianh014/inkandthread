@@ -1866,9 +1866,10 @@ test("the secret check passes a thread's own person acting on its truth, someone
   expect(now).toMatchObject({ [HIDDEN]: own, [STOLEN]: thief });
 });
 
-test("the secret check faults a sentence handing a secret to someone beside one who knows it, and one after a pronoun", async () => {
+test("the secret check faults a sentence handing a secret to someone beside one who knows it, one after a pronoun, and one whose own lantern finds it", async () => {
   expect((await secretMove("Silas Grout takes Widow Penn up to the cottage and shows her the chimney.")).log).toContain(SECRET_FAULT);
-  expect((await secretMove("Widow Penn sweeps the church. She then climbs the cottage roof to the chimney.")).log).toContain(SECRET_FAULT);
+  expect((await secretMove("At dusk Widow Penn walks out. Later she climbs the cottage roof to the chimney.")).log).toContain(SECRET_FAULT);
+  expect((await secretMove("Widow Penn's lantern finds the ledger wedged in the cottage chimney.")).log).toContain(SECRET_FAULT);
 });
 
 test("a rewrite repeating its old now's secret stands, as reverting would keep the same leak and stop the thread", async () => {

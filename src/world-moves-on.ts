@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { MOVE_THINKING, withinLimit } from "./limits";
-import { common, EVERYDAY, secretWords } from "./known-choices";
+import { common, EVERYDAY, secretWords, unreadIn } from "./known-choices";
 import { errorType, log } from "./logger";
 import { olderLooseEnds } from "./loose-ends-check";
 import { activateLore, wholeWord } from "./lore-activation";
@@ -454,48 +454,57 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   const publicText = [state.worldBrief, state.summary, ...state.worldRules, ...journal, ...earlierReplies, ...latestReplies].join("\n");
   /**
    * What one person knows: what they learned and their parts, their own Lore Entries, each truth naming them unless it is kept
-   * from them, as a thread's lead with the PC is never given a part and was faulted for their own secret (#339), their thread's
+   * from them, as a thread's lead with the PC is never given a part and parts often leave out their own secret (#339), their thread's
    * old now and plan, and what anyone could. By person, thread and parts, as each now's every sentence asks it again.
    * shortcut: an old now counts whole, so a rewrite repeating a leak it holds passes (#338), as a revert would keep the same
    * leak and stop the thread; cut such sentences if leaked nows reach the page.
    */
-  const knownCache = new Map<string, string>();
+  const knownCache = new Map<string, { known: string; unseen: (word: string) => boolean }>();
   const knownTo = (person: string, { thread, knows }: ThreadMove) => {
     const key = JSON.stringify([person, thread, knows]);
-    if (!knownCache.has(key))
-      knownCache.set(
-        key,
-        [
-          ...Object.entries(state.npcKnows).flatMap(([name, known]) => (isPerson(name, person) ? known : [])),
-          ...knows.flatMap(({ name, knows }) => (isPerson(name, person) ? [knows] : [])),
-          ...lore.flatMap((entry) => ([entry.title, ...entry.keywords].some((word) => nameForms(person).includes(word)) ? [loreText(entry)] : [])),
-          ...plotThreads.filter((truth) => whoIn(truth).includes(person) && !unknowing(person, truth)),
-          thread === null ? "" : `${threadsNow[thread] ?? ""}\n${threadsPlan[thread] ?? ""}`,
-          publicText,
-        ].join("\n"),
-      );
+    if (!knownCache.has(key)) {
+      const known = [
+        ...Object.entries(state.npcKnows).flatMap(([name, known]) => (isPerson(name, person) ? known : [])),
+        ...knows.flatMap(({ name, knows }) => (isPerson(name, person) ? [knows] : [])),
+        ...lore.flatMap((entry) => ([entry.title, ...entry.keywords].some((word) => nameForms(person).includes(word)) ? [loreText(entry)] : [])),
+        ...plotThreads.filter((truth) => whoIn(truth).includes(person) && !unknowing(person, truth)),
+        thread === null ? "" : `${threadsNow[thread] ?? ""}\n${threadsPlan[thread] ?? ""}`,
+        publicText,
+      ].join("\n");
+      knownCache.set(key, { known, unseen: unreadIn(known) });
+    }
     return knownCache.get(key)!;
   };
   const NAME_RUN = String.raw`\p{Lu}[\p{L}-]*(?:\s+\p{Lu}[\p{L}-]*)*`;
-  // Named only as an owner, or as someone not told, which hands them nothing.
-  const notGiven = new RegExp(String.raw`${NAME_RUN}['’]s(?!\p{L})|\b(?:neither|nor)\s+(?:the\s+)?${NAME_RUN}`, "gu");
+  // Named only as an owner past the sentence's start, or as someone not told, which hands them nothing.
+  const notGiven = new RegExp(String.raw`(?<=\p{L}[^\n]*?)${NAME_RUN}['’]s(?!\p{L})|\b(?:neither|nor)\s+(?:the\s+)?${NAME_RUN}`, "gu");
+  const PRONOUN = /\b(?:he|she|they)\b/iu;
   /**
    * The secret words a text hands someone it names: words of a truth or Lore Entry that any one of them doesn't know, as one
-   * who knew passed a sentence handing it to another beside them (#339). Never a name the sentence holds, which says who, not
-   * what, nor to someone named only as an owner ("Kong Wen's list") or as not told ("told neither the Rani"). A sentence opening
-   * on "he" or "she" speaks of whom the last named opener was.
+   * who knew passed a sentence handing it to another beside them (#339). Never a name, which says who, not what, nor
+   * to someone named only as an owner after the sentence opens ("Kong Wen's list") or as not told ("told neither the Rani").
+   * A sentence naming no one met but holding "he" or "she" speaks of the last person a sentence named first.
    * shortcut: people not met aren't checked, as nothing records what they know; record it if leaks to them reach the page.
+   * shortcut: a capitalised word is a name, so a secret group's or place's name alone passes; check names if one leaks so.
+   * shortcut: someone only nearby ("while Penn sleeps") is charged too; skip them if such nows are reverted often.
    */
   const leaks = (text: string, change: ThreadMove) => {
     let opened: string[] = [];
     return sentences(text).map((sentence) => {
       const named = whoIn(sentence.replace(notGiven, ""));
-      const opener = sentence.match(new RegExp(String.raw`^[^\p{L}]*(?:the\s+)?${NAME_RUN}`, "u"))?.[0] ?? "";
-      const pronoun = /^[^\p{L}]*(?:he|she|they)\b/iu.test(sentence);
-      const who = named.length > 0 ? named : pronoun ? opened : [];
-      if (!pronoun) opened = whoIn(opener);
-      const names = new Set([...threadPeople(state).named(sentence).flat(), ...who.flatMap(nameForms)]);
-      return { sentence, words: who.flatMap((person) => secretWords(sentence, secrets, knownTo(person, change)).filter((word) => !names.has(word))) };
+      const who = named.length > 0 ? named : PRONOUN.test(sentence) ? opened : [];
+      // The first name a sentence holds, skipping a word that opens it ("At dusk Penn"); a "she" opening keeps the last.
+      const first = (sentence.match(new RegExp(NAME_RUN, "gu")) ?? []).find(
+        (run) => whoIn(run).length > 0 || !(run.length < 3 || common(run.split(/\s+/)[0]!)),
+      );
+      if (first !== undefined && !PRONOUN.test(first)) opened = whoIn(first);
+      return {
+        sentence,
+        words: who.flatMap((person) => {
+          const { known, unseen } = knownTo(person, change);
+          return secretWords(sentence, secrets, known, unseen).filter((word) => !/^\p{Lu}/u.test(word));
+        }),
+      };
     });
   };
   const withPc = (text: string) => people(text).some((name) => state.scene.visibleCast.includes(name));
@@ -958,7 +967,8 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       const thread = change.thread!;
       const owed = withoutPart(thread, [threadsNow[thread] ?? "", threadsPlan[thread] ?? ""].join("\n"));
       const faultedOnly = (name: string, part: string) =>
-        secretWords(part, `${change.now}\n${change.plan ?? ""}`, `${thread}\n${knownTo(name, oldOf(thread))}`).length > 0;
+        secretWords(part, `${change.now}\n${change.plan ?? ""}`, `${thread}\n${knownTo(findPerson(state.npcs, name)?.name ?? name, oldOf(thread)).known}`)
+          .length > 0;
       const knows = change.knows.filter(({ name }) => given(name, owed));
       const sound = knows.filter(({ name, knows }) => !faultedOnly(name, knows));
       partsDropped += knows.length - sound.length;

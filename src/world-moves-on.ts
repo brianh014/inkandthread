@@ -27,7 +27,7 @@ import { nearPc, PAST_HOURS, wasOffered } from "./due-plans";
 // move SPARKS to a module of its own if either ever uses the other while loading.
 import { drawSecretSpark } from "./world-creation";
 import { askForJson, jsonSchemaOf, type TextProvider } from "./turn-engine";
-import { threadPeople } from "./thread-people";
+import { sheIn, threadPeople } from "./thread-people";
 
 /** Replies between moves when nothing else calls for one, as a long scene in one place would otherwise never let the world act. */
 export const MOVE_EVERY = 5;
@@ -338,8 +338,9 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   const shown = latestReplies.join("\n");
   const played = [state.summary, ...earlierReplies, shown].join("\n");
   const pace = storyPace(saves, id, messages, clock);
-  const { named, mentions, withDoer, doerIsOne } = threadPeople(state);
-  const pcForms = nameForms(saves.read(id).pc.name ?? "");
+  const { named, mentions, withDoer, doerIsOne, sheIs } = threadPeople(state);
+  const pcSave = saves.read(id).pc;
+  const pcForms = nameForms(pcSave.name ?? "");
   const adds = ({ thread, truth, now }: ThreadMove) => thread === null && truth !== null && now !== null;
   const doersNamed = new Set<string>();
   let pcParts = 0;
@@ -388,10 +389,24 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   };
   // Those met whom a thread names with no part of it yet, as a move took what they learned in play for their part and gave none.
   // Met only, as a place a thread names has no part to give.
-  const given = (name: string, to: string[]) => to.some((other) => nameForms(other).some((form) => nameForms(name).includes(form)));
-  // Not the dead, as a dead man was asked twice for what he knew.
-  const people = (text: string) =>
-    state.npcs.map(({ name }) => name).filter((name) => !isBody(state, name) && nameForms(name).some((form) => mentions(text, form, "u")));
+  // The one person a name is, so a now's word goes to no one else by a shared surname, as "Yeshwant Rao" was taken for
+  // "Steward Vasudev Rao" and every word of his thread charged to the steward. `name` may be someone not met, kept as it is.
+  const isPerson = (name: string, person: string) => name === person || findPerson(state.npcs, name)?.name === person;
+  // By the one person, either way, as a met "Mara Vell" was taken as given the part of a "Jon Vell" she isn't.
+  const given = (name: string, to: string[]) => to.some((other) => isPerson(other, name) || isPerson(name, other));
+  // The met people a text names, each by a run of capitalised words on one line that is all their name, or that with an
+  // ordinary word opening it ("Then Rao"), as a met "Mara Vell" was owed a part of a thread about "Jon Vell". Never the dead,
+  // who learn nothing, as a dead man was asked twice for what he knew.
+  const people = (text: string) => [
+    ...new Set(
+      (text.match(/\p{Lu}[\p{L}'’-]*(?:[^\S\n]+\p{Lu}[\p{L}'’-]*)*/gu) ?? []).flatMap((run) => {
+        const words = run.replace(/['’]s$/u, "").split(/\s+/);
+        const person =
+          findPerson(state.npcs, words.join(" ")) ?? (words.length > 1 && common(words[0]!) ? findPerson(state.npcs, words.slice(1).join(" ")) : undefined);
+        return person && !isBody(state, person.name) ? [person.name] : [];
+      }),
+    ),
+  ];
   // Their part held, not only listed, as someone with the PC was listed for a part that never reached them (ticket 206).
   // shortcut: by any part they hold, not this thread's; keep parts by thread if a second thread's part goes missing.
   // Or given only what they don't know of it, which npcKnows keeps nothing of, as they were asked for it every move. By the one
@@ -435,21 +450,6 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   // The whole Journal is told already, as nows were faulted for secrets the page had given the PC.
   const journal = [...state.pcKnown.facts, ...state.pcKnown.npcs, ...Object.values(state.pcKnown.summaries ?? {}), ...state.looseEnds];
   const sentences = (text: string) => text.split(/(?<=[.!?;])\s+|\n+/).filter((sentence) => sentence.trim());
-  // The one person a name is, so a now's word goes to no one else by a shared surname, as "Yeshwant Rao" was taken for
-  // "Steward Vasudev Rao" and every word of his thread charged to the steward. `name` may be someone not met, kept as it is.
-  const isPerson = (name: string, person: string) => name === person || findPerson(state.npcs, name)?.name === person;
-  // The met people a text names, each by a run of capitalised words that is all their name, or that with an ordinary word
-  // opening it ("Then Rao"), never the dead, who learn nothing.
-  const whoIn = (text: string) => [
-    ...new Set(
-      (text.match(/\p{Lu}[\p{L}'’-]*(?:\s+\p{Lu}[\p{L}'’-]*)*/gu) ?? []).flatMap((run) => {
-        const words = run.replace(/['’]s$/u, "").split(/\s+/);
-        const person =
-          findPerson(state.npcs, words.join(" ")) ?? (words.length > 1 && common(words[0]!) ? findPerson(state.npcs, words.slice(1).join(" ")) : undefined);
-        return person && !isBody(state, person.name) ? [person.name] : [];
-      }),
-    ),
-  ];
   const unknowing = (person: string, truth: string) => (state.threadUnknowing[truth] ?? []).some((name) => isPerson(name, person));
   const publicText = [state.worldBrief, state.summary, ...state.worldRules, ...journal, ...earlierReplies, ...latestReplies].join("\n");
   /**
@@ -467,7 +467,7 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
         ...Object.entries(state.npcKnows).flatMap(([name, known]) => (isPerson(name, person) ? known : [])),
         ...knows.flatMap(({ name, knows }) => (isPerson(name, person) ? [knows] : [])),
         ...lore.flatMap((entry) => ([entry.title, ...entry.keywords].some((word) => nameForms(person).includes(word)) ? [loreText(entry)] : [])),
-        ...plotThreads.filter((truth) => whoIn(truth).includes(person) && !unknowing(person, truth)),
+        ...plotThreads.filter((truth) => people(truth).includes(person) && !unknowing(person, truth)),
         thread === null ? "" : `${threadsNow[thread] ?? ""}\n${threadsPlan[thread] ?? ""}`,
         publicText,
       ].join("\n");
@@ -491,13 +491,13 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   const leaks = (text: string, change: ThreadMove) => {
     let opened: string[] = [];
     return sentences(text).map((sentence) => {
-      const named = whoIn(sentence.replace(notGiven, ""));
+      const named = people(sentence.replace(notGiven, ""));
       const who = named.length > 0 ? named : PRONOUN.test(sentence) ? opened : [];
       // The first name a sentence holds, skipping a word that opens it ("At dusk Penn"); a "she" opening keeps the last.
       const first = (sentence.match(new RegExp(NAME_RUN, "gu")) ?? []).find(
-        (run) => whoIn(run).length > 0 || !(run.length < 3 || common(run.split(/\s+/)[0]!)),
+        (run) => people(run).length > 0 || !(run.length < 3 || common(run.split(/\s+/)[0]!)),
       );
-      if (first !== undefined && !PRONOUN.test(first)) opened = whoIn(first);
+      if (first !== undefined && !PRONOUN.test(first)) opened = people(first);
       return {
         sentence,
         words: who.flatMap((person) => {
@@ -529,21 +529,55 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   // Rosalind hid it" counted Rosalind and hid a leak to the PC.
   // shortcut: a thread's place or group with a Lore Entry counts as well; count only people if tellings to the PC slip through.
   // shortcut: a listener named only in an earlier sentence isn't counted; carry names across sentences if threads freeze on it.
-  const toldSomeone = new RegExp(String.raw`\b${told}\s+(?:her|him|them)\b`, "iu");
+  const toldSomeone = new RegExp(String.raw`\b${told}\s+(her|him|them)\b`, "iu");
   const met = state.npcs.flatMap(({ name }) => nameForms(name));
   const unmet = (sentence: string) =>
     named(sentence).filter(
       (forms) =>
         !forms.some((form) => met.includes(form) || isBody(state, form)) && plotThreads.some((truth) => forms.some((form) => mentions(truth, form, "u"))),
     );
+  // By any of their names, as two met people sharing the one named are each someone besides the PC.
+  const mentioned = (text: string) => state.npcs.filter(({ name }) => !isBody(state, name) && nameForms(name).some((form) => mentions(text, form, "u")));
+  // The PC's sex, by the opening of their looks, so "tell him" is never a woman PC, as "send for the steward and tell him" was.
+  const pcShe = sheIn((state.pcAppearance || pcSave.physicalTraits || "").split(",")[0]!);
+  const ASKED = /\b(?:ask(?:s|ed)?|begs?|begged|order(?:s|ed)?|urge[sd]?|bids?|bade|persuade[sd]?|sends?|sent|tells?|told)\b/giu;
+  /**
+   * Who before a telling to "her" or "him" can be its listener: the PC, someone else whose sex fits, or neither. Anyone named
+   * there but the teller, who is the sentence's subject (unless a pronoun opens it) and the last named if nothing parts them
+   * from the telling, or, after "asks someone to", whoever was asked. Never an owner ("Rao's guest"), nor a place.
+   * shortcut: a listener called by a lower-case title ("the steward") isn't counted; resolve titles if tellings to them are faulted.
+   */
+  const listener = (before: string, she: boolean) => {
+    const runs = [...before.replace(notGiven, (owner) => " ".repeat(owner.length)).matchAll(new RegExp(NAME_RUN, "gu"))].flatMap((match) => {
+      const pc = match[0].split(/\s+/).some((word) => pcForms.includes(word));
+      const forms = pc ? pcForms : (people(match[0]).map(nameForms)[0] ?? unmet(match[0])[0]);
+      return forms ? [{ at: match.index, end: match.index + match[0].length, pc, forms }] : [];
+    });
+    const asked = /\bto\s+$/u.test(before) ? [...before.matchAll(ASKED)].at(-1)?.index : undefined;
+    const subject = runs[0] && !PRONOUN.test(before.slice(0, runs[0].at)) ? runs[0] : undefined;
+    const last = runs.at(-1);
+    const nextTo = last && !/[,;]|\b(?:and|but|then|while|or)\b/iu.test(before.slice(last.end)) ? last : undefined;
+    const tellers = asked === undefined ? [subject, nextTo] : runs.filter(({ at }) => at > asked);
+    const others = runs.filter((run) => !tellers.includes(run));
+    if (others.some(({ pc }) => pc)) return "pc";
+    return others.some(({ forms }) => sheIs(forms) === she) ? "other" : undefined;
+  };
   const toldPc = {
     test: (sentence: string) => {
       if (toldPcByName.test(sentence)) return true;
-      const at = sentence.search(toldSomeone);
-      if (at < 0) return false;
+      const found = sentence.match(toldSomeone);
+      if (!found) return false;
+      const at = found.index!;
+      const pronoun = found[1]!.toLowerCase();
+      if (pronoun !== "them") {
+        const she = pronoun === "her";
+        if (pcShe === !she) return false;
+        const who = listener(sentence.slice(0, at), she);
+        if (who !== undefined) return who === "pc";
+      }
       const end = sentence.slice(at).search(/[,:;]|\s(?:and|but|then|while)\s+(?!\p{Lu})/u);
       const outside = `${sentence.slice(0, at)} ${end < 0 ? "" : sentence.slice(at + end)}`;
-      return people(outside).length + unmet(outside).length <= 1;
+      return mentioned(outside).length + unmet(outside).length <= 1;
     },
   };
   const pcKnew = [state.worldBrief, state.summary, ...state.worldRules, ...journal, ...messages.map(({ text }) => text)].join("\n");

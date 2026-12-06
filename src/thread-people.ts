@@ -5,8 +5,20 @@ import { nameForms, type State } from "./state-applier";
 // shortcut: by these words of when; add one if a plan's "he" still names no one.
 const ONLY_HE =
   /^((?:(?:At|By|Before|After|Within|In|Towards?|Around|About|Just \p{Ll}+) (?:[^\p{Lu},]* )?(?:light|dark|dusk|dawn|noon|midnight|nightfall|daybreak|morning|evening|o'clock|hours?|minutes|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|[\d:]*\d),? )?)(he|she|He|She)(?= )/u;
-const SEX = /\b(?:woman|girl|lady|female|man|boy|gentleman|male)\b/i;
+// Not an owner, as "a man's coat" says nothing of who wears it.
+const SEX = /\b(?:woman|girl|lady|female|man|boy|gentleman|male)\b(?!['’]s)/i;
 const FEMALE = /woman|girl|lady|female/i;
+/**
+ * Whether looks tell a woman (true), a man (false) or neither, by the first word for one, or else by more "she" than "he" or
+ * the other way, as a Lore Entry told of an examiner only as "she".
+ */
+export const sheIn = (looks: string) => {
+  const sex = looks.match(SEX)?.[0];
+  if (sex !== undefined) return FEMALE.test(sex);
+  const count = (pronoun: RegExp) => looks.match(pronoun)?.length ?? 0;
+  const she = count(/\b(?:she|her|hers|herself)\b/giu) - count(/\b(?:he|him|his|himself)\b/giu);
+  return she === 0 ? undefined : she > 0;
+};
 
 /**
  * Who each thread names, for the checks on ending one: each person or place is all the names it goes by, so a thread naming
@@ -62,9 +74,11 @@ export function threadPeople(state: Pick<State, "npcs" | "worldBible">) {
       .filter(({ alwaysOn }) => !alwaysOn)
       .map(({ title, keywords, content }) => ({ forms: [title, ...keywords.filter((word) => /^\p{Lu}/u.test(word))], looks: content })),
   ].flatMap(({ forms, looks }) => {
-    const sex = looks.match(SEX)?.[0];
-    return sex ? [{ forms, she: FEMALE.test(sex) }] : [];
+    const she = sheIn(looks);
+    return she === undefined ? [] : [{ forms, she }];
   });
+  /** Whether someone, by all the names they go by, is known for a woman (true), a man (false) or neither, by their full name. */
+  const sheIs = (forms: string[]) => told.find((person) => person.forms.includes(forms[0]!))?.she;
   /**
    * A plan that names its doer only as "he" or "she", naming them as the now written with it opens, as 5 of one story's 7 plans
    * that fell due told no one whose they were, so no plan was ever near the PC. As it was where the now opens with no one known
@@ -90,5 +104,5 @@ export function threadPeople(state: Pick<State, "npcs" | "worldBible">) {
     const names = doer(plan);
     return !!names && people.includes(names[0]!);
   };
-  return { named, mentions, doer, doerIn, doerIsOne, withDoer };
+  return { named, mentions, doer, doerIn, doerIsOne, withDoer, sheIs };
 }

@@ -2463,6 +2463,79 @@ test("a now that tells 'her' a secret naming someone met only in what is told st
 
   expect(told.prompts[2]!.at(-1)!.content).toContain("the now of plot_threads[1]: a now has the PC told, or telling, what only a secret holds");
 });
+
+/** A harbour town whose ledger is a secret, with a met ferryman, a ward known only by her Lore Entry, and the PC `pc`. */
+async function tellingOf(now: string, pc: { name: string; physicalTraits?: string } = { name: "Ash" }) {
+  const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
+  const hidden = "Rosalind Vane hid the vicar's ledger in the cottage chimney, and the vicar is searching for it.";
+  const told = play(
+    narration("Ash walks to the quay.", nextDay(), setNow(hidden)),
+    moved(change(hidden, now)),
+    moved(change(hidden, now)),
+    narration("Ash waits."),
+  );
+  const id = store().create({
+    worldBrief: "A harbour town",
+    pc,
+    opening: {
+      inventory: { wearing: [], carrying: [] },
+      scene: { location: "The quay", visibleCast: [] },
+      summary: "",
+      worldRules: [],
+      npcs: [{ name: "Tobias", appearance: "a stout man with a ferryman's oilskin" }],
+      plotThreads: [drowned, hidden],
+      threadsNow: { [hidden]: "The vicar waits for night." },
+      worldBible: [{ title: "Rosalind Vane", keywords: ["Rosalind"], content: "The vicar's ward. She keeps the vicarage.", alwaysOn: false }],
+    },
+  });
+  for (const input of ["I walk.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
+  return told.prompts[2]!.at(-1)!.content.includes("a now has the PC told, or telling, what only a secret holds");
+}
+
+test.each([
+  ["a listener named before the telling", "She will send for Tobias at dusk and tell him the ledger lies up the cottage chimney.", undefined],
+  ["the asker, after 'asks someone to'", "Rosalind asks the ferryman, at the inn, to show her the ledger up the cottage chimney.", undefined],
+  ["a man, when the PC is a woman", "The ferryman will tell him the ledger lies up the cottage chimney.", "Female, seventeen, in a man's coat."],
+])("a now telling 'her' or 'him' a secret, who is %s, isn't the PC told it", async (_, now, physicalTraits) => {
+  expect(await tellingOf(now, { name: "Ash", ...(physicalTraits && { physicalTraits }) })).toBe(false);
+});
+
+test.each([
+  ["by the one going to tell", "Tobias will go to tell her the ledger lies up the cottage chimney.", undefined],
+  ["beside a man", "She leaves Tobias at the inn and tells her the ledger lies up the cottage chimney.", undefined],
+  ["by name before it", "Tobias finds Ash at the quay and tells her the ledger lies up the cottage chimney.", undefined],
+  ["beside an owner", "She finds Tobias's sister and tells her the ledger lies up the cottage chimney.", undefined],
+  [
+    "a man, when the PC is one, though his coat is a woman's",
+    "The ferryman will tell him the ledger lies up the cottage chimney.",
+    "Male, forty, in a woman's coat.",
+  ],
+])("a now telling the PC a secret %s still counts as the PC told it", async (_, now, physicalTraits) => {
+  expect(await tellingOf(now, { name: "Ash", ...(physicalTraits && { physicalTraits }) })).toBe(true);
+});
+
+test("someone met who shares only a surname with a thread's person isn't owed a part of it", async () => {
+  const drowned = "Jon Vell drowned the harbourmaster on the vicar's orders.";
+  const told = play(narration("Ash walks to the quay.", nextDay()), moved(change(drowned, "Jon Vell digs a grave.")), narration("Ash waits."));
+  const id = store().create({
+    worldBrief: "A harbour town",
+    pc: { name: "Ash" },
+    opening: {
+      inventory: { wearing: [], carrying: [] },
+      scene: { location: "The quay", visibleCast: [] },
+      summary: "",
+      worldRules: [],
+      npcs: [{ name: "Mara Vell", appearance: "a fishwife" }],
+      plotThreads: [drowned],
+      threadsNow: { [drowned]: "Jon Vell mends nets." },
+      worldBible: [],
+    },
+  });
+
+  for (const input of ["I walk.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
+
+  expect(JSON.parse(told.prompts[1]!.at(-1)!.content).plot_threads[0].without_part).toBeUndefined();
+});
 test("a re-ask still faulted by any check keeps the old now, as faulted ones kept retold unseen scenes at the PC's place", async () => {
   const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
   const hidden = "The ledger is hidden in the cottage chimney, and the vicar is searching for it.";

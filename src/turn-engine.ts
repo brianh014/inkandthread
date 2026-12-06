@@ -521,28 +521,47 @@ export function withoutJsonTail(text: string) {
   return tail.includes("}") && /\{[^{}]*$/.test(kept) ? `${kept}}` : kept;
 }
 
-/**
- * Three different Choices, or none if the reply hasn't that many. One-word Choices that differ only by a number at the end
- * count as one, as a model once offered "next", "next2" and "next3".
- */
+// What the PC says or sends word of, to its clause's end: from "say", or from a "that" or colon a few words past a telling
+// word, so "tell Nour that…" still names her as the one told. Not a bare "that" or colon, as "I see that Nell is pale" and
+// "I grab the rope: Nell is slipping" are written as someone else, nor a dash, as models set asides between dashes. The clause
+// ends as the told-the-PC check in World Moves On ends it, and before "to", "at", "with" or "while", so "say goodbye to Nell"
+// names her; case-sensitive so a capital after "and" is a name, but not "I", as "and I pull Nell back" is a new clause.
+const TELLING = String.raw`\b(?:[Ss]a(?:y|ys|id|ying)|[Tt]ell|[Tt]ells|[Tt]old|[Tt]elling|[Ww]ord|[Ss]wear|[Ss]wore|[Aa]nswer|[Ii]nsist|[Ee]xplain|[Pp]romise|[Aa]dmit)\b(?:\s+[^\s,:;.!?]+){0,3}?`;
+const SPOKEN = new RegExp(
+  String.raw`(?:\b[Ss]a(?:y|ys|id|ying)\b|(?<=${TELLING}\s+)that\b|(?<=${TELLING}\s*):).*?(?=[,:;.!?]|\s(?:to|at|with|while)\s|\s(?:and|but|then)\s+(?!(?!I\b)\p{Lu})|$)`,
+  "gu",
+);
 /**
  * Without a Choice that names the PC, as one written as someone else, "I crouch beside Nell and tell her…", was offered to Nell
  * as her own move. The PC's name only with its capital, so a name that is also a word isn't taken for it. The rest stay, even
  * if fewer than three, as asking again costs a call for one bad Choice. The PC giving their own name, "I tell him I'm Sol", is
- * theirs, as dropping it left a bench play one Choice for three rounds.
+ * theirs, as dropping it left a bench play one Choice for three rounds. So is their name in what they say or send word of
+ * ("say Qiao Yan of the copying room", "tell the Lady that Nour is here", "tell it right: Danica Zorić, the singer"), as those
+ * were all 8 Turns of 3,123 kept bench Turns that offered only two Choices.
+ * shortcut: a "that" after a telling word is taken as what the PC tells, so "I tell Rhea that Nell is hurt and carry her" and
+ * "tell Ash what that means for Nell" are kept, and "ask whether Nour goes" is still dropped; a single-word PC name in "I'm a
+ * fool, Ash, forgive me" is kept too. Parse the clause if any of these costs fair Choices or lets bad ones through.
  */
-function forThePc(choices: string[] | undefined, pcName: string) {
+export function forThePc(choices: string[] | undefined, pcName: string) {
   if (!choices || !pcName) return choices;
   const names = [pcName, ...pcName.split(" ").filter((part) => part.length > 2 && /^\p{Lu}/u.test(part))];
-  const ownName = (name: string) => new RegExp(`(?:\\bI['’]m|\\bI am|\\bme|\\bname is|\\bname['’]s|\\bit['’]s) ${RegExp.escape(name)}`, "giu");
+  // "I am a candidate, Meghana Kulkarni" too, by the full name only, as "I'm a fool, Nour, forgive me" calls her by her given
+  // name. No other words after "I'm", as "I'm going to drag Ash out" is written as someone else.
+  const apposition = "(?: (?:a|an|the) [^,.;!?]{0,30},)?";
+  const ownName = (name: string) =>
+    new RegExp(`(?:\\bI(?:['’]m| am)${name === pcName ? apposition : ""}|\\bme|\\bname is|\\bname['’]s|\\bit['’]s) ${RegExp.escape(name)}`, "giu");
   // Every form of their own name taken out first, full name before its parts, so "I'm Sol Varga" isn't dropped for "Varga".
-  const unnamed = (choice: string) => names.reduce((text, name) => text.replace(ownName(name), ""), choice);
+  const unnamed = (choice: string) => names.reduce((text, name) => text.replace(ownName(name), ""), choice).replace(SPOKEN, "");
   const kept = choices.filter((choice) => !names.some((name) => wholeWord(name, "u").test(unnamed(choice))));
   if (kept.length < choices.length) log.info("turn", "Choices naming the PC dropped", { count: choices.length - kept.length });
   return kept.length > 0 ? kept : undefined;
 }
 
-/** Up to `most`, for New Choices, which ask for more than three so one dropped still leaves three. */
+/**
+ * Three different Choices, or none if the reply hasn't that many, up to `most` for New Choices, which ask for more than three so
+ * one dropped still leaves three. One-word Choices that differ only by a number at the end count as one, as a model once
+ * offered "next", "next2" and "next3".
+ */
 export function usableChoices(choices: unknown, most = 3) {
   const parsed = z.array(z.string()).safeParse(choices);
   const sameAs = (choice: string) => (/\s/.test(choice) ? choice : choice.replace(/\d+$/, ""));

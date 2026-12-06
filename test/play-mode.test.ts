@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import { saveStore } from "../src/save-store";
-import type { TextProvider } from "../src/turn-engine";
+import { forThePc, type TextProvider } from "../src/turn-engine";
 import { logOf, narration, scriptedTextProvider, startApp, tempFolder } from "./support";
 
 let folder: ReturnType<typeof tempFolder>;
@@ -108,6 +108,37 @@ test("a Choice where the PC gives their own name is kept", async () => {
   await script.app.post(`/saves/${id}/turns`, { input: "I listen." });
 
   expect(await latestChoices(id)).toEqual(own);
+});
+
+test("a Choice where the PC says or sends word of their own name is kept, and one written as someone else dropped", () => {
+  const own = [
+    "I'll ask Rahma to tell the Lady that Nour Kamari of the eastern gate is here.",
+    "I ask the door-ward to carry word that Nour Kamari seeks the Lady's hearing.",
+    "Rajko, if it's to be told, tell it right: Nour Kamari, the singer, walked home by Luka.",
+    "I ask Branko about his slate, saying the Kamari office has a question.",
+    "My own hand wrote it, steward — say Nour Kamari of the copying room.",
+    "I ask what it means that Nafiya says the door opened for Nour and never for her.",
+    "I tell Aparna plainly that I am a candidate, Nour Kamari, and ask why there is one.",
+  ];
+  expect(forThePc(own, "Nour Kamari")).toEqual(own);
+  const others = [
+    "Clerk Nour, I'll set the questions aside and ask what she knows.",
+    "I ask Sahar whether she still wants Nour to go alone.",
+    "I crouch beside Nour and tell her to keep still.",
+    "Nour walks to the door.",
+    "I'm going to help Nour up.",
+    "I see that Nour is pale and kneel beside her.",
+    "I grab the rope — Nour is slipping — and haul.",
+    "I say nothing and pull Nour back.",
+    "I say nothing and I pull Nour back.",
+    "I tell Nour that I'm leaving.",
+    "I send word to Nour that the gate is shut.",
+    "I say goodbye to Nour and leave.",
+    "I nod and say yes while Nour packs.",
+    "I grab the rope: Nour is slipping.",
+    "I'm a fool, Nour, forgive me.",
+  ];
+  for (const choice of others) expect([choice, forThePc([choice, "I wait."], "Nour Kamari")]).toEqual([choice, ["I wait."]]);
 });
 
 test("the latest Choices stay with their reply, and the next Turn replaces them", async () => {

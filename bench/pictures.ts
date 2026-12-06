@@ -1,9 +1,9 @@
-// Ticket 92's picture bench: redraws a fixed set of Scene Images from kept Saves, from their stored prompts at fixed seeds, on
+// Ticket 92's picture bench: redraws a fixed set of Scene Images from kept Saves, from their stored prompts at given seeds, on
 // local ComfyUI, so a change to the image side (model, workflow, AVOID, references) is judged by the pictures alone, with no
 // story played. A blind judge compares two runs pair by pair. It can't test how prompts are written (expandMarks, the review,
 // artStyleFor's wording), as the prompts are already written.
 // shortcut: stored prompts only, so prompt rules go untested; regenerate prompts from the fixed scenes when a prompt change needs it.
-//   bun bench pictures --label <name> [--set bench/pictures/set.json] [--settings bench/settings.json]
+//   bun bench pictures --label <name> [--seeds 11,22,33] [--set bench/pictures/set.json] [--settings bench/settings.json]
 //   bun bench pictures judge <run A> <run B>      writes pairs.md for a blind judge, the pictures shuffled as X and Y
 //   bun bench pictures tally <judge folder>       reads the judge's verdicts.json and says which run drew better
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -21,9 +21,6 @@ const ROOT = dirname(import.meta.dir);
 const RUNS = join(import.meta.dir, "runs", "pictures");
 const SET = join(import.meta.dir, "pictures", "set.json");
 export const SEEDS = [11, 22, 33];
-// Better by this many pairs of 72, scaled to the pair count.
-// shortcut: a first guess, as two runs at one seed draw alike; measure it with one setup drawn at other seeds when a result is close.
-const MARGIN = 10 / 72;
 
 export const PictureSet = z.object({
   about: z.string().optional(),
@@ -95,9 +92,14 @@ async function drawSet(args: string[]) {
     scheduler: current.comfyScheduler,
     workflow: current.comfyWorkflow ? Bun.hash(current.comfyWorkflow).toString(16) : "",
   };
-  const run: Run = { label, set: setFile, seeds: SEEDS, drawing, pictures: [] };
+  const typed = option("--seeds")?.split(",");
+  const given = typed?.map(Number);
+  if (typed && given && (typed.some((seed) => !/^\d+$/.test(seed)) || new Set(given).size !== given.length))
+    fail("--seeds takes distinct whole numbers, as 44,55,66.");
+  const seeds = given ?? SEEDS;
+  const run: Run = { label, set: setFile, seeds, drawing, pictures: [] };
   const draw = comfyImages(settings);
-  const total = Object.values(set.worlds).reduce((sum, { messages }) => sum + messages.length * SEEDS.length, 0);
+  const total = Object.values(set.worlds).reduce((sum, { messages }) => sum + messages.length * seeds.length, 0);
   const started = Date.now();
   for (const [world, { saves: savesFolder, messages }] of Object.entries(set.worlds)) {
     const { saves, id } = openSaves(savesFolder);
@@ -107,7 +109,7 @@ async function drawSet(args: string[]) {
       const prompt = saves.gallery(id).find(({ kind, ref }) => kind === "scene" && ref === message)?.prompt;
       const pictured = saves.pictured(id, { kind: "scene", ref: message });
       if (!prompt || !pictured) fail(`${world}: no Scene Image with its prompt and people at Message ${message}.`);
-      for (const seed of SEEDS) {
+      for (const seed of seeds) {
         const payload = { ...pipeline.scenePayload(id, prompt, pictured), seed };
         // shortcut: today's portraits, so one redrawn, renamed or gone since differs from the original's; the same for both runs, so fair.
         const portraits = pictured.filter((person) => saves.portraitOf(id, person)).length;
@@ -129,10 +131,12 @@ async function drawSet(args: string[]) {
   console.log(`Drew ${run.pictures.length} pictures in ${((Date.now() - started) / 60_000).toFixed(1)} minutes into ${folder}.`);
 }
 
-/** The pictures both runs drew, each pair's sides shuffled so X is A or B by chance. */
-export function pairUp(a: Drawn[], b: Drawn[], random: () => number) {
-  return a.flatMap((drawn) => {
-    const other = b.find(({ file }) => file === drawn.file);
+type Drew = Pick<Run, "seeds" | "pictures">;
+/** The pictures both runs drew of one scene at the same place in their seeds, each pair's sides shuffled so X is A or B by chance. */
+export function pairUp(a: Drew, b: Drew, random: () => number) {
+  const at = (run: Drew, { world, message, seed }: Drawn) => `${world}-M${message}-${run.seeds.indexOf(seed)}`;
+  return a.pictures.flatMap((drawn) => {
+    const other = b.pictures.find((each) => at(b, each) === at(a, drawn));
     return other ? [{ a: drawn, b: other, x: random() < 0.5 ? ("A" as const) : ("B" as const) }] : [];
   });
 }
@@ -164,7 +168,7 @@ function judgePairs(nameA: string, nameB: string) {
   // Shuffled afresh, so a new key would read old verdicts wrong.
   if (existsSync(folder)) fail(`${folder} is there already: delete it to judge again.`);
   mkdirSync(join(folder, "portraits"), { recursive: true });
-  const pairs = pairUp(a!.pictures, b!.pictures, Math.random);
+  const pairs = pairUp(a!, b!, Math.random);
   if (pairs.length === 0) fail("The two runs drew no picture in common.");
   const set = PictureSet.parse(JSON.parse(readFileSync(a!.set, "utf8")));
   const key: Key[] = [];
@@ -252,18 +256,22 @@ Save your verdicts as verdicts.json in this folder, one entry per pair:
 type Count = { pairs: number; a: number; b: number; ties: number; aMajors: number; bMajors: number; aMinors: number; bMinors: number };
 const zero = (): Count => ({ pairs: 0, a: 0, b: 0, ties: 0, aMajors: 0, bMajors: 0, aMinors: 0, bMinors: 0 });
 
-/** The judge's X and Y turned back into A and B, counted for each world and all. */
+/** The judge's X and Y turned back into A and B, counted for each world, each scene and all. */
 export function tally(key: Key[], verdicts: z.infer<typeof Verdicts>) {
   const worlds: Record<string, Count> = {};
+  const scenes: Record<string, Count> = {};
   const all = zero();
   for (const { pair, X, Y, verdict } of verdicts) {
     const keyed = key.find((each) => each.pair === pair);
     if (!keyed) throw new Error(`No pair ${pair} in the key.`);
     const [sideA, sideB] = keyed.x === "A" ? [X, Y] : [Y, X];
-    const winner = verdict === "tie" ? "ties" : (verdict === "X") === (keyed.x === "A") ? "a" : "b";
+    // The same picture on both sides can't be better, whatever the judge said.
+    const winner = verdict === "tie" || keyed.same ? "ties" : (verdict === "X") === (keyed.x === "A") ? "a" : "b";
     const world = keyed.file.split("-M")[0]!;
+    const scene = keyed.file.replace(/-s\d+\.png$/, "");
     worlds[world] ??= zero();
-    for (const count of [all, worlds[world]]) {
+    scenes[scene] ??= zero();
+    for (const count of [all, worlds[world], scenes[scene]]) {
       count.pairs++;
       count[winner]++;
       count.aMajors += sideA.majors.length;
@@ -272,12 +280,19 @@ export function tally(key: Key[], verdicts: z.infer<typeof Verdicts>) {
       count.bMinors += sideB.minors.length;
     }
   }
-  return { worlds, all };
+  return { worlds, scenes, all };
+}
+
+/** The net wins one run needs: two standard deviations of the net under pure noise. Under noise each decided pair adds ±1, so the
+ *  net's variance is the decided count; pairs of one scene share its prompt and people, so when scenes split it is the sum of each
+ *  scene's net squared, the larger of the two. At least 1, so no decided pair is never a win. */
+export function marginOf(all: Count, scenes: Record<string, Count>) {
+  const spread = Object.values(scenes).reduce((sum, { a, b }) => sum + (a - b) ** 2, 0);
+  return Math.max(1, Math.ceil(2 * Math.sqrt(Math.max(all.a + all.b, spread))));
 }
 
 /** Which run drew better: winning by the margin with no more majors, or neither. */
-export function better({ pairs, a, b, aMajors, bMajors }: Count) {
-  const margin = Math.ceil(pairs * MARGIN);
+export function better({ a, b, aMajors, bMajors }: Count, margin: number) {
   if (b - a >= margin && bMajors <= aMajors) return "B";
   if (a - b >= margin && aMajors <= bMajors) return "A";
   return "neither";
@@ -288,7 +303,7 @@ function tallyJudged(folder: string) {
   const verdicts = Verdicts.parse(JSON.parse(readFileSync(join(folder, "verdicts.json"), "utf8")));
   const judged = verdicts.map(({ pair }) => pair).toSorted((a, b) => a - b);
   if (judged.join() !== key.pairs.map(({ pair }) => pair).join()) fail(`verdicts.json must judge each of the ${key.pairs.length} pairs once.`);
-  const { worlds, all } = tally(key.pairs, verdicts);
+  const { worlds, scenes, all } = tally(key.pairs, verdicts);
   const row = (name: string, { pairs, a, b, ties, aMajors, bMajors, aMinors, bMinors }: Count) =>
     [name.padEnd(12), ...[pairs, a, b, ties, aMajors, bMajors, aMinors, bMinors].map((value) => String(value).padStart(8))].join(" ");
   console.log(`A: ${key.a}\nB: ${key.b}`);
@@ -297,12 +312,17 @@ function tallyJudged(folder: string) {
   );
   for (const [world, count] of Object.entries(worlds)) console.log(row(world, count));
   console.log(row("all", all));
-  const winner = better(all);
+  const margin = marginOf(all, scenes);
+  const ahead = (side: "a" | "b") => Object.values(scenes).filter((count) => count[side] > count[side === "a" ? "b" : "a"]).length;
+  const byScene = { a: ahead("a"), b: ahead("b"), even: Object.keys(scenes).length - ahead("a") - ahead("b") };
+  console.log(`${all.a + all.b} pairs decided, net ${all.b - all.a} for B; better needs a net of ${margin} with no more majors.`);
+  console.log(`By scene (${Object.keys(scenes).length}): A ahead in ${byScene.a}, B in ${byScene.b}, even in ${byScene.even}.`);
+  const winner = better(all, margin);
   console.log(winner === "neither" ? "Neither run drew better than chance." : `${winner} drew better.`);
   const loser = winner === "A" ? "b" : "a";
   if (winner !== "neither")
     for (const [world, count] of Object.entries(worlds)) if (count[loser] > count[winner === "A" ? "a" : "b"]) console.log(`But ${winner} lost in ${world}.`);
-  writeFileSync(join(folder, "tally.json"), JSON.stringify({ worlds, all, better: winner }, null, 2));
+  writeFileSync(join(folder, "tally.json"), JSON.stringify({ worlds, all, decided: all.a + all.b, margin, byScene, scenes, better: winner }, null, 2));
 }
 
 export async function pictures(args: string[]) {

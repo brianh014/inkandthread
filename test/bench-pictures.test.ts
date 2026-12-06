@@ -1,9 +1,12 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { better, type Drawn, type Key, PictureSet, pairUp, plainPng, SEEDS, tally } from "../bench/pictures";
+import { better, type Drawn, type Key, marginOf, PictureSet, pairUp, plainPng, SEEDS, tally } from "../bench/pictures";
 
-const drawn = (file: string): Drawn => ({ file, world: file.split("-M")[0]!, message: 1, seed: 11, prompt: "p", references: 1, ms: 1 });
+const drawn = (file: string): Drawn => {
+  const [, world, message, seed] = file.match(/^(.+)-M(\d+)-s(\d+)\.png$/)!;
+  return { file, world: world!, message: Number(message), seed: Number(seed), prompt: "p", references: 1, ms: 1 };
+};
 const none = { majors: [], minors: [] };
 
 test("the committed set holds 6 scenes in each of the four bench worlds, 72 pictures at its seeds", () => {
@@ -15,13 +18,25 @@ test("the committed set holds 6 scenes in each of the four bench worlds, 72 pict
 test("pairs only pictures both runs drew, each side X by chance", () => {
   const flips = [0.2, 0.8];
   const pairs = pairUp(
-    [drawn("a-M1-s11.png"), drawn("a-M2-s11.png"), drawn("a-M3-s11.png")],
-    [drawn("a-M3-s11.png"), drawn("a-M1-s11.png")],
+    { seeds: [11], pictures: [drawn("a-M1-s11.png"), drawn("a-M2-s11.png"), drawn("a-M3-s11.png")] },
+    { seeds: [11], pictures: [drawn("a-M3-s11.png"), drawn("a-M1-s11.png")] },
     () => flips.shift()!,
   );
   expect(pairs.map(({ a, x }) => [a.file, x])).toEqual([
     ["a-M1-s11.png", "A"],
     ["a-M3-s11.png", "B"],
+  ]);
+});
+
+test("runs at other seeds pair by world, Message and the seed's place in each run's seeds", () => {
+  const pairs = pairUp(
+    { seeds: [11, 22], pictures: [drawn("a-M1-s11.png"), drawn("a-M1-s22.png"), drawn("b-M1-s11.png")] },
+    { seeds: [44, 55], pictures: [drawn("a-M1-s55.png"), drawn("a-M1-s44.png"), drawn("a-M2-s44.png")] },
+    () => 0,
+  );
+  expect(pairs.map(({ a, b }) => [a.file, b.file])).toEqual([
+    ["a-M1-s11.png", "a-M1-s44.png"],
+    ["a-M1-s22.png", "a-M1-s55.png"],
   ]);
 });
 
@@ -31,22 +46,35 @@ test("the tally turns X and Y back into A and B, by world", () => {
     { pair: 2, file: "horror-M6-s22.png", x: "B", same: false },
     { pair: 3, file: "romance-M2-s11.png", x: "B", same: true },
   ];
-  const { worlds, all } = tally(key, [
+  const { worlds, scenes, all } = tally(key, [
     { pair: 1, X: none, Y: { majors: ["two merged"], minors: [] }, verdict: "X", why: "" },
     { pair: 2, X: none, Y: { majors: [], minors: ["scar"] }, verdict: "X", why: "" },
-    { pair: 3, X: none, Y: none, verdict: "tie", why: "" },
+    { pair: 3, X: none, Y: none, verdict: "X", why: "" },
   ]);
   expect(all).toMatchObject({ pairs: 3, a: 1, b: 1, ties: 1, aMajors: 0, bMajors: 1, aMinors: 1, bMinors: 0 });
   expect(worlds.horror).toMatchObject({ pairs: 2, a: 1, b: 1 });
   expect(worlds.romance).toMatchObject({ pairs: 1, ties: 1 });
+  expect(scenes["horror-M6"]).toMatchObject({ pairs: 2, a: 1, b: 1 });
 });
 
-test("a run is better only by 10 pairs of 72 with no more majors", () => {
-  const count = { pairs: 72, ties: 0, aMinors: 0, bMinors: 0 };
-  expect(better({ ...count, a: 20, b: 30, aMajors: 5, bMajors: 5 })).toBe("B");
-  expect(better({ ...count, a: 21, b: 30, aMajors: 5, bMajors: 5 })).toBe("neither");
-  expect(better({ ...count, a: 20, b: 30, aMajors: 5, bMajors: 6 })).toBe("neither");
-  expect(better({ ...count, a: 30, b: 20, aMajors: 0, bMajors: 2 })).toBe("A");
+const count = (a: number, b: number) => ({ pairs: a + b, a, b, ties: 0, aMajors: 0, bMajors: 0, aMinors: 0, bMinors: 0 });
+
+test("the margin is two standard deviations of the net: of the decided pairs, or of the scenes' nets when scenes split", () => {
+  // 50 decided, scenes of 2 and 3 splitting evenly: 2√50.
+  const even = Object.fromEntries(Array.from({ length: 10 }, (_, at) => [`s${at}`, count(at % 2 ? 2 : 3, at % 2 ? 3 : 2)]));
+  expect(marginOf(count(25, 25), even)).toBe(15);
+  // The same 50, but five scenes all A and five all B: each net ±5, so 2√250.
+  const split = Object.fromEntries(Array.from({ length: 10 }, (_, at) => [`s${at}`, at % 2 ? count(5, 0) : count(0, 5)]));
+  expect(marginOf(count(25, 25), split)).toBe(32);
+  expect(marginOf(count(0, 0), {})).toBe(1);
+});
+
+test("a run is better only by the margin with no more majors", () => {
+  expect(better({ ...count(15, 35), aMajors: 5, bMajors: 5 }, 15)).toBe("B");
+  expect(better({ ...count(20, 30), aMajors: 5, bMajors: 5 }, 15)).toBe("neither");
+  expect(better({ ...count(15, 35), aMajors: 5, bMajors: 6 }, 15)).toBe("neither");
+  expect(better({ ...count(35, 15), aMajors: 0, bMajors: 2 }, 15)).toBe("A");
+  expect(better(count(0, 0), 1)).toBe("neither");
 });
 
 test("a PNG loses its text chunks, where ComfyUI writes the graph it ran, and keeps the rest", () => {

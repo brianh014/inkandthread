@@ -1823,6 +1823,61 @@ test("a now that waits on the PC, puts someone with the PC elsewhere or gives th
   expect(store().latestState(id).threadsNow[drowned]).toBe(committed);
 });
 
+// The secret check (#338, #339): a ledger only Grout's truth holds, and a theft whose thief shares a surname with someone met.
+const HIDDEN = "Silas Grout hid the vicar's ledger in the cottage chimney.";
+const STOLEN = "Jon Vell stole the chapel candlesticks to pay his gambling debts.";
+const SECRET_FAULT = '"a now gives someone what only a secret holds":1';
+const PARTS: Record<string, { name: string; knows: string }[]> = {
+  [HIDDEN]: [
+    { name: "Silas Grout", knows: "He hid the vicar's ledger in the cottage chimney." },
+    { name: "Widow Penn", knows: "She saw Grout on a roof at night." },
+  ],
+  [STOLEN]: [{ name: "Mara Vell", knows: "Her cousin Jon owes money at the card tables." }],
+};
+/** A move rewriting both threads (the first to `hidden`), on a Save whose people are met and away from the PC, and its log and nows. */
+const secretMove = async (hidden: string, stolen = "Jon Vell sits in the tavern.", threadsNow: Record<string, string> = {}) => {
+  const moves = [change(HIDDEN, hidden), change(STOLEN, stolen)].map((move) => ({ ...move, knows: PARTS[move.thread as string] }));
+  play(narration("Ash walks to the quay.", nextDay()), moved(...moves), narration("Ash waits."));
+  const id = store().create({
+    worldBrief: "A harbour town",
+    pc: { name: "Ash" },
+    opening: {
+      inventory: { wearing: [], carrying: [] },
+      scene: { location: "The quay", visibleCast: [] },
+      summary: "",
+      worldRules: [],
+      plotThreads: [HIDDEN, STOLEN],
+      threadsNow,
+      npcs: ["Silas Grout", "Widow Penn", "Mara Vell"].map((name) => ({ name, appearance: "" })),
+      worldBible: [],
+    },
+  });
+  const log = await logOf(async () => {
+    for (const input of ["I walk.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
+  }, "info");
+  return { log, now: store().latestState(id).threadsNow };
+};
+
+test("the secret check passes a thread's own person acting on its truth, someone not told, and one sharing only a surname with a thief", async () => {
+  const own = "Silas Grout climbs to the cottage roof at dusk and checks the chimney; he has told neither Widow Penn nor the vicar.";
+  const thief = "Jon Vell has buried the candlesticks under the boathouse.";
+  const { log, now } = await secretMove(own, thief);
+  expect(log).not.toContain("only a secret holds");
+  expect(now).toMatchObject({ [HIDDEN]: own, [STOLEN]: thief });
+});
+
+test("the secret check faults a sentence handing a secret to someone beside one who knows it, and one after a pronoun", async () => {
+  expect((await secretMove("Silas Grout takes Widow Penn up to the cottage and shows her the chimney.")).log).toContain(SECRET_FAULT);
+  expect((await secretMove("Widow Penn sweeps the church. She then climbs the cottage roof to the chimney.")).log).toContain(SECRET_FAULT);
+});
+
+test("a rewrite repeating its old now's secret stands, as reverting would keep the same leak and stop the thread", async () => {
+  const leaked = "Widow Penn has seen the ledger in the cottage chimney.";
+  const { log, now } = await secretMove(`${leaked} She keeps to her room.`, undefined, { [HIDDEN]: leaked });
+  expect(log).not.toContain("only a secret holds");
+  expect(now[HIDDEN]).toBe(`${leaked} She keeps to her room.`);
+});
+
 test("a now that denies waiting stands, while one that waits on the PC is asked again", async () => {
   const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
   const denied = "Grout digs a fresh grave by the yew, waiting on no one; he is not waiting for the vicar and won't wait for the tide.";

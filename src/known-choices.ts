@@ -138,8 +138,8 @@ function forms(word: string) {
   const all = [lower];
   if (/i(?:es|ed)$/.test(lower)) all.push(`${lower.slice(0, -3)}y`);
   if (/(?:s|x|z|ch|sh)es$/.test(lower)) all.push(lower.slice(0, -2));
-  // Both, as "cases" is a case but "buses" a bus.
-  if (/[^s]s$/.test(lower)) all.push(lower.slice(0, -1));
+  // A single s before -es gives both, as "cases" is a case but "buses" a bus; "boxes" is never a "boxe".
+  if (/[^s]s$/.test(lower) && !/(?:ss|x|z|ch|sh)es$/.test(lower)) all.push(lower.slice(0, -1));
   if (/ed$/.test(lower)) all.push(lower.slice(0, -2), lower.slice(0, -1));
   if (/ing$/.test(lower)) all.push(lower.slice(0, -3), `${lower.slice(0, -3)}e`);
   if (/(?:er|ly)$/.test(lower)) all.push(lower.slice(0, -2));

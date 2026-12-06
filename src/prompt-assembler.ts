@@ -670,8 +670,9 @@ export function assembleTurn({
   const opening = messages.some(({ role }) => role === "narrator") ? [] : [startingHook];
   // The Plot Threads first, so the people the hidden plot will bring on come with their entries, as a Narrator naming one for the
   // first time rewrote who they were; first, so recent mentions rank ahead of them for the budget. The truths only choose the
-  // entries: their words, and the entries' hidden parts, stay out. The due plan again just before the move, as it brings its people
-  // on in this reply, and one squeezed out by recent mentions was written as a stranger (ticket 216).
+  // entries: their words, and the entries' hidden parts, stay out. The due plan again, ranked below only the last reply, whose
+  // people are in the scene, and the move, as it brings its people on in this reply, and one squeezed out by older mentions was
+  // written as a stranger (ticket 216).
   // shortcut: a culprit's entry is sent, marked secret, on every Turn, which may point at them; activate on nows and plans alone
   // if plays show it, and one no longer chosen stays in the segment's notes until it starts again. A Save from before hidden parts
   // keeps its secrets in content, sent as before; split it on opening if that shows.
@@ -680,8 +681,9 @@ export function assembleTurn({
     [
       ...truths.flatMap((truth) => [truth, threadsNow[truth] ?? "", threadsPlan[truth] ?? ""]),
       ...opening,
-      ...recent.map(({ text }) => text),
+      ...recent.slice(0, -1).map(({ text }) => text),
       duePlan ?? "",
+      ...recent.slice(-1).map(({ text }) => text),
       input,
     ].join("\n"),
     TURN_LORE_TOKENS,

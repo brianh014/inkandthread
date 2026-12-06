@@ -229,11 +229,11 @@ test("a segment that showed Lore as JSON, from before it went as lines, starts a
   expect(ask(new Map([[1, shown('- "Message": Everyone\'s messages.')]]))).toBeUndefined();
 });
 
-test("the person a due plan brings on comes with their Lore Entry ahead of recent mentions, though behind the player's move", () => {
+test("the person a due plan brings on comes with their Lore Entry ahead of older mentions, though behind the scene's last reply", () => {
   const plan = "Corin will carry the sheet to the gatehouse by 04:30.";
   // An entry costing `tokens` of the budget, as activation reckons them.
   const sized = (title: string, tokens: number, about = "") => entry(title, about.padEnd(tokens * 4 - title.length - 1, "x"));
-  // The four the recent Message names take the whole budget.
+  // The four an older reply names take the whole budget.
   const fillers = Array.from({ length: 4 }, (_, at) => sized(`Filler${at}`, TURN_LORE_TOKENS / 4));
   const state: State = {
     ...structuredClone(openingState),
@@ -242,7 +242,7 @@ test("the person a due plan brings on comes with their Lore Entry ahead of recen
     threadsNow: { "Corin forges the copies.": "Corin burns the bundle." },
     threadsPlan: { "Corin forges the copies.": plan },
   };
-  const sent = (duePlan?: string, input = "I wait by the gate.") =>
+  const sent = (duePlan?: string, lastReply = "Ash waits.") =>
     text(
       assembleTurn({
         save: { worldBrief: "A walled town", pc: { name: "Ash" }, startingHook: "" },
@@ -250,9 +250,11 @@ test("the person a due plan brings on comes with their Lore Entry ahead of recen
         messages: [
           { id: 1, role: "player", text: "I wait." },
           { id: 2, role: "narrator", text: fillers.map(({ title }) => title).join(", ") },
+          { id: 3, role: "player", text: "I wait on." },
+          { id: 4, role: "narrator", text: lastReply },
         ],
         modelInstructions: "",
-        input,
+        input: "I ask the gatekeeper to write my name.",
         responseSchema: "{}",
         promptStyle: null,
         duePlan,
@@ -260,7 +262,7 @@ test("the person a due plan brings on comes with their Lore Entry ahead of recen
     );
   expect(sent()).not.toContain("narrow-faced");
   expect(sent(plan)).toContain("narrow-faced");
-  const byMove = sent(plan, "I ask him to write my name in the Ledger.");
-  expect(byMove).toContain("The gate ledger.");
-  expect(byMove).not.toContain("narrow-faced");
+  const inScene = sent(plan, "The gatekeeper opens the Ledger.");
+  expect(inScene).toContain("The gate ledger.");
+  expect(inScene).not.toContain("narrow-faced");
 });

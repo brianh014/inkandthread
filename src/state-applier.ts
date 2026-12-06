@@ -981,7 +981,16 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
           : hourAhead(time_of_day, byCount % 24);
       const ahead = target === undefined ? 0 : (((target - byCount) % 24) + 24) % 24;
       const lagged = ahead > DRIFT_HOURS && ahead < 12;
-      const hours = lagged ? byCount + ahead - (exactHour(time_of_day) ? 0 : 1) : byCount;
+      // Never past an hour the words haven't reached, as the count ran to six past ten under "a little before ten" and a plan due
+      // at ten fell while the page was still before it: held at any time of the words off the hour, "nearly noon" or "half past
+      // nine", once the count passes the next whole hour. Only within half an hour past it, as a longer reply under the same words
+      // left them stale, and the clock would never move while they repeat; never by what's still to come, "an hour before dawn";
+      // and never back from the clock as it was, nor before the day the reply reached.
+      const short = lagged ? undefined : hourOf(time_of_day.toLowerCase().replace(UNTIL, ""), byCount % 24);
+      const over = short === undefined ? 0 : (((byCount - short) % 24) + 24) % 24;
+      const whole = short === undefined ? 0 : Math.ceil(short) - short;
+      const held = whole > 0 && over >= whole && over < whole + HELD_HOURS && byCount - over >= ((before?.day ?? 1) - 1 + days) * 24;
+      const hours = lagged ? byCount + ahead - (exactHour(time_of_day) ? 0 : 1) : held ? Math.max(before?.hours ?? 0, byCount - over) : byCount;
       // Past midnight on the clock is a new day, as a reply from ten at night to three in the morning gave no days or date, and
       // the story stayed on Monday to the end.
       // Only where the words go back past midnight, or, naming no hour, where this reply's own hours crossed it, as hours
@@ -1166,6 +1175,8 @@ const nightWraps = (from: number, to: number) => from >= 20 && to < 12;
 
 // Hours the count may stray from a clock time the words give before it is set back to it.
 const DRIFT_HOURS = 3;
+// How far past a whole hour its words are short of the count is held back to them, as one reply's talk.
+const HELD_HOURS = 0.5;
 /**
  * How many days on `to` is from `from` by their day of the month, or undefined where either has none, as dates are any
  * world's words. shortcut: within one month only; a jump across a month's end falls back to the hours.

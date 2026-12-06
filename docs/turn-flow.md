@@ -19,7 +19,7 @@ flowchart TD
   stream["narration events stream to the player"]:::browser
   roll["resolveCheck: d20 against the target<br/>success may hand over a thread's truth"]
   result["Narrator call again<br/>+ resultInstruction, noCheck schema"]:::narrator
-  parse["parseReply, clean format only:<br/>stray fields, speaker labels, thread labels, looping ops"]
+  parse["parseReply, clean format only:<br/>stray fields, speaker labels, absent speakers, thread labels, looping ops"]
   valid{"usable Turn?"}
   retry["restart event with the reason<br/>told why, up to 3 tries"]:::browser
   reply["reply event: the text is final"]:::browser
@@ -79,7 +79,7 @@ The `[lane]` says who does the work: `browser`, `server` (code only), `narrator`
    - Moderate, Hard or Very Hard: the call is stopped on purpose once the rating is whole.
    - A run-on past 24,000 characters (48,000 opening) is stopped, keeping what closed at its last whole operation.
 8. `[server]` then `[narrator]` A Check: `resolveCheck()` in `src/check-resolver.ts` rolls a d20 against Easy 5, Moderate 8, Hard 15, Very Hard 20 (20 strong success, 1 bad failure, a near miss a mixed success). A success may hand over the truth of the threads it is about (`handedOver()`). The Narrator is called again with `resultInstruction()` and the noCheck schema; the roll holds across its retries. No Check for the opening or Continue.
-9. `[server]` `parseReply()` with Zod, then format fixes only, never the story: `threadsByLabel()`, `withoutLoop()` (30 operations, 60 opening), `withoutFields()`, `withKnownSpeakers()`.
+9. `[server]` `parseReply()` with Zod, then format fixes only, never the story: `threadsByLabel()`, `withoutLoop()` (30 operations, 60 opening), `withoutFields()`, `withKnownSpeakers()`, `withoutAbsentSpeakers()` (a speaker label naming someone of the World Bible whom the reply neither puts in the scene nor names goes, its line kept as prose).
 10. `[server]` Accept or write again, at most `MAX_ATTEMPTS` (3), each retry told why (`couldNotUse()`), the player shown a `restart` with the reason:
     - Written again: declined or wordless, JSON as narration, a fragment, the previous reply copied, a note about the Turn, a spoken line for the PC, state operations refused, the story restarted, an opening with speech in the prose, a picture without `set_scene` when there is no Scribe.
     - Dropped and logged: thread changes not allowed, deaths the page never shows, people the page never names kept from the Journal, field names in the picture prompt, a long speech, an opening without someone its Starting Hook names (only its count). The last try keeps most faults.

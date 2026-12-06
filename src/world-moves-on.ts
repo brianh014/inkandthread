@@ -381,7 +381,7 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   // shortcut: by any part they hold, not this thread's; keep parts by thread if a second thread's part goes missing.
   const inTruth = (name: string, truth: string) => nameForms(name).some((form) => mentions(truth, form, "u"));
   const holdsPart = (name: string, truth: string) =>
-    given(name, state.threadParts[truth] ?? []) && (!inTruth(name, truth) || (Object.hasOwn(state.npcParts, name) && state.npcParts[name]!.length > 0));
+    given(name, state.threadParts[truth] ?? []) && Object.hasOwn(state.npcParts, name) && state.npcParts[name]!.length > 0;
   // Not someone with the PC whom only a now or plan names, whose part a move drops, so they aren't asked every move but are once
   // they leave.
   const withoutPart = (truth: string, now: string) =>
@@ -409,7 +409,7 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   // Never a wait denied, as "waiting on neither" reverted a woken thread's now and left it standing still (ticket 206).
   const pcNames = pcForms.filter(Boolean).map(RegExp.escape);
   const waits = new RegExp(
-    String.raw`\b(?:if|should|unless|in case|whenever|until)\s+(?:she|he|they|anyone|someone${pcNames.map((name) => `|${name}`).join("")})\b|(?<!\b(?:not|never|no longer)\s+)\bwait(?:s|ing)?\s+(?:for|on|to see|until)\b(?!\s+(?:neither|nothing|nobody|no one|none|no)\b)`,
+    String.raw`\b(?:if|should|unless|in case|whenever|until)\s+(?:she|he|they|anyone|someone${pcNames.map((name) => `|${name}`).join("")})\b|(?<!(?:\bnot|\bnever|\bno longer|n't|n’t|\brefuses? to|\brefused to)\s+)\bwait(?:s|ing)?\s+(?:for|on|to see|until)\b(?!\s+(?:neither|nothing|nobody|no one)\b(?![^.;]*\bbut\b))`,
     "iu",
   );
   const here = state.scene.location.match(/\p{L}{4,}/gu) ?? [];
@@ -962,15 +962,21 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     };
     // Recorded as given only where the part was kept, as someone it was dropped for was never asked again (ticket 206).
     const parts: Record<string, string[]> = {};
+    // One first part a thread, as a second given in the same move is more.
+    const firsts = new Set<string>();
     for (const change of [...kept, ...partsKept])
       for (const { name, knows: part } of change.now === null ? [] : change.knows) {
         if (!/\p{L}/u.test(name) || !/\p{L}/u.test(part)) continue;
         const person = inScene(change, name);
-        const first = person !== undefined && inTruth(person, change.thread!) && !holdsPart(person, change.thread!);
+        const first =
+          person !== undefined && inTruth(person, change.thread!) && !holdsPart(person, change.thread!) && !firsts.has(`${person}\n${change.thread}`);
         if (person !== undefined && !first) withPcParts++;
         // Never the dead, who learn nothing more.
         else if (!isBody(state, findPerson(state.npcs, name)?.name ?? name)) {
-          if (first) withPcFirstParts++;
+          if (first) {
+            withPcFirstParts++;
+            firsts.add(`${person}\n${change.thread}`);
+          }
           knows[name] = [...(knows[name] ?? []), part];
           const thread = change.thread ?? change.truth!;
           parts[thread] = [...new Set([...(parts[thread] ?? []), name])];

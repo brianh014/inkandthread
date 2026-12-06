@@ -1710,7 +1710,7 @@ test("a now that waits on the PC, puts someone with the PC elsewhere or gives th
 
 test("a now that denies waiting stands, while one that waits on the PC is asked again", async () => {
   const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
-  const denied = "Grout digs a fresh grave by the yew, waiting on no one, and is not waiting for the vicar either.";
+  const denied = "Grout digs a fresh grave by the yew, waiting on no one; he is not waiting for the vicar and won't wait for the tide.";
   const told = play(narration("Ash walks to the quay.", nextDay()), moved(change(drowned, denied)), narration("Ash waits."));
   const id = store().create({
     worldBrief: "A harbour town",
@@ -1732,6 +1732,50 @@ test("a now that denies waiting stands, while one that waits on the PC is asked 
   expect(told.prompts).toHaveLength(3);
   expect(log).not.toContain("Nows asked again");
   expect(store().latestState(id).threadsNow[drowned]).toBe(denied);
+});
+
+test("a now waiting for nothing but the PC still waits on the PC", async () => {
+  const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
+  const told = play(
+    narration("Ash walks to the quay.", nextDay()),
+    moved(change(drowned, "Grout sits by the yew, waiting for nothing but Ash's answer.")),
+    moved(change(drowned, "Grout digs a fresh grave by the yew.")),
+    narration("Ash waits."),
+  );
+  const id = store().create({
+    worldBrief: "A harbour town",
+    pc: { name: "Ash" },
+    opening: {
+      inventory: { wearing: [], carrying: [] },
+      scene: { location: "The quay", visibleCast: [] },
+      summary: "",
+      worldRules: [],
+      plotThreads: [drowned],
+      worldBible: [],
+    },
+  });
+
+  const log = await logOf(async () => {
+    for (const input of ["I walk.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
+  }, "info");
+
+  expect(log).toContain("Nows asked again");
+  expect(store().latestState(id).threadsNow[drowned]).toBe("Grout digs a fresh grave by the yew.");
+});
+
+test("a part someone already knew word for word is held as their part", () => {
+  const secret = "He held the harbourmaster under for the vicar.";
+  const state = { ...openingState, npcs: [{ name: "Ferryman", appearance: "" }], plotThreads: ["The drowning."], npcKnows: { Ferryman: [secret] } };
+  const given = applyEdit(state, {
+    edit: "world",
+    update: { lore_entries: [], removed_lore: [], world_rules: [], plot_threads: [] },
+    knows: { Ferryman: [secret] },
+    parts: { "The drowning.": ["Ferryman"] },
+    moved: true,
+  });
+
+  expect(given.npcParts.Ferryman).toEqual([secret]);
+  expect(given.npcKnows.Ferryman).toEqual([secret]);
 });
 
 test("a now still faulted when asked again keeps that thread's old now and plan, while the move's other changes stand", async () => {

@@ -66,28 +66,42 @@ export const readable = (messages: Message[]) =>
 /**
  * Marks a model sometimes puts in narration that aren't story: a Markdown quote ">" before a paragraph, and a speaker tag
  * written as `[Name: ""]`, `[Name:]`, `[Name]` with no colon, `[ Name ]:` or a bare `Name:` before a quote, which become `[Name]:`, so later replies copy
- * that; a speaker tag with no words after it; and a line of prose in brackets, which loses them.
+ * that; a speaker tag with no words after it; speech in brackets for quote marks, which gets quote marks; and a line of prose
+ * in brackets, which loses them.
  * Taken out of a reply before it's saved, and when shown, for Messages saved before.
  */
 // shortcut: a bare name is any capitalized words before a colon and a quote, so "Sign: “Closed”" gets a speaker and "Jan van Dijk" doesn't, match against the state's names if that shows up.
 export const withoutStrayMarks = (text: string) =>
-  text
-    // A model's escaped line break, which GLM wrote into a speech, reaching the reader as "\n\n".
-    .replace(/(?:\\r)?\\n/g, "\n")
-    .replace(/^[ \t]*>[ \t]*/gm, "")
-    .replace(/^([ \t]*)\[([^[\]:\n]+?)[ \t]*:[ \t]*(?:""|“”)?[ \t]*\][ \t]*:?[ \t]*(?=["“])/gm, "$1[$2]: ")
-    // `[Name] "…"`, with no colon, which a model then wrote all through an 80-round story.
-    .replace(/^([ \t]*)\[([^[\]:\n]+?)\][ \t]+(?=["“])/gm, "$1[$2]: ")
-    .replace(/^([ \t]*)(\p{Lu}[\p{L}'’.-]*(?: \p{Lu}[\p{L}'’.-]*){0,3}):[ \t]*(?=["“])/gmu, "$1[$2]: ")
-    .replace(/^([ \t]*)\[[ \t]*([^[\]\s][^[\]\n]*?)[ \t]*\]:/gm, "$1[$2]:")
-    // A tag on its own line takes the speech that follows it; with none, it goes. Only once a line follows, so a tag still
-    // streaming its words isn't hidden.
-    .replace(/^([ \t]*\[[^[\]\n]+\]:)[ \t]*\r?\n(?:[ \t]*\r?\n)*[ \t]*(?=["“])/gm, "$1 ")
-    .replace(/^[ \t]*\[[^[\]\n]+\]:[ \t]*\r?\n/gm, "")
-    // A picture's [Name: looks] mark, which DeepSeek once wrote into the story as its own line, keeps only the name.
-    .replace(/\[([^[\]:\n]+?):[ \t]*[^[\]\n"“]+\](?![ \t]*:)/g, "$1")
+  withBracketsAsQuotes(
+    text
+      // A model's escaped line break, which GLM wrote into a speech, reaching the reader as "\n\n".
+      .replace(/(?:\\r)?\\n/g, "\n")
+      .replace(/^[ \t]*>[ \t]*/gm, "")
+      .replace(/^([ \t]*)\[([^[\]:\n]+?)[ \t]*:[ \t]*(?:""|“”)?[ \t]*\][ \t]*:?[ \t]*(?=["“])/gm, "$1[$2]: ")
+      // `[Name] "…"`, with no colon, which a model then wrote all through an 80-round story.
+      .replace(/^([ \t]*)\[([^[\]:\n]+?)\][ \t]+(?=["“])/gm, "$1[$2]: ")
+      .replace(/^([ \t]*)(\p{Lu}[\p{L}'’.-]*(?: \p{Lu}[\p{L}'’.-]*){0,3}):[ \t]*(?=["“])/gmu, "$1[$2]: ")
+      .replace(/^([ \t]*)\[[ \t]*([^[\]\s][^[\]\n]*?)[ \t]*\]:/gm, "$1[$2]:")
+      // A tag on its own line takes the speech that follows it; with none, it goes. Only once a line follows, so a tag still
+      // streaming its words isn't hidden.
+      .replace(/^([ \t]*\[[^[\]\n]+\]:)[ \t]*\r?\n(?:[ \t]*\r?\n)*[ \t]*(?=["“])/gm, "$1 ")
+      .replace(/^[ \t]*\[[^[\]\n]+\]:[ \t]*\r?\n/gm, ""),
+  )
+    // A picture's [Name: looks] mark, which DeepSeek once wrote into the story as its own line, keeps only the name. Not words
+    // ending on speech's punctuation, which this cut at their first colon.
+    .replace(/\[([^[\]:\n]+?):[ \t]*[^[\]\n"“]+(?<![.,!?…—-])\](?![ \t]*:)/g, "$1")
     // Prose has two or more words in lower case; a name such as "Jan van Dijk" has at most one, so it stays.
     .replace(/^([ \t]*)\[([^[\]\n]*?\s\p{Ll}[^[\]\n]*?\s\p{Ll}[^[\]\n]*)\][ \t]*$/gmu, "$1$2");
+
+// Words in brackets ending on speech's punctuation, not a speaker's tag or a link.
+const BRACKETED_SPEECH = /\[([^[\]\n]*[.,!?…—-])\](?![ \t]*[:(])/g;
+// What prose in brackets has no part in: words ending on a comma, a question or the like, or brought in by a colon.
+const SPEECH_SIGN = /\[[^[\]\n]*[,!?…—-]\](?![ \t]*[:(])|:[ \t]*\[[^[\]\n]*[.,!?…—-]\](?![ \t]*[:(])/;
+/**
+ * Speech a model wrote with square brackets for quote marks, as "[Not tonight,] she said.", given quote marks, as later replies
+ * copied it. Only in a reply with a sure sign of it, as a line of prose in brackets also ends on a full stop.
+ */
+const withBracketsAsQuotes = (text: string) => (SPEECH_SIGN.test(text) ? text.replace(BRACKETED_SPEECH, "“$1”") : text);
 
 /** The Narrator is told to write `[Name]:`. Anything else, including a tag still streaming, is narration. */
 export function messageBeats({ role, text }: Pick<Message, "role" | "text">): Beat[] {

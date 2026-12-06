@@ -72,6 +72,25 @@ test("each spoken line and each line of description is its own beat", () => {
   ]);
 });
 
+test("speech in square brackets for quote marks gets quote marks with every word kept, and prose in brackets stays prose", () => {
+  expect(
+    narrator(
+      "[No lift,] he said. [It's dropped, and I'll tell you what I heard: a step, then nothing.]\n[Old Bao]: [I'd not touch it.]\n[A grave is cold, girl.]\nShe turns to [Kit: a wiry lad].",
+    ),
+  ).toEqual([
+    { text: "“No lift,” he said. “It's dropped, and I'll tell you what I heard: a step, then nothing.”" },
+    { speaker: "Old Bao", text: "“I'd not touch it.”" },
+    { text: "“A grave is cold, girl.”" },
+    { text: "She turns to Kit." },
+  ]);
+  expect(narrator("She said: [Listen: the bell.]")).toEqual([{ text: "She said: “Listen: the bell.”" }]);
+  expect(narrator("[He shut the door on the wind.]\n[It's late: go.]\n[Reverend Amos T.]: “Come.”")).toEqual([
+    { text: "He shut the door on the wind." },
+    { text: "It's late: go." },
+    { speaker: "Reverend Amos T.", text: "“Come.”" },
+  ]);
+});
+
 test("a spoken line without the brackets still has its speaker", () => {
   expect(narrator("Dov Marchetti: “Sure. That's fair.”\nMary O'Neil-Vance: \"Well?\"")).toEqual([
     { speaker: "Dov Marchetti", text: "“Sure. That's fair.”" },

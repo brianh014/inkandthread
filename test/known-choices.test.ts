@@ -7,6 +7,7 @@ import {
   knownChoices,
   leftBehind,
   leftSent,
+  takenBack,
   unknownWords,
   unreadIn,
   withoutLeftBehind,
@@ -494,4 +495,21 @@ test("an ordinary word the secrets hold, such as cannot or mistake, isn't taken 
   const secret = { ...state, plotThreads: ["The clerk cannot admit his mistake to the council."] };
   const choices = ["I say I cannot stay.", "I own my mistake.", "I go before the whole council."];
   expect(unknownWords(choices, secret, "Tamsin rides ahead.")).toEqual([[], [], []]);
+});
+
+test("a thing set aside comes back when the move takes or keeps it, while the reply still names it and nothing held shares its name", () => {
+  const wrapper = { item: "sealed wrapper with the roster and false wax inside", slot: "carrying" as const, place: "The Yao house" };
+  const boots = { item: "pair of boots", slot: "wearing" as const, place: "The inn" };
+  const state = { inventory: { wearing: ["felt cap"], carrying: ["grey letter"], setAside: [wrapper, boots] } };
+  const reply = "The wrapper was a flat weight in her sleeve all down the market road.";
+  expect(takenBack("Let us set out now by the market road, and I will keep the wrapper in my sleeve.", state, reply)).toEqual([wrapper]);
+  expect(takenBack("I keep silent about the wrapper in my sleeve and give my name.", state, reply)).toEqual([wrapper]);
+  expect(takenBack("Let me take back the wrapper from the table.", state, reply)).toEqual([wrapper]);
+  // Not someone else's taking, nor one the reply no longer names, nor a deed that isn't taking.
+  expect(takenBack("I ask Du Lan to take the wrapper home.", state, reply)).toEqual([]);
+  expect(takenBack("I will keep the wrapper in my sleeve.", state, "Madam Yao lays her hand on the table.")).toEqual([]);
+  expect(takenBack("I ask what the wrapper holds.", state, reply)).toEqual([]);
+  // Nor when another of it is held.
+  const held = { inventory: { ...state.inventory, carrying: ["paper wrapper of tea"] } };
+  expect(takenBack("I will keep the wrapper in my sleeve.", held, reply)).toEqual([]);
 });

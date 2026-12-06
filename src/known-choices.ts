@@ -496,6 +496,28 @@ export function leftBehind(choices: string[], { inventory, scene }: Pick<State, 
 export const leftSent = ({ inventory }: Pick<State, "inventory">) =>
   inventory.setAside?.length ? { left: inventory.setAside.map(({ item, place }) => ({ item, place })) } : {};
 
+// The PC's own taking, at the move's start or after "I", "I will", "let me" or "and", never "ask her to take".
+const TAKING = "take|take back|pick up|keep|pocket|tuck|carry|grab|gather up|lift|retrieve|fetch|bring";
+const TAKES = (noun: string) =>
+  new RegExp(
+    String.raw`(?:^|\bI\s+(?:will\s+)?|\bI'll\s+|\bme\s+|\band\s+)(?:${TAKING})\s+(?:[\p{L}'’-]+\s+){0,3}?(?:the|my)\s+(?:[\p{L}'’-]+\s+){0,2}${named(noun).source}`,
+    "iu",
+  );
+
+/**
+ * The things set aside that the player's move takes back, as State Upkeep with thinking off gave no add_item for a wrapper the
+ * move kept in the PC's sleeve, and the Narrator then wrote it still on the table. Only one the reply still names, and never one
+ * whose head noun something held shares, as a second letter taken isn't the one left behind.
+ * shortcut: English and these verbs only, as ON_ME is; a thing taken back in other words is left to Upkeep.
+ */
+export function takenBack(move: string, { inventory }: Pick<State, "inventory">, reply: string) {
+  const held = [...inventory.wearing, ...inventory.carrying].join(" ");
+  return (inventory.setAside ?? []).filter(({ item }) => {
+    const noun = headNoun(item);
+    return noun.length >= 3 && !named(noun).test(held) && named(noun).test(reply) && TAKES(noun).test(move);
+  });
+}
+
 /** Choices without those claiming a thing left elsewhere is on the PC. */
 export function withoutLeftBehind(choices: string[], state: Pick<State, "inventory" | "scene">, reply: string, storyInLog = false) {
   const left = leftBehind(choices, state, reply);

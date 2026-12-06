@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Check } from "./check-resolver";
+import { takenBack } from "./known-choices";
 import { errorType, log } from "./logger";
 import { daysToGo, knowsOfPresent, npcsWithLooks, plainMessage, presentOf, type Prompt, withClock } from "./prompt-assembler";
 import { modelName, reviewerSettings, type TextSettings } from "./settings-store";
@@ -316,6 +317,9 @@ export async function upkeepOperations(
     const held = [...state.inventory.wearing, ...state.inventory.carrying];
     const removes = (answer.put_down ?? []).filter((item) => /\p{L}{2}/u.test(item)).map((item) => ({ op: "remove_item" as const, item }));
     const [wasHeld, notHeld] = [true, false].map((want) => removes.filter(({ item }) => held.some((thing) => sameItem(thing, item)) === want));
+    // What the move took back, in its own words and slot, as Upkeep with thinking off seldom gave it; never on a failed Check,
+    // where the move was only tried.
+    const back = (check?.outcome === "failure" ? [] : takenBack(input, state, reply)).map(({ item, slot }) => ({ op: "add_item" as const, slot, item }));
     // Only of those sent, so never over the player's own line nor for someone the PC doesn't know.
     const sent = given.filter(
       (operation): operation is StateOperation =>
@@ -328,6 +332,7 @@ export async function upkeepOperations(
     const kept = [
       ...sent.filter(({ op }) => op === "set_scene"),
       ...wasHeld!,
+      ...back,
       ...sent.filter((operation) => operation.op !== "set_scene" && !dated(operation)),
       ...notHeld!,
       ...time,
@@ -336,7 +341,8 @@ export async function upkeepOperations(
     log.info("turn", "State Upkeep", () => ({
       model,
       operations: kept.map(({ op }) => op),
-      dropped: given.length + time.length + removes.length - kept.length,
+      dropped: given.length + time.length + removes.length + back.length - kept.length,
+      ...(back.length > 0 && { takenBack: back.length }),
       putDown: wasHeld!.length,
       ...(notHeld!.length > 0 && { putDownNotHeld: notHeld!.length }),
       lines: kept.filter(({ op }) => op === "set_known_npc_summary").length,

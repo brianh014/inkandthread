@@ -746,25 +746,32 @@ test("a World Change can rewrite an NPC's looks, which stay hidden, and one for 
   expect(JSON.stringify(await journal(id))).not.toContain("hooded wool cloak");
 });
 
-test("a World Change can bring in someone new, hidden until a Turn meets them, but not under a name someone has", async () => {
+test("a World Change can bring in someone new, hidden until a Turn meets them, but not under a form of a name someone has", async () => {
   play(
     update({
       new_npcs: [
         { name: "Vey Morrow", appearance: "a scarred woman in a tarred coat" },
         { name: "Hesper Lane", appearance: "a second Hesper" },
+        { name: "Vey Morrow", appearance: "her again" },
+        // Who only shares her first word is someone else, as relatives are in names written family name first.
+        { name: "Vey Lin", appearance: "her brother, in a tarred coat" },
       ],
       plot_threads: [{ old: null, new: "Vey is owed money by Ash.", plan: "Vey turns up at the tavern tonight.", plan_in_hours: 3 }],
     }),
-    narration("A scarred woman shoulders in.", { people: [{ name: "Vey", appearance: "" }] }),
+    narration("A scarred woman shoulders in.", { people: [{ name: "Vey Morrow", appearance: "" }] }),
   );
   const id = createSave();
 
   const log = await logged(async () => expect((await change(id, "a smuggler named Vey turns up at the tavern tonight")).status).toBe(200));
 
-  expect(log).toContain('"people":1');
+  expect(log).toContain('"people":2');
   expect(prompts[0]![0]!.content).toContain("new_npcs holds each person");
   const { npcs, pcKnown } = store().latestState(id);
-  expect(npcs).toEqual([...NPCS, { name: "Vey Morrow", appearance: "a scarred woman in a tarred coat" }]);
+  expect(npcs).toEqual([
+    ...NPCS,
+    { name: "Vey Morrow", appearance: "a scarred woman in a tarred coat" },
+    { name: "Vey Lin", appearance: "her brother, in a tarred coat" },
+  ]);
   expect(pcKnown.npcs).not.toContain("Vey Morrow");
   expect(JSON.stringify(await journal(id))).not.toContain("Vey");
 

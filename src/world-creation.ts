@@ -20,9 +20,8 @@ import {
   applyOperations,
   changeList,
   clockOf,
-  findPerson,
   memoriesSent,
-  givenName,
+  samePerson,
   hasNumber,
   MAX_PLOT_THREADS,
   ListChange,
@@ -1397,12 +1396,13 @@ const fitsWorld = (state: State, mayKeep: boolean, sign = false) => {
 
 /**
  * The change without looks and Journal summaries for anyone not yet in the story, which have nowhere to go, and without a new
- * person whose name, or given name, someone already has, as two people with one can't be told apart. A thread "removed" with a
+ * person who may be someone already there under another form of their name, as a second record would split them. Not one who
+ * only shares a first word, as relatives do in names written family name first. A thread "removed" with a
  * plan keeps its truth, as a removed thread has none: a Rewrite's direction to slow down retimed one that way and lost it. Not in a
  * change that adds a thread, which is more likely swapping it out, so a kept truth never adds to the threads.
  */
 const known = <T extends z.infer<typeof WorldChange>>({ pcKnown, npcs }: State, change: T): T => {
-  const taken = new Set(npcs.map(({ name }) => givenName(name)).filter(Boolean));
+  const taken = npcs.map(({ name }) => name);
   const swaps = change.plot_threads.some(({ old, new: truth }) => old === null && truth !== null);
   return {
     ...change,
@@ -1410,9 +1410,8 @@ const known = <T extends z.infer<typeof WorldChange>>({ pcKnown, npcs }: State, 
     npc_summaries: change.npc_summaries.filter(({ name }) => pcKnown.npcs.includes(name)),
     npc_looks: change.npc_looks.filter(({ name }) => npcs.some((npc) => npc.name === name)),
     new_npcs: change.new_npcs.filter(({ name }) => {
-      const given = givenName(name);
-      if (findPerson(npcs, name) || (given && taken.has(given))) return false;
-      if (given) taken.add(given);
+      if (taken.some((other) => samePerson(other, name))) return false;
+      taken.push(name);
       return true;
     }),
   };

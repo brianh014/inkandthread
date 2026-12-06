@@ -364,6 +364,12 @@ export function findPerson<Npc extends { name: string }>(npcs: Npc[], mark: stri
   return byRest.length === 1 ? byRest[0] : undefined;
 }
 
+/**
+ * Whether two names may be one person: one a form of the other, either way, each tested alone, as findPerson finds no one for a
+ * short name two people share.
+ */
+export const samePerson = (one: string, other: string) => !!findPerson([{ name: other }], one) || !!findPerson([{ name: one }], other);
+
 const nameWords = (name: string) =>
   name
     .toLowerCase()
@@ -1769,8 +1775,8 @@ export function introduce(
   const known = (name: string) => findNamed(state.npcs, name)?.name;
   // An Important Character listed with no looks joins anyway, by their full name, their looks to come by update_npc, as one whose
   // Lore Entry the Narrator could see was taken as already there and went unrecorded for thirty Messages. Not one the reply adds.
-  // Nor one listed again with looks, or whose given name someone has. By any form of their name, as an add of a short one beside
-  // the full one would be refused for a shared given name. Someone this reply adds, or another listed here, counts too, as
+  // Nor one listed again with looks, or who may be someone already there under another name. By any form of their name, as an
+  // add of a short one beside the full one would be refused. Someone this reply adds, or another listed here, counts too, as
   // only the reply's own adds are the Narrator's to answer for.
   const castMember = (name: string) =>
     findPerson(
@@ -1782,31 +1788,30 @@ export function introduce(
     ...people.flatMap((person) => (person.appearance.trim() ? [person.name] : [])),
   ];
   // A full name learned later is added and the short one merged into it, as the prompt asks, so the one merged away gives up
-  // their given name and the one merged into takes it, both before anything is applied. Only a merge of someone there, found
+  // their name and the one merged into takes it, both before anything is applied. Only a merge of someone there, found
   // as apply finds them, after the reply's adds. Not one into the PC, which was never refused.
   // shortcut: ignores the order of operations, so a merge before its source's add or a chain of merges counts as if in order; read them in order if one misleads.
   const merges = operations.flatMap((operation) => {
     if (operation.op !== "merge_npc" || named(pcName, operation.into)) return [];
     const name = addedNames.includes(operation.name) ? operation.name : findNamed(state.npcs, operation.name)?.name;
-    // A target by the merge's own given name only renames within it, so it adds no clash, whoever else has that name.
-    const renamed = givenName(operation.name) !== givenName(operation.into);
+    // A target that is another form of the merge's own name only renames within it, so it adds no clash.
+    const renamed = !samePerson(operation.name, operation.into);
     return name && name !== operation.into ? [{ name, into: operation.into, renamed }] : [];
   });
   const stays = (name: string) => !merges.some((merge) => merge.name === name);
-  const given = new Set([pcName, ...state.npcs.map(({ name }) => name), ...addedNames].filter(stays).map(givenName));
-  // Those held back by a given name someone has.
+  const held = [pcName, ...state.npcs.map(({ name }) => name), ...addedNames].filter(stays);
+  // Those held back as maybe someone already there.
   const waiting = new Set<string>();
   const important = (name: string) => {
     const full = castMember(name);
     if (!full) return undefined;
     const added = operations.some((operation) => operation.op === "add_npc" && findPerson([{ name: full }], operation.name));
     if (added || people.some((person) => person.appearance.trim() && castMember(person.name) === full)) return undefined;
-    const first = givenName(full);
-    if (first && given.has(first)) {
+    if (held.some((other) => samePerson(other, full))) {
       waiting.add(full);
       return undefined;
     }
-    if (first) given.add(first);
+    held.push(full);
     return full;
   };
   // A list of people is never worth a Turn, so anyone else with no looks waits until they're named again. Each name once, the
@@ -1825,8 +1830,10 @@ export function introduce(
         ...(state.pcKnown.npcs.includes(kept) || unread(kept) ? [] : [{ op: "add_known_npc" as const, name: kept }]),
       ];
     });
-  // Two people with one given name can't be told apart, by the player or by the matching above.
-  const taken = new Set([pcName, ...state.npcs.map(({ name }) => name)].filter(stays).map(givenName));
+  // A second record for someone already there would split them in two. Not one who only shares a first word, as relatives do in
+  // names written family name first ("Nie Yuzhen", "Nie An"), whom refusing cost Turns their retries and was let through anyway.
+  const taken = [pcName, ...state.npcs.map(({ name }) => name)].filter(stays);
+  let shared = 0;
   // Each name once, as a reply often lists someone in people and adds them in its operations too.
   const added = new Set(
     [
@@ -1837,11 +1844,10 @@ export function introduce(
   const refused = [...added].flatMap((name) => {
     const given = givenName(name);
     if (!given) return [];
-    if (!taken.has(given)) {
-      taken.add(given);
-      return [];
-    }
-    return [{ op: "add_npc" as const, reason: "a given name someone already has" }];
+    if (taken.some((other) => samePerson(other, name))) return [{ op: "add_npc" as const, reason: "another form of a name someone already has" }];
+    if (taken.some((other) => givenName(other) === given)) shared++;
+    taken.push(name);
+    return [];
   });
   const introduced = applyOperations(state, introductions);
   return {
@@ -1850,8 +1856,10 @@ export function introduce(
     cut: introduced.cut,
     // For its log line: Important Characters added with no looks.
     bare: introductions.filter((operation) => operation.op === "add_npc" && !operation.appearance.trim()).length,
-    // For its log line: Important Characters held back by a given name someone has.
+    // For its log line: Important Characters held back as maybe someone already there.
     waiting: waiting.size,
+    // For its log line: people added who share a first word with someone.
+    shared,
     operations: operations.filter(
       (operation) =>
         // By the name it will be known by, as apply takes a shorter one for the whole, among those this reply adds too.

@@ -55,26 +55,38 @@ export async function growLore(provider: TextProvider, saves: SaveStore, id: str
       reviewer: true,
       thinkingOff: true,
     });
-    // No keyword that is another entry's title, as one keyed to a person's name was recalled whenever they were named, pinning the
-    // mood of the scene it was written in to them; it is still found by its own words, if three are left, as an entry needs.
-    const others = [...state.worldBible, ...entries].flatMap((entry) => (entry ? [nameOf(entry.title)] : []));
-    const unkeyed = entries.map((entry) => {
-      const keywords = entry?.keywords.filter((word) => nameOf(word) === nameOf(entry.title) || !others.includes(nameOf(word)));
-      return entry && keywords && keywords.length >= 3 ? { ...entry, keywords } : null;
-    });
-    // An entry's title or keyword, as a title an entry's keyword already finds is the same thing again.
-    const titles = new Set(state.worldBible.flatMap(({ title, keywords }) => [title, ...keywords].map(nameOf)));
     // Never one already there, as a World Change replaces the entry with its title, nor one that tells nothing, such as "Owen
-    // Price has a book he can read", as a fifth to two-fifths of what the Scribe added was that thin.
-    const added = unkeyed.filter(
-      (entry) => entry !== null && entry.content.split(/\s+/).length >= MIN_WORDS && !titles.has(nameOf(entry.title)) && titles.add(nameOf(entry.title)),
+    // Price has a book he can read", as a fifth to two-fifths of what the Scribe added was that thin. An entry's title or keyword
+    // counts, as a title an entry's keyword already finds is the same thing again.
+    const titles = new Set(state.worldBible.flatMap(({ title, keywords }) => [title, ...keywords].map(nameOf)));
+    let kept = entries.filter(
+      (entry): entry is z.infer<typeof LoreEntryReply> => entry !== null && entry.content.split(/\s+/).length >= MIN_WORDS && !titles.has(nameOf(entry.title)),
     );
+    // No keyword that is another entry's title, as one keyed to a person's name was recalled whenever they were named, pinning the
+    // mood of the scene it was written in to them; it is still found by its own words, if three are left, as an entry needs. Only
+    // the titles of entries kept or already there, as a dropped sibling's title is mostly another name for the entry itself ("The Healer" for a
+    // named healer), dropping the shortest one at a time, so two that strip each other lose only one.
+    // A title that names an entry already there still counts, as it is that entry's other name.
+    const covered = entries.flatMap((entry) => (entry && titles.has(nameOf(entry.title)) ? [entry] : []));
+    let keyed = kept;
+    for (;;) {
+      const others = [...state.worldBible, ...covered, ...kept].map(({ title }) => nameOf(title));
+      keyed = kept.map((entry) => ({
+        ...entry,
+        keywords: entry.keywords.filter((word) => nameOf(word) === nameOf(entry.title) || !others.includes(nameOf(word))),
+      }));
+      const counts = keyed.map(({ keywords }) => keywords.length);
+      if (counts.every((count) => count >= 3)) break;
+      kept = kept.filter((_, index) => index !== counts.indexOf(Math.min(...counts)));
+    }
+    // One entry per title, the first.
+    const added = keyed.filter((entry) => !titles.has(nameOf(entry.title)) && titles.add(nameOf(entry.title)));
     if (added.length > 0)
       saves.addWorldChange(id, basedOn, [
         {
           edit: "world",
           update: {
-            lore_entries: (added as z.infer<typeof LoreEntryReply>[]).map((entry) => ({ ...entry, hidden: null })),
+            lore_entries: added.map((entry) => ({ ...entry, hidden: null })),
             removed_lore: [],
             world_rules: [],
             plot_threads: [],
@@ -88,7 +100,7 @@ export async function growLore(provider: TextProvider, saves: SaveStore, id: str
       named: named.length,
       added: added.length,
       dropped: entries.length - added.length,
-      unkeyed: added.filter((entry) => entry?.keywords.length !== entries[unkeyed.indexOf(entry)]?.keywords.length).length,
+      unkeyed: added.filter((entry) => entry.keywords.length !== kept[keyed.indexOf(entry)]?.keywords.length).length,
       ms: Date.now() - started,
     });
   } catch (error) {

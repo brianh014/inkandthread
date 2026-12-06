@@ -441,3 +441,12 @@ test("the count never runs past an hour the words haven't reached, so a plan due
     .storyTime!;
   expect([nextDay.day, nextDay.hours]).toEqual([2, expect.closeTo(24.2)]);
 });
+
+test("grey light in the evening stays that evening, and a step with no hours counts from the clock, not the old words", () => {
+  const night = { day: 1, date: "23rd of Lowtide", timeOfDay: "night", hours: 23 };
+  const after = (from: NonNullable<State["storyTime"]>, words: string, passed: number | null) =>
+    applyOperations(at(from), [set(0, null, words, passed)]).next.storyTime;
+  expect(after({ ...night, timeOfDay: "evening", hours: 20.5 }, "grey light through the rain", 0.2)).toMatchObject({ day: 1, hours: 20.7 });
+  expect(after(night, "night, hours before dawn", null)).toMatchObject({ day: 1, hours: 23 });
+  expect(after(night, "late night, nearly midnight", null)).toMatchObject({ day: 1, hours: 23.5 });
+});

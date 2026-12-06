@@ -868,7 +868,7 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
     }
     case "add_loose_end": {
       const { loose_end, in_days } = operation;
-      if (in_days !== null) state.looseEndsDay = { ...state.looseEndsDay, [loose_end]: (state.storyTime?.day ?? 1) + in_days };
+      if (in_days != null) state.looseEndsDay = { ...state.looseEndsDay, [loose_end]: (state.storyTime?.day ?? 1) + in_days };
       addOnce(state.looseEnds, loose_end);
       return;
     }

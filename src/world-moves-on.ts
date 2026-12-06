@@ -759,8 +759,11 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     ...state.npcs.map(({ name }) => name).filter((name) => !isBody(state, name) && namedIn(threadTexts)(name)),
     ...outOfStory.map(({ name }) => name),
   ];
+  // Nor one set for a later day, as a plan bringing it would bring it before its day; on its day it may come, though the Journal
+  // check still holds it open then.
+  const today = state.storyTime?.day ?? 1;
   const waitsOn = olderLooseEnds(saves, id)
-    .filter((end) => bringers.some(namedIn(end)))
+    .filter((end) => bringers.some(namedIn(end)) && (state.looseEndsDay[end] ?? 0) <= today)
     .toReversed()
     .slice(0, WAITS_ON);
   // A model can't be prompted out of its own most average pick, so a thread added mid-story is handed one as world creation is.

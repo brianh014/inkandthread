@@ -2434,14 +2434,22 @@ test("a move is sent what the PC waits on of the threads' people, and who has dr
         summaries: { "Mara Vell": "Ash owes Mara a debt." },
       },
       npcKnows: { "Mara Vell": ["Ash came to the city by boat.", "Ash lied to her about the debt."] },
-      looseEnds: ["Whether Kit will return the stolen map.", "Whether the tide comes early.", "Whether Lena keeps her word.", "Whether Ash can pay the toll."],
+      looseEnds: [
+        "Whether Kit will return the stolen map.",
+        "Whether the tide comes early.",
+        "Whether Lena keeps her word.",
+        "Whether Ash can pay the toll.",
+        "Kit faces the harbour court in a month.",
+      ],
+      looseEndsDay: { "Kit faces the harbour court in a month.": 30 },
       worldBible: [],
     },
   });
   expect((await turn(id, "I walk.")).ok).toBe(true);
 
   const sent = JSON.parse(told.prompts[1]!.at(-1)!.content);
-  // Only the end naming a thread's person; never one naming only the PC, whose surname Bea shares, nor Lena, on the page.
+  // Only the end naming a thread's person; never one naming only the PC, whose surname Bea shares, nor Lena, on the page, nor
+  // one whose day hasn't come, which a plan would bring before it.
   expect(sent.pc_waits_on).toEqual(["Whether Kit will return the stolen map."]);
   // Bea shares the PC's surname alone, so she still counts as gone; never Tom, dead under another form. Named people before the
   // young picker, known only by an epithet, though he was gone as long.

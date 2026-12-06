@@ -74,9 +74,11 @@ const ENDINGS = ["question", "arrival", "speech", "deed"] as const;
  * difficulty a mean rank, checks per 10 replies), over the whole play and over each third of its replies, as
  * `text.<count>` and `text.<count>.first|middle|last`, so a rule fading late in a long story shows. Numbers only, never words,
  * as `bun bench keep` commits them. Only replies after Message `after` are counted, as a play continued from a kept Save is
- * judged on what it played on, but those before still say who has spoken and what a reply repeats.
+ * judged on what it played on, but those before still say who has spoken and what a reply repeats. `npcs`, the play's people, keep
+ * a line under a name the PC shares with them from counting as the PC's, as in play.
  */
-export function textCounts(messages: Message[], checks: Check[], pcName: string, logged: Logged = () => [], after = 0) {
+// shortcut: the people at the play's end, so one met late also guards earlier replies; pass each reply's state if pcLine strays from play's refusals.
+export function textCounts(messages: Message[], checks: Check[], pcName: string, logged: Logged = () => [], after = 0, npcs: string[] = []) {
   const all = messages.filter(({ role }) => role === "narrator");
   const start = all.some(({ id }) => id > after) ? all.findIndex(({ id }) => id > after) : all.length;
   const replies = all.slice(start);
@@ -123,7 +125,7 @@ export function textCounts(messages: Message[], checks: Check[], pcName: string,
       if (length > REPLY_WORDS) add(`over${REPLY_WORDS}`);
       if (length > OVER) add(`over${OVER}`);
     }
-    if (spokenLineFault(text, pcName, move) === PC_LINE) add("pcLine");
+    if (spokenLineFault(text, pcName, move, npcs) === PC_LINE) add("pcLine");
     add("emDash", text.split("—").length - 1);
     add("notBut", [...text.matchAll(NOT_BUT)].length);
     // The player's words said back: the reply's first sentence holding a four-word run of the move, not one of only common words.

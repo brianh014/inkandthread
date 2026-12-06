@@ -147,6 +147,16 @@ const upkeepThinkingMs = () => UPKEEP_LIMIT.ms / 3;
  */
 export const overthinkingUpkeep = new Map<string, number>();
 const UNTHINKING_FROM = 3;
+const upkeepKey = (settings: TextSettings) => {
+  const reviewer = reviewerSettings(settings).read();
+  return `${reviewer.textBaseUrl} ${modelName(reviewer)}`;
+};
+/**
+ * Has the next Upkeep on this model start with thinking off, or on, as the bench's pick-up set (ticket 262) replays one Upkeep
+ * alone, which never reaches the three cuts in a row. Read as the call starts, so set just before each call it holds for that one.
+ */
+export const startUpkeepThinking = (settings: TextSettings, thinking: "off" | "on") =>
+  thinking === "off" ? overthinkingUpkeep.set(upkeepKey(settings), UNTHINKING_FROM) : overthinkingUpkeep.delete(upkeepKey(settings));
 // A request sent thinking off that is silent this long is asked once more, as 18 of those 126 Upkeeps heard nothing in all 25 s,
 // while 53 of 54 thinking-off tries that answered sent their first line within 11 s.
 const UNTHINKING_FIRST_BYTE_MS = 12_000;
@@ -262,7 +272,7 @@ export async function upkeepOperations(
   ];
   const started = Date.now();
   const limited = AbortSignal.any([signal, AbortSignal.timeout(UPKEEP_LIMIT.ms)]);
-  const key = `${reviewerSettings(settings).read().textBaseUrl} ${model}`;
+  const key = upkeepKey(settings);
   const unthinking = (overthinkingUpkeep.get(key) ?? 0) >= UNTHINKING_FROM;
   let cut = false;
   // Stopped once it writes a third line on one person, as DeepSeek wrote 197 lines in one reply until the time limit.

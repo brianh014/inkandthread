@@ -374,9 +374,23 @@ test("a count moved on past midnight to the words rolls the day once, with the d
 
 test("words only naming what's to come, repeated, or going back from the evening to dawn don't move the count on", () => {
   const night = { day: 1, date: "23rd of Lowtide", timeOfDay: "night", hours: 23 };
-  // Not on to dawn, whatever day the words before dawn are read as.
-  expect(applyOperations(at(night), [set(0, null, "night, hours before dawn", 0.1)]).next.storyTime!.hours).toBeLessThanOrEqual(24);
-  expect(applyOperations(at({ ...night, hours: 21 }), [set(0, null, "night, waiting until dawn", 0.1)]).next.storyTime!.hours).toBeLessThanOrEqual(24);
+  // Not on to dawn, nor to the next day: the night it still is.
+  expect(applyOperations(at(night), [set(0, null, "night, hours before dawn", 0.1)]).next.storyTime).toEqual({
+    ...night,
+    timeOfDay: "night, hours before dawn",
+    hours: 23.1,
+  });
+  expect(applyOperations(at({ ...night, hours: 21 }), [set(0, null, "night, waiting until dawn", 0.1)]).next.storyTime).toEqual({
+    ...night,
+    timeOfDay: "night, waiting until dawn",
+    hours: 21.1,
+  });
+  // The part of the day the words are in, or the hour itself between it and the one to come; only the one to come where it's all.
+  expect([hourOf("night, hours before dawn"), hourOf("night, hours before dawn", 2), hourOf("an hour before dawn", 23)]).toEqual([22, 2, 5.95]);
+  // Past both, the nearer; and a bare hour by the part to come, from the first Story Time too.
+  expect([hourOf("night, hours before dawn", 7), hourOf("night, before dawn, about five"), hourOf("evening, before night, about nine")]).toEqual([5.95, 5, 21]);
+  expect([hourOf("night, long before dawn, about eleven", 22.8), hourOf("early morning, before dawn")]).toEqual([23, 5.95]);
+  expect(applyOperations(at(null), [set(0, "23rd of Lowtide", "night, before dawn, about five", 0)]).next.storyTime!.hours).toBe(5);
   const before = { day: 2, date: "24th of Lowtide", timeOfDay: "deep in the night, before dawn", hours: 26.35 };
   expect(applyOperations(at(before), [set(0, null, before.timeOfDay, 0.1)]).next.storyTime!.hours).toBeCloseTo(26.45);
   expect(applyOperations(at({ ...night, timeOfDay: "evening", hours: 19 }), [set(0, null, "dawn", 0.1)]).ignored).toEqual([

@@ -1238,8 +1238,11 @@ const HOURS: [RegExp, number][] = [
 // Grey light in the night is the dawn coming, as "the window greying" after midnight named no hour; at dusk or in rain it isn't.
 const DAWN_GREY = /\bgr[ae]y(?:ing\b| light| dawn)|first gr[ae]y/;
 // A part of the day said only as what's to come, as "night, hours before dawn" isn't dawn.
-const UNTIL =
-  /\b(?:before|until|till|towards?|short of|not yet|waiting for) (?:the )?(?:\p{L}+ )?(?:dawn|first light|daybreak|sunrise|morning|noon|midday|dusk|sunset|twilight|evening|night|midnight)\b/gu;
+const UNTIL_WORDS = String.raw`\b(?:before|until|till|towards?|short of|not yet|waiting for) (?:the )?(?:\p{L}+ )?`;
+const PARTS_AHEAD = "dawn|first light|daybreak|sunrise|morning|dusk|sunset|twilight|evening|night";
+const UNTIL = new RegExp(`${UNTIL_WORDS}(?:${PARTS_AHEAD}|noon|midday|midnight)\\b`, "gu");
+// But midnight and noon, which HOURS reads as a hair before them, the late night or late morning.
+const STILL_AHEAD = new RegExp(`${UNTIL_WORDS}(?:${PARTS_AHEAD})\\b`, "gu");
 
 /** The hour new words say the story has reached at least, for moving on a count left behind them, or undefined where they don't say. */
 function hourAhead(timeOfDay: string, now: number) {
@@ -1283,22 +1286,43 @@ export function hourOf(timeOfDay: string, near?: number) {
   const clock = clockTimeOf(timeOfDay);
   if (clock !== undefined) return clock;
   const words = timeOfDay.toLowerCase();
-  let named: number | undefined;
+  // The part of the day the words are in, not one they say is still to come, as "night, hours before dawn" at eleven read as dawn
+  // and rolled the day; that one only where they name no other. Between the two, the hour `near` itself, as that night is the
+  // small hours too; outside them, whichever is nearer it. Not where the part they're in comes after it, as "early morning, before
+  // dawn" isn't nine.
+  const part = partOf(words.replace(STILL_AHEAD, ""));
+  const coming = part === undefined ? undefined : partOf(words.match(STILL_AHEAD)?.join(" ") ?? "");
+  const until = coming !== undefined && wrap(coming - part!) <= 12 ? coming : undefined;
+  let named = until === undefined ? partOf(words) : part;
+  if (until !== undefined && near !== undefined) {
+    const now = wrap(near);
+    named = wrap(now - part!) < wrap(until - part!) ? now : apart(part!, now) <= apart(until, now) ? part : until;
+  }
+  const bare = bareHourOf(words);
+  // A bare hour between the two, as "night, before dawn, about five" is five in the morning and "about eleven" eleven at night.
+  const between = bare !== undefined && until !== undefined ? [bare, bare + 12].find((hour) => wrap(hour - part!) <= wrap(until - part!)) : undefined;
+  if (between !== undefined) return between;
+  const by = named ?? near;
+  if (bare === undefined || by === undefined) return named;
+  // Morning's or evening's, whichever is nearer round the clock.
+  return apart(bare, by) <= apart(bare + 12, by) ? bare : bare + 12;
+}
+/** An hour round the clock, from 0 to 24. */
+const wrap = (hours: number) => ((hours % 24) + 24) % 24;
+/** How many hours apart two hours are round the clock. */
+const apart = (hour: number, from: number) => {
+  const gap = Math.abs(hour - wrap(from));
+  return Math.min(gap, 24 - gap);
+};
+/** The hour of the first part of the day words name, or undefined for none. */
+function partOf(words: string) {
   for (const [pattern, hour] of HOURS) {
     const found = pattern.exec(words);
     // A hair before the hour words said before it, as "a little past mid-morning" then "a little before mid-morning" both read
     // as nine and the time went back unrefused. Past it stays the hour, as "just past noon" then "noon" isn't going back.
-    if (found) named ??= hour - (JUST_BEFORE.test(words.slice(0, found.index)) ? 0.05 : 0);
+    if (found) return hour - (JUST_BEFORE.test(words.slice(0, found.index)) ? 0.05 : 0);
   }
-  const bare = bareHourOf(words);
-  const by = named ?? near;
-  if (bare === undefined || by === undefined) return named;
-  // Morning's or evening's, whichever is nearer round the clock.
-  const apart = (hour: number) => {
-    const gap = Math.abs(hour - (((by % 24) + 24) % 24));
-    return Math.min(gap, 24 - gap);
-  };
-  return apart(bare) <= apart(bare + 12) ? bare : bare + 12;
+  return undefined;
 }
 const JUST_BEFORE = new RegExp(`${BEFORE.source}(?:mid-?)?$`, "u");
 

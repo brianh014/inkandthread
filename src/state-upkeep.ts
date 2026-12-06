@@ -142,11 +142,17 @@ const upkeepThinkingMs = () => UPKEEP_LIMIT.ms / 3;
  * Upkeeps in a row whose thinking was stopped at its budget, by host and model. From the third, Upkeep asks for thinking off from its first
  * try, as DeepSeek Flash as the Scribe was stopped on 130 of 156 tries, each costing 15 s of the limit, so its hurried second
  * try had 8 s left and 87 of 126 Upkeeps in one evening's play were skipped. What a cut try kept was the hurried one's anyway.
- * Turned back on when one asked for thinking off still runs out of time, as a model that must think then thinks unstopped.
- * shortcut: in memory and shared by every Save, as slowReviewer is.
+ * Turned back on when one asked for thinking off still runs out of time, as a model that must think then thinks unstopped, and
+ * tried again after UNTHINKING_FOR Upkeeps with it off, as thinking-off tries answer in 2 s and it once stayed off for 44 of 50
+ * Upkeeps, missing what the PC picked up (ticket 261). One cut on the try turns it off again; one that finishes keeps it on. The
+ * number counts cuts in a row below UNTHINKING_FROM and Upkeeps with thinking off from it. With DeepSeek cut on about 62% of tries,
+ * 5 has about 45% of Upkeeps think: finished thinking caught 88% of pick-ups against 49% thinking off, at about 8 s more each.
+ * shortcut: in memory and shared by every Save, as slowReviewer is, so a Save's Upkeep that starts during another's try thinks
+ * too and its finish can clear the other's cut; key it by Save if one Save's pace should not steer another's.
  */
 export const overthinkingUpkeep = new Map<string, number>();
 const UNTHINKING_FROM = 3;
+const UNTHINKING_FOR = 5;
 const upkeepKey = (settings: TextSettings) => {
   const reviewer = reviewerSettings(settings).read();
   return `${reviewer.textBaseUrl} ${modelName(reviewer)}`;
@@ -273,7 +279,15 @@ export async function upkeepOperations(
   const started = Date.now();
   const limited = AbortSignal.any([signal, AbortSignal.timeout(UPKEEP_LIMIT.ms)]);
   const key = upkeepKey(settings);
-  const unthinking = (overthinkingUpkeep.get(key) ?? 0) >= UNTHINKING_FROM;
+  // Counted as the call starts, so Upkeeps of other Saves at once and the bench's startUpkeepThinking see it.
+  const count = overthinkingUpkeep.get(key) ?? 0;
+  const tryThinking = count >= UNTHINKING_FROM + UNTHINKING_FOR;
+  const unthinking = count >= UNTHINKING_FROM && !tryThinking;
+  if (unthinking) overthinkingUpkeep.set(key, count + 1);
+  if (tryThinking) {
+    overthinkingUpkeep.set(key, UNTHINKING_FROM - 1);
+    log.info("turn", "Upkeep thinking tried again", { model, after: UNTHINKING_FOR });
+  }
   let cut = false;
   // Stopped once it writes a third line on one person, as DeepSeek wrote 197 lines in one reply until the time limit.
   const repeating = new AbortController();
@@ -297,12 +311,14 @@ export async function upkeepOperations(
         ...(unthinking && { firstByteMs: UNTHINKING_FIRST_BYTE_MS }),
         // Once an Upkeep, as its hurried try may be stopped too.
         onOverBudget: () => {
-          if (cut) return;
+          // Not on a try already thinking off, whose count is of Upkeeps since it went off.
+          if (cut || unthinking) return;
           cut = true;
-          // From the count as it is now, as Upkeeps of other Saves may run at once.
-          const cuts = (overthinkingUpkeep.get(key) ?? 0) + 1;
-          overthinkingUpkeep.set(key, cuts);
-          if (cuts === UNTHINKING_FROM) log.info("turn", "Upkeep asks for thinking off", { model, cuts });
+          // From the count as it is now, as Upkeeps of other Saves may run at once, and none once another's cuts turned it off.
+          const now = overthinkingUpkeep.get(key) ?? 0;
+          if (now >= UNTHINKING_FROM) return;
+          overthinkingUpkeep.set(key, now + 1);
+          if (now + 1 === UNTHINKING_FROM) log.info("turn", "Upkeep asks for thinking off", { model, cuts: tryThinking ? 1 : now + 1 });
         },
         onText: (text, attempt) => {
           if (attempt !== writing) [written, writing, checked] = ["", attempt, 0];
@@ -366,6 +382,7 @@ export async function upkeepOperations(
       learned: kept.filter(({ op }) => op === "npc_learns").length,
       dated: kept.filter(dated).length,
       ...(unthinking && { askedThinkingOff: true }),
+      ...(tryThinking && { triedThinking: !cut }),
       recentSummary: !!answer.recent_summary?.trim(),
       ms: Date.now() - started,
     }));

@@ -10,7 +10,7 @@ You are the orchestrator. Two agents work two bugs at once, each in its own work
 
 ## Start
 
-1. List the open bugs: `gh issue list --state open --label bug --json number,title`. Read each body (`gh issue view <n> --comments`), and match each one to its `.scratch/novelforge-v1/issues/` ticket by grepping for `#<n>`.
+1. List the open bugs that aren't parked: `gh issue list --state open --label bug --search "-label:parked" --json number,title`. Read each body (`gh issue view <n> --comments`), and match each one to its `.scratch/novelforge-v1/issues/` ticket by grepping for `#<n>`. A `parked` issue waits for the evidence or trial its last comment names: take it only when the user asks.
 2. Split the bugs into **two lanes** by the code they touch, so the two agents never edit the same module at once (for example World Moves On in one lane, and state, pictures and Upkeep in the other). Order each lane with small code fixes first.
 3. Pick out the bugs whose issue says they need a design choice. For each, run a blind Opus agent: give it the issue, the ticket and the code, not your view. Bring its recommendation to the user with `AskUserQuestion` before that lane reaches the bug. Write the decision to a file in the scratchpad, and point that bug's agent at it.
 4. Write a memory file `bug-loop-<date>.md` with the lanes, the brief's path and the rules, plus its line in `MEMORY.md`. Record each merge and each new issue in it as it happens, so a later session can resume the loop.
@@ -25,7 +25,7 @@ You are the orchestrator. Two agents work two bugs at once, each in its own work
    - Add a `**GitHub:** #<n>` line under the ticket's Status line.
    - Queue the bug in the lane whose module it touches.
 3. **Blocked on a decision**: ask the user, after a blind Opus second opinion if the choice is about design.
-4. **Benched flat or worse**: keep the branch and its PR unmerged, and report it to the user with the scores. Start the lane's next bug.
+4. **Benched flat or worse**: report it to the user with the scores. If they park it, comment the numbers and what would reopen it, add the `parked` label, and set the ticket's Status to parked. Start the lane's next bug.
 
 ## Rules
 

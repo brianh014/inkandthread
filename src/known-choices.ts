@@ -431,8 +431,9 @@ export function askedOfDead(choices: string[], { scene, dead }: Pick<State, "sce
 // Words that end an item's name, and counts before what the item is, as "sealed wrapper with the roster" is a wrapper and "pair of boots" boots.
 const ITEM_END = /\s*(?:[,;(]|\b(?:with|for|in|on|from|to|at|by|inside|under|that|which)\b).*$/iu;
 const QUANTITY = /^(?:pair|set|piece|handful|bunch|couple|sheaf|bundle|stack|string)$/u;
-// A noun without its plural ending, as "boots" is a boot. shortcut: -s and -es only, so "knives" isn't a knife.
-const stem = (noun: string) => noun.replace(/(?<=\p{L}{3})(?:es|s)$/u, "");
+// A noun without its plural ending, as "boots" is a boot and "boxes" a box, but "cases" a case, not a "cas".
+// shortcut: -s and -es only, so "knives" isn't a knife and "buses" not a bus; widen if fair Choices drop.
+const stem = (noun: string) => noun.replace(/(?<=\p{L}{2}(?:ss|x|z|ch|sh))es$|(?<=\p{L}{3}[^s])s$/u, "");
 // The noun in any number, as a whole word.
 const named = (noun: string) => new RegExp(String.raw`(?<![\p{L}\p{N}])${RegExp.escape(stem(noun))}(?:s|es)?(?![\p{L}\p{N}])`, "iu");
 const headNoun = (item: string) => {
@@ -458,10 +459,16 @@ const ON_ME = (noun: string) => {
   );
 };
 
+// The words naming a place, not "the" nor a common one such as "corner", so going "back to the corner" isn't going to the inn.
+const placeWords = (place: string) =>
+  (place.toLowerCase().match(/\p{L}+/gu) ?? []).filter((word) => word.length >= 3 && !/^(?:the|and|her|his|its|our|their|your)$/u.test(word) && !common(word));
+
 /**
  * The thing set aside elsewhere that each Choice claims is on the PC, as a wrapper left on a table two places back was offered as
  * kept in the PC's sleeve, and picked. Never where it was left, as picking it up is fair, nor when something held is one or the
  * reply names it, as the reply may have handed it back before State Upkeep records it. Going back for it, or asking after it, is fair.
+ * shortcut: a place word before the deed counts as going there, so "sit at the table and read the letter" is kept for a letter
+ * left on another table; look for a going verb too if such Choices get through.
  * shortcut: by its head noun and the place's exact words, so a reworded room of the same place drops a fair pick-up, and a thing
  * given to someone is judged by where it was given, not where they are; compare places by their words, or record who has it, if
  * fair Choices drop.
@@ -472,9 +479,14 @@ export function leftBehind(choices: string[], { inventory, scene }: Pick<State, 
   const held = [...inventory.wearing, ...inventory.carrying].join(" ");
   const away = (inventory.setAside ?? [])
     .filter(({ place }) => place.trim().toLowerCase() !== here)
-    .map(({ item }) => headNoun(item))
-    .filter((noun) => noun.length >= 3 && !named(noun).test(held) && !named(noun).test(reply));
-  return choices.map((choice) => away.find((noun) => ON_ME(noun).test(choice)));
+    .map(({ item, place }) => ({ noun: headNoun(item), place: placeWords(place) }))
+    .filter(({ noun }) => noun.length >= 3 && !named(noun).test(held) && !named(noun).test(reply));
+  // Not once the Choice first goes where it was left, as "go back to the inn and read the letter".
+  const claims = (choice: string, { noun, place }: (typeof away)[number]) => {
+    const deed = ON_ME(noun).exec(choice);
+    return deed && !place.some((word) => named(word).test(choice.slice(0, deed.index)));
+  };
+  return choices.map((choice) => away.find((thing) => claims(choice, thing))?.noun);
 }
 
 /** What the PC put down or gave up, with where, for the Choices call, only once there is some, to keep the call lean. */

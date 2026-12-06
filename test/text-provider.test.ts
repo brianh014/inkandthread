@@ -17,6 +17,7 @@ import {
   usableChoices,
   usableOperations,
   withKnownSpeakers,
+  withoutAbsentSpeakers,
   withoutJsonTail,
   withoutLoop,
 } from "../src/turn-engine";
@@ -1979,6 +1980,19 @@ test("a speaker label that shortens one known name, by its first words or initia
   expect(withKnownSpeakers(reply, names)).toBe(
     '[Reverend Amos Thorne]: "A sad morning."\n\n[Reverend Amos Thorne]: "Yes."\n\n[Amos]: "Two Amoses."\n\n[Kit]: "Me."\n\n[Voice in the dark]: "Who?"',
   );
+});
+
+test("a speaker label naming someone of the World Bible whom the reply puts nowhere in the scene loses its label, its words kept", () => {
+  const lore = (title: string) => ({ title, keywords: [], content: "", alwaysOn: false });
+  const bible = [lore("Waman Joshi, under-steward"), lore("Rao Haveli"), lore("Bhaskar Naik")];
+  const rest = "\n\n[Bhaskar]: “Tea?”\n\n[Voice in the dark]: “Who?”\n\n[Meghana]: “Me.”";
+  const reply = `[Waman Joshi]: “You are kitchen,” the woman said.${rest}`;
+  expect(withoutAbsentSpeakers(reply, bible, ["Meghana Kulkarni", "Bhaskar Naik", "Aparna Deshpande"])).toEqual({
+    text: `“You are kitchen,” the woman said.${rest}`,
+    dropped: 1,
+  });
+  // One the reply puts in the scene, gives an aim or lists keeps their label.
+  expect(withoutAbsentSpeakers(reply, bible, ["Meghana Kulkarni", "Waman Joshi", "Bhaskar Naik"]).dropped).toBe(0);
 });
 
 test("a reply that sets the clock back within the day and adds again whom the PC knew is written again, as it had started the story over", async () => {

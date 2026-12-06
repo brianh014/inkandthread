@@ -1,5 +1,6 @@
 // What code can tell wrong in a play's state without a judge, counted over its steps, as the one measure free of judge noise.
-import { alike, dayPart, type State } from "../src/state-applier";
+import { KEEP_KNOWS } from "../src/knowledge-folds";
+import { alike, dayPart, MAX_NPC_KNOWS, type State } from "../src/state-applier";
 
 /** Steps that tell new story; a Rewrite, Regenerate or Edit replaces a reply, so its time and Loose Ends may rightly go back. */
 const TURNS = new Set(["opening", "choice", "move", "continue", "continue (no Choices)"]);
@@ -40,4 +41,19 @@ export function stateFaults(steps: { action: string; before: State; after: State
   const flat: Record<string, number> = Object.fromEntries(Object.entries(faults).map(([key, value]) => [`stateFaults.${key}`, value]));
   flat["stateFaults.total"] = Object.values(faults).reduce((a, b) => a + b, 0);
   return flat;
+}
+
+/** For the judge's timeline, what someone came to know or lost between two states. Story text, so it stays in the run's transcript. */
+export function knowsChanges(name: string, was: string[], now: string[]) {
+  const lines = now.filter((item) => !was.includes(item)).map((text) => `${name} now knows: ${text}`);
+  // Shown too, as a judge took a fact a Regenerate dropped for one it kept.
+  // A full list that dropped its oldest for a new one is the cap making room, as judges read "no longer knows" as knowledge wiped.
+  const room = was.length >= MAX_NPC_KNOWS && now.length >= MAX_NPC_KNOWS;
+  // A fold puts its summary first, where the entries it stands for were, and keeps the KEEP_KNOWS newest after it, so a short
+  // list whose one entry a Regenerate replaced isn't one.
+  // shortcut: a merge of two long lists also puts a new entry first, so its drops read as folded; read the Save's folded World Change if that misleads a judge.
+  const folded = was.length > 0 && now.length > KEEP_KNOWS && !was.includes(now[0]!);
+  for (const text of was.filter((item) => !now.includes(item)))
+    lines.push(`${name} ${folded ? "has folded into a summary" : room ? "has dropped, for room" : "no longer knows"}: ${text}`);
+  return lines;
 }

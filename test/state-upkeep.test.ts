@@ -298,6 +298,43 @@ test("after three Upkeeps in a row stopped at their thinking budget, the next is
   expect(log.match(/Upkeep asks for thinking off/g)).toHaveLength(1);
 });
 
+test("after five Upkeeps with thinking off, one thinks again: cut, it is off again; finished, it stays on", async () => {
+  const sent: boolean[] = [];
+  let thought = 0;
+  // Thinks past its budget whenever it may think, except the fifth time, and answers at once when it may not.
+  const reviewer: TextProvider = async (_prompt, { thinkingOff }) => {
+    sent.push(!!thinkingOff);
+    if (!thinkingOff && ++thought !== 5) throw new ThinkingBudgetReached("over");
+    return upkept();
+  };
+  play(
+    Array.from({ length: 19 }, () => narration("Ash walks home.")),
+    [],
+    reviewer,
+  );
+  const id = createSave();
+
+  const log = await logOf(async () => {
+    for (let at = 0; at < 19; at++) expect((await turn(id)).ok).toBe(true);
+  }, "info");
+
+  const cut = [false, true];
+  const off = [true, true, true, true, true];
+  expect(sent).toEqual([
+    ...[cut, cut, cut].flat(),
+    ...off,
+    // Tried again and cut: off from the next.
+    ...cut,
+    ...off,
+    // Tried again and finished: on until three cuts in a row.
+    false,
+    ...[cut, cut, cut].flat(),
+    true,
+  ]);
+  expect(log.match(/Upkeep thinking tried again/g)).toHaveLength(2);
+  expect(log.match(/Upkeep asks for thinking off/g)).toHaveLength(3);
+});
+
 test("an Upkeep asked for thinking off that still runs out of time has the next think again, as a model that must think does", async () => {
   const limit = UPKEEP_LIMIT.ms;
   UPKEEP_LIMIT.ms = 20;

@@ -46,7 +46,8 @@
 //   --memory-ceiling <tokens>   folds Scene Memories past this many tokens rather than the app's, so a story the bench can
 //                               afford folds (ticket 130); --memory-drop, its control, drops them rather than folding them.
 //   bun bench run --callbacks <set> --from <Saves folder> --world <its world> [...]   plays each callback of a set in
-//                                bench/moves/ (ticket 178) as one round of its own from the same kept Save, a few at once, and
+//                                bench/moves/ (ticket 178) as one round of its own from the same kept Save, a few at once,
+//                                asking only for the reply, with no Upkeep, Choices or World Moves On after it (ticket 198), and
 //                                writes callbacks-judge.md for a blind judge to mark each reply right, wrong or hedged
 //   bun bench callbacks <run folder> [--verdicts <file>] [--against <run folder>]   records the judge's verdicts and prints
 //                                them by kind, age, where the fact still reaches the Narrator, and vague against quoting;
@@ -58,7 +59,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { z } from "zod";
 import { fakeImages, fakeTextProvider } from "../src/fake-services";
-import { setLogLevel, startLog } from "../src/logger";
+import { log, setLogLevel, startLog } from "../src/logger";
 import { CONTINUE } from "../src/prompt-assembler";
 import { startServer } from "../src/rest-api";
 import { MAX_NPC_KNOWS, memoriesSent, type State, StateOperation } from "../src/state-applier";
@@ -359,7 +360,8 @@ async function estimate(provider: string, narrator: string, reviewer: string, ro
   if (provider !== "openrouter") return { dollars: null, how: "cost unknown: only OpenRouter's prices are looked up" };
   // That Narrator's own, as another model's token counts gave twice the cost, and of this length if it has one, as prompts grow
   // through a story: a 120-round run cost three to five times what its 45-round runs foretold.
-  const own = allResults().filter(({ result }) => result.provider === provider && result.models.narrator === narrator);
+  // Not a callback run's, which asks only for the reply.
+  const own = allResults().filter(({ result }) => result.provider === provider && result.models.narrator === narrator && !result.mode?.startsWith("callbacks"));
   const from = (own.find(({ result }) => result.rounds === rounds) ?? own[0])?.result;
   const last = from?.summary;
   const perRound = last
@@ -388,6 +390,22 @@ async function estimate(provider: string, narrator: string, reviewer: string, ro
 // ---- One play ----
 
 type Side = "narrator" | "reviewer";
+
+/**
+ * A callback play is read only by its reply, so every call after it is refused before it's sent or counted (ticket 198): Upkeep,
+ * the Scene Memory and Image Prompts, which each fail softly. The Journal edits a World Change settles come before the prompt, so
+ * they're still asked for, and the reply's prompt is the same.
+ */
+const BEFORE_REPLY = ["turn", "worldChange", "worldChangeReview"];
+const replyOnly = (provider: TextProvider): TextProvider =>
+  callbacksFile
+    ? (prompt, request) => {
+        if (BEFORE_REPLY.includes(request.call ?? "")) return provider(prompt, request);
+        // Named, so a call before the reply that the list misses shows in the play's log.
+        log.info("bench", "Call skipped in a callback play", { call: request.call ?? "unnamed" });
+        return Promise.reject(new Error("A callback play asks only for the reply."));
+      }
+    : provider;
 
 /** Each call named by its side and what the app says it is for, so each step's time and cost are told apart. `step` says which step it began in. */
 function counted(provider: TextProvider, side: Side, calls: Call[], step = () => 0): TextProvider {
@@ -566,12 +584,14 @@ async function openPlay(
   const server = startServer({
     savesDir,
     settings,
-    textProvider: counted(narratorOf(settings), "narrator", calls, () => steps.length),
-    reviewProvider: counted(
-      fake ? fakeTextProvider : withCommand(reviewerSettings(settings), textProvider(reviewerSettings(settings))),
-      "reviewer",
-      calls,
-      () => steps.length,
+    textProvider: replyOnly(counted(narratorOf(settings), "narrator", calls, () => steps.length)),
+    reviewProvider: replyOnly(
+      counted(
+        fake ? fakeTextProvider : withCommand(reviewerSettings(settings), textProvider(reviewerSettings(settings))),
+        "reviewer",
+        calls,
+        () => steps.length,
+      ),
     ),
     // The real AI writes and checks every Image Prompt, to be judged, but a stand-in draws it, as real pictures cost money and time,
     // unless --draw, which draws on local ComfyUI only.
@@ -579,11 +599,13 @@ async function openPlay(
     localImages: draw && !fake ? undefined : fakeImages,
     dice: () => Math.floor(roll() * 20) + 1,
     nearMissMargin: 3,
-    moveWorld: true,
-    offerChoices: true,
+    moveWorld: !callbacksFile,
+    offerChoices: !callbacksFile,
     port: 0,
   });
   setLogLevel("verbose");
+  // So the follow-ups' failures in the play's log read as skipped, not as faults.
+  if (callbacksFile) log.info("bench", "Callback play asks only for the reply", { skipped: "Upkeep, Choices, Scene Memory, pictures, World Moves On" });
   if (fromSaves) cpSync(fromSaves, savesDir, { recursive: true });
   const saves = saveStore(savesDir);
   const close = async () => {

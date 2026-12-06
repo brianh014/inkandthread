@@ -1303,6 +1303,7 @@ async function live() {
   if (!flag("--yes") && prompt("Start? [y/N]")?.trim().toLowerCase() !== "y") fail("Not started.");
 
   let built: z.infer<typeof World> | undefined;
+  // shortcut: random worlds of one theme share dice at one --seed, as the world is built after; vary --seed to compare their Checks.
   const opened = await openPlay(
     1,
     Number(option("--seed") ?? 1),

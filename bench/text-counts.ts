@@ -147,12 +147,12 @@ export function textCounts(messages: Message[], checks: Check[], pcName: string,
   for (const check of checks.filter(({ messageId }) => messageId > after)) {
     const third = thirdOfId(check.messageId);
     count("checks", third);
-    if (check.outcome === "failure") count("checksFailed", third);
     // A name the app no longer has is left out of the mean rather than counted as 0.
     const rank = difficultyRank(check.difficulty);
     if (rank > 0) {
       count("ranked", third);
       count("difficulty", third, rank);
+      if (check.outcome === "failure") count("checksFailed", third);
       count("expectedFailed", third, failChance(check.difficulty));
       if (rank >= 3) count("hard", third);
     }
@@ -189,10 +189,10 @@ export function textCounts(messages: Message[], checks: Check[], pcName: string,
   for (const key of ["sameOpening", ...ENDINGS.map((end) => `end.${end}`), "over180", `over${REPLY_WORDS}`, `over${OVER}`]) put(key, rate(key, 100));
   for (const key of ["longSpeech", "pcLine", "emDash", "notBut", "echo", "retries", "newSpeakers", "returns"]) put(key, rate(key, 100));
   put("checks.per10", rate("checks", 10));
-  put("checks.failedShare", rate("checksFailed", 100, "checks"));
+  put("checks.failedShare", rate("checksFailed", 100, "ranked"));
   put("checks.difficulty", rate("difficulty", 1, "ranked"));
   // The fail share the difficulties asked would give on fair dice: the Narrator's part, apart from the dice's luck.
-  // shortcut: today's targets, so plays from before 2026-12-03 (Moderate at 10, not 8) read about 10 points low; compare within one side of it.
+  // shortcut: today's targets, so before 2026-12-04 Moderate (then 10, not 8) reads 10 points low, the share low by that times Moderate's part; compare within one side.
   put("checks.expectedFailShare", rate("expectedFailed", 100, "ranked"));
   put("checks.hardShare", rate("hard", 100, "ranked"));
   // From the log alone, so over the play, not by thirds.

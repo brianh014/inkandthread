@@ -2138,12 +2138,15 @@ export function spokenLineFault(narration: string, pcName: string, move = "") {
   }
   return [...lines.values()].some((count) => count > 3) ? LONG_SPEECH : undefined;
 }
-// By their given name only where the label ends in a word of their name, as a relative "Nie An" shares the PC "Nie Yuzhen"'s first word.
+// By their given name only where the label ends in a word of their name or its initial, as a relative "Nie An" shares the PC
+// "Nie Yuzhen"'s first word.
 // shortcut: a bare shared first word ("Nie") still counts as the PC; pass the npcs and use findNamed if a relative's line is refused.
-const isPc = (speaker: string, pcName: string) =>
-  !!pcName &&
-  (speaker.toLowerCase() === pcName.toLowerCase() ||
-    ((givenName(speaker) ?? "") === givenName(pcName) && pcName.toLowerCase().split(/\s+/).includes(speaker.toLowerCase().split(/\s+/).at(-1)!)));
+const isPc = (speaker: string, pcName: string) => {
+  if (!pcName || speaker.toLowerCase() === pcName.toLowerCase()) return !!pcName;
+  const last = speaker.toLowerCase().split(/\s+/).at(-1)!.replace(/\.$/, "");
+  const own = pcName.toLowerCase().split(/\s+/);
+  return (givenName(speaker) ?? "") === givenName(pcName) && own.some((word) => word === last || (last.length === 1 && word.startsWith(last)));
+};
 
 /**
  * Each speaker label of two words or more that shortens one known name, word by word or to an initial, written as that name,

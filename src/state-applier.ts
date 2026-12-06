@@ -366,9 +366,11 @@ export function findPerson<Npc extends { name: string }>(npcs: Npc[], mark: stri
 
 /**
  * Whether two names may be one person: one a form of the other, either way, each tested alone, as findPerson finds no one for a
- * short name two people share.
+ * short name two people share. Only with one given name, so siblings sharing every later name ("Maria Garcia Lopez", "Juan
+ * Garcia Lopez") and a name that is only a word of a description ("Grey", "Man in grey coat") are two people.
  */
-export const samePerson = (one: string, other: string) => !!findPerson([{ name: other }], one) || !!findPerson([{ name: one }], other);
+export const samePerson = (one: string, other: string) =>
+  givenName(one) !== undefined && givenName(one) === givenName(other) && (!!findPerson([{ name: other }], one) || !!findPerson([{ name: one }], other));
 
 const nameWords = (name: string) =>
   name

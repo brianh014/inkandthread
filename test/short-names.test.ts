@@ -186,6 +186,18 @@ test("a line for a relative who shares the PC's first word isn't the PC's", () =
   expect(spokenLineFault('[Nie An]: "Hold."', "Nie Yuzhen")).toBeUndefined();
   expect(spokenLineFault('[Elena Vasquez]: "Hold."', "Captain Elena Reyes")).toBeUndefined();
   for (const label of ["Nie Yuzhen", "Nie"]) expect(spokenLineFault(`[${label}]: "Hold."`, "Nie Yuzhen")).toBe("a spoken line for the PC");
-  for (const label of ["Elena", "Captain Elena", "Elena Reyes"])
+  for (const label of ["Elena", "Captain Elena", "Elena Reyes", "Elena R."])
     expect(spokenLineFault(`[${label}]: "Hold."`, "Captain Elena Reyes")).toBe("a spoken line for the PC");
+});
+
+test("siblings sharing every later name, or a name that is a word of a description, are not someone already there", () => {
+  const state = {
+    ...openingState,
+    npcs: [
+      { name: "Maria Garcia Lopez", appearance: "tall" },
+      { name: "Man in grey coat", appearance: "tall" },
+    ],
+  };
+  const adds = ["Juan Garcia Lopez", "Grey"].map((name) => ({ op: "add_npc" as const, name, appearance: "short" }));
+  expect(introduce(state, [], "Ash", adds).refused).toEqual([]);
 });

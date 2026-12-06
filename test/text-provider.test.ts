@@ -1452,6 +1452,8 @@ test("a merge in the same reply counts in the name checks: its target as added, 
     ]),
   ).toBe(1);
   expect(merges({ ...grey, npcs: [...grey.npcs, ...shen.npcs] }, [{ op: "merge_npc", name: "The woman in grey", into: "Shen Yü" }])).toBe(1);
+  // As is one into a fuller name of the merged one that may be someone else there too.
+  expect(merges({ ...lo, npcs: [...lo.npcs, ...shen.npcs] }, [{ op: "merge_npc", name: "Lo", into: "Shen Lo" }])).toBe(1);
   expect(merges(shen, [{ op: "merge_npc", name: "Shen", into: "Shen Yü" }])).toBe(0);
   expect(merges({ ...shen, npcs: [{ name: "Shen Yü, the Healer", appearance: "tall" }] }, [{ op: "merge_npc", name: "Shen", into: "Shen Ka" }])).toBe(0);
   // Nor one into another form of the merged one's own name, which only renames within it, though someone else shares its first word.

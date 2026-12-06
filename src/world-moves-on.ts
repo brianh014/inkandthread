@@ -328,7 +328,6 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   const doersNamed = new Set<string>();
   let pcParts = 0;
   let withPcParts = 0;
-  let withPcFirstParts = 0;
   let partsOwedAgain = 0;
   // Why a change can't be used, named so the log and the request to write it again both say which.
   const fault = (change: ThreadMove, index: number, all: ThreadMove[]) => {
@@ -379,13 +378,11 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     state.npcs.map(({ name }) => name).filter((name) => !isBody(state, name) && nameForms(name).some((form) => mentions(text, form, "u")));
   // Their part held, not only listed, as someone with the PC was listed for a part that never reached them (ticket 206).
   // shortcut: by any part they hold, not this thread's; keep parts by thread if a second thread's part goes missing.
-  const inTruth = (name: string, truth: string) => nameForms(name).some((form) => mentions(truth, form, "u"));
   const holdsPart = (name: string, truth: string) =>
     given(name, state.threadParts[truth] ?? []) && Object.hasOwn(state.npcParts, name) && state.npcParts[name]!.length > 0;
-  // Not someone with the PC whom only a now or plan names, whose part a move drops, so they aren't asked every move but are once
-  // they leave.
+  // Not someone with the PC, whose part a move drops, so they aren't asked every move but are once they leave.
   const withoutPart = (truth: string, now: string) =>
-    people(`${truth}\n${now}`).filter((name) => !holdsPart(name, truth) && (!state.scene.visibleCast.includes(name) || inTruth(name, truth)));
+    people(`${truth}\n${now}`).filter((name) => !holdsPart(name, truth) && !state.scene.visibleCast.includes(name));
   /** How many people a reply leaves with no part: of each open thread it keeps, the ones it gave none, and of each it adds, all it names. */
   const partsMissing = (kept: ThreadMove[]) => {
     const missing = (lacking: string[], change?: ThreadMove) => lacking.filter((name) => !given(name, change?.knows.map(({ name }) => name) ?? [])).length;
@@ -954,29 +951,18 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     // is, as a shared surname is no one.
     // shortcut: someone who learned out of sight, or over a long pause after the last Turn, while still in the scene loses it;
     // keep it if that shows.
-    // But their own first part of a thread whose truth names them, which they held before the scene, as someone a thread kept
-    // out of play until they joined the PC was played with no aim of their own (ticket 206).
-    const inScene = ({ thread }: ThreadMove, name: string) => {
+    const more = ({ thread }: ThreadMove, name: string) => {
       const person = findPerson(state.npcs, name)?.name;
-      return thread !== null && person !== undefined && state.scene.visibleCast.includes(person) ? person : undefined;
+      return thread !== null && person !== undefined && state.scene.visibleCast.includes(person);
     };
     // Recorded as given only where the part was kept, as someone it was dropped for was never asked again (ticket 206).
     const parts: Record<string, string[]> = {};
-    // One first part a thread, as a second given in the same move is more.
-    const firsts = new Set<string>();
     for (const change of [...kept, ...partsKept])
       for (const { name, knows: part } of change.now === null ? [] : change.knows) {
         if (!/\p{L}/u.test(name) || !/\p{L}/u.test(part)) continue;
-        const person = inScene(change, name);
-        const first =
-          person !== undefined && inTruth(person, change.thread!) && !holdsPart(person, change.thread!) && !firsts.has(`${person}\n${change.thread}`);
-        if (person !== undefined && !first) withPcParts++;
+        if (more(change, name)) withPcParts++;
         // Never the dead, who learn nothing more.
         else if (!isBody(state, findPerson(state.npcs, name)?.name ?? name)) {
-          if (first) {
-            withPcFirstParts++;
-            firsts.add(`${person}\n${change.thread}`);
-          }
           knows[name] = [...(knows[name] ?? []), part];
           const thread = change.thread ?? change.truth!;
           parts[thread] = [...new Set([...(parts[thread] ?? []), name])];
@@ -1094,8 +1080,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       ...(pcParts > 0 && { pcParts }),
       // More parts of a thread the move gave someone with the PC, dropped.
       ...(withPcParts > 0 && { withPcParts }),
-      // First parts of their own thread given to someone with the PC, and parts owed again that an older move recorded but dropped.
-      ...(withPcFirstParts > 0 && { withPcFirstParts }),
+      // People owed a part again that an older move recorded as given but dropped.
       ...(partsOwedAgain > 0 && { partsOwedAgain }),
       // Plans that named their doer only as he or she, and were given their name.
       ...(namedPlans > 0 && { plansNamed: namedPlans }),

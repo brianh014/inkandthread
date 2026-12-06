@@ -1472,7 +1472,7 @@ test("a move asks a part of each person a thread names who has none for it, thou
   expect(log).not.toContain('"withoutPart"');
 });
 
-test("a move gives someone with the PC only their own first part of a thread, as they learn the rest only on the page", async () => {
+test("a move gives no part of a thread to someone with the PC, as they learn only on the page", async () => {
   const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders, his sister Mara Grout hid the boat, and Kit saw it.";
   const part = "He held the harbourmaster under, and the vicar paid him.";
   play(
@@ -1519,17 +1519,17 @@ test("a move gives someone with the PC only their own first part of a thread, as
     for (const input of ["I meet him.", "I watch."]) expect((await turn(id, input)).ok).toBe(true);
   }, "info");
 
-  // His own part of the thread its truth names him in, which he held before the scene (ticket 206), but nothing more while he is
-  // with the PC (ticket 113). Kit and his sister, away, learn more, though she shares his surname.
+  // Nothing for him while he is with the PC, not even a first part (ticket 113). Kit and his sister, away, learn more, though
+  // she shares his surname.
   const { npcKnows } = store().latestState(id);
-  expect(npcKnows["Silas Grout"]).toEqual([part]);
+  expect(npcKnows["Silas Grout"]).toBeUndefined();
   expect(npcKnows.Kit).toEqual(["He saw a big man hold someone under.", "The vicar told him to keep quiet."]);
   expect(npcKnows["Mara Grout"]).toEqual(["She sank the boat off the point.", "Kit has told the vicar."]);
   expect(log).toContain('"withPcParts":1');
-  expect(log).toContain('"withPcFirstParts":1');
+  expect(log).toContain('"withPcParts":1');
 });
 
-test("someone with the PC whom only a now names gets no part, isn't counted as given one, and is asked for it once they leave", async () => {
+test("someone with the PC gets no part, isn't counted as given one, and is asked for it once they leave", async () => {
   const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
   const told = play(
     narration(
@@ -1576,11 +1576,11 @@ test("someone with the PC whom only a now names gets no part, isn't counted as g
   expect(store().latestState(id).npcKnows.Ferryman).toEqual(["Grout paid him to forget the boat."]);
 });
 
-test("someone a thread's truth names, listed as given a part that never reached them, is owed it again", async () => {
+test("someone listed as given a part that never reached them is owed it again once they are away from the PC", async () => {
   const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
   const part = "He held the harbourmaster under for the vicar.";
   const told = play(
-    narration("Ash meets the sexton.", { op: "set_scene", location: "The graveyard", visible_cast: ["Silas Grout"] }, nextDay()),
+    narration("Ash walks to the quay.", { op: "set_scene", location: "The quay", visible_cast: [] }, nextDay()),
     moved({ ...change(drowned, "Grout digs a grave."), knows: [{ name: "Silas Grout", knows: part }] }),
   );
   const id = store().create({

@@ -1300,6 +1300,7 @@ function InstallSettings({
                       label="Thinking"
                       value={draft.textThinking}
                       choices={[
+                        { value: "off", label: "Off" },
                         { value: "default", label: "The model's own" },
                         { value: "low", label: "Low" },
                         { value: "medium", label: "Medium" },
@@ -1308,9 +1309,9 @@ function InstallSettings({
                       onChange={(textThinking) => set({ textThinking })}
                     />
                     <p className="muted">
-                      How long a model that thinks before it writes may think. Less is quicker and cheaper. A model that doesn't take it is sent nothing. On
-                      High, some models think past Longest thinking, and the reply is then stopped and asked again, which can fail every try. Use Medium, or
-                      raise Longest thinking.
+                      How long a model that thinks before it writes may think. Less is quicker and cheaper, and some models write the story better Off. The
+                      Scribe and State Upkeep still think, at Low when this is Off. A model that doesn't take it is sent nothing. On High, some models think
+                      past Longest thinking, and the reply is then stopped and asked again, which can fail every try. Use Medium, or raise Longest thinking.
                     </p>
                   </>
                 )}

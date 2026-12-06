@@ -354,6 +354,7 @@ function Steps({ initial }: { initial: Settings }) {
                   label="Thinking"
                   value={draft.textThinking}
                   choices={[
+                    { value: "off", label: "Off" },
                     { value: "default", label: "The model's own" },
                     { value: "low", label: "Low" },
                     { value: "medium", label: "Medium" },

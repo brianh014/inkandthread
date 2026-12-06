@@ -556,6 +556,16 @@ test("OpenRouter is sent the Thinking level only once the player picks one, and 
   expect(provider.requests.map(({ body }) => body.reasoning)).toEqual([undefined, { effort: "low" }]);
 });
 
+test("the player's Thinking Off asks the Narrator's model to think not at all", async () => {
+  const thinking = { data: [{ id: "fake/model", supported_parameters: ["structured_outputs", "reasoning"] }] };
+  play([narrated("Rain.")], thinking, scriptedDice(), true);
+  settingsStore(join(folder.path, "settings.json")).update({ textThinking: "off" });
+  const id = await app.createSave();
+  await app.post(`/saves/${id}/turns`, { input: "I wait." });
+
+  expect(provider.requests.map(({ body }) => body.reasoning)).toEqual([{ enabled: false }]);
+});
+
 test("an OpenRouter model list that doesn't answer is asked again, so the Thinking level isn't lost until a restart", async () => {
   play([narrated("Rain."), narrated("Sleet.")], {}, scriptedDice(), true);
   settingsStore(join(folder.path, "settings.json")).update({ textThinking: "low" });

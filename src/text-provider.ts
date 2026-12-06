@@ -304,9 +304,12 @@ export function textProvider(
     if (!textModel) throw new SettingsFault("No text model is set, so choose one in Settings");
     const url = textBaseUrl.replace(/\/$/, "");
     const modelKey = `${url} ${textModel}`;
+    // The player's Off is the model's own level asked for none, so a model that must think falls back to its own, not a level.
+    const playerOff = chosenThinking === "off";
+    const level = playerOff ? "default" : chosenThinking;
     // A call with a time alone asked to think not at all is sent a level at Default too, as thinking off goes only with one, and a
     // model that won't take it off then thinks at that level. Not one with a budget, which at Default is stopped by time instead.
-    const lowered = lessThinking || (thinkingOff && thinkingMs && !thinkingBudget) ? lowerThinking(chosenThinking, lessThinking) : chosenThinking;
+    const lowered = lessThinking || (thinkingOff && thinkingMs && !thinkingBudget) ? lowerThinking(level, lessThinking) : level;
     let textThinking = LEVELS.includes(lowered) ? LEVELS[Math.max(LEVELS.indexOf(lowered), lowestTaken.get(modelKey) ?? 0)]! : lowered;
     const openRouter = url.includes("openrouter.ai");
     // shortcut: https stands for a hosted API, as local servers run on http; a self-hosted server behind https that loads models
@@ -376,7 +379,7 @@ export function textProvider(
     let withThinking = false;
     let offable = false;
     let budget: number | undefined;
-    let off = thinkingOff && !offRefused.has(modelKey);
+    let off = (thinkingOff || playerOff) && !offRefused.has(modelKey);
     const send = async (useSchema: boolean, askUsage: boolean) => {
       asked ??= Date.now();
       heardFrom();
@@ -445,7 +448,7 @@ export function textProvider(
         const status = response.status;
         const asked = textThinking;
         // Sent no level at all a model thinks at its own length, so a lowered call first tries the levels above, up to the player's own.
-        const top = chosenThinking === "default" ? 1 : LEVELS.indexOf(chosenThinking);
+        const top = level === "default" ? 1 : LEVELS.indexOf(level);
         for (let at = LEVELS.indexOf(textThinking) + 1; refused() && at <= top; at++) {
           await response.body?.cancel();
           textThinking = LEVELS[at]!;

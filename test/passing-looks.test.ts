@@ -93,6 +93,9 @@ test("the Looks filter takes out only what is held from where it starts, and cou
     "a man, grey breeches patched on his knees",
     "a man, a bandage wound round one hand",
     "a man, a grey shawl folded over one shoulder",
+    "a man, a battered hat set on the back of his head",
+    "a man, brass goggles propped on his forehead",
+    "a woman, a tremor in her hands",
   ])
     expect(looksOf(kept)).toEqual([kept, 0]);
 });

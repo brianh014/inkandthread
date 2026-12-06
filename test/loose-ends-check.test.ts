@@ -60,6 +60,20 @@ test("the pause still closes half when the Scribe names most of the Loose Ends, 
   expect(scribe.thinkingOff).toEqual([true, true]);
 });
 
+test("the pause never closes a Loose End whose day is still to come, but may close one whose day is past", async () => {
+  const state = {
+    ...structuredClone(openingState),
+    looseEnds: ends(8),
+    looseEndsDay: { "Loose end 0.": 3, "Loose end 1.": 1 },
+    storyTime: { day: 2, date: "3rd of Thaw", timeOfDay: "morning" },
+  };
+  const checked = savesWith(state);
+  const scribe = scriptedTextProvider(JSON.stringify({ settled: why(1) }), JSON.stringify({ settled: why(1) }));
+  await closeLooseEnds(scribe.textProvider, checked.saves, "save", signal);
+  expect(scribe.prompts[0]!.map(({ content }) => content).join("\n")).not.toContain("Loose end 0.");
+  expect(checked.changes[0]?.[0]).toMatchObject({ settled: ["Loose end 1."] });
+});
+
 test("the pause closes what the Scribe found settled, asks nothing with few open, and a failure closes none", async () => {
   const state = { ...structuredClone(openingState), looseEnds: ends(CHECK_LOOSE_ENDS) };
   const checked = savesWith(state);

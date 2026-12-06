@@ -1515,6 +1515,7 @@ async function narrate(
       const looping = state_operations.length < named.operations.length;
       // Later replies copy marks like these, so they never reach a Save.
       const marked = withoutStrayMarks(response.narration as string);
+      if (marked !== response.narration && edited === undefined) log.info("turn", "Stray marks tidied", { attempt, generation });
       const unlabelled = withoutFields(marked);
       const cut = marked.trim().length - unlabelled.trim().length;
       if (cut > 0) log.info("turn", "Field lines cut", { attempt, generation, chars: cut });

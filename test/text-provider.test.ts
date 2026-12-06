@@ -1,5 +1,5 @@
 import { WORLD_THINKING } from "../src/limits";
-import { messageBeats } from "../src/web/chat-style";
+import { messageBeats, withoutStrayMarks } from "../src/web/chat-style";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import { saveStore } from "../src/save-store";
@@ -1924,6 +1924,8 @@ test("a provider's error is cut short in the log, as it may echo the story, and 
 test("speech left in the prose is found, but never a speaker line, an apostrophe or a quoted word", () => {
   expect(speechOutsideLines("'Guard take your iron, I heard,' she said.")).toBe(true);
   expect(speechOutsideLines("He said, “Go now.” Then he left.")).toBe(true);
+  // An opening with speech in brackets for quote marks is written again, once those are made quote marks.
+  expect(speechOutsideLines(withoutStrayMarks("[He has been dead three years,] she said at last."))).toBe(true);
   expect(speechOutsideLines("[Tamsin]: 'Thirty years.'")).toBe(false);
   expect(speechOutsideLines("Wren's satchel was heavy. The camels' hooves rang.")).toBe(false);
   expect(speechOutsideLines("She called it 'the old road' once.")).toBe(false);

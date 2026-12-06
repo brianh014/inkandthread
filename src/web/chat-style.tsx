@@ -66,15 +66,18 @@ export const readable = (messages: Message[]) =>
 /**
  * Marks a model sometimes puts in narration that aren't story: a Markdown quote ">" before a paragraph, and a speaker tag
  * written as `[Name: ""]`, `[Name:]`, `[Name]` with no colon, `[ Name ]:` or a bare `Name:` before a quote, which become `[Name]:`, so later replies copy
- * that; a speaker tag with no words after it; and a line of prose in brackets, which loses them.
+ * that; a speaker tag with no words after it; speech in brackets for quote marks, which gets quote marks; and a line of prose
+ * in brackets, which loses them.
  * Taken out of a reply before it's saved, and when shown, for Messages saved before.
  */
 // shortcut: a bare name is any capitalized words before a colon and a quote, so "Sign: “Closed”" gets a speaker and "Jan van Dijk" doesn't, match against the state's names if that shows up.
 export const withoutStrayMarks = (text: string) =>
-  text
-    // A model's escaped line break, which GLM wrote into a speech, reaching the reader as "\n\n".
-    .replace(/(?:\\r)?\\n/g, "\n")
-    .replace(/^[ \t]*>[ \t]*/gm, "")
+  withBracketsAsQuotes(
+    text
+      // A model's escaped line break, which GLM wrote into a speech, reaching the reader as "\n\n".
+      .replace(/(?:\\r)?\\n/g, "\n")
+      .replace(/^[ \t]*>[ \t]*/gm, ""),
+  )
     .replace(/^([ \t]*)\[([^[\]:\n]+?)[ \t]*:[ \t]*(?:""|“”)?[ \t]*\][ \t]*:?[ \t]*(?=["“])/gm, "$1[$2]: ")
     // `[Name] "…"`, with no colon, which a model then wrote all through an 80-round story.
     .replace(/^([ \t]*)\[([^[\]:\n]+?)\][ \t]+(?=["“])/gm, "$1[$2]: ")
@@ -84,10 +87,34 @@ export const withoutStrayMarks = (text: string) =>
     // streaming its words isn't hidden.
     .replace(/^([ \t]*\[[^[\]\n]+\]:)[ \t]*\r?\n(?:[ \t]*\r?\n)*[ \t]*(?=["“])/gm, "$1 ")
     .replace(/^[ \t]*\[[^[\]\n]+\]:[ \t]*\r?\n/gm, "")
-    // A picture's [Name: looks] mark, which DeepSeek once wrote into the story as its own line, keeps only the name.
-    .replace(/\[([^[\]:\n]+?):[ \t]*[^[\]\n"“]+\](?![ \t]*:)/g, "$1")
+    // A picture's [Name: looks] mark, which DeepSeek once wrote into the story as its own line, keeps only the name. Words ending on
+    // speech's punctuation only before a name in capitals, as words in brackets with a colon in them were cut there.
+    .replace(/\[([^[\]:\n]+?):[ \t]*([^[\]\n"“]+)\](?![ \t]*:)/g, (mark, name: string, looks: string) =>
+      /[.,!?…—-]$/.test(looks) && !CAPITALISED.test(name.trim()) ? mark : name,
+    )
     // Prose has two or more words in lower case; a name such as "Jan van Dijk" has at most one, so it stays.
     .replace(/^([ \t]*)\[([^[\]\n]*?\s\p{Ll}[^[\]\n]*?\s\p{Ll}[^[\]\n]*)\][ \t]*$/gmu, "$1$2");
+
+const CAPITALISED = /^\p{Lu}[\p{L}'’.-]*(?:\s+\p{Lu}[\p{L}'’.-]*){0,4}$/u;
+// Words in brackets ending on speech's punctuation, not a speaker's tag or a link.
+const BRACKETED_SPEECH = /\[([^[\]\n]*[.,!?…—-])\](?![ \t]*[:(])/g;
+// What prose in brackets has no part in: words ending on a comma or a break, or brought in by a colon, a speaker's tag's too.
+const SPEECH_SIGN = /\[[^[\]\n]*[,…—-]\](?![ \t]*[:(])|:\s*\[[^[\]\n]*[.,!?…—-]\](?![ \t]*[:(])/;
+/**
+ * Speech a model wrote with square brackets for quote marks, as "[Not tonight,] she said.", given quote marks, as later replies
+ * copied it. Only in a reply with a sure sign of it, and a line all in brackets only after a colon, as prose in brackets also ends
+ * on a full stop.
+ */
+// shortcut: by punctuation alone, so a bracketed aside beside such speech is quoted too; tell them by a speech verb if that shows up.
+const withBracketsAsQuotes = (text: string) => {
+  if (!SPEECH_SIGN.test(text)) return text;
+  const lines = text.split("\n");
+  return lines
+    .map((line, at) =>
+      line.replace(BRACKETED_SPEECH, (span: string, words: string) => (line.trim() === span && !lines[at - 1]?.trimEnd().endsWith(":") ? span : `“${words}”`)),
+    )
+    .join("\n");
+};
 
 /** The Narrator is told to write `[Name]:`. Anything else, including a tag still streaming, is narration. */
 export function messageBeats({ role, text }: Pick<Message, "role" | "text">): Beat[] {

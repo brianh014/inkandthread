@@ -2869,3 +2869,27 @@ test("a move is sent what the PC waits on of the threads' people, and who has dr
   expect(sent.out_of_story).toEqual([{ name: "Mara Vell", journal: "Ash owes Mara a debt.", knows: "Ash lied to her about the debt." }, { name: "Bea Ash" }]);
   expect(told.prompts[1]![0]!.content).toContain("those in out_of_story first");
 });
+
+test("a family name written first names none of the PC's kin who share it, but a word of a name no one else holds does", async () => {
+  const told = play(narration("Yuzhen meets Lena at the quay.", nextDay()), moved());
+  const people = ["Kit", "Nie An", "Nie Suxin", "Lena"];
+  const id = store().create({
+    worldBrief: "A drowned city",
+    pc: { name: "Nie Yuzhen" },
+    opening: {
+      inventory: { wearing: [], carrying: [] },
+      scene: { location: "The quay", visibleCast: [] },
+      summary: "",
+      worldRules: [],
+      plotThreads: [THIEF],
+      threadsNow: { [THIEF]: "Kit watches the Nie house, where Suxin keeps the ledger." },
+      npcs: people.map((name) => ({ name, appearance: "a stranger" })),
+      pcKnown: { facts: [], npcs: people },
+      worldBible: [],
+    },
+  });
+  expect((await turn(id, "I walk.")).ok).toBe(true);
+
+  const sent = JSON.parse(told.prompts[1]!.at(-1)!.content);
+  expect(sent.out_of_story).toEqual([{ name: "Nie An" }]);
+});

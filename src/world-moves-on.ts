@@ -10,6 +10,7 @@ import type { SettingsStore } from "./settings-store";
 import {
   clockOf,
   closestThread,
+  findNamed,
   findPerson,
   givenName,
   hourOf,
@@ -864,16 +865,24 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   // longest gone first, each with the PC's Journal line on them and the last they learned, so a thread added or a plan can bring
   // them back knowing what the PC did to them (ticket 179).
   const threadTexts = plotThreads.flatMap((truth) => [truth, threadsNow[truth] ?? "", threadsPlan[truth] ?? ""]).join("\n");
-  // By full or given name only, never a surname alone, as the PC's kin or anyone sharing a surname with someone on the page would
-  // never count as gone.
-  // shortcut: givenName is the first word, the surname in names written family name first, so there the PC's kin never count as gone; tell the orders apart if that misleads.
+  // By full name, and by the words of it that name them alone among the people and the PC: their given name, else each other
+  // word, as a surname shared with the PC's kin or anyone on the page would never let them count as gone, and in names written
+  // family name first the first word is that surname.
+  const pcName = saves.read(id).pc.name ?? "";
+  const cast = !pcName || state.npcs.some(({ name }) => name === pcName) ? state.npcs : [...state.npcs, { name: pcName }];
   const ownNames = (name: string) => {
     const given = givenName(name);
-    return [name, ...name.split(/\s+/).filter((word) => given !== undefined && word.toLowerCase().replace(/\.$/, "") === given)];
+    if (given === undefined) return [name];
+    const alone = (word: string) => findNamed(cast, word)?.name === name;
+    const first = name
+      .split(/\s+/)
+      .map((word) => word.replace(/[,.;:!?]+$/u, ""))
+      .filter((word) => word.toLowerCase() === given);
+    return [name, ...(first.some(alone) ? first : nameForms(name).slice(1).filter(alone))];
   };
   // A whole name in any case, as one that is only an epithet ("the steward with the board") opens a sentence capitalised.
   const namedIn = (text: string) => (name: string) => ownNames(name).some((form, at) => mentions(text, form, at === 0 ? "iu" : "u"));
-  const pcOwn = ownNames(saves.read(id).pc.name ?? "");
+  const pcOwn = ownNames(pcName);
   // The player's latest move too, as someone they just asked after is no one gone.
   const lately = [threadTexts, played, messages.findLast(({ role }) => role === "player")?.text ?? ""];
   const outOfStory = state.pcKnown.npcs

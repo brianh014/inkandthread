@@ -1574,8 +1574,8 @@ async function narrate(
       const unplaced = scene_changed && !state_operations.some(({ op }) => op === "set_scene") ? "a picture without set_scene" : undefined;
       const relabelled = edited === undefined && copiesRefusedLine(narration, refusedLines);
       if (relabelled) log.info("turn", "Refused line given to another", { attempt, generation });
-      const spoken = edited === undefined ? (relabelled ? PC_LINE : spokenLineFault(narration, pcName, move)) : undefined;
-      const pcLines = spokenLines(narration, (speaker) => isPc(speaker, pcName));
+      const spoken = edited === undefined ? (relabelled ? PC_LINE : spokenLineFault(narration, pcName, move, speakers)) : undefined;
+      const pcLines = spokenLines(narration, (speaker) => isPc(speaker, pcName, speakers));
       const echoes = pcLines.filter((line) => movesWords(move).includes(line));
       if (spoken === PC_LINE) refusedLines.push(...pcLines.filter((line) => !echoes.includes(line)));
       else if (edited === undefined && echoes.length > 0)
@@ -2141,7 +2141,7 @@ const RESTARTED = "the story started over, its clock set back and what the PC kn
  * Why the spoken lines break the reply's shape, if they do: a tag missing its "[", a line for the PC, or someone speaking more than three times.
  * A PC line that only repeats words the player quoted in `move` is no fault, as nothing is said the player didn't choose.
  */
-export function spokenLineFault(narration: string, pcName: string, move = "") {
+export function spokenLineFault(narration: string, pcName: string, move = "", npcs: string[] = []) {
   const said = movesWords(move);
   const lines = new Map<string, number>();
   for (const line of narration.split("\n").map((text) => text.trim())) {
@@ -2149,7 +2149,7 @@ export function spokenLineFault(narration: string, pcName: string, move = "") {
     const [, label, words = ""] = line.match(/^\[([^[\]]+)\]:(.*)$/) ?? [];
     const speaker = label?.trim();
     // The player alone writes what the PC says, and the prompt saying so was ignored.
-    if (speaker && isPc(speaker, pcName)) {
+    if (speaker && isPc(speaker, pcName, npcs)) {
       if (said.includes(wordsOf(words))) continue;
       return PC_LINE;
     }
@@ -2158,13 +2158,17 @@ export function spokenLineFault(narration: string, pcName: string, move = "") {
   return [...lines.values()].some((count) => count > 3) ? LONG_SPEECH : undefined;
 }
 // By their given name only where the label ends in a word of their name or its initial, as a relative "Nie An" shares the PC
-// "Nie Yuzhen"'s first word.
-// shortcut: a bare shared first word ("Nie") still counts as the PC; pass the npcs and use findNamed if a relative's line is refused.
-const isPc = (speaker: string, pcName: string) => {
+// "Nie Yuzhen"'s first word, or by a word findNamed takes as theirs, as "Yuzhen" is the PC where the family name comes first.
+// Never a label that could name someone else known or added in the reply, as "Nie" could be any Nie.
+const isPc = (speaker: string, pcName: string, npcs: string[] = []) => {
   if (!pcName || speaker.toLowerCase() === pcName.toLowerCase()) return !!pcName;
+  if (npcs.some((name) => name !== pcName && findNamed([{ name }], speaker))) return false;
   const last = speaker.toLowerCase().split(/\s+/).at(-1)!.replace(/\.$/, "");
   const own = pcName.toLowerCase().split(/\s+/);
-  return (givenName(speaker) ?? "") === givenName(pcName) && own.some((word) => word === last || (last.length === 1 && word.startsWith(last)));
+  return (
+    ((givenName(speaker) ?? "") === givenName(pcName) && own.some((word) => word === last || (last.length === 1 && word.startsWith(last)))) ||
+    !!findNamed([{ name: pcName }], speaker)
+  );
 };
 
 /**

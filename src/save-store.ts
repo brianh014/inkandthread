@@ -402,6 +402,9 @@ const toVersion35 = (db: Database) => {
 /** The day each dated Loose End falls on, which starts empty, so an older Save's Loose Ends have none. */
 const toVersion36 = addMissingSections;
 
+/** Who each Plot Thread gave only what they don't know of it, which starts empty, so an older Save's next move may ask them again once. */
+const toVersion37 = addMissingSections;
+
 /** One step per schema version, where step N takes a Save from version N to N + 1. New Saves take them too, so they can't drift from old ones. */
 const MIGRATIONS = [
   toVersion1,
@@ -440,6 +443,7 @@ const MIGRATIONS = [
   toVersion34,
   toVersion35,
   toVersion36,
+  toVersion37,
 ];
 
 function schemaVersion(db: Database) {

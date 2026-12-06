@@ -114,6 +114,11 @@ export type State = {
   threadParts: Record<string, string[]>;
   /** By name, the words of each part World Moves On gave them, which the npcKnows cap keeps, as dropping the oldest lost people their own secrets. */
   npcParts: Record<string, string[]>;
+  /**
+   * By each Plot Thread's truth, who World Moves On gave only what they don't know of it, which npcKnows keeps nothing of, so
+   * they count as given their part and aren't asked for it every move. A Save from before it has none.
+   */
+  threadUnknowing: Record<string, string[]>;
   summary: string;
   /** How many of the Narrator's replies the summary covers, as it is written only every few replies. 0 in a Save from before it, so its next reply writes one. */
   summaryReplies: number;
@@ -164,6 +169,7 @@ export const openingState: State = {
   threadsDue: {},
   threadParts: {},
   npcParts: {},
+  threadUnknowing: {},
   summary: "",
   summaryReplies: 0,
   recentSummary: "",
@@ -204,6 +210,7 @@ export const StateSections = {
   threadsDue: z.record(z.string(), z.number()),
   threadParts: z.record(z.string(), stringList),
   npcParts: z.record(z.string(), stringList),
+  threadUnknowing: z.record(z.string(), stringList),
   summary: z.string(),
   summaryReplies: z.number().int().nonnegative(),
   recentSummary: z.string(),
@@ -915,6 +922,8 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
       if (question) state.threadsQuestion = { ...otherQuestions, [truth]: question };
       const { [thread]: parts, ...otherParts } = state.threadParts;
       if (parts) state.threadParts = { ...otherParts, [truth]: parts };
+      const { [thread]: unknowing, ...otherUnknowing } = state.threadUnknowing;
+      if (unknowing) state.threadUnknowing = { ...otherUnknowing, [truth]: unknowing };
       replaceOnce(state.plotThreads, thread, truth);
       if (thread !== truth) threads.became.set(thread, truth);
       return;
@@ -1546,6 +1555,8 @@ export const WorldEdit = z.discriminatedUnion("edit", [
     knows: z.record(z.string(), z.array(z.string())).optional(),
     // By truth, who those parts went to.
     parts: z.record(z.string(), z.array(z.string())).optional(),
+    // By truth, who were given only what they don't know of it.
+    unknowing: z.record(z.string(), z.array(z.string())).optional(),
     // The Scribe's at a pause: by name, the entries of what someone knows folded into one.
     folded: z.record(z.string(), z.object({ knew: z.array(z.string()), into: z.string() })).optional(),
     // The Scribe's at a pause: the Loose Ends the story has settled.
@@ -1620,9 +1631,6 @@ export function applyEdit(state: State, edit: WorldEdit): State {
         Object.hasOwn(edit.now ?? {}, truth) || (Object.hasOwn(edit.plan ?? {}, truth) && edit.plan![truth] !== state.threadsPlan[truth]);
       const due = { ...Object.fromEntries(Object.entries(state.threadsDue).filter(([truth]) => !rewritten(truth))), ...edit.due };
       const threadsDue = Object.fromEntries(merged.plotThreads.flatMap((truth) => (Object.hasOwn(due, truth) ? [[truth, due[truth]!]] : [])));
-      // Under the name of someone met, or as named until they are, when add_npc takes it up.
-      const had = (truth: string) => (Object.hasOwn(state.threadParts, truth) ? state.threadParts[truth]! : []);
-      const given = (truth: string) => (edit.parts && Object.hasOwn(edit.parts, truth) ? edit.parts[truth]! : []);
       const partTakers = new Set(Object.values(edit.parts ?? {}).flat());
       const npcKnows = { ...state.npcKnows };
       const npcParts = { ...state.npcParts };
@@ -1644,12 +1652,16 @@ export function applyEdit(state: State, edit: WorldEdit): State {
       for (const [name, { knew, into }] of Object.entries(edit.folded ?? {}))
         if (Object.hasOwn(npcKnows, name))
           npcKnows[name] = [into, ...npcKnows[name]!.filter((fact) => fact !== into && (!knew.includes(fact) || own(npcParts, name).includes(fact)))];
-      const threadParts = Object.fromEntries(
-        merged.plotThreads.flatMap((truth) => {
-          const names = [...new Set([...had(truth), ...given(truth)])];
-          return names.length > 0 ? [[truth, names]] : [];
-        }),
-      );
+      // Under the name of someone met, or as named until they are, when add_npc takes it up.
+      const byThread = (old: Record<string, string[]>, added: Record<string, string[]> = {}) =>
+        Object.fromEntries(
+          merged.plotThreads.flatMap((truth) => {
+            const names = [...new Set([...own(old, truth), ...own(added, truth)])];
+            return names.length > 0 ? [[truth, names]] : [];
+          }),
+        );
+      const threadParts = byThread(state.threadParts, edit.parts);
+      const threadUnknowing = byThread(state.threadUnknowing, edit.unknowing);
       const settled = new Set(edit.settled);
       const looseEnds = state.looseEnds.filter((looseEnd) => !settled.has(looseEnd));
       const outdated = new Set(edit.outdated);
@@ -1666,6 +1678,7 @@ export function applyEdit(state: State, edit: WorldEdit): State {
         npcKnows,
         npcParts,
         threadParts,
+        threadUnknowing,
         looseEnds,
         looseEndsDay,
         pcKnown,

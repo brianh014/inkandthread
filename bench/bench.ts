@@ -360,7 +360,8 @@ async function estimate(provider: string, narrator: string, reviewer: string, ro
   if (provider !== "openrouter") return { dollars: null, how: "cost unknown: only OpenRouter's prices are looked up" };
   // That Narrator's own, as another model's token counts gave twice the cost, and of this length if it has one, as prompts grow
   // through a story: a 120-round run cost three to five times what its 45-round runs foretold.
-  const own = allResults().filter(({ result }) => result.provider === provider && result.models.narrator === narrator);
+  // Not a callback run's, which asks only for the reply.
+  const own = allResults().filter(({ result }) => result.provider === provider && result.models.narrator === narrator && !result.mode?.startsWith("callbacks"));
   const from = (own.find(({ result }) => result.rounds === rounds) ?? own[0])?.result;
   const last = from?.summary;
   const perRound = last
@@ -398,8 +399,12 @@ type Side = "narrator" | "reviewer";
 const BEFORE_REPLY = ["turn", "worldChange", "worldChangeReview"];
 const replyOnly = (provider: TextProvider): TextProvider =>
   callbacksFile
-    ? (prompt, request) =>
-        BEFORE_REPLY.includes(request.call ?? "") ? provider(prompt, request) : Promise.reject(new Error("A callback play asks only for the reply."))
+    ? (prompt, request) => {
+        if (BEFORE_REPLY.includes(request.call ?? "")) return provider(prompt, request);
+        // Named, so a call before the reply that the list misses shows in the play's log.
+        log.info("bench", "Call skipped in a callback play", { call: request.call ?? "unnamed" });
+        return Promise.reject(new Error("A callback play asks only for the reply."));
+      }
     : provider;
 
 /** Each call named by its side and what the app says it is for, so each step's time and cost are told apart. `step` says which step it began in. */

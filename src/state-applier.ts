@@ -1298,7 +1298,8 @@ export const dayPart = (timeOfDay = "") => DAY_PARTS.find(([words]) => words.tes
 const isRepeat = ({ pcKnown, looseEnds, npcs }: State, operation: StateOperation) =>
   (operation.op === "add_known_fact" && pcKnown.facts.includes(operation.fact)) ||
   (operation.op === "add_known_npc" && pcKnown.npcs.includes(findNamed(npcs, operation.name)?.name ?? operation.name)) ||
-  (operation.op === "add_loose_end" && looseEnds.includes(operation.loose_end));
+  // Never one given a day, as that moves the day of one open.
+  (operation.op === "add_loose_end" && operation.in_days == null && looseEnds.includes(operation.loose_end));
 
 // None of these contradict the narration, so they aren't worth a whole response. Someone nameless is added once they're named.
 const IGNORABLE: StateOperation["op"][] = ["resolve_loose_end", "add_known_npc", "set_known_npc_summary", "set_story_time", "npc_learns", "npc_dies"];

@@ -107,8 +107,12 @@ export async function closeLooseEnds(provider: TextProvider, saves: SaveStore, i
   // Never one whose day is still to come, as one set for tomorrow was closed as a plan whose day was over.
   const coming = (end: string) => Object.hasOwn(looseEndsDay, end) && looseEndsDay[end]! >= (storyTime?.day ?? 1);
   // Only those it may close, as a short list is mostly ones just opened, which would count as guesses.
-  const ends = olderLooseEnds(saves, id, journal).filter((end) => !wrote("looseEnd").includes(end) && !coming(end));
-  if (ends.length === 0) return;
+  const older = olderLooseEnds(saves, id, journal).filter((end) => !wrote("looseEnd").includes(end));
+  const ends = older.filter((end) => !coming(end));
+  if (ends.length === 0) {
+    if (older.length > 0) log.info("world", "Journal check skipped", { save: id, half: "looseEnds", coming: older.length });
+    return;
+  }
   const started = Date.now();
   try {
     const askEnds = () =>
@@ -130,6 +134,7 @@ export async function closeLooseEnds(provider: TextProvider, saves: SaveStore, i
       half: "looseEnds",
       open: looseEnds.length,
       asked: ends.length,
+      ...(older.length > ends.length && { coming: older.length - ends.length }),
       named: closed.named,
       namedEach: [first!.length, second!.length],
       // Named by one reply only, to tell whether the two disagree.

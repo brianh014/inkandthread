@@ -2445,7 +2445,7 @@ test("a move is sent what the PC waits on of the threads' people, and who has dr
       worldBible: [],
     },
   });
-  expect((await turn(id, "I walk.")).ok).toBe(true);
+  expect(await logOf(async () => expect((await turn(id, "I walk.")).ok).toBe(true), "info")).toContain('"waitsOnNotYet":1');
 
   const sent = JSON.parse(told.prompts[1]!.at(-1)!.content);
   // Only the end naming a thread's person; never one naming only the PC, whose surname Bea shares, nor Lena, on the page, nor

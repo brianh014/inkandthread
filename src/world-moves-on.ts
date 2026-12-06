@@ -762,10 +762,12 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   // Nor one set for a later day, as a plan bringing it would bring it before its day; on its day it may come, though the Journal
   // check still holds it open then.
   const today = state.storyTime?.day ?? 1;
-  const waitsOn = olderLooseEnds(saves, id)
-    .filter((end) => bringers.some(namedIn(end)) && (state.looseEndsDay[end] ?? 0) <= today)
+  const bringable = olderLooseEnds(saves, id).filter((end) => bringers.some(namedIn(end)));
+  const waitsOn = bringable
+    .filter((end) => (state.looseEndsDay[end] ?? 0) <= today)
     .toReversed()
     .slice(0, WAITS_ON);
+  const notYet = bringable.filter((end) => (state.looseEndsDay[end] ?? 0) > today).length;
   // A model can't be prompted out of its own most average pick, so a thread added mid-story is handed one as world creation is.
   // Every move, as any move may remove a thread and add one in its place.
   // shortcut: one a move, so two threads added together share it; draw one per add if plays show such pairs alike.
@@ -1071,6 +1073,8 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       ...(namedPlans > 0 && { plansNamed: namedPlans }),
       // Loose Ends sent as what the PC waits on, and people sent as dropped out, with how many of each it used.
       ...(waitsOn.length > 0 && { waitsOn: waitsOn.length, waitsOnUsed: endsUsed.length }),
+      // Held back as their day hasn't come.
+      ...(notYet > 0 && { waitsOnNotYet: notYet }),
       ...(endsClosed > 0 && { usedEndsClosed: endsClosed }),
       ...(outOfStory.length > 0 && {
         outOfStory: outOfStory.length,

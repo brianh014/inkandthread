@@ -314,10 +314,11 @@ export async function upkeepOperations(
           // Not on a try already thinking off, whose count is of Upkeeps since it went off.
           if (cut || unthinking) return;
           cut = true;
-          // From the count as it is now, as Upkeeps of other Saves may run at once.
-          const cuts = (overthinkingUpkeep.get(key) ?? 0) + 1;
-          overthinkingUpkeep.set(key, cuts);
-          if (cuts === UNTHINKING_FROM) log.info("turn", "Upkeep asks for thinking off", { model, cuts });
+          // From the count as it is now, as Upkeeps of other Saves may run at once, and none once another's cuts turned it off.
+          const now = overthinkingUpkeep.get(key) ?? 0;
+          if (now >= UNTHINKING_FROM) return;
+          overthinkingUpkeep.set(key, now + 1);
+          if (now + 1 === UNTHINKING_FROM) log.info("turn", "Upkeep asks for thinking off", { model, cuts: tryThinking ? 1 : now + 1 });
         },
         onText: (text, attempt) => {
           if (attempt !== writing) [written, writing, checked] = ["", attempt, 0];
@@ -381,6 +382,7 @@ export async function upkeepOperations(
       learned: kept.filter(({ op }) => op === "npc_learns").length,
       dated: kept.filter(dated).length,
       ...(unthinking && { askedThinkingOff: true }),
+      ...(tryThinking && { triedThinking: !cut }),
       recentSummary: !!answer.recent_summary?.trim(),
       ms: Date.now() - started,
     }));

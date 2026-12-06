@@ -93,14 +93,14 @@ The main session only coordinates and keeps the ledger, so its context stays sma
 
 ## Picture changes
 
-A change to how pictures are drawn (the image model or workflow, `AVOID`, which portraits go in and in what order, the Simple Local graph) is judged on the picture bench (ticket 92, `bench/pictures.ts`), not by playing stories. It redraws the 24 Scene Images of `bench/pictures/set.json`, from the four 120-round GLM-5.3 `--draw` runs kept in `bench-baselines`, from their stored prompts at seeds 11, 22 and 33: 72 pictures, on local ComfyUI only, with no text model.
+A change to how pictures are drawn (the image model or workflow, `AVOID`, which portraits go in and in what order, the Simple Local graph) is judged on the picture bench (ticket 92, `bench/pictures.ts`), not by playing stories. It redraws the 24 Scene Images of `bench/pictures/set.json`, from the four 120-round GLM-5.3 `--draw` runs kept in `bench-baselines`, from their stored prompts at seeds 11, 22 and 33 (`--seeds` sets others): 72 pictures, on local ComfyUI only, with no text model.
 
 1. Draw on main and on the change, in a bench slot: `bun bench pictures --label <name> --settings ../novelforge/bench/settings.json`. A run of the set takes about 33 minutes on an RTX 3080 (Klein 9B, Simple Local, 0.5k).
-2. `bun bench pictures judge <A> <B>` writes `bench/runs/pictures/judge-A-B/pairs.md`, each pair's sides shuffled as X and Y.
+2. `bun bench pictures judge <A> <B>` pairs the pictures by scene and the seed's place in each run's seeds, and writes `bench/runs/pictures/judge-A-B/pairs.md`, each pair's sides shuffled as X and Y.
 3. Give a blind Opus subagent only that folder: "Judge the picture pairs in `<folder>` by the brief at the top of `pairs.md`, and save `verdicts.json` there."
-4. `bun bench pictures tally <folder>` says which drew better: by 10 pairs of 72 with no more picture majors. It shows each world apart.
+4. `bun bench pictures tally <folder>` says which drew better: a net win of two standard deviations of pure noise, with no more picture majors. That is 2√(decided pairs), or 2√(the sum of each scene's net squared) when larger, as a scene's three seeds share its prompt and people, so a change that helps some scenes and hurts others needs more. It prints the decided pairs, the margin, each world, and how many scenes each run led, and keeps them in `tally.json`.
 
-Two runs of main (2026-12-06) drew the same 72 pictures byte for byte, as ComfyUI repeats a prompt and seed exactly, and the blind judge tied all 72 with matching faults (1 major, 169 minors each). So the only noise is the judge's and the seeds': a change redraws every picture, and the 10-pair margin is a first guess until runs of one setup at other seeds measure it. It can't test how prompts are written (the review, marks, Art Style wording), as the stored prompts are already written.
+Two runs of main (2026-12-06) drew the same 72 pictures byte for byte, as ComfyUI repeats a prompt and seed exactly, and the blind judge tied all 72 with matching faults (1 major, 169 minors each). So the only noise is the judge's and the seeds': a change redraws every picture. MEASURED_NOISE It can't test how prompts are written (the review, marks, Art Style wording), as the stored prompts are already written.
 
 ## Failures
 

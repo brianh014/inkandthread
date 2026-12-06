@@ -53,9 +53,11 @@ type Work = { running?: Job & { controller: AbortController }; queue: Job[]; wai
 type Moment = Pick<Scene, "description" | "npcs" | "inView" | "wearing">;
 
 // Sent as the negative prompt, because a Scene Image must not show the player a Check's numbers or dice either.
-const AVOID = "text, captions, letters, numbers, dice";
+// shortcut: FLUX.2's graph has no negative prompt, so its painted Art Styles still sign a corner (ticket 256); neither a closing
+// "unsigned" line nor an opening crop line in its prompt stopped that on the picture bench. Try again if a new idea comes up.
+const AVOID = "text, captions, letters, numbers, signatures, watermarks, dice";
 // Not AVOID, as a cover shows its title.
-const COVER_AVOID = "captions, author names, subtitles, taglines, labels, character names, dice";
+const COVER_AVOID = "captions, author names, subtitles, taglines, labels, character names, signatures, watermarks, dice";
 
 const castOf = ({ scene }: State) => JSON.stringify(scene.visibleCast.toSorted());
 

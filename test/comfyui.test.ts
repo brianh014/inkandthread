@@ -409,7 +409,7 @@ test("an Advanced workflow draws a Scene Image into the Save, and it counts", as
   expect(await settled(id)).toEqual({ images: [{ messageId: 2, caption: "The street", redraws: 0 }], pending: false, session: 1 });
   const graph = comfy.jobs.prompts.at(-1)!;
   expect(nodes(graph, "CLIPTextEncode")[0]!.inputs.text).toEndWith("A flooded street");
-  expect(nodes(graph, "CLIPTextEncode")[1]!.inputs.text).toBe("text, captions, letters, numbers, dice");
+  expect(nodes(graph, "CLIPTextEncode")[1]!.inputs.text).toBe("text, captions, letters, numbers, signatures, watermarks, dice");
   expect(nodes(graph, "EmptyLatentImage")[0]!.inputs).toMatchObject({ width: 1360, height: 768 });
   expect(nodes(graph, "KSampler")[0]!.inputs.seed).toBeNumber();
   // The Simple Mode LoRA list and trigger words are the workflow's business here.

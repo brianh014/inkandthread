@@ -90,4 +90,7 @@ test("a PNG loses its text chunks, where ComfyUI writes the graph it ran, and ke
 
 test("a portrait's file is named by its real format, so an uploaded JPEG isn't a .png", () => {
   expect(portraitFile("adventure", null, new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("portraits/adventure-pc.jpeg");
+  const webp = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]);
+  expect(portraitFile("adventure", "Mara Vey", webp)).toBe("portraits/adventure-Mara-Vey.webp");
+  expect(portraitFile("adventure", "Mara", new Uint8Array([1, 2, 3]))).toBe("portraits/adventure-Mara.png");
 });

@@ -1525,14 +1525,13 @@ async function narrate(
       const fullLabels = withKnownSpeakers(unlabelled, [...new Set(speakers)]);
       if (fullLabels !== unlabelled && edited === undefined) log.info("turn", "Speaker labels given in full", { attempt, generation });
       // Before `read` is built below, so a secret name only on a dropped label doesn't count as one the page has named.
-      // Not when the reply lists no one, as the label is then all that says who is there.
-      const listed = (wants ?? []).length + people.length > 0;
+      // Not when the reply gives no one an aim, as the label is then all that says who speaks.
+      const listed = (wants ?? []).length > 0;
       const absent = withoutAbsentSpeakers(fullLabels, listed ? before.worldBible : [], [
         pcName,
         ...speakers,
         ...before.scene.visibleCast,
         ...(wants ?? []).map(({ name }) => name),
-        ...people.map(({ name }) => name),
         ...state_operations.flatMap((operation) => (operation.op === "set_scene" ? operation.visible_cast : [])),
       ]);
       if (absent.dropped > 0 && edited === undefined)
@@ -2152,17 +2151,20 @@ export const withKnownSpeakers = (narration: string, names: string[]) =>
   });
 
 /**
- * Each speaker label naming someone of the World Bible whom `here` (the PC, those met, those the reply puts in the scene, gives
- * an aim or lists) doesn't hold, taken off so the line stays as prose, as a woman's words were labelled with a secret man off in
- * his office.
+ * Each speaker label naming someone of the World Bible whom `here` (the PC, those met, those the reply puts in the scene or gives
+ * an aim) doesn't hold and the reply's words never name, taken off so the line stays as prose, as a woman's words were labelled
+ * with a secret man off in his office. Of two words or more, as a lone "[Guard]" is an extra, not "The City Guard".
  */
+// shortcut: anyone met counts as here wherever they are, so a far-off met person's name on a stranger's line stays; use the scene alone if that shows up.
 export function withoutAbsentSpeakers(narration: string, worldBible: State["worldBible"], here: string[]) {
   const present = here.filter(Boolean).map((name) => ({ name }));
   const lore = worldBible.map(({ title }) => ({ name: title }));
+  const words = narration.replace(/^[ \t]*\[[^[\]\n]+\]:/gm, "");
   let dropped = 0;
   const text = narration.replace(/^([ \t]*)\[([^[\]\n]+)\]:[ \t]*/gm, (line, indent: string, label: string) => {
     const name = label.trim();
-    if (findNamed(present, name) || !findNamed(lore, name)) return line;
+    const secret = name.split(/\s+/).length >= 2 ? findNamed(lore, name) : undefined;
+    if (!secret || findNamed(present, name) || peopleLeftOut(words, [name, secret.name]).length < 2) return line;
     dropped++;
     return indent;
   });

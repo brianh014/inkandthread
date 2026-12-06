@@ -14,14 +14,14 @@ import type { SaveStore } from "../src/save-store";
 import { applyEdit, openingState, type State, type WorldEdit } from "../src/state-applier";
 import { join } from "node:path";
 import { saveStore } from "../src/save-store";
-import { narration, scriptedTextProvider, startApp, tempFolder } from "./support";
+import { logOf, narration, scriptedTextProvider, startApp, tempFolder } from "./support";
 
 const ends = (count: number) => Array.from({ length: count }, (_, at) => `Loose end ${at}.`);
 const signal = new AbortController().signal;
 // A test that fails leaves no chance mocked for the next.
 afterEach(() => (Math.random as unknown as { mockRestore?: () => void }).mockRestore?.());
-/** A reply naming these numbers, each with its why. */
-const why = (...numbers: number[]) => numbers.map((number) => ({ number, why: "The replies settle it." }));
+/** A reply naming these numbers answered, each with its why. */
+const why = (...numbers: number[]) => numbers.map((number) => ({ number, how: "answered", why: "The replies settle it." }));
 
 /** Just what the check reads and writes of a Save. */
 const savesWith = (state: State, playersEdits: WorldEdit[] = [], before = state) => {
@@ -118,6 +118,21 @@ test("the pause closes what the Scribe found settled, asks nothing with few open
   const half = savesWith(state);
   await closeLooseEnds(scriptedTextProvider(JSON.stringify({ settled: why(2) }), new Error("down")).textProvider, half.saves, "save", signal);
   expect(half.changes).toHaveLength(0);
+});
+
+test("a question the replies call over rather than answered stays open, while a moment over closes", async () => {
+  const looseEnds = [...ends(3), "Who broke the seal, and why.", "The ferry leaves at noon."];
+  const checked = savesWith({ ...structuredClone(openingState), looseEnds });
+  const over = (...numbers: number[]) => numbers.map((number) => ({ number, how: "over", why: "The story has moved past it." }));
+  const reply = JSON.stringify({ settled: over(4, 5) });
+  const log = await logOf(() => closeLooseEnds(scriptedTextProvider(reply, reply).textProvider, checked.saves, "save", signal));
+  expect((checked.changes as [[WorldEdit]])[0][0]).toMatchObject({ settled: ["The ferry leaves at noon."] });
+  expect(log).toContain('"questionsOver":[1,1]');
+  // Answered, it closes.
+  const answered = savesWith({ ...structuredClone(openingState), looseEnds });
+  const said = JSON.stringify({ settled: why(4) });
+  await closeLooseEnds(scriptedTextProvider(said, said).textProvider, answered.saves, "save", signal);
+  expect((answered.changes as [[WorldEdit]])[0][0]).toMatchObject({ settled: ["Who broke the seal, and why."] });
 });
 
 /** Starts the known-facts check, waits it out, as the bench does, and lands it, as the end of a Turn does. */

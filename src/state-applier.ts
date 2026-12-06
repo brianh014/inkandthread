@@ -965,13 +965,24 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
       // 30 rounds); and a day the clock already rolled, waiting on its date, isn't counted again when the date comes.
       const claimed = !reached || operation.date === before?.date ? 0 : operation.days_passed;
       const days = before?.dateDue && date !== before.date ? Math.max(0, claimed - 1) : claimed;
-      const hours = clockHours(before, (before?.day ?? 1) + days, time_of_day, operation.hours_passed);
+      const byCount = clockHours(before, (before?.day ?? 1) + days, time_of_day, operation.hours_passed);
+      // On to words well ahead of a count this reply moved little, as a reply passing the night to "the window greying" gave 0.3
+      // hours and the clock said past midnight, which the next reply then wrote. To a bare hour itself, or the start of a part of
+      // the day's span; never back, as "deep in the night" at three is no going back to ten, nor on past words a reply's own
+      // over-counted hours left behind; not a clock time, which is set right below.
+      const ahead =
+        to === undefined || before?.hours === undefined || clockTimeOf(time_of_day) !== undefined || byCount - before.hours > DRIFT_HOURS
+          ? 0
+          : (((to - byCount) % 24) + 24) % 24;
+      const lagged = ahead > DRIFT_HOURS && ahead < 12;
+      const hours = lagged ? byCount + ahead - (exactHour(time_of_day) ? 0 : 1) : byCount;
       // Past midnight on the clock is a new day, as a reply from ten at night to three in the morning gave no days or date, and
       // the story stayed on Monday to the end.
       // Only where the words go back past midnight, or, naming no hour, where this reply's own hours crossed it, as hours
       // over-counted on talk would put an afternoon on the next day.
-      const crossed = operation.hours_passed !== null && Math.floor(hours / 24) > Math.floor((before?.hours ?? hours) / 24);
-      const wordsRoll = from !== undefined && to !== undefined ? to < from : crossed;
+      // And always where the count was moved on to the words, as the words before may have been as far ahead.
+      const crossed = (operation.hours_passed !== null || lagged) && Math.floor(hours / 24) > Math.floor((before?.hours ?? hours) / 24);
+      const wordsRoll = (lagged && crossed) || (from !== undefined && to !== undefined ? to < from : crossed);
       // A night's words going back past midnight are the next day whatever the count, as one a hair short of it at "just past
       // midnight" never rolled, and "one in the morning" then set the clock back a whole day, where it stayed to the end.
       // Only from a day's second half, as "late at night" said of the small hours is the night already turned.
@@ -1205,6 +1216,9 @@ const HOURS: [RegExp, number][] = [
   [/dusk|sunset|twilight/, 18],
   [/evening/, 19],
   [/night/, 22],
+  // Last, as grey light names the hour only where nothing else does, as "the greying of evening" is evening. Not grey alone,
+  // which may be the weather, and a grey afternoon read as dawn was refused as going back.
+  [/\bgr[ae]y(?:ing\b| light| dawn)|first gr[ae]y/, 5.5],
 ];
 
 const NUMBER_WORDS = ["twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven"];

@@ -44,7 +44,8 @@ export const UpkeepSet = z.object({
         words: z.array(z.string().min(1)).min(1),
       }),
     )
-    .min(1),
+    .min(1)
+    .refine((turns) => new Set(turns.map(({ name }) => name)).size === turns.length, "two Turns share a name, so their plays would be counted as one"),
 });
 type SetTurn = z.infer<typeof UpkeepSet>["turns"][number];
 
@@ -52,9 +53,11 @@ const heldIn = ({ inventory }: State) => [...inventory.wearing, ...inventory.car
 /** What the PC holds once the operations are applied that they didn't before, so an add put down again or held already counts for nothing. */
 export const newlyHeld = (state: State, operations: StateOperation[]) =>
   heldIn(applyOperations(state, operations).next).filter((item) => !heldIn(state).includes(item));
+/** The word whole, or its plural, so "pot" never finds "potion" nor "arm" "armour". */
+const names = (item: string, word: string) => holds(item, word) && new RegExp(`${word.trim()}(?:e?s)?(?![\\p{L}\\p{N}])`, "iu").test(item);
 /** A pick-up is right when the PC newly holds something one of its words names, a look-alike when they don't. */
 export const markOf = (kind: SetTurn["kind"], words: string[], added: string[]) =>
-  added.some((item) => words.some((word) => holds(item, word))) === (kind === "pickup") ? "right" : "wrong";
+  added.some((item) => words.some((word) => names(item, word))) === (kind === "pickup") ? "right" : "wrong";
 
 /** What Upkeep was given for reply `message`: the state the move's Turn began from, the reply before the move, the move, its Check. */
 export function turnOf(saves: SaveStore, id: string, message: number) {
@@ -161,14 +164,22 @@ export function upkeepTable(plays: Played[]) {
 }
 
 /**
- * Each Turn's rights in two runs of one set, and the Turns that did better or worse here, as a sign count. Turns, not plays, are
- * paired, as a Turn's plays are random draws: play 3 here has nothing to do with play 3 there.
+ * Each Turn's rights in two runs of one set, out of its plays not skipped, and the Turns that did better or worse here, as a sign
+ * count. Turns, not plays, are paired, as a Turn's plays are random draws: play 3 here has nothing to do with play 3 there.
  */
 export function turnsAgainst(here: Played[], there: Played[]) {
-  const rights = (plays: Played[], name: string) => plays.filter(({ turn, verdict }) => turn === name && verdict === "right").length;
+  const share = (plays: Played[], name: string) => {
+    const kept = plays.filter(({ turn, verdict }) => turn === name && verdict);
+    return { right: kept.filter(({ verdict }) => verdict === "right").length, of: kept.length };
+  };
+  const rate = ({ right, of }: { right: number; of: number }) => (of ? right / of : Number.NaN);
   const names = [...new Set(here.map(({ turn }) => turn))].filter((name) => there.some(({ turn }) => turn === name));
-  const rows = names.map((name) => ({ name, here: rights(here, name), there: rights(there, name) }));
-  return { rows, better: rows.filter((row) => row.here > row.there).length, worse: rows.filter((row) => row.here < row.there).length };
+  const rows = names.map((name) => ({ name, here: share(here, name), there: share(there, name) }));
+  return {
+    rows,
+    better: rows.filter((row) => rate(row.here) > rate(row.there)).length,
+    worse: rows.filter((row) => rate(row.here) < rate(row.there)).length,
+  };
 }
 
 function fail(message: string): never {
@@ -213,12 +224,13 @@ export async function upkeepSet(
 
   const count = turns.length * plays;
   console.log(
-    `${count} Upkeeps (${turns.length} Turns × ${plays}) on ${models.reviewer} at ${models.reviewThinking} thinking, thinking ${thinking} at the start: about $${(count * ROUGH_COST).toFixed(2)}.`,
+    `${count} Upkeeps (${turns.length} Turns × ${plays}) on ${models.reviewer}${models.host ? ` on ${models.host}` : ""} at ${models.reviewThinking} thinking, thinking ${thinking} at the start: about $${(count * ROUGH_COST).toFixed(2)}.`,
   );
   if (!given.yes && prompt("Start? [y/N]")?.trim().toLowerCase() !== "y") fail("Not started.");
 
   const date = new Date().toISOString();
-  const folder = join(RUNS, `${date.slice(0, 16).replace(/[T:]/g, "-")}-${given.label.replace(/[\\/:*?"<>|\s]+/g, "-")}`);
+  const folder = join(RUNS, `${date.slice(0, 19).replace(/[T:]/g, "-")}-${given.label.replace(/[\\/:*?"<>|\s]+/g, "-")}`);
+  if (existsSync(folder)) fail(`${folder} is taken.`);
   mkdirSync(folder, { recursive: true });
   startLog("verbose", folder, Number.POSITIVE_INFINITY);
   // The log goes to the run's folder only, as each Upkeep's line would bury the table.
@@ -231,7 +243,11 @@ export async function upkeepSet(
     Array.from({ length: AT_ONCE }, async () => {
       while (next < jobs.length) {
         const { turn, play } = jobs[next++]!;
-        const { operations, ...used } = await upkeepOnce(turn.given, provider, settings, thinking);
+        // One that fails is skipped, as Upkeep in play is, so the rest still count.
+        const { operations, ...used } = await upkeepOnce(turn.given, provider, settings, thinking).catch((error) => {
+          log.warning("bench", "Upkeep failed", { turn: turn.name, play, type: error instanceof Error ? error.name : typeof error });
+          return { operations: undefined, cut: false, ms: 0, in: 0, cached: 0, out: 0, reasoning: 0, cost: 0 };
+        });
         const added = operations ? newlyHeld(turn.given.state, operations) : [];
         played.push({ turn: turn.name, kind: turn.kind, play, verdict: operations && markOf(turn.kind, turn.words, added), added, ...used });
       }
@@ -256,7 +272,7 @@ export async function upkeepSet(
     const { rows, better, worse } = turnsAgainst(played, against.plays);
     console.log(`
 Against ${given.against} (${against.thinking}), rights here : there`);
-    for (const row of rows) console.log(`${row.name.padEnd(30)} ${row.here} : ${row.there}`);
+    for (const row of rows) console.log(`${row.name.padEnd(30)} ${row.here.right}/${row.here.of} : ${row.there.right}/${row.there.of}`);
     console.log(`${better} Turns did better here, ${worse} worse, ${rows.length - better - worse} the same.`);
   }
   console.log(`\nKept in ${folder}.`);

@@ -25,6 +25,9 @@ test("a pick-up is right only when the PC still holds the thing once the operati
   expect(markOf("pickup", ["lamp"], newlyHeld(state, [add("a lamp")]))).toBe("wrong");
   expect(markOf("lookalike", ["hand"], newlyHeld(state, [add("a coin")]))).toBe("right");
   expect(markOf("lookalike", ["hand"], newlyHeld(state, [add("Harriet's hand")]))).toBe("wrong");
+  // A word whole or its plural, never the start of another.
+  expect(markOf("lookalike", ["arm"], newlyHeld(state, [add("leather armour")]))).toBe("right");
+  expect(markOf("pickup", ["pot"], newlyHeld(state, [add("two brass pots")]))).toBe("right");
 });
 
 test("two runs are set side by side by each Turn's rights, as a Turn's plays are random draws", () => {
@@ -43,8 +46,13 @@ test("two runs are set side by side by each Turn's rights, as a Turn's plays are
     cost: 0,
   });
   const here = [play("sack", "right"), play("sack", "right"), play("pot", "wrong"), play("page", "right")];
-  const there = [play("sack", "wrong"), play("sack", "right"), play("pot", "right"), play("page", "right")];
-  expect(turnsAgainst(here, there)).toMatchObject({ better: 1, worse: 1, rows: [{ name: "sack", here: 2, there: 1 }, { name: "pot" }, { name: "page" }] });
+  // A skipped play counts for neither side.
+  const there = [play("sack", "wrong"), play("sack", "right"), play("pot", "right"), play("page", "right"), play("page")];
+  expect(turnsAgainst(here, there)).toMatchObject({
+    better: 1,
+    worse: 1,
+    rows: [{ name: "sack", here: { right: 2, of: 2 }, there: { right: 1, of: 2 } }, { name: "pot" }, { name: "page", there: { right: 1, of: 1 } }],
+  });
 });
 
 test("the set starts each Upkeep with thinking off or on as asked, whatever the switch held, and tells a cut try", async () => {

@@ -1920,14 +1920,19 @@ else if (command === "pictures") await pictures(args.slice(1));
 else if (command === "upkeep") {
   const { settings, models } = setUp();
   const scribe = fake ? fakeTextProvider : withCommand(reviewerSettings(settings), textProvider(reviewerSettings(settings)));
-  await upkeepSet(settings, scribe, models, {
-    label: option("--label"),
-    set: option("--set"),
-    plays: option("--plays"),
-    thinking: option("--upkeep-thinking"),
-    against: option("--against"),
-    yes: flag("--yes"),
-  });
+  await upkeepSet(
+    settings,
+    scribe,
+    { ...models, host: settings.read().textHost ?? "" },
+    {
+      label: option("--label"),
+      set: option("--set"),
+      plays: option("--plays"),
+      thinking: option("--upkeep-thinking"),
+      against: option("--against"),
+      yes: flag("--yes"),
+    },
+  );
 } else
   fail(
     "Use: bun bench run | live | do | grade | judge | callbacks | fold | keep | table | counts | chart | pictures | upkeep (see the top of bench/bench.ts).",

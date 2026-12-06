@@ -672,6 +672,7 @@ type ThreadsSoFar = {
   renamed?: Set<string>;
   addedBefore?: Set<string>;
   retold?: number;
+  secretsTold?: number;
 };
 
 /**
@@ -909,11 +910,26 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
       if (entry?.alwaysOn) return;
       if (entry) Object.assign(entry, { keywords, content });
       else state.worldBible.push({ title, keywords, content, alwaysOn: false });
-      // A secret the rewrite has told, its words now mostly in the content, is no longer kept, so play can settle it.
+      // Each sentence of a secret the content now tells, most of its words and at least two in it, is no longer kept, so play
+      // can settle it; the rest stays kept, as dropping the whole lost what was never told. Not by the title's words, which a
+      // short sentence about the entry's own always shares. shortcut: splits at . ! ? then a space, but not after a short
+      // capitalised word ("Mr."), and a quote's end joins sentences, the safe side; split better if an untold part goes with a told one.
       if (entry?.hidden) {
-        const told = wordsOf(content);
-        const secret = [...wordsOf(entry.hidden)];
-        if (secret.filter((word) => told.has(word)).length * 2 >= secret.length) delete entry.hidden;
+        const own = wordsOf(title);
+        const told = wordsOf(content).difference(own);
+        const pieces = entry.hidden.split(/(?<=[.!?])(?<!\b\p{Lu}\p{Ll}{0,2}\.)(\s+)/u);
+        let dropped = 0;
+        for (let at = 0; at < pieces.length; at += 2) {
+          const secret = [...wordsOf(pieces[at]!).difference(own)];
+          const shared = secret.filter((word) => told.has(word)).length;
+          if (shared < 2 || shared * 2 < secret.length) continue;
+          pieces[at] = pieces[at + 1] = "";
+          dropped++;
+        }
+        const kept = pieces.join("").trim();
+        if (kept) entry.hidden = kept;
+        else delete entry.hidden;
+        threads.secretsTold = (threads.secretsTold ?? 0) + dropped;
       }
       return;
     }
@@ -1436,6 +1452,7 @@ export function applyOperations(state: State, operations: StateOperation[], pcTr
     putDown,
     added,
     retold: threads.retold ?? 0,
+    secretsTold: threads.secretsTold ?? 0,
   };
 }
 

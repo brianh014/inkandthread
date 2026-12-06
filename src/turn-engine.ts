@@ -1744,7 +1744,16 @@ async function narrate(
         check,
         (state) => {
           const introduced = introduce(state, people, pcName, state_operations, hidden, cast);
-          const { next: told, refused, ignored: harmless, repeats, cut, putDown, added } = applyOperations(introduced.state, introduced.operations, pcTraits);
+          const {
+            next: told,
+            refused,
+            ignored: harmless,
+            repeats,
+            cut,
+            putDown,
+            added,
+            secretsTold,
+          } = applyOperations(introduced.state, introduced.operations, pcTraits);
           // Dropping one would leave narration that disagrees with the state, so the whole Turn is invalid.
           // A shared name is kept on the last attempt, as losing the Turn costs more.
           const clashes = attempt < MAX_ATTEMPTS ? introduced.refused : [];
@@ -1857,6 +1866,8 @@ async function narrate(
           const passing = passingLooks([...state_operations, ...(upkept ?? [])]).size;
           if (passing > 0) log.info("images", "Portraits left for a passing change", { count: passing });
           if (passingEnded > 0) log.info("turn", "Passing looks ended", { count: passingEnded });
+          // Sentences of Lore Entries' secrets a rewrite told, no longer kept from the Narrator.
+          if (secretsTold + kept.secretsTold > 0) log.info("turn", "Lore secrets told", { narrator: secretsTold, upkeep: kept.secretsTold });
           if (introduced.cut + cut + kept.cut > 0) log.info("turn", "Looks filter cut", { narrator: introduced.cut + cut, upkeep: kept.cut });
           if (introduced.bare > 0) log.info("turn", "Important Characters added without looks", { count: introduced.bare });
           if (introduced.waiting > 0) log.info("turn", "Important Characters held back for a shared given name", { count: introduced.waiting });

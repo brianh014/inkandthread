@@ -1999,7 +1999,24 @@ test("a reply that sets the clock back within the day and adds again whom the PC
   expect((await storedMessages(id)).at(-1)!.text).toBe("The lamps are lit.");
 });
 
-test("an opening must bring on each Important Character its Starting Hook names, by full name or a part of it", () => {
+test("an opening that leaves out an Important Character its Starting Hook names is kept, and the count logged", async () => {
+  play([narrated("The road is empty.")]);
+  const store = saveStore(join(folder.path, "Saves"));
+  const id = store.create({
+    worldBrief: "A drowned city",
+    pc: { name: "Ash" },
+    startingHook: "Jory waits at the gate.",
+    importantCharacters: [{ name: "Jory", description: "A runner", onCover: false }],
+  });
+
+  const log = await logOf(async () => expect((await app.post(`/saves/${id}/opening`, {})).status).toBe(201), "info");
+
+  expect(provider.requests).toHaveLength(1);
+  expect((await storedMessages(id)).at(-1)!.text).toBe("The road is empty.");
+  expect(log).toMatch(/Opening left out people its Starting Hook names .*"count":1/);
+});
+
+test("who an opening leaves out of its Starting Hook's people is found by full name or a part of it", () => {
   expect(peopleLeftOut("Vane watched the road while Tamsin drove.", ["Captain Vane", "Tamsin", "Jory"])).toEqual(["Jory"]);
   expect(peopleLeftOut("The boy, Jory, ran ahead.", ["Jory"])).toEqual([]);
 });

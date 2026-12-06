@@ -98,8 +98,8 @@ test("a Loose End set for a coming day keeps its story day, which a resolve or a
   // Taken off by the player, or reworded, it loses its day, which never comes back with the same words.
   expect(applyEdit(dated, { edit: "looseEnd", old: EXAM, new: null }).looseEndsDay).toEqual({});
   expect(applyEdit(dated, { edit: "looseEnd", old: EXAM, new: "Ash sits the exam on the ninth." }).looseEndsDay).toEqual({});
-  // A day that isn't a whole count of days is dropped, not the Loose End.
-  expect(StateOperation.parse({ op: "add_loose_end", loose_end: EXAM, in_days: 0.5 })).toEqual(add(EXAM));
+  // A day that isn't a whole count of days to come, today's included, is dropped, not the Loose End.
+  for (const in_days of [0.5, 0, -1]) expect(StateOperation.parse({ op: "add_loose_end", loose_end: EXAM, in_days })).toEqual(add(EXAM));
 });
 
 test("the days to go are only for open Loose Ends still to come, the nearest three, and sent beside storyTime", () => {
@@ -128,9 +128,9 @@ test("State Upkeep may give a day to a Loose End already open only in its exact 
   const state = { ...onDay(2), looseEnds: [SCHOLARSHIP] };
 
   expect(groundedNotes([add(SCHOLARSHIP, 6), add(reworded, 6)], state, read)).toEqual([add(SCHOLARSHIP, 6)]);
-  expect(groundedNotes([add("Bells ring at dusk."), add("The ferry leaves at noon.", 0), add("The guard meets Ash at dawn.", 1)], state, read)).toEqual([
+  expect(groundedNotes([add("Bells ring at dusk."), add("The ferry leaves at noon.", 2), add("The guard meets Ash at dawn.", 1)], state, read)).toEqual([
     add("Bells ring at dusk."),
-    add("The ferry leaves at noon.", 0),
+    add("The ferry leaves at noon.", 2),
   ]);
 });
 test("an Edit that keeps the response whole starts from the state it left, so what it changed stays though the Narrator misses it", async () => {

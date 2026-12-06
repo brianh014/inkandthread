@@ -274,16 +274,17 @@ export const StateOperation = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("add_loose_end"),
     loose_end: nonEmpty,
-    // State Upkeep's alone, as the Narrator no longer adds Loose Ends. A bad one loses only the day, not the Loose End.
+    // State Upkeep's alone, as the Narrator no longer adds Loose Ends. A bad one loses only the day, not the Loose End. Never 0, as
+    // given 0, a fast Scribe dated 13 of 15 Loose Ends that were only open now, each passing the cap.
     in_days: z
       .number()
       .int()
-      .min(0)
+      .min(1)
       .nullable()
       .default(null)
       .catch(null)
       .describe(
-        "for one set for a coming day, days from where the reply ends until it, 0 for that day; to date one loose_ends holds that days_to_go lacks, or move one the reply moves, give it again copied exactly; otherwise null",
+        "only for one set for a later day, the days from where the reply ends until it; to date one loose_ends holds that days_to_go lacks, or move one the reply moves to another day, give it again copied exactly; otherwise null",
       ),
   }),
   z.object({ op: z.literal("resolve_loose_end"), loose_end: nonEmpty }),

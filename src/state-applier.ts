@@ -965,13 +965,30 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
       // 30 rounds); and a day the clock already rolled, waiting on its date, isn't counted again when the date comes.
       const claimed = !reached || operation.date === before?.date ? 0 : operation.days_passed;
       const days = before?.dateDue && date !== before.date ? Math.max(0, claimed - 1) : claimed;
-      const hours = clockHours(before, (before?.day ?? 1) + days, time_of_day, operation.hours_passed);
+      const byCount = clockHours(before, (before?.day ?? 1) + days, time_of_day, operation.hours_passed);
+      // On to words well ahead of a count this reply moved little, as a reply passing the night to "the window greying" gave 0.3
+      // hours and the clock said past midnight, which the next reply then wrote. To a bare hour itself, or the start of a part of
+      // the day's span; never back, as "deep in the night" at three is no going back to ten, nor on past words a reply's own
+      // over-counted hours left behind, words left as they were, or words going back from the day to a morning, which are
+      // refused below; not a clock time, which is set right below.
+      const target =
+        before?.hours === undefined ||
+        clockTimeOf(time_of_day) !== undefined ||
+        sameWords(time_of_day, before.timeOfDay) ||
+        byCount - before.hours > DRIFT_HOURS ||
+        (from !== undefined && to !== undefined && to < from && !nightWraps(from, to))
+          ? undefined
+          : hourAhead(time_of_day, byCount % 24);
+      const ahead = target === undefined ? 0 : (((target - byCount) % 24) + 24) % 24;
+      const lagged = ahead > DRIFT_HOURS && ahead < 12;
+      const hours = lagged ? byCount + ahead - (exactHour(time_of_day) ? 0 : 1) : byCount;
       // Past midnight on the clock is a new day, as a reply from ten at night to three in the morning gave no days or date, and
       // the story stayed on Monday to the end.
       // Only where the words go back past midnight, or, naming no hour, where this reply's own hours crossed it, as hours
       // over-counted on talk would put an afternoon on the next day.
-      const crossed = operation.hours_passed !== null && Math.floor(hours / 24) > Math.floor((before?.hours ?? hours) / 24);
-      const wordsRoll = from !== undefined && to !== undefined ? to < from : crossed;
+      // And always where the count was moved on to the words, as the words before may have been as far ahead.
+      const crossed = (operation.hours_passed !== null || lagged) && Math.floor(hours / 24) > Math.floor((before?.hours ?? hours) / 24);
+      const wordsRoll = (lagged && crossed) || (from !== undefined && to !== undefined ? to < from : crossed);
       // A night's words going back past midnight are the next day whatever the count, as one a hair short of it at "just past
       // midnight" never rolled, and "one in the morning" then set the clock back a whole day, where it stayed to the end.
       // Only from a day's second half, as "late at night" said of the small hours is the night already turned.
@@ -1206,6 +1223,20 @@ const HOURS: [RegExp, number][] = [
   [/evening/, 19],
   [/night/, 22],
 ];
+
+// Grey light in the night is the dawn coming, as "the window greying" after midnight named no hour; at dusk or in rain it isn't.
+const DAWN_GREY = /\bgr[ae]y(?:ing\b| light| dawn)|first gr[ae]y/;
+// A part of the day said only as what's to come, as "night, hours before dawn" isn't dawn.
+const UNTIL =
+  /\b(?:before|until|till|towards?|short of|not yet|waiting for) (?:the )?(?:\p{L}+ )?(?:dawn|first light|daybreak|sunrise|morning|noon|midday|dusk|sunset|twilight|evening|night|midnight)\b/gu;
+
+/** The hour new words say the story has reached at least, for moving on a count left behind them, or undefined where they don't say. */
+function hourAhead(timeOfDay: string, now: number) {
+  const words = timeOfDay.toLowerCase().replace(UNTIL, "");
+  // The start of the morning, as "early morning, still dark" in the small hours read as nine.
+  if (/\bearly morning\b/.test(words)) return 6;
+  return hourOf(words, now) ?? ((now >= 20 || now < 5) && DAWN_GREY.test(words) ? 5.5 : undefined);
+}
 
 const NUMBER_WORDS = ["twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven"];
 const MINUTE_WORDS: Record<string, number> = { five: 5, ten: 10, "a quarter": 15, quarter: 15, twenty: 20, "twenty-five": 25, half: 30, "three quarters": 45 };

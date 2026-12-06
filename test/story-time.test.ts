@@ -341,3 +341,61 @@ test("a bare hour reads as the part of the day its words or the clock are in, so
   // A vague word against an hour gives an hour or so either way.
   expect(refused("afternoon", 15, "a little past two", 0.1)).toBe(false);
 });
+
+test("words well ahead of a count the reply moved little move the clock on to them, and never back", () => {
+  const near = { day: 1, date: "23rd of Lowtide", timeOfDay: "near the third watch of the night", hours: 23.75 };
+  const hoursAfter = (from: NonNullable<State["storyTime"]>, operation: StateOperation) => applyOperations(at(from), [operation]).next.storyTime!.hours;
+  // A night passed to the window greying with 0.3 hours is the small hours of the next day, not just past midnight.
+  const greying = applyOperations(at(near), [set(0, null, "before the third watch ends, the window greying", 0.3)]).next.storyTime;
+  expect(greying).toMatchObject({ day: 2, date: near.date, dateDue: true });
+  expect(greying!.hours).toBeCloseTo(28.5);
+  const deep = { day: 2, date: "24th of Lowtide", timeOfDay: "deep in the night, before dawn", hours: 26.35 };
+  expect(hoursAfter(deep, set(0, null, "near dawn, before the gate is opened", 0.1))).toBeCloseTo(28.95);
+  // A bare hour is the hour itself; a broad part of the day the start of its span.
+  expect(hoursAfter({ ...DUSK, timeOfDay: "afternoon", hours: 63 }, set(0, null, "a little past seven", 0.1))).toBeCloseTo(67);
+  expect(hoursAfter({ ...DUSK, hours: 66 }, set(0, null, "night", 0.1))).toBeCloseTo(69);
+  // Not back to vague words' hour, nor on to words left behind, nor where the words are near the count.
+  expect(hoursAfter({ ...deep, timeOfDay: "past midnight" }, set(0, null, "deep in the night", 0.5))).toBeCloseTo(26.85);
+  expect(hoursAfter({ ...near, timeOfDay: "evening, by the fire" }, set(0, null, "evening, by the fire", 0.1))).toBeCloseTo(23.85);
+  expect(hoursAfter({ ...deep, hours: 28 }, set(0, null, "dawn", 0.1))).toBeCloseTo(28.1);
+  // Nor on from hours the reply itself over-counted, with the words left at the afternoon.
+  expect(hoursAfter({ ...DUSK, timeOfDay: "afternoon", hours: 63 }, set(0, null, "late afternoon", 12))).toBe(75);
+});
+
+test("a count moved on past midnight to the words rolls the day once, with the date to come", () => {
+  const small = { day: 1, date: "23rd of Lowtide", timeOfDay: "the small hours", hours: 23.5 };
+  expect(applyOperations(at(small), [set(0, null, "dawn", 0.2)]).next.storyTime).toMatchObject({ day: 2, hours: 29, dateDue: true });
+  // A sleep given half an hour.
+  const night = { ...small, timeOfDay: "night", hours: 22.5 };
+  expect(applyOperations(at(night), [set(0, null, "morning", 0.5)]).next.storyTime).toMatchObject({ day: 2, hours: 32, dateDue: true });
+  // With its day and date given, no second day.
+  expect(applyOperations(at(night), [set(1, "24th of Lowtide", "morning", 0.5)]).next.storyTime).toMatchObject({ day: 2, date: "24th of Lowtide" });
+});
+
+test("words only naming what's to come, repeated, or going back from the evening to dawn don't move the count on", () => {
+  const night = { day: 1, date: "23rd of Lowtide", timeOfDay: "night", hours: 23 };
+  // Not on to dawn, whatever day the words before dawn are read as.
+  expect(applyOperations(at(night), [set(0, null, "night, hours before dawn", 0.1)]).next.storyTime!.hours).toBeLessThanOrEqual(24);
+  expect(applyOperations(at({ ...night, hours: 21 }), [set(0, null, "night, waiting until dawn", 0.1)]).next.storyTime!.hours).toBeLessThanOrEqual(24);
+  const before = { day: 2, date: "24th of Lowtide", timeOfDay: "deep in the night, before dawn", hours: 26.35 };
+  expect(applyOperations(at(before), [set(0, null, before.timeOfDay, 0.1)]).next.storyTime!.hours).toBeCloseTo(26.45);
+  expect(applyOperations(at({ ...night, timeOfDay: "evening", hours: 19 }), [set(0, null, "dawn", 0.1)]).ignored).toEqual([
+    { op: "set_story_time", reason: "earlier than now" },
+  ]);
+  // Early morning is the start of the morning, not nine.
+  expect(
+    applyOperations(at({ ...before, timeOfDay: "the small hours", hours: 26 }), [set(0, null, "early morning, still dark", 0.1)]).next.storyTime!.hours,
+  ).toBeCloseTo(29);
+});
+
+test("grey light is dawn only in the night, so grey at dusk or in the day is no hour and isn't refused as going back", () => {
+  expect(applyOperations(at({ ...DUSK, timeOfDay: "dusk", hours: 66.5 }), [set(0, null, "the last grey light", 0.1)]).next.storyTime).toMatchObject({
+    day: 3,
+    hours: 66.6,
+  });
+  for (const words of ["overcast and grey", "a grey, wet afternoon", "grey light, rain on the shutters"]) {
+    const { next, ignored } = applyOperations(at({ ...DUSK, timeOfDay: "afternoon", hours: 62 }), [set(0, null, words, 0.1)]);
+    expect(ignored).toEqual([]);
+    expect(next.storyTime!.hours).toBeCloseTo(62.1);
+  }
+});

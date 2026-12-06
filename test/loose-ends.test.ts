@@ -1,9 +1,10 @@
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
-import { assemblePrompt, journalNote } from "../src/prompt-assembler";
+import { assemblePrompt, daysToGo, journalNote } from "../src/prompt-assembler";
 import { saveStore } from "../src/save-store";
-import { applyOperations, openingState, type State, type StateOperation } from "../src/state-applier";
+import { applyEdit, applyOperations, openingState, type State, StateOperation } from "../src/state-applier";
+import { groundedNotes } from "../src/turn-engine";
 import { logOf, narration, scriptedDice, scriptedTextProvider, startApp, tempFolder } from "./support";
 
 let folder: ReturnType<typeof tempFolder>;
@@ -31,7 +32,7 @@ const SECRET = "ZQX-SECRET";
 const THREAD = `${SECRET} a plot.`;
 const MISSING = "Where is the missing guide?";
 const SOCIAL = "The summer social is on the last day.";
-const add = (loose_end: string): StateOperation => ({ op: "add_loose_end", loose_end });
+const add = (loose_end: string, in_days: number | null = null): StateOperation => ({ op: "add_loose_end", loose_end, in_days });
 const resolve = (loose_end: string): StateOperation => ({ op: "resolve_loose_end", loose_end });
 const withEnds = (...looseEnds: string[]) => ({ ...structuredClone(openingState), looseEnds });
 const store = () => saveStore(savesDir);
@@ -79,6 +80,59 @@ test("resolve_loose_end on an item not in the list is ignored with a reason, and
   expect(ignored).toEqual([{ op: "resolve_loose_end", reason: "not there" }]);
 });
 
+const EXAM = "Ash sits the exam in a week.";
+const onDay = (day: number, state: State = openingState): State => ({
+  ...structuredClone(state),
+  storyTime: { day, date: "3rd of Thaw", timeOfDay: "morning" },
+});
+
+test("a Loose End set for a coming day keeps its story day, which a resolve or a new add without one takes away", () => {
+  const dated = applyOperations(onDay(3), [add(EXAM, 7), add(MISSING)]).next;
+  expect(dated.looseEndsDay).toEqual({ [EXAM]: 10 });
+
+  // Given again, copied exactly, it moves; given again with no day, it keeps the one it has.
+  expect(applyOperations(dated, [add(EXAM, 2)]).next.looseEndsDay).toEqual({ [EXAM]: 5 });
+  expect(applyOperations(dated, [add(EXAM)]).next.looseEndsDay).toEqual({ [EXAM]: 10 });
+
+  expect(applyOperations(dated, [resolve(EXAM)]).next.looseEndsDay).toEqual({});
+  // Taken off by the player, or reworded, it loses its day, which never comes back with the same words.
+  expect(applyEdit(dated, { edit: "looseEnd", old: EXAM, new: null }).looseEndsDay).toEqual({});
+  expect(applyEdit(dated, { edit: "looseEnd", old: EXAM, new: "Ash sits the exam on the ninth." }).looseEndsDay).toEqual({});
+  // A day that isn't a whole count of days to come, today's included, is dropped, not the Loose End.
+  for (const in_days of [0.5, 0, -1]) expect(StateOperation.parse({ op: "add_loose_end", loose_end: EXAM, in_days })).toEqual(add(EXAM));
+});
+
+test("the days to go are only for open Loose Ends still to come, the nearest three, and sent beside storyTime", () => {
+  const FAIR = "The fair opens.";
+  const state = {
+    ...onDay(5),
+    looseEnds: [EXAM, MISSING, SOCIAL, FAIR, "Gone."],
+    looseEndsDay: { [EXAM]: 12, [SOCIAL]: 5, [FAIR]: 6, [MISSING]: 4, "Taken off.": 7 },
+  };
+
+  expect(daysToGo(state)).toEqual({ days_to_go: { [SOCIAL]: 0, [FAIR]: 1, [EXAM]: 7 } });
+  expect(daysToGo(onDay(1))).toEqual({});
+  // State Upkeep sees every one it dated, so it dates none again.
+  expect(daysToGo(state, true)).toEqual({ days_to_go: { [MISSING]: -1, [SOCIAL]: 0, [FAIR]: 1, [EXAM]: 7 } });
+
+  const prompt = promptWith({ ...onDay(5), looseEnds: [EXAM], looseEndsDay: { [EXAM]: 12 } });
+  expect(prompt).toContain(`"days_to_go":{"${EXAM}":7}`);
+  expect(prompt).not.toContain("looseEndsDay");
+  expect(promptWith({ looseEnds: [EXAM] })).not.toContain('"days_to_go"');
+});
+
+test("State Upkeep may give a day to a Loose End already open only in its exact words, and one new dated Loose End over the cap", () => {
+  const SCHOLARSHIP = "Ash sits the scholarship examination at the academy in a week.";
+  const reworded = "Ash sits the scholarship examination at the academy in six days.";
+  const read = `${SCHOLARSHIP} ${reworded} Bells ring at dusk. The ferry leaves at noon. The guard meets Ash at dawn.`;
+  const state = { ...onDay(2), looseEnds: [SCHOLARSHIP] };
+
+  expect(groundedNotes([add(SCHOLARSHIP, 6), add(reworded, 6)], state, read)).toEqual([add(SCHOLARSHIP, 6)]);
+  expect(groundedNotes([add("Bells ring at dusk."), add("The ferry leaves at noon.", 2), add("The guard meets Ash at dawn.", 1)], state, read)).toEqual([
+    add("Bells ring at dusk."),
+    add("The ferry leaves at noon.", 2),
+  ]);
+});
 test("an Edit that keeps the response whole starts from the state it left, so what it changed stays though the Narrator misses it", async () => {
   const LORE = { op: "add_lore_entry", title: "The Bell", keywords: ["bell"], content: "It rings at the flood." } as StateOperation;
   play(

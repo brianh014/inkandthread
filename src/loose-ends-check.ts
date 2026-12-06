@@ -100,12 +100,14 @@ const noWorldUpdate = { lore_entries: [], removed_lore: [], world_rules: [], plo
  */
 export async function closeLooseEnds(provider: TextProvider, saves: SaveStore, id: string, signal: AbortSignal) {
   const basedOn = saves.latestMessageId(id);
-  const { looseEnds, summary } = saves.latestState(id);
+  const { looseEnds, looseEndsDay, storyTime, summary } = saves.latestState(id);
   if (looseEnds.length < CHECK_LOOSE_ENDS) return;
   const journal = journalOf(saves, id);
   const { wrote, replies } = journal;
+  // Never one whose day is still to come, as one set for tomorrow was closed as a plan whose day was over.
+  const coming = (end: string) => Object.hasOwn(looseEndsDay, end) && looseEndsDay[end]! >= (storyTime?.day ?? 1);
   // Only those it may close, as a short list is mostly ones just opened, which would count as guesses.
-  const ends = olderLooseEnds(saves, id, journal).filter((end) => !wrote("looseEnd").includes(end));
+  const ends = olderLooseEnds(saves, id, journal).filter((end) => !wrote("looseEnd").includes(end) && !coming(end));
   if (ends.length === 0) return;
   const started = Date.now();
   try {

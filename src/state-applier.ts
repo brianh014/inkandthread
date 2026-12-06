@@ -78,6 +78,11 @@ export type State = {
   pcKnown: { facts: string[]; npcs: string[]; summaries?: Record<string, string> };
   /** What the PC knows is still unresolved. Unlike a Plot Thread, the player reads these. */
   looseEnds: string[];
+  /**
+   * The story day (storyTime's day) each Loose End set for a coming day falls on, by its words, so the Narrator is told the days to go,
+   * as an exam "in a week" was sat the next morning while its date lived only in prose. A Save from before it has none.
+   */
+  looseEndsDay: Record<string, number>;
   /** The story's older Messages in about 100 words each, oldest first. The server sets each range, so a wrong memory can be traced to its source. */
   sceneMemories: SceneMemory[];
   worldBible: LoreEntry[];
@@ -148,6 +153,7 @@ export const openingState: State = {
   dead: [],
   pcKnown: { facts: [], npcs: [] },
   looseEnds: [],
+  looseEndsDay: {},
   sceneMemories: [],
   worldBible: [],
   worldRules: [],
@@ -187,6 +193,7 @@ export const StateSections = {
   dead: stringList,
   pcKnown: z.object({ facts: stringList, npcs: stringList, summaries: z.record(z.string(), z.string()).optional() }),
   looseEnds: stringList,
+  looseEndsDay: z.record(z.string(), z.number().int()),
   sceneMemories: z.array(z.object({ firstMessage: z.number().int(), lastMessage: z.number().int(), text: z.string(), gist: z.string().optional() })),
   worldBible: z.array(z.object({ title: z.string(), keywords: stringList, content: z.string(), hidden: z.string().optional(), alwaysOn: z.boolean() })),
   worldRules: stringList,
@@ -264,7 +271,22 @@ export const StateOperation = z.discriminatedUnion("op", [
   z.object({ op: z.literal("remove_known_fact"), fact: nonEmpty }),
   z.object({ op: z.literal("add_known_npc"), name: nonEmpty }),
   z.object({ op: z.literal("set_known_npc_summary"), name: nonEmpty, summary: nonEmpty }),
-  z.object({ op: z.literal("add_loose_end"), loose_end: nonEmpty }),
+  z.object({
+    op: z.literal("add_loose_end"),
+    loose_end: nonEmpty,
+    // State Upkeep's alone, as the Narrator no longer adds Loose Ends. A bad one loses only the day, not the Loose End. Never 0, as
+    // given 0, a fast Scribe dated 13 of 15 Loose Ends that were only open now, each passing the cap.
+    in_days: z
+      .number()
+      .int()
+      .min(1)
+      .nullable()
+      .default(null)
+      .catch(null)
+      .describe(
+        "only for one set for a later day, the days from where the reply ends until it; to date one loose_ends holds that days_to_go lacks, or move one the reply moves to another day, give it again copied exactly; otherwise null",
+      ),
+  }),
   z.object({ op: z.literal("resolve_loose_end"), loose_end: nonEmpty }),
   z.object({
     op: z.literal("add_lore_entry"),
@@ -431,6 +453,10 @@ function setAside(state: State, item: string, slot: SetAside["slot"]) {
   const kept = (state.inventory.setAside ?? []).filter((thing) => !sameItem(thing.item, item));
   state.inventory.setAside = [...kept, { item, slot, place: state.scene.location }].slice(-ASIDE_KEPT);
 }
+
+/** The days of the Loose Ends still open, as one taken off and later written again in the same words never gets its old day back. */
+const daysStillOpen = (looseEnds: string[], days: Record<string, number>) =>
+  Object.fromEntries(Object.entries(days).filter(([end]) => looseEnds.includes(end)));
 
 function take(list: string[], value: string) {
   const index = list.indexOf(value);
@@ -840,11 +866,16 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
       state.pcKnown.summaries = { ...state.pcKnown.summaries, [name]: operation.summary };
       return;
     }
-    case "add_loose_end":
-      addOnce(state.looseEnds, operation.loose_end);
+    case "add_loose_end": {
+      const { loose_end, in_days } = operation;
+      if (in_days !== null) state.looseEndsDay = { ...state.looseEndsDay, [loose_end]: (state.storyTime?.day ?? 1) + in_days };
+      addOnce(state.looseEnds, loose_end);
       return;
+    }
     case "resolve_loose_end":
-      return take(state.looseEnds, operation.loose_end) ? undefined : "not there";
+      if (!take(state.looseEnds, operation.loose_end)) return "not there";
+      state.looseEndsDay = daysStillOpen(state.looseEnds, state.looseEndsDay);
+      return;
     case "add_lore_entry": {
       const { title, keywords, content } = operation;
       // The Narrator only sees activated entries, so it can repeat a title innocently: keep the first, not fail the Turn.
@@ -1485,8 +1516,11 @@ export function applyEdit(state: State, edit: WorldEdit): State {
       return { ...state, recentSummary: edit.text };
     case "fact":
       return { ...state, pcKnown: { ...state.pcKnown, facts: changeList(state.pcKnown.facts, edit) } };
-    case "looseEnd":
-      return { ...state, looseEnds: changeList(state.looseEnds, edit) };
+    case "looseEnd": {
+      // shortcut: the player's rewording drops the day, as its new words may move it; carry it here if dated ones lose theirs.
+      const looseEnds = changeList(state.looseEnds, edit);
+      return { ...state, looseEnds, looseEndsDay: daysStillOpen(looseEnds, state.looseEndsDay) };
+    }
     case "npcSummary":
       return { ...state, pcKnown: { ...state.pcKnown, summaries: { ...state.pcKnown.summaries, [edit.name]: edit.text } } };
     // A replaced response can take the memory away, and with it what this names, so a miss changes nothing.
@@ -1547,7 +1581,22 @@ export function applyEdit(state: State, edit: WorldEdit): State {
       const outdated = new Set(edit.outdated);
       const pcKnown = { ...state.pcKnown, facts: state.pcKnown.facts.filter((fact) => !outdated.has(fact)) };
       const told = edit.story && { summary: edit.story.summary, summaryReplies: edit.story.replies };
-      return { ...state, ...merged, threadsNow, threadsPlan, threadsQuestion, threadsDue, npcKnows, npcParts, threadParts, looseEnds, pcKnown, ...told };
+      const looseEndsDay = daysStillOpen(looseEnds, state.looseEndsDay);
+      return {
+        ...state,
+        ...merged,
+        threadsNow,
+        threadsPlan,
+        threadsQuestion,
+        threadsDue,
+        npcKnows,
+        npcParts,
+        threadParts,
+        looseEnds,
+        looseEndsDay,
+        pcKnown,
+        ...told,
+      };
     }
     case "inventory":
       // What's set aside stays, so it's found again when it's taken back.

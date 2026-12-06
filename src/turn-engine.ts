@@ -2021,13 +2021,23 @@ export function groundedNotes<Operation extends StateOperation>(upkept: Operatio
   };
   const added = { add_known_fact: 0, add_loose_end: 0 };
   const dropped = { secret: upkept.length - told.length, repeated: 0, overMost: 0 };
-  const kept = told.filter((operation) => {
+  let redated = 0;
+  // One Loose End set for a coming day may come over the cap, as a question the same reply opened would push it out.
+  let datedOver = 0;
+  const kept = told.filter((each) => {
+    const operation: StateOperation = each;
     if (operation.op !== "add_known_fact" && operation.op !== "add_loose_end") return true;
     const { op } = operation;
     const note = operation.op === "add_known_fact" ? operation.fact : operation.loose_end;
+    const dated = operation.op === "add_loose_end" && operation.in_days !== null;
+    // A day for one already open, given again in its exact words, as its rule asks.
+    if (dated && held.add_loose_end.includes(note)) {
+      redated++;
+      return true;
+    }
     if (secretWords(note, known, read, unread).length > 0) dropped.secret++;
     else if (held[op].some((other) => sameApproach(note, other))) dropped.repeated++;
-    else if (added[op] >= MOST_NOTES[op] * (opening ? 2 : 1)) dropped.overMost++;
+    else if (added[op] >= MOST_NOTES[op] * (opening ? 2 : 1) && !(dated && datedOver++ === 0)) dropped.overMost++;
     else {
       held[op].push(note);
       added[op]++;
@@ -2036,6 +2046,7 @@ export function groundedNotes<Operation extends StateOperation>(upkept: Operatio
     return false;
   });
   if (kept.length < upkept.length) log.info("turn", "Upkeep's Journal entries dropped", dropped);
+  if (redated > 0) log.info("turn", "Loose Ends given a day", { count: redated });
   return kept;
 }
 

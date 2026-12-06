@@ -399,6 +399,9 @@ const toVersion35 = (db: Database) => {
   if (!hasColumn(db, "messages", "shown")) db.run("ALTER TABLE messages ADD COLUMN shown TEXT");
 };
 
+/** The day each dated Loose End falls on, which starts empty, so an older Save's Loose Ends have none. */
+const toVersion36 = addMissingSections;
+
 /** One step per schema version, where step N takes a Save from version N to N + 1. New Saves take them too, so they can't drift from old ones. */
 const MIGRATIONS = [
   toVersion1,
@@ -436,6 +439,7 @@ const MIGRATIONS = [
   toVersion33,
   toVersion34,
   toVersion35,
+  toVersion36,
 ];
 
 function schemaVersion(db: Database) {

@@ -135,7 +135,7 @@ A secret storyline held by the Narrator that play can reveal. Its truth is what 
 _Avoid_: Hook (alone), plot
 
 **Loose End**:
-Something the PC knows is still unresolved, such as an unanswered question, a promise, a plan, an invitation or someone still missing. It stays on the list until play settles it, makes it impossible or, for a moment, a wait or a plan, leaves it behind, closed by State Upkeep as a reply settles it, or by the Scribe at a pause once several are open, never one just opened, and the player can read and edit it in the Journal.
+Something the PC knows is still unresolved, such as an unanswered question, a promise, a plan, an invitation or someone still missing. It stays on the list until play settles it, makes it impossible or, for a moment, a wait or a plan, leaves it behind, closed by State Upkeep as a reply settles it, or by the Scribe at a pause once several are open, never one just opened, and the player can read and edit it in the Journal. One set for a coming day, such as a meeting or a test, keeps the story day it falls on, which State Upkeep gives or moves, and the Narrator is told the days to go beside Story Time for the nearest few, so it comes on its day, never sooner. A player's edit to its words drops that day.
 _Avoid_: Open thread, Plot Thread (that is secret, and says where the story could go)
 
 **Scene Memory**:

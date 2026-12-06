@@ -14,6 +14,7 @@ import {
   givenName,
   hourOf,
   isBody,
+  knownOnly,
   type ListChange,
   loreText,
   MAX_PLAN_HOURS,
@@ -406,7 +407,7 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   // Never a wait denied, as "waiting on neither" reverted a woken thread's now and left it standing still (ticket 206).
   const pcNames = pcForms.filter(Boolean).map(RegExp.escape);
   const waits = new RegExp(
-    String.raw`\b(?:if|should|unless|in case|whenever|until)\s+(?:she|he|they|anyone|someone${pcNames.map((name) => `|${name}`).join("")})\b|(?<!(?:\bnot|\bnever|\bno longer|n't|n’t|\brefuses? to|\brefused to)\s+)\bwait(?:s|ing)?\s+(?:for|on|to see|until)\b(?!\s+(?:neither|nothing|nobody|no one)\b(?![^.;]*\bbut\b))`,
+    String.raw`\b(?:if|should|unless|in case|whenever|until)\s+(?:she|he|they|anyone|someone${pcNames.map((name) => `|${name}`).join("")})\b|(?<!(?:\bnot|\bnever|\bno longer|\b(?:wo|do|does|did|is|was|are|were)n['’]t|\brefuses? to|\brefused to)\s+)\bwait(?:s|ing)?\s+(?:for|on|to see|until)\b(?!\s+(?:neither|nothing|nobody|no one)\b(?![^.;,]*\bbut\b))`,
     "iu",
   );
   const here = state.scene.location.match(/\p{L}{4,}/gu) ?? [];
@@ -700,7 +701,7 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     const now = threadsNow[truth] ?? "";
     const plan = threadsPlan[truth] ?? "";
     const without = withoutPart(truth, `${now}\n${plan}`);
-    // Listed as given a part that never reached them, from before parts were recorded only once kept.
+    // Listed as given a part that never reached them, from before parts were recorded only once kept; counted on each move that sends them.
     partsOwedAgain += without.filter((name) => given(name, state.threadParts[truth] ?? [])).length;
     // Named per thread, as a now putting someone with the PC elsewhere was over half of the nows asked again on the bench.
     const named = people(`${truth}\n${now}\n${plan}`);
@@ -965,7 +966,8 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
         else if (!isBody(state, findPerson(state.npcs, name)?.name ?? name)) {
           knows[name] = [...(knows[name] ?? []), part];
           const thread = change.thread ?? change.truth!;
-          parts[thread] = [...new Set([...(parts[thread] ?? []), name])];
+          // Not one the applier keeps nothing of, such as only what they don't know, as they'd be owed it every move.
+          if (knownOnly(part)) parts[thread] = [...new Set([...(parts[thread] ?? []), name])];
         }
       }
     const removedThreads = kept.flatMap(({ thread, now }) => (thread !== null && now === null ? [thread] : []));

@@ -1526,7 +1526,8 @@ test("a move gives no part of a thread to someone with the PC, as they learn onl
   expect(npcKnows.Kit).toEqual(["He saw a big man hold someone under.", "The vicar told him to keep quiet."]);
   expect(npcKnows["Mara Grout"]).toEqual(["She sank the boat off the point.", "Kit has told the vicar."]);
   expect(log).toContain('"withPcParts":1');
-  expect(log).toContain('"withPcParts":1');
+  // Nor is he recorded as given it, so he is asked once he leaves.
+  expect(store().latestState(id).threadParts[drowned]).not.toContain("Silas Grout");
 });
 
 test("someone with the PC gets no part, isn't counted as given one, and is asked for it once they leave", async () => {

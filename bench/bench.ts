@@ -81,8 +81,9 @@ import { liveFile, livePlay, randomStory, sendAction } from "./live";
 import { resultFiles } from "./result-files";
 import { capsOf, GENRES, type GenreKey, JUDGE_RULES, JudgeReply, MISTAKES, RUBRIC, RUBRIC_VERSION, scorePlay } from "./rubric";
 import { stateFaults } from "./state-checks";
-import { difficultyRank, leanWords, phraseRate, readLogged, textCounts } from "./text-counts";
+import { NEAR_MISS, difficultyRank, leanWords, phraseRate, readLogged, textCounts } from "./text-counts";
 import { type Call, tokenTable, tokenUse } from "./token-use";
+import { playDice, seeded } from "./dice";
 
 const BENCH = import.meta.dir;
 // The world a run plays without --world. Results from before it had a name of its own recorded it as "world.json".
@@ -316,18 +317,6 @@ const providerOf = (url: string) =>
         : /localhost|127\.0\.0\.1/.test(url)
           ? "local"
           : safe(new URL(url).host);
-
-/** A small seeded generator (mulberry32), so a play's picks and rolls repeat for the same seed. */
-function seeded(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 // ---- Cost estimate ----
 
@@ -564,6 +553,8 @@ async function beginWorld(saves: ReturnType<typeof saveStore>, url: URL, world: 
 async function openPlay(
   index: number,
   seed: number,
+  /** The world's name, mixed into the dice. */
+  world: string,
   settingsPath: string,
   folder: string,
   begin: (saves: ReturnType<typeof saveStore>, url: URL) => string | Promise<string>,
@@ -573,7 +564,7 @@ async function openPlay(
   const settings = settingsStore(settingsPath);
   const calls: Call[] = [];
   const steps: Step[] = [];
-  const roll = seeded(seed * 7919 + index);
+  const dice = playDice(seed, index, world);
   // The log goes to the play's folder, and only warnings and up to the terminal.
   // Never rotated, as the counts below read the whole play from it.
   startLog("verbose", folder, Number.POSITIVE_INFINITY);
@@ -597,8 +588,8 @@ async function openPlay(
     // unless --draw, which draws on local ComfyUI only.
     imageAdapter: fakeImages,
     localImages: draw && !fake ? undefined : fakeImages,
-    dice: () => Math.floor(roll() * 20) + 1,
-    nearMissMargin: 3,
+    dice,
+    nearMissMargin: NEAR_MISS,
     moveWorld: !callbacksFile,
     offerChoices: !callbacksFile,
     port: 0,
@@ -864,8 +855,13 @@ async function play(
   folder: string,
 ) {
   const pick = seeded(seed * 1000 + index);
-  const { server, saves, id, first, replayed, send, latestNarrator, settle, close, finish } = await openPlay(index, seed, settingsPath, folder, (saves, url) =>
-    beginWorld(saves, url, world),
+  const { server, saves, id, first, replayed, send, latestNarrator, settle, close, finish } = await openPlay(
+    index,
+    seed,
+    basename(worldFile),
+    settingsPath,
+    folder,
+    (saves, url) => beginWorld(saves, url, world),
   );
   // Spread across the play, so each comes after some story; a short play may fit fewer.
   // None in a replay, which tests only the Turn that went wrong.
@@ -1265,7 +1261,7 @@ async function build() {
   const { theme, ...given } = idea.save;
   let built: z.infer<typeof World> | undefined;
   try {
-    const { close } = await openPlay(1, 1, settingsPath, folder, async (saves, url) => {
+    const { close } = await openPlay(1, 1, basename(out), settingsPath, folder, async (saves, url) => {
       const id = await randomStory(url, theme, given);
       built = worldOf(saves, id);
       return id;
@@ -1307,12 +1303,20 @@ async function live() {
   if (!flag("--yes") && prompt("Start? [y/N]")?.trim().toLowerCase() !== "y") fail("Not started.");
 
   let built: z.infer<typeof World> | undefined;
-  const opened = await openPlay(1, Number(option("--seed") ?? 1), settingsPath, folder, async (saves, url) => {
-    if (given) return beginWorld(saves, url, given);
-    const id = await randomStory(url, theme);
-    built = worldOf(saves, id);
-    return id;
-  });
+  // shortcut: random worlds of one theme share dice at one --seed, as the world is built after; vary --seed to compare their Checks.
+  const opened = await openPlay(
+    1,
+    Number(option("--seed") ?? 1),
+    random ? `random-${theme ?? "any"}` : basename(worldFile),
+    settingsPath,
+    folder,
+    async (saves, url) => {
+      if (given) return beginWorld(saves, url, given);
+      const id = await randomStory(url, theme);
+      built = worldOf(saves, id);
+      return id;
+    },
+  );
   const world = (built ?? given)!;
   writeFileSync(join(folder, "world.json"), JSON.stringify(world, null, 2));
   const { server, id, first, send, settle, close } = opened;

@@ -432,8 +432,8 @@ export function askedOfDead(choices: string[], { scene, dead }: Pick<State, "sce
 const ITEM_END = /\s*(?:[,;(]|\b(?:with|for|in|on|from|to|at|by|inside|under|that|which)\b).*$/iu;
 const QUANTITY = /^(?:pair|set|piece|handful|bunch|couple|sheaf|bundle|stack|string)$/u;
 // A noun without its plural ending, as "boots" is a boot and "boxes" a box, but "cases" a case, not a "cas".
-// shortcut: -s and -es only, so "knives" isn't a knife and "buses" not a bus; widen if fair Choices drop.
-const stem = (noun: string) => noun.replace(/(?<=\p{L}{2}(?:ss|x|z|ch|sh))es$|(?<=\p{L}{3}[^s])s$/u, "");
+// shortcut: -s and -es only, so "knives" isn't a knife, and "buses" and "potatoes" aren't a bus or potato; widen if fair Choices drop.
+const stem = (noun: string) => noun.replace(/(?<=\p{L}(?:ss|x|z|ch|sh))es$|(?<=\p{L}{2}[^s])s$/u, "");
 // The noun in any number, as a whole word.
 const named = (noun: string) => new RegExp(String.raw`(?<![\p{L}\p{N}])${RegExp.escape(stem(noun))}(?:s|es)?(?![\p{L}\p{N}])`, "iu");
 const headNoun = (item: string) => {
@@ -459,16 +459,18 @@ const ON_ME = (noun: string) => {
   );
 };
 
-// The words naming a place, not "the" nor a common one such as "corner", so going "back to the corner" isn't going to the inn.
+// The words naming a place, not "the" nor "her", so going to her room isn't going to the inn.
 const placeWords = (place: string) =>
-  (place.toLowerCase().match(/\p{L}+/gu) ?? []).filter((word) => word.length >= 3 && !/^(?:the|and|her|his|its|our|their|your)$/u.test(word) && !common(word));
+  (place.toLowerCase().match(/\p{L}+/gu) ?? []).filter((word) => word.length >= 3 && !/^(?:the|and|her|his|its|our|their|your)$/u.test(word));
+// Going somewhere, as "go back to" or "hurry to", so "tell Mara and show her the ring" isn't going to Mara's.
+const GOING = String.raw`\b(?:go|goes|head|heads|return|returns|hurry|hurries|run|runs|ride|rides|walk|walks|make my way)\b`;
 
 /**
  * The thing set aside elsewhere that each Choice claims is on the PC, as a wrapper left on a table two places back was offered as
  * kept in the PC's sleeve, and picked. Never where it was left, as picking it up is fair, nor when something held is one or the
  * reply names it, as the reply may have handed it back before State Upkeep records it. Going back for it, or asking after it, is fair.
- * shortcut: a place word before the deed counts as going there, so "sit at the table and read the letter" is kept for a letter
- * left on another table; look for a going verb too if such Choices get through.
+ * shortcut: going toward any word of the place before the deed counts as going there, so "walk to the table and read the
+ * letter" is kept for a letter left on another table, and only the first deed is judged; compare whole places if such get through.
  * shortcut: by its head noun and the place's exact words, so a reworded room of the same place drops a fair pick-up, and a thing
  * given to someone is judged by where it was given, not where they are; compare places by their words, or record who has it, if
  * fair Choices drop.
@@ -484,7 +486,7 @@ export function leftBehind(choices: string[], { inventory, scene }: Pick<State, 
   // Not once the Choice first goes where it was left, as "go back to the inn and read the letter".
   const claims = (choice: string, { noun, place }: (typeof away)[number]) => {
     const deed = ON_ME(noun).exec(choice);
-    return deed && !place.some((word) => named(word).test(choice.slice(0, deed.index)));
+    return deed && !place.some((word) => new RegExp(String.raw`${GOING}.*${named(word).source}`, "iu").test(choice.slice(0, deed.index)));
   };
   return choices.map((choice) => away.find((thing) => claims(choice, thing))?.noun);
 }

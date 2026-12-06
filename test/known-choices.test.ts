@@ -376,12 +376,18 @@ test("a Choice claiming a thing the PC left elsewhere is on them is dropped, but
         { item: "sample cases", slot: "carrying" as const, place: "The station" },
         { item: "notes", slot: "carrying" as const, place: "The station" },
         { item: "boxes of tea", slot: "carrying" as const, place: "The station" },
+        { item: "keys", slot: "carrying" as const, place: "The station" },
       ],
     },
     scene: atGate.scene,
   };
-  expect(leftBehind(["I open the sample case.", "I read my note.", "I open the box."], cases, "She does not answer.")).toEqual(["cases", "notes", "boxes"]);
-  // Going first to where it was left is fair, but not a name or plain word of the place after the deed, nor a deed with nothing before it.
+  expect(leftBehind(["I open the sample case.", "I read my note.", "I open the box.", "I use the key."], cases, "She does not answer.")).toEqual([
+    "cases",
+    "notes",
+    "boxes",
+    "keys",
+  ]);
+  // Going first to where it was left is fair, even a place of plain words, but not a name or word of the place without going there.
   const ring = {
     inventory: {
       wearing: [],
@@ -389,6 +395,7 @@ test("a Choice claiming a thing the PC left elsewhere is on them is dropped, but
       setAside: [
         { item: "letters from home", slot: "carrying" as const, place: "The inn" },
         { item: "silver ring", slot: "wearing" as const, place: "Mara's cottage kitchen" },
+        { item: "map", slot: "carrying" as const, place: "The back room" },
       ],
     },
     scene: atGate.scene,
@@ -400,11 +407,14 @@ test("a Choice claiming a thing the PC left elsewhere is on them is dropped, but
         "Show Mara the ring.",
         "Read the letter in the inn's back room.",
         "Hurry to Mara's and put on the ring.",
+        "Tell Mara the truth and show her the ring.",
+        "Go back and unfold the map.",
+        "Sit in the back room and unfold the map.",
       ],
       ring,
       "",
     ),
-  ).toEqual([undefined, "ring", "letters", undefined]);
+  ).toEqual([undefined, "ring", "letters", undefined, "ring", undefined, "map"]);
   // Sent to the Choices call only once something is set aside.
   expect(leftSent({ inventory })).toEqual({ left: inventory.setAside.map(({ item, place }) => ({ item, place })) });
   expect(leftSent({ inventory: { wearing: [], carrying: [] } })).toEqual({});

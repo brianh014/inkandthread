@@ -183,7 +183,7 @@ ${FULL_OPENING}`;
  * can't leave the prompt uncovered. A missed memory just leaves the window longer. Before any memory the window starts at
  * `memoryStart`, unless a Revert went back past that, when the latest Messages stand in for what was there.
  */
-function messageWindow(messages: Message[], sceneMemories: SceneMemory[], memoryStart: number, windowMessages = WINDOW_MESSAGES) {
+export function messageWindow(messages: Message[], sceneMemories: SceneMemory[], memoryStart: number, windowMessages = WINDOW_MESSAGES) {
   const covered = sceneMemories.at(-1)?.lastMessage;
   if (covered !== undefined) return messages.filter(({ id }) => id > covered);
   const start = messages.findIndex(({ id }) => id >= memoryStart);

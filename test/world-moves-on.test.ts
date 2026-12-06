@@ -765,7 +765,7 @@ test("a first now, and an add's, stand without the sentences that give a secret 
   const poisoned = "Pike the fishwife poisoned the well to drive the ferryman out.";
   play(
     narration(
-      "Ash walks the quay.",
+      "Ash walks the quay up to the square.",
       { op: "add_npc", name: "Silas Grout", appearance: "a huge man" },
       { op: "add_npc", name: "Pike", appearance: "a fishwife" },
       { op: "set_scene", location: "The quay", visible_cast: [] },
@@ -780,6 +780,7 @@ test("a first now, and an add's, stand without the sentences that give a secret 
       },
       {
         ...change(null, "Pike has poisoned the well at the square. The square is quiet.", poisoned),
+        mark: { lore: "The square", text: "The well water tastes bitter." },
         knows: [{ name: "Pike", knows: "She tipped something into the well." }],
       },
     ),
@@ -788,19 +789,26 @@ test("a first now, and an add's, stand without the sentences that give a secret 
   const id = store().create({
     worldBrief: "A harbour town",
     pc: { name: "Ash" },
-    opening: { scene: { location: "The quay", visibleCast: [] }, summary: "", plotThreads: [drowned], worldBible: [] },
+    opening: {
+      scene: { location: "The quay", visibleCast: [] },
+      summary: "",
+      plotThreads: [drowned],
+      worldBible: [{ title: "The square", keywords: ["square", "cobbles", "pump"], content: "Cobbles round a well.", alwaysOn: false }],
+    },
   });
 
   const log = await logOf(async () => {
     for (const input of ["I walk.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
   }, "info");
 
-  expect(log).toContain('"secretsHeldBack":3');
+  expect(log).toContain('"secretsHeldBack":2');
   const { threadsNow, threadsPlan, threadsDue } = store().latestState(id);
-  expect(threadsNow[drowned]).toBe("he is mending nets at the slip.");
+  expect(threadsNow[drowned]).toBe("He is mending nets at the slip.");
   expect(threadsPlan[drowned]).toBeUndefined();
   expect(threadsDue[drowned]).toBeUndefined();
   expect(threadsNow[poisoned]).toBe("The square is quiet.");
+  // Nor the mark of a now cut down, which may tell what was left out.
+  expect(store().latestState(id).worldBible[0]!.content).toBe("Cobbles round a well.");
 });
 
 test("a now with only a fault that mostly misfires is not asked again though its old now has a fault too, which is logged", async () => {

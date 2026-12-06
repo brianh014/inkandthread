@@ -495,6 +495,7 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     const was = threadsNow[thread] ?? "";
     return !shownDone(plan, was, now) && !shownDone(plan, was, shown);
   };
+  const sentencesOf = (text: string) => text.split(/(?<=[.!?;])\s+|\n+/);
   /** Why a now or plan can't stand: it waits on the PC, puts someone with the PC somewhere else, hands its people a secret, or tells as done a plan whose people were with the PC. */
   const nowFaults = (kept: ThreadMove[]) =>
     kept.flatMap((change) => {
@@ -507,21 +508,20 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
       if (here.length > 0 && pcsPeopleAct(change.now).some((clause) => !here.some((word) => mentions(clause, word)))) faults.push(SOMEWHERE_ELSE);
       if (named.length > 0 && secretWords(both, secrets, theirs(named, change)).length > 0) faults.push(SECRET);
       // Its plan too, as a plan for someone to tell the PC a secret was spent by another who wasn't told it.
-      if (both.split(/(?<=[.!?;])\s+|\n+/).some((sentence) => toldPc.test(sentence) && secretWords(sentence, secrets, pcKnew).length > 0)) faults.push(PC_TOLD);
+      if (sentencesOf(both).some((sentence) => toldPc.test(sentence) && secretWords(sentence, secrets, pcKnew).length > 0)) faults.push(PC_TOLD);
       const plan = change.thread === null ? "" : (threadsPlan[change.thread] ?? "");
       if (withPc(plan) && tellsDone(plan, threadsNow[change.thread!] ?? "", change.now))
         faults.push("a now tells as done a plan whose people were with the PC");
       return faults;
     });
-  const sentencesOf = (text: string) => text.split(/(?<=[.!?;])\s+|\n+/);
   /**
-   * The sentences of a now and its plan that the two secret checks fault, each by its own test, an add's own truth counted
-   * secret too, as it isn't among the threads yet.
+   * The sentences of a now and its plan that the two secret checks fault, each by its own test, the truths the reply adds
+   * counted secret too, as they aren't among the threads yet.
    */
-  const leaks = (change: ThreadMove) => {
+  const leaks = (change: ThreadMove, added: string[]) => {
     const plan = keepsPlan(change) ? "" : (change.plan ?? "");
     const named = people(`${change.now}\n${plan}`);
-    const hidden = change.thread === null ? `${secrets}\n${change.truth}` : secrets;
+    const hidden = [secrets, ...added].join("\n");
     const known = named.length > 0 ? theirs(named, change) : null;
     return [...sentencesOf(change.now ?? ""), ...sentencesOf(plan)].filter(
       (sentence) =>
@@ -899,21 +899,30 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     // An add has no old one to keep, so it stands, as does a thread with no now yet, such as one a World Change just rewrote.
     const reverted = sent.filter((change) => change.thread !== null && change.now !== null && !!threadsNow[change.thread]?.trim() && faulted(change));
     // Yet without the sentences that give away a secret, as a first now that told one stood, counted as known from then on, and
-    // reached the Turn (ticket 228). One left empty reads as no now yet, and a plan left empty drops with its hour.
+    // reached the Turn (ticket 228). One left empty reads as no now yet, and its plan drops with its hour, as a plan with no now
+    // reads as a deed out of nowhere; so does a plan left empty, and the now's mark, which may tell what was left out. Whether the
+    // old plan stands is read before the cut, as a cut sentence may be the one that showed its deed done.
     let heldBack = 0;
+    const added = sent.filter(adds).map(({ truth }) => truth!);
+    const planHeld = new Map<ThreadMove, boolean>();
     const kept = sent
       .filter((change) => !reverted.includes(change))
       .map((change) => {
-        const out = change.now === null ? [] : leaks(change);
+        const out = change.now === null ? [] : leaks(change, added);
         if (out.length === 0) return change;
-        heldBack += out.length;
-        const without = (text: string) =>
-          sentencesOf(text)
+        heldBack++;
+        const without = (text: string) => {
+          const left = sentencesOf(text)
             .filter((sentence) => !out.includes(sentence))
             .join(" ");
+          return left.charAt(0).toUpperCase() + left.slice(1);
+        };
         const now = without(change.now!);
-        const plan = keepsPlan(change) ? change.plan : now.trim() && change.plan ? without(change.plan) : "";
-        return plan?.trim() ? { ...change, now, plan } : { ...change, now, plan: null, plan_in_hours: null };
+        const holds = keepsPlan(change);
+        const plan = holds ? change.plan : now.trim() && change.plan ? without(change.plan) : "";
+        const cut = plan?.trim() ? { ...change, now, plan, mark: null } : { ...change, now, plan: null, plan_in_hours: null, mark: null };
+        planHeld.set(cut, holds);
+        return cut;
       });
     // Yet the parts it gave those its thread owes one stand, as a part is of the truth, not the now, and a re-ask for a part was
     // thrown away with the faulted now it repeated. Only theirs, as anyone else's could carry the secret the now was faulted for.
@@ -962,7 +971,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     // A deed whose time came, given again as the plan, is dropped with its hour, as a deed put off once was put off again.
     // A plan whose hour is still ahead stands, with its hour, as moves re-timed one again and again before it came, or swapped it
     // for the same goal in other words.
-    const locked = new Set(kept.filter(keepsPlan));
+    const locked = new Set(kept.filter((change) => planHeld.get(change) ?? keepsPlan(change)));
     const notTaken = [...locked].filter((change) => change.plan && change.plan !== threadsPlan[change.thread!]).length;
     // Never one with the PC or those with them for a deed that wasn't, as that is word of the deed reaching the PC, which the prompt
     // asks for and which tells the deed in its words: a plan for the PC's new companion was dropped on two (ticket 212). Not by the
@@ -1157,7 +1166,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       dropped: countOf(faults),
       ...(nowFaults(kept).length > 0 && { nowsKept: countOf(nowFaults(kept)) }),
       ...(reverted.length > 0 && { nowsReverted: reverted.length }),
-      // Sentences of nows and plans with no old now to keep, left out for giving a secret away.
+      // Nows with no old now to keep that had sentences, theirs or their plan's, left out for giving a secret away.
       ...(heldBack > 0 && { secretsHeldBack: heldBack }),
       ...(overflow > 0 && { overflow }),
       ms: Date.now() - started,

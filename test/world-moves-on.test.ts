@@ -1207,6 +1207,26 @@ test("a plan whose hour is ahead gives way when the move shows its deed done ear
   expect(state.threadsDue[THIEF]).toBe(15);
 });
 
+test("a plan whose hour is ahead gives way when the move's now tells part of its deed and its plan the rest, but not when re-timed", async () => {
+  const plan = "The thief will row the skiff to the chapel, burn the ledger and flee.";
+  const split = { ...change(THIEF, "The thief has rowed the skiff out past the harbour wall."), plan: "The thief will burn the ledger in the chapel." };
+  // The now's word in the plan too, as the deed put off with the skiff readied.
+  const retimed = { ...change(THIEF, "The thief has bailed the skiff."), plan: "The thief will row the skiff to the chapel at midnight." };
+  // A later part of the deed in the now and an earlier one in the plan, as the deed reworded and put off.
+  const reworded = { ...change(THIEF, "The thief hides the ledger under his coat."), plan: "The thief will row to the chapel at midnight." };
+  const logs: string[] = [];
+  for (const each of [split, retimed, reworded]) {
+    play(narration("Ash waits.", hoursOn(4, "noon")), moved({ ...each, plan_in_hours: 3 }), narration("Ash waits on."));
+    const id = planned(20, plan);
+    logs.push(await logOf(async () => expect((await turn(id, "I wait.")).ok).toBe(true), "info"));
+    expect((await turn(id, "I wait on.")).ok).toBe(true);
+    const kept = each !== split;
+    expect(store().latestState(id)).toMatchObject({ threadsPlan: { [THIEF]: kept ? plan : each.plan }, threadsDue: { [THIEF]: kept ? 20 : 15 } });
+  }
+  expect(logs[0]).toContain('"planSplit":1');
+  expect(logs[1]).toContain('"planKept":1');
+});
+
 test("a plan is its doer's, the person it names first, so one aimed at someone with the PC keeps its hour", async () => {
   play(narration("Kit comes down the dock to Ash.", { op: "set_scene", location: "The dock", visible_cast: ["Kit"] }));
   const plan = "At dusk Thorne will take Kit from the dock.";

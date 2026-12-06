@@ -18,9 +18,15 @@ const hash = (text: string) => [...text].reduce((h, char) => Math.imul(h ^ char.
 /**
  * A play's d20, 1 to 20, with the world mixed into its seed, so plays of different worlds at one --seed don't share one roll
  * sequence (shared luck read as a trend by thirds), while the same flags still roll the same dice. Not the Narrator, so two
- * models on one world meet the same rolls, which keeps luck out of comparing them. Choice picks keep the plain seed, so the same flags pick the same Choices.
+ * models on one world meet the same rolls, which keeps luck out of comparing them.
  */
 export function playDice(seed: number, index: number, world: string) {
   const roll = seeded(((seed * 7919 + index) >>> 0) ^ hash(world));
   return () => Math.floor(roll() * 20) + 1;
+}
+
+/** A play's Choice picks, the world mixed in as the dice do, so worlds at one --seed don't share one pattern of picks (ticket 205). */
+export function playPicks(seed: number, index: number, world: string) {
+  // Their own hash of the world, as at --seed 0 the plain one would give the dice's stream.
+  return seeded(((seed * 1000 + index) >>> 0) ^ hash(`${world} picks`));
 }

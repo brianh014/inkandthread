@@ -84,7 +84,7 @@ test("at the world's moving on the Scribe adds Lore for what the replies establi
   expect(bible.find(({ title }) => title === "Mother Gray")).toMatchObject({ keywords: ["Mother Gray", "ferrywoman", "the ferry"], alwaysOn: false });
   expect(bible.find(({ title }) => title === "Gulls")?.content).toBe("Gulls nest on the dome.");
   expect(bible.find(({ title }) => title === "The gull roost")?.keywords).toEqual(["gull roost", "the roost", "dome roost"]);
-  expect(log).toContain('"named":3,"added":2,"rewritten":0,"removed":0,"dropped":3,"unkeyed":1');
+  expect(log).toContain('"named":3,"added":2,"rewritten":0,"refused":0,"dropped":3,"unkeyed":1');
   // Thinking off, as a few entries need little.
   expect(scribe.thinkingOff[scribe.prompts.findIndex((prompt) => JSON.stringify(prompt).includes("latest_replies"))]).toBe(true);
   // The Scribe never reads a thread's secret.
@@ -92,7 +92,7 @@ test("at the world's moving on the Scribe adds Lore for what the replies establi
   folder.remove();
 });
 
-test("the Scribe sees the content of entries the replies name, never a hidden part nor an always-on one, and rewrites or removes those they contradict", async () => {
+test("the Scribe sees the content of entries the replies name, never a hidden part nor an always-on one, and rewrites, never removes, one they contradict", async () => {
   const own = tempFolder();
   const savesDir = join(own.path, "Saves");
   const settings = settingsStore(join(own.path, "settings.json"));
@@ -118,12 +118,13 @@ test("the Scribe sees the content of entries the replies name, never a hidden pa
       entries: [],
       changed: [
         { title: "the well", content: "The well has filled again since the rains returned to the city." },
+        // Never removed, as an ended state still needs recalling.
         { title: "Ferry toll", content: null },
         // Its open content may be a cover for its hidden part, so it is never shown.
         { title: "The lighthouse", content: null },
         // What World Moves On marked changed out of sight, so it is never shown.
         { title: "The harbour", content: null },
-        // A blank is nothing, not a removal.
+        // A blank tells nothing.
         { title: "The bridge", content: "" },
         // Not named in the replies, nor always-on, so never shown and never changed.
         { title: "The tower", content: null },
@@ -182,11 +183,10 @@ test("the Scribe sees the content of entries the replies name, never a hidden pa
     keywords: ["well", "old well"],
     content: "The well has filled again since the rains returned to the city.",
   });
-  expect(bible.some(({ title }) => title === "Ferry toll")).toBe(false);
   expect(bible.find(({ title }) => title === "The lighthouse")).toMatchObject({ hidden: "Its keeper signals smugglers." });
-  for (const title of ["The tower", "The harbour", "The bridge"]) expect(bible.map((entry) => entry.title)).toContain(title);
+  for (const title of ["Ferry toll", "The tower", "The harbour", "The bridge"]) expect(bible.map((entry) => entry.title)).toContain(title);
   expect(bible.map(({ title }) => title)).toContain("The drowned city");
-  expect(log).toContain('"added":0,"rewritten":1,"removed":1');
+  expect(log).toContain('"added":0,"rewritten":1,"refused":6');
   const sent = JSON.stringify(scribe.prompts.find((prompt) => JSON.stringify(prompt).includes("latest_replies")));
   expect(sent).toContain("dry since the drought");
   expect(sent).not.toContain("leans over the harbour");

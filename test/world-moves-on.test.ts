@@ -1672,6 +1672,36 @@ test("someone given only what they don't know of a thread holds that as their pa
   expect(told.prompts.some((prompt) => prompt.some(({ content }) => content.includes("threadUnknowing")))).toBe(false);
 });
 
+test("someone sharing a surname with one given only what they don't know is still asked for their part", async () => {
+  const drowned = "Silas Grout drowned the harbourmaster while Martha Grout slept.";
+  const part = "He held the harbourmaster under.";
+  const told = play(
+    narration("Ash walks to the quay.", { op: "set_scene", location: "The quay", visible_cast: [] }, nextDay()),
+    moved({ ...change(drowned, "Grout digs a grave."), knows: [{ name: "Silas Grout", knows: part }] }),
+  );
+  const id = store().create({
+    worldBrief: "A harbour town",
+    pc: { name: "Ash" },
+    opening: {
+      inventory: { wearing: [], carrying: [] },
+      scene: { location: "The church", visibleCast: [] },
+      summary: "",
+      worldRules: [],
+      plotThreads: [drowned],
+      worldBible: [],
+      npcs: [
+        { name: "Silas Grout", appearance: "a huge man" },
+        { name: "Martha Grout", appearance: "a thin woman" },
+      ],
+      threadUnknowing: { [drowned]: ["Martha Grout"] },
+    },
+  });
+
+  expect((await turn(id, "I walk.")).ok).toBe(true);
+
+  expect(JSON.parse(told.prompts.at(-1)!.at(-1)!.content).plot_threads[0].without_part).toEqual(["Silas Grout"]);
+});
+
 test("a move asks no part of the dead, as a dead man was asked what he knew", async () => {
   const drowned = "Silas Grout drowned Tobias Crane on the vicar's orders.";
   const told = play(

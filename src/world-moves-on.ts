@@ -379,10 +379,12 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     state.npcs.map(({ name }) => name).filter((name) => !isBody(state, name) && nameForms(name).some((form) => mentions(text, form, "u")));
   // Their part held, not only listed, as someone with the PC was listed for a part that never reached them (ticket 206).
   // shortcut: by any part they hold, not this thread's; keep parts by thread if a second thread's part goes missing.
-  // Or given only what they don't know of it, which npcKnows keeps nothing of, as they were asked for it every move.
+  // Or given only what they don't know of it, which npcKnows keeps nothing of, as they were asked for it every move. By the one
+  // person, not a shared word of a name, as nothing else stands behind it and a culprit shares his wife's surname.
+  // shortcut: for good, though a later now may put them at the thread's centre; clear it when the now changes if that shows.
   const holdsPart = (name: string, truth: string) =>
     (given(name, state.threadParts[truth] ?? []) && Object.hasOwn(state.npcParts, name) && state.npcParts[name]!.length > 0) ||
-    given(name, state.threadUnknowing[truth] ?? []);
+    (state.threadUnknowing[truth] ?? []).some((other) => (findPerson(state.npcs, other)?.name ?? other) === name);
   // Not someone with the PC, whose part a move drops, so they aren't asked every move but are once they leave.
   const withoutPart = (truth: string, now: string) =>
     people(`${truth}\n${now}`).filter((name) => !holdsPart(name, truth) && !state.scene.visibleCast.includes(name));

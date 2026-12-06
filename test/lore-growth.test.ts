@@ -35,7 +35,11 @@ test("at the world's moving on the Scribe adds Lore for what the replies establi
         { title: "Mother Gray", keywords: ["Mother Gray", "ferrywoman", "the ferry"], content: "She has kept the ferry since the flood." },
         { title: "Gulls", keywords: ["gull", "gulls", "birds"], content: "Gulls are spies." },
         // Keyed to an older entry's title, which would recall it whenever that is named.
-        { title: "The gull roost", keywords: ["Gulls", "gull roost", "the roost", "dome roost"], content: "The roost sits on the dome's broken north rib." },
+        {
+          title: "The gull roost",
+          keywords: ["the gulls", "gull roost", "the roost", "dome roost"],
+          content: "The roost sits on the dome's broken north rib.",
+        },
         // Left with one keyword once those that are another entry's title, this reply's own included, go.
         { title: "The dome", keywords: ["Gulls", "Mother Gray", "dome"], content: "The dome cracked in the flood and leans to the north." },
         // Tells no more than its name.

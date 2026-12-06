@@ -11,6 +11,14 @@ First list in named the places, people, groups, customs, things and past events 
 // Fewer words than this tell little more than the entry's name.
 const MIN_WORDS = 8;
 
+// A name as compared with others, so "North Gate sergeant" is "The North Gate Sergeant" and "gate-house book" "The Gate House Book".
+const nameOf = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/-/g, " ")
+    .replace(/^(the|an?) /, "")
+    .trim();
+
 // A broken entry is dropped, not the whole reply, as State Upkeep's are.
 const Reply = z.object({ named: z.preprocess((named) => named ?? [], z.array(z.string())), entries: z.array(LoreEntryReply.nullable().catch(null)) });
 
@@ -49,18 +57,17 @@ export async function growLore(provider: TextProvider, saves: SaveStore, id: str
     });
     // No keyword that is another entry's title, as one keyed to a person's name was recalled whenever they were named, pinning the
     // mood of the scene it was written in to them; it is still found by its own words, if three are left, as an entry needs.
-    const others = [...state.worldBible, ...entries].flatMap((entry) => (entry ? [entry.title.toLowerCase()] : []));
+    const others = [...state.worldBible, ...entries].flatMap((entry) => (entry ? [nameOf(entry.title)] : []));
     const unkeyed = entries.map((entry) => {
-      const keywords = entry?.keywords.filter((word) => word.toLowerCase() === entry.title.toLowerCase() || !others.includes(word.toLowerCase()));
+      const keywords = entry?.keywords.filter((word) => nameOf(word) === nameOf(entry.title) || !others.includes(nameOf(word)));
       return entry && keywords && keywords.length >= 3 ? { ...entry, keywords } : null;
     });
     // An entry's title or keyword, as a title an entry's keyword already finds is the same thing again.
-    const titles = new Set(state.worldBible.flatMap(({ title, keywords }) => [title, ...keywords].map((word) => word.toLowerCase())));
+    const titles = new Set(state.worldBible.flatMap(({ title, keywords }) => [title, ...keywords].map(nameOf)));
     // Never one already there, as a World Change replaces the entry with its title, nor one that tells nothing, such as "Owen
     // Price has a book he can read", as a fifth to two-fifths of what the Scribe added was that thin.
     const added = unkeyed.filter(
-      (entry) =>
-        entry !== null && entry.content.split(/\s+/).length >= MIN_WORDS && !titles.has(entry.title.toLowerCase()) && titles.add(entry.title.toLowerCase()),
+      (entry) => entry !== null && entry.content.split(/\s+/).length >= MIN_WORDS && !titles.has(nameOf(entry.title)) && titles.add(nameOf(entry.title)),
     );
     if (added.length > 0)
       saves.addWorldChange(id, basedOn, [

@@ -608,19 +608,29 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
    * Whether a thread keeps the plan it has, whatever the move gave: one whose hour is still ahead, as moves re-timed one again
    * and again before it came, or swapped it for the same goal in other words. It gives way once the move's own now or the latest
    * replies show its deed done, by two of its words, as one kept fell due again for a ledger already burned, and one shared word
-   * ("radio") freed a plan to be put off again. So does one whose deed the move split, its now telling part of it and its new
-   * plan the rest, each by a word of the deed the other lacks, as a dealer kept "will take a rickshaw and sign the register"
-   * after his now had him in the rickshaw and the move's plan had him sign (ticket 229). A re-timed deed has the now's word too.
+   * ("radio") freed a plan to be put off again. So does one whose deed the move split, its now telling an earlier part of it and
+   * its new plan a later one, each by words of the deed the other lacks, as a dealer kept "will take a rickshaw and sign the
+   * register" after his now had him in the rickshaw and the move's plan had him sign (ticket 229). A re-timed deed has the now's
+   * word too, and a reworded one names no later part. Never one of someone with the PC, whose deed only the page tells.
    * shortcut: done by words, so a now that only readies the deed frees it; compare by meaning if moves slip through that way.
    */
-  const keepsPlan = ({ thread, now, plan: next }: ThreadMove) => {
+  const splitPlan = ({ thread, now, plan: next }: ThreadMove) => {
+    if (thread === null || now === null || !next || !ahead.has(thread)) return false;
+    const plan = threadsPlan[thread]!;
+    if (withPc(plan)) return false;
+    const was = threadsNow[thread] ?? "";
+    const at = (word: string) => plan.search(wholeWord(word, "iu"));
+    const words = deedWords(plan).filter((word) => !mentions(was, word));
+    const only = (text: string, other: string) => words.filter((word) => echoes([word], text) > 0 && echoes([word], other) === 0).map(at);
+    const [done, rest] = [only(now, next), only(next, now)];
+    return done.length > 0 && rest.length > 0 && Math.max(...done) < Math.min(...rest);
+  };
+  const keepsPlan = (change: ThreadMove) => {
+    const { thread, now } = change;
     if (thread === null || now === null || !ahead.has(thread)) return false;
     const plan = threadsPlan[thread]!;
     const was = threadsNow[thread] ?? "";
-    const words = deedWords(plan).filter((word) => !mentions(was, word));
-    const only = (text: string, other: string) => words.filter((word) => echoes([word], text) > 0 && echoes([word], other) === 0).length > 0;
-    const split = !!next && only(now, next) && only(next, now);
-    return !split && !shownDone(plan, was, now) && !shownDone(plan, was, shown);
+    return !splitPlan(change) && !shownDone(plan, was, now) && !shownDone(plan, was, shown);
   };
   /** Why a now or plan can't stand: it waits on the PC, puts someone with the PC somewhere else, hands its people a secret, or tells as done a plan whose people were with the PC. */
   const nowFaults = (kept: ThreadMove[]) =>
@@ -1060,6 +1070,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     // for the same goal in other words.
     const locked = new Set(kept.filter(keepsPlan));
     const notTaken = [...locked].filter((change) => change.plan && change.plan !== threadsPlan[change.thread!]).length;
+    const planSplit = kept.filter(splitPlan).length;
     // Never one with the PC or those with them for a deed that wasn't, as that is word of the deed reaching the PC, which the prompt
     // asks for and which tells the deed in its words: a plan for the PC's new companion was dropped on two (ticket 212). Not by the
     // now telling the deed, as a now telling why it didn't happen has the same words.
@@ -1242,6 +1253,8 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       ...(followUps > 0 && { followUps }),
       // Plans the move gave for threads whose plan stood, so were not taken.
       ...(notTaken > 0 && { planKept: notTaken }),
+      // Plans still ahead the move split, its now telling part of the deed and its plan the rest.
+      ...(planSplit > 0 && { planSplit }),
       ...(withoutParts > 0 && { withoutPart: withoutParts }),
       ...(unknowingParts > 0 && { unknowingParts }),
       // The Spark the threads it added were handed, which is a fixed phrase, never story text.

@@ -1212,15 +1212,19 @@ test("a plan whose hour is ahead gives way when the move's now tells part of its
   const split = { ...change(THIEF, "The thief has rowed the skiff out past the harbour wall."), plan: "The thief will burn the ledger in the chapel." };
   // The now's word in the plan too, as the deed put off with the skiff readied.
   const retimed = { ...change(THIEF, "The thief has bailed the skiff."), plan: "The thief will row the skiff to the chapel at midnight." };
-  play(narration("Ash waits.", hoursOn(4, "noon")), moved({ ...split, plan_in_hours: 3 }), narration("Ash waits on."));
-  const id = planned(20, plan);
-  const other = planned(20, plan);
-  for (const input of ["I wait.", "I wait on."]) expect((await turn(id, input)).ok).toBe(true);
-  play(narration("Ash waits.", hoursOn(4, "noon")), moved({ ...retimed, plan_in_hours: 12 }), narration("Ash waits on."));
-  for (const input of ["I wait.", "I wait on."]) expect((await turn(other, input)).ok).toBe(true);
-
-  expect(store().latestState(id)).toMatchObject({ threadsPlan: { [THIEF]: split.plan }, threadsDue: { [THIEF]: 15 } });
-  expect(store().latestState(other)).toMatchObject({ threadsPlan: { [THIEF]: plan }, threadsDue: { [THIEF]: 20 } });
+  // A later part of the deed in the now and an earlier one in the plan, as the deed reworded and put off.
+  const reworded = { ...change(THIEF, "The thief hides the ledger under his coat."), plan: "The thief will row to the chapel at midnight." };
+  const logs: string[] = [];
+  for (const each of [split, retimed, reworded]) {
+    play(narration("Ash waits.", hoursOn(4, "noon")), moved({ ...each, plan_in_hours: 3 }), narration("Ash waits on."));
+    const id = planned(20, plan);
+    logs.push(await logOf(async () => expect((await turn(id, "I wait.")).ok).toBe(true), "info"));
+    expect((await turn(id, "I wait on.")).ok).toBe(true);
+    const kept = each !== split;
+    expect(store().latestState(id)).toMatchObject({ threadsPlan: { [THIEF]: kept ? plan : each.plan }, threadsDue: { [THIEF]: kept ? 20 : 15 } });
+  }
+  expect(logs[0]).toContain('"planSplit":1');
+  expect(logs[1]).toContain('"planKept":1');
 });
 
 test("a plan is its doer's, the person it names first, so one aimed at someone with the PC keeps its hour", async () => {

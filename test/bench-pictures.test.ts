@@ -128,4 +128,12 @@ test("a stored prompt is renumbered to today's order, and one whose portrait isn
   // The Narrator's own likeness sentence goes too, and a last sentence that isn't one stays.
   expect(renumbered("The person from image 1 kneels. Same faces as the images, dressed as written.", [null], [])).toBe("A person kneels.");
   expect(renumbered("The person from image 1 kneels. Rain falls.", [null], [])).toBe("A person kneels. Rain falls.");
+  expect(
+    renumbered(
+      `The person from image 1 reads "Closed."
+${LIKENESS}`,
+      [null],
+      [],
+    ),
+  ).toBe('A person reads "Closed."');
 });

@@ -173,8 +173,10 @@ export function renumbered(prompt: string, was: Pictured, now: Pictured) {
   });
   if (was.length === 0 || was.some((person) => now.includes(person))) return text;
   // A prompt drawn with portraits ends with a likeness sentence, the app's or the Narrator's, which names the images.
-  const sentences = text.split(/(?<=[.!?])\s+/);
-  return /\bimages?\b/i.test(sentences.at(-1)!) ? sentences.slice(0, -1).join(" ") : text;
+  // shortcut: takes the last sentence for it; store the likeness sentence apart with the scene if a Narrator's runs to two.
+  const end = [...text.matchAll(/[.!?]["'”’)\]]*\s+/g)].at(-1);
+  const start = end ? end.index + end[0].length : 0;
+  return /\b(images?|portraits?|references?)\b/i.test(text.slice(start)) ? text.slice(0, start).trimEnd() : text;
 }
 
 type Drew = Pick<Run, "seeds" | "pictures">;

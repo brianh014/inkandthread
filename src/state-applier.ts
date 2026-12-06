@@ -908,27 +908,28 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
       const entry = state.worldBible.find((lore) => lore.title === title);
       // Always-on entries bypass the token budget, so the Narrator can't grow one.
       if (entry?.alwaysOn) return;
-      const before = entry ? wordsOf(entry.content) : new Set<string>();
       if (entry) Object.assign(entry, { keywords, content });
       else state.worldBible.push({ title, keywords, content, alwaysOn: false });
-      // Each sentence of a secret the rewrite has told, its words mostly among those the rewrite added, is no longer kept, so
-      // play can settle it; the rest stays kept, as dropping the whole lost what was never told. By added words, as the entry's
-      // own names are always in it. shortcut: splits only at . ! ? then a space, so a quote's end or "Mr." joins sentences, the
-      // safe side; split better if an untold part is dropped with a told one.
+      // Each sentence of a secret the content now tells, most of its words and at least two in it, is no longer kept, so play
+      // can settle it; the rest stays kept, as dropping the whole lost what was never told. Not by the title's words, which a
+      // short sentence about the entry's own always shares. shortcut: splits at . ! ? then a space, but not after a short
+      // capitalised word ("Mr."), and a quote's end joins sentences, the safe side; split better if an untold part goes with a told one.
       if (entry?.hidden) {
-        const added = wordsOf(content).difference(before);
-        const pieces = entry.hidden.split(/(?<=[.!?])(\s+)/);
-        let told = 0;
+        const own = wordsOf(title);
+        const told = wordsOf(content).difference(own);
+        const pieces = entry.hidden.split(/(?<=[.!?])(?<!\b\p{Lu}\p{Ll}{0,2}\.)(\s+)/u);
+        let dropped = 0;
         for (let at = 0; at < pieces.length; at += 2) {
-          const secret = [...wordsOf(pieces[at]!)];
-          if (secret.length === 0 || secret.filter((word) => added.has(word)).length * 2 < secret.length) continue;
+          const secret = [...wordsOf(pieces[at]!).difference(own)];
+          const shared = secret.filter((word) => told.has(word)).length;
+          if (shared < 2 || shared * 2 < secret.length) continue;
           pieces[at] = pieces[at + 1] = "";
-          told++;
+          dropped++;
         }
         const kept = pieces.join("").trim();
         if (kept) entry.hidden = kept;
         else delete entry.hidden;
-        threads.secretsTold = (threads.secretsTold ?? 0) + told;
+        threads.secretsTold = (threads.secretsTold ?? 0) + dropped;
       }
       return;
     }

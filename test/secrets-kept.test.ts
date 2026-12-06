@@ -156,6 +156,16 @@ test("a rewrite telling part of a secret drops only the sentences it told, and a
   const { next, secretsTold } = applyOperations(state, [{ op: "update_lore_entry", title: "The cellar", keywords: ["cellar"], content }]);
   expect(next.worldBible[0]!.hidden).toBe("Someone has used both for years, and the wells ring as they pass. The cellar floods.");
   expect(secretsTold).toBe(2);
+
+  // Told over two rewrites, it goes once the content holds it, and "Mr." doesn't end a sentence.
+  const told = `${content} Mr. Hale has used both for years, and the wells ring as they pass.`;
+  const later = applyOperations(next, [{ op: "update_lore_entry", title: "The cellar", keywords: ["cellar"], content: told }]);
+  expect(later.next.worldBible[0]!.hidden).toBe("The cellar floods.");
+  const hale = { ...cellar, hidden: "Mr. Hale keeps the key. The cellar floods." };
+  const named = applyOperations({ ...state, worldBible: [hale] }, [
+    { op: "update_lore_entry", title: "The cellar", keywords: ["cellar"], content: `${cellar.content} Hale keeps the key.` },
+  ]);
+  expect(named.next.worldBible[0]!.hidden).toBe("The cellar floods.");
 });
 
 test("a label written loosely still finds its thread, and a quoted truth is matched as before", () => {

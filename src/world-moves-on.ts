@@ -162,22 +162,19 @@ export const echoes = (words: string[], text: string) => words.filter((word) => 
  */
 export const sameDeed = (old: string, plan: string) => echoes(deedWords(old), plan) >= 2;
 
-// A plan's doer and its verb of intent, after any clause leading them, as "the thief will" in "Once the gate is shut, the thief will".
-const doerPart = (plan: string) =>
-  plan
-    .match(/^[^.!?]*?\b(?:will|shall|means|intends|plans|is to)\b/u)?.[0]
-    .split(",")
-    .at(-1) ?? "";
-
 /**
- * Whether a new plan is an old one's deed put off, as sameDeed, but never by the doers' role words, as "the thief will sell the
- * ledger" is no put-off "the thief will rob the stacks for the ledger" (ticket 235). Kept when the cut leaves the old deed fewer
- * than two words, as "the widow will visit Crane" put off to noon is still caught.
+ * Whether a new plan is an old one's deed put off, as sameDeed, but by the words after the old plan's verb of intent, never by its
+ * doer's role or a clause leading it: "the thief will sell the ledger" is no put-off of "the thief will rob the stacks for the
+ * ledger" (ticket 235). A deed of fewer than two words there is compared as sameDeed, without the verb, so "the widow will visit
+ * Crane" put off to noon is still caught.
+ * shortcut: the verbs of intent are a list, and a short deed still counts its doer and leading clause; compare by meaning if the
+ * bench shows a new deed dropped so.
  */
 export function samePlan(old: string, plan: string) {
-  const doers = new Set(deedWords(`${doerPart(old)} ${doerPart(plan)}`));
-  const words = deedWords(old).filter((word) => !doers.has(word));
-  return echoes(words.length >= 2 ? words : deedWords(old), plan) >= 2;
+  const at = old.match(/\b(?:will|shall|means|intends|plans|is going to|is to)\b/u);
+  const deed = at?.index === undefined ? [] : deedWords(old.slice(at.index + at[0].length));
+  const words = deed.length >= 2 ? deed : deedWords(old).filter((word) => !at?.[0].includes(word));
+  return echoes(words, plan) >= 2;
 }
 
 /**

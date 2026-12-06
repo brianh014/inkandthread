@@ -1368,8 +1368,12 @@ test("a new plan of the same doer is put off only by its deed's words, never by 
     samePlan("Once the guards leave the gate, the thief will take the ledger.", "Once the guards leave the gate, the thief will take the ledger at dawn."),
   ).toBe(true);
   expect(samePlan("The thief means to rob the stacks for the ledger.", "The thief means to sell the ledger.")).toBe(false);
-  // A deed of one word besides its doer keeps the doer's role, so a short deed put off is still caught.
+  expect(samePlan("The thief, desperate now, will rob the stacks for the ledger.", "The thief, desperate now, will sell the ledger.")).toBe(false);
+  // The deed's own words count wherever the new plan puts them, its doer's place included.
+  expect(samePlan("The courier will carry the letter to the magistrate.", "The letter will reach the magistrate at noon.")).toBe(true);
+  // A deed of one word besides its doer keeps the doer's role, so a short deed put off is still caught, but never by the verb of intent.
   expect(samePlan("The widow will visit Crane.", "The widow will visit Crane at noon.")).toBe(true);
+  expect(samePlan("The widow means to visit Crane.", "The widow means to warn Crane.")).toBe(false);
   // A reply telling the deed still counts its doer's role.
   expect(sameDeed("The thief will steal the ledger.", "At last the thief stole the ledger.")).toBe(true);
 });

@@ -379,8 +379,10 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     state.npcs.map(({ name }) => name).filter((name) => !isBody(state, name) && nameForms(name).some((form) => mentions(text, form, "u")));
   // Their part held, not only listed, as someone with the PC was listed for a part that never reached them (ticket 206).
   // shortcut: by any part they hold, not this thread's; keep parts by thread if a second thread's part goes missing.
+  // Or given only what they don't know of it, which npcKnows keeps nothing of, as they were asked for it every move.
   const holdsPart = (name: string, truth: string) =>
-    given(name, state.threadParts[truth] ?? []) && Object.hasOwn(state.npcParts, name) && state.npcParts[name]!.length > 0;
+    (given(name, state.threadParts[truth] ?? []) && Object.hasOwn(state.npcParts, name) && state.npcParts[name]!.length > 0) ||
+    given(name, state.threadUnknowing[truth] ?? []);
   // Not someone with the PC, whose part a move drops, so they aren't asked every move but are once they leave.
   const withoutPart = (truth: string, now: string) =>
     people(`${truth}\n${now}`).filter((name) => !holdsPart(name, truth) && !state.scene.visibleCast.includes(name));
@@ -965,6 +967,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     };
     // Recorded as given only where the part was kept, as someone it was dropped for was never asked again (ticket 206).
     const parts: Record<string, string[]> = {};
+    const unknowing: Record<string, string[]> = {};
     for (const change of [...kept, ...partsKept])
       for (const { name, knows: part } of change.now === null ? [] : change.knows) {
         if (!/\p{L}/u.test(name) || !/\p{L}/u.test(part)) continue;
@@ -973,8 +976,9 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
         else if (!isBody(state, findPerson(state.npcs, name)?.name ?? name)) {
           knows[name] = [...(knows[name] ?? []), part];
           const thread = change.thread ?? change.truth!;
-          // Not one the applier keeps nothing of, such as only what they don't know, as they'd be owed it every move.
-          if (knownOnly(part)) parts[thread] = [...new Set([...(parts[thread] ?? []), name])];
+          // One the applier keeps nothing of, only what they don't know, apart, as the old-Save heal would owe a part in parts again.
+          const into = knownOnly(part) ? parts : unknowing;
+          into[thread] = [...new Set([...(into[thread] ?? []), name])];
         }
       }
     const removedThreads = kept.flatMap(({ thread, now }) => (thread !== null && now === null ? [thread] : []));
@@ -1032,7 +1036,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       content,
       hidden: null,
     }));
-    if (kept.length > 0 || Object.keys(parts).length > 0 || Object.keys(question).length > 0)
+    if (kept.length > 0 || Object.keys(parts).length > 0 || Object.keys(unknowing).length > 0 || Object.keys(question).length > 0)
       saves.addWorldChange(id, basedOn, [
         {
           edit: "world",
@@ -1043,6 +1047,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
           due,
           knows,
           parts,
+          unknowing,
           made: 0,
           moved: true,
         },
@@ -1050,6 +1055,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     const holds = first ? firstHeld : { held: heldNow, again: heldAgain };
     if (holds.held.length > 0) heldOnce.set(id, new Set([...heldBefore, ...holds.held]));
     const withoutParts = partsMissing([...kept, ...partsKept]);
+    const unknowingParts = Object.values(unknowing).flat().length;
     const namedPlans = Object.values(plan).filter((text) => doersNamed.has(text)).length;
     const removed = kept.filter(({ now }) => now === null);
     const keptNows = kept.filter(({ thread, now }) => thread !== null && now !== null && now.trim() === threadsNow[thread]?.trim());
@@ -1112,6 +1118,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       // Plans the move gave for threads whose plan stood, so were not taken.
       ...(notTaken > 0 && { planKept: notTaken }),
       ...(withoutParts > 0 && { withoutPart: withoutParts }),
+      ...(unknowingParts > 0 && { unknowingParts }),
       // The Spark the threads it added were handed, which is a fixed phrase, never story text.
       ...(kept.some(adds) && { spark }),
       // A try thought past the limit, after which the next was asked to think not at all.

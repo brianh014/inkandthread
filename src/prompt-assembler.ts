@@ -584,6 +584,7 @@ export function assembleTurn({
     // Only World Moves On's bookkeeping: the parts themselves are in npcKnows.
     threadParts: _parts,
     npcParts: _given,
+    threadUnknowing: _unknowing,
     // The clock's bookkeeping too: World Moves On reads them, and each repeats every thread's truth as its key.
     threadsQuestion: _questions,
     threadsDue: _due,

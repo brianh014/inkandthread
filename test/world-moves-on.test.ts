@@ -1625,6 +1625,53 @@ test("someone listed as given a part that never reached them is owed it again on
   expect(log).toContain('"partsOwedAgain":1');
 });
 
+test("someone given only what they don't know of a thread holds that as their part, and isn't asked for it again", async () => {
+  const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
+  const told = play(
+    narration(
+      "Ash walks the quay.",
+      { op: "add_npc", name: "Silas Grout", appearance: "a huge man" },
+      { op: "add_npc", name: "Ferryman", appearance: "an old man" },
+      { op: "set_scene", location: "The church", visible_cast: [] },
+      nextDay(),
+    ),
+    moved({
+      ...change(drowned, "Grout digs a grave by the Ferryman's hut."),
+      knows: [
+        { name: "Silas Grout", knows: "He held the harbourmaster under." },
+        { name: "Ferryman", knows: "He does not know who drowned the harbourmaster." },
+      ],
+    }),
+    narration("Ash prays.", nextDay("3rd of Thaw")),
+    moved(change(drowned, "Grout digs a grave by the Ferryman's hut.")),
+  );
+  const id = store().create({
+    worldBrief: "A harbour town",
+    pc: { name: "Ash" },
+    opening: {
+      inventory: { wearing: [], carrying: [] },
+      scene: { location: "The quay", visibleCast: [] },
+      summary: "",
+      worldRules: [],
+      plotThreads: [drowned],
+      worldBible: [],
+    },
+  });
+
+  const log = await logOf(async () => {
+    for (const input of ["I walk.", "I pray."]) expect((await turn(id, input)).ok).toBe(true);
+  }, "info");
+
+  const moves = told.prompts.filter((prompt) => prompt[0]!.content.startsWith("You plot the hidden side")).map((prompt) => JSON.parse(prompt.at(-1)!.content));
+  expect(moves[1].plot_threads[0].without_part).toBeUndefined();
+  const state = store().latestState(id);
+  expect(state.threadUnknowing[drowned]).toEqual(["Ferryman"]);
+  expect(state.npcKnows.Ferryman).toBeUndefined();
+  expect(log).toContain('"unknowingParts":1');
+  // Only World Moves On's bookkeeping, never sent to the Narrator.
+  expect(told.prompts.some((prompt) => prompt.some(({ content }) => content.includes("threadUnknowing")))).toBe(false);
+});
+
 test("a move asks no part of the dead, as a dead man was asked what he knew", async () => {
   const drowned = "Silas Grout drowned Tobias Crane on the vicar's orders.";
   const told = play(

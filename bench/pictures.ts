@@ -14,7 +14,7 @@ import { comfyImages } from "../src/comfyui";
 import { localIsSetUp } from "../src/graph-builder";
 import type { ImageAdapter } from "../src/image-adapter";
 import { imagePipeline, pcLooks, pcNow } from "../src/image-pipeline";
-import { saveStore } from "../src/save-store";
+import { imageType, saveStore } from "../src/save-store";
 import { settingsStore } from "../src/settings-store";
 
 const ROOT = dirname(import.meta.dir);
@@ -199,6 +199,10 @@ function judgePairs(nameA: string, nameB: string) {
 // Beside the judge's folder, not in it, so the judge never sees which side is which.
 const keyOf = (folder: string) => `${resolve(folder)}.key.json`;
 
+/** A portrait's file for the judge, named by its real format, as an upload can be a JPEG or WebP that some readers refuse as .png. */
+export const portraitFile = (world: string, person: string | null, bytes: Uint8Array) =>
+  `portraits/${safe(world)}-${safe(person ?? "pc")}.${imageType(bytes)?.split("/")[1] ?? "png"}`;
+
 const opened = new Map<string, ReturnType<typeof openSaves>>();
 /** The scene's story, prompt and people, once before its pairs. */
 function sceneHeader(set: z.infer<typeof PictureSet>, world: string, message: number, folder: string) {
@@ -212,7 +216,7 @@ function sceneHeader(set: z.infer<typeof PictureSet>, world: string, message: nu
         ? pcLooks(pcNow(pc, state), state.inventory.wearing)
         : (state.npcs.find(({ name }) => name === person)?.appearance ?? "(not in the Lore)");
     const portrait = saves.portraitOf(id, person);
-    const file = `portraits/${safe(world)}-${safe(person ?? "pc")}.png`;
+    const file = portrait ? portraitFile(world, person, portrait.bytes) : "";
     if (portrait) writeFileSync(join(folder, file), plainPng(portrait.bytes));
     return `- ${person ?? `${pc.name} (the PC)`}: ${looks}${portrait ? ` Portrait: ${file}` : " (no portrait)"}`;
   });

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { better, type Drawn, type Key, marginOf, PictureSet, pairUp, plainPng, SEEDS, tally } from "../bench/pictures";
+import { better, type Drawn, type Key, marginOf, PictureSet, pairUp, plainPng, portraitFile, SEEDS, tally } from "../bench/pictures";
 
 const drawn = (file: string): Drawn => {
   const [, world, message, seed] = file.match(/^(.+)-M(\d+)-s(\d+)\.png$/)!;
@@ -86,4 +86,8 @@ test("a PNG loses its text chunks, where ComfyUI writes the graph it ran, and ke
   const png = new Uint8Array([...head, ...chunk("IHDR", [9]), ...chunk("tEXt", [7, 7]), ...chunk("IDAT", [5]), ...chunk("IEND", [])]);
   expect([...plainPng(png)]).toEqual([...head, ...chunk("IHDR", [9]), ...chunk("IDAT", [5]), ...chunk("IEND", [])]);
   expect(plainPng(new Uint8Array([1, 2, 3]))).toEqual(new Uint8Array([1, 2, 3]));
+});
+
+test("a portrait's file is named by its real format, so an uploaded JPEG isn't a .png", () => {
+  expect(portraitFile("adventure", null, new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("portraits/adventure-pc.jpeg");
 });

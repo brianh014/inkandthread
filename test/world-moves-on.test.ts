@@ -1526,6 +1526,84 @@ test("a move gives no part of a thread to someone with the PC, as they learn onl
   expect(npcKnows.Kit).toEqual(["He saw a big man hold someone under.", "The vicar told him to keep quiet."]);
   expect(npcKnows["Mara Grout"]).toEqual(["She sank the boat off the point.", "Kit has told the vicar."]);
   expect(log).toContain('"withPcParts":1');
+  // Nor is he recorded as given it, so he is asked once he leaves.
+  expect(store().latestState(id).threadParts[drowned]).not.toContain("Silas Grout");
+});
+
+test("someone with the PC gets no part, isn't counted as given one, and is asked for it once they leave", async () => {
+  const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
+  const told = play(
+    narration(
+      "Ash meets the ferryman.",
+      { op: "add_npc", name: "Silas Grout", appearance: "a huge man" },
+      { op: "add_npc", name: "Ferryman", appearance: "an old man" },
+      { op: "set_scene", location: "The quay", visible_cast: ["Ferryman"] },
+      nextDay(),
+    ),
+    moved({
+      ...change(drowned, "Grout paid the Ferryman to forget the boat."),
+      knows: [
+        { name: "Silas Grout", knows: "He held the harbourmaster under." },
+        { name: "Ferryman", knows: "Grout paid him to forget the boat." },
+      ],
+    }),
+    narration("Ash watches the ferry.", nextDay("3rd of Thaw")),
+    moved(change(drowned, "Grout paid the Ferryman to forget the boat, and digs a grave.")),
+    narration("Ash walks to the church.", { op: "set_scene", location: "The church", visible_cast: [] }, nextDay("4th of Thaw")),
+    moved({
+      ...change(drowned, "Grout paid the Ferryman to forget the boat, and digs a grave."),
+      knows: [{ name: "Ferryman", knows: "Grout paid him to forget the boat." }],
+    }),
+  );
+  const id = store().create({
+    worldBrief: "A harbour town",
+    pc: { name: "Ash" },
+    opening: {
+      inventory: { wearing: [], carrying: [] },
+      scene: { location: "The quay", visibleCast: [] },
+      summary: "",
+      worldRules: [],
+      plotThreads: [drowned],
+      worldBible: [],
+    },
+  });
+
+  for (const input of ["I meet him.", "I watch.", "I walk."]) expect((await turn(id, input)).ok).toBe(true);
+
+  const moves = told.prompts.filter((prompt) => prompt[0]!.content.startsWith("You plot the hidden side")).map((prompt) => JSON.parse(prompt.at(-1)!.content));
+  // While he is with the PC he isn't owed one, so no move asks him for it; once he has left, the next does.
+  expect(moves[1].plot_threads[0].without_part).toBeUndefined();
+  expect(moves[2].plot_threads[0].without_part).toEqual(["Ferryman"]);
+  expect(store().latestState(id).npcKnows.Ferryman).toEqual(["Grout paid him to forget the boat."]);
+});
+
+test("someone listed as given a part that never reached them is owed it again once they are away from the PC", async () => {
+  const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
+  const part = "He held the harbourmaster under for the vicar.";
+  const told = play(
+    narration("Ash walks to the quay.", { op: "set_scene", location: "The quay", visible_cast: [] }, nextDay()),
+    moved({ ...change(drowned, "Grout digs a grave."), knows: [{ name: "Silas Grout", knows: part }] }),
+  );
+  const id = store().create({
+    worldBrief: "A harbour town",
+    pc: { name: "Ash" },
+    opening: {
+      inventory: { wearing: [], carrying: [] },
+      scene: { location: "The graveyard", visibleCast: ["Silas Grout"] },
+      summary: "",
+      worldRules: [],
+      plotThreads: [drowned],
+      worldBible: [],
+      npcs: [{ name: "Silas Grout", appearance: "a huge man" }],
+      threadParts: { [drowned]: ["Silas Grout"] },
+    },
+  });
+
+  const log = await logOf(async () => expect((await turn(id, "I meet him.")).ok).toBe(true), "info");
+
+  expect(JSON.parse(told.prompts.at(-1)!.at(-1)!.content).plot_threads[0].without_part).toEqual(["Silas Grout"]);
+  expect(store().latestState(id).npcKnows["Silas Grout"]).toEqual([part]);
+  expect(log).toContain('"partsOwedAgain":1');
 });
 
 test("a move asks no part of the dead, as a dead man was asked what he knew", async () => {
@@ -1629,6 +1707,76 @@ test("a now that waits on the PC, puts someone with the PC elsewhere or gives th
     expect(again).toContain(why);
   expect(log).toContain("Nows asked again");
   expect(store().latestState(id).threadsNow[drowned]).toBe(committed);
+});
+
+test("a now that denies waiting stands, while one that waits on the PC is asked again", async () => {
+  const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
+  const denied = "Grout digs a fresh grave by the yew, waiting on no one; he is not waiting for the vicar and won't wait for the tide.";
+  const told = play(narration("Ash walks to the quay.", nextDay()), moved(change(drowned, denied)), narration("Ash waits."));
+  const id = store().create({
+    worldBrief: "A harbour town",
+    pc: { name: "Ash" },
+    opening: {
+      inventory: { wearing: [], carrying: [] },
+      scene: { location: "The quay", visibleCast: [] },
+      summary: "",
+      worldRules: [],
+      plotThreads: [drowned],
+      worldBible: [],
+    },
+  });
+
+  const log = await logOf(async () => {
+    for (const input of ["I walk.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
+  }, "info");
+
+  expect(told.prompts).toHaveLength(3);
+  expect(log).not.toContain("Nows asked again");
+  expect(store().latestState(id).threadsNow[drowned]).toBe(denied);
+});
+
+test("a now waiting for nothing but the PC still waits on the PC", async () => {
+  const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
+  const told = play(
+    narration("Ash walks to the quay.", nextDay()),
+    moved(change(drowned, "Grout sits by the yew, waiting for nothing but Ash's answer.")),
+    moved(change(drowned, "Grout digs a fresh grave by the yew.")),
+    narration("Ash waits."),
+  );
+  const id = store().create({
+    worldBrief: "A harbour town",
+    pc: { name: "Ash" },
+    opening: {
+      inventory: { wearing: [], carrying: [] },
+      scene: { location: "The quay", visibleCast: [] },
+      summary: "",
+      worldRules: [],
+      plotThreads: [drowned],
+      worldBible: [],
+    },
+  });
+
+  const log = await logOf(async () => {
+    for (const input of ["I walk.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
+  }, "info");
+
+  expect(log).toContain("Nows asked again");
+  expect(store().latestState(id).threadsNow[drowned]).toBe("Grout digs a fresh grave by the yew.");
+});
+
+test("a part someone already knew word for word is held as their part", () => {
+  const secret = "He held the harbourmaster under for the vicar.";
+  const state = { ...openingState, npcs: [{ name: "Ferryman", appearance: "" }], plotThreads: ["The drowning."], npcKnows: { Ferryman: [secret] } };
+  const given = applyEdit(state, {
+    edit: "world",
+    update: { lore_entries: [], removed_lore: [], world_rules: [], plot_threads: [] },
+    knows: { Ferryman: [secret] },
+    parts: { "The drowning.": ["Ferryman"] },
+    moved: true,
+  });
+
+  expect(given.npcParts.Ferryman).toEqual([secret]);
+  expect(given.npcKnows.Ferryman).toEqual([secret]);
 });
 
 test("a now still faulted when asked again keeps that thread's old now and plan, while the move's other changes stand", async () => {

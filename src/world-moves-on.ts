@@ -14,6 +14,7 @@ import {
   givenName,
   hourOf,
   isBody,
+  knownOnly,
   type ListChange,
   loreText,
   MAX_PLAN_HOURS,
@@ -328,6 +329,7 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   const doersNamed = new Set<string>();
   let pcParts = 0;
   let withPcParts = 0;
+  let partsOwedAgain = 0;
   // Why a change can't be used, named so the log and the request to write it again both say which.
   const fault = (change: ThreadMove, index: number, all: ThreadMove[]) => {
     if (change.thread !== null && !plotThreads.includes(change.thread)) return "a change misquotes a thread";
@@ -375,7 +377,13 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   // Not the dead, as a dead man was asked twice for what he knew.
   const people = (text: string) =>
     state.npcs.map(({ name }) => name).filter((name) => !isBody(state, name) && nameForms(name).some((form) => mentions(text, form, "u")));
-  const withoutPart = (truth: string, now: string) => people(`${truth}\n${now}`).filter((name) => !given(name, state.threadParts[truth] ?? []));
+  // Their part held, not only listed, as someone with the PC was listed for a part that never reached them (ticket 206).
+  // shortcut: by any part they hold, not this thread's; keep parts by thread if a second thread's part goes missing.
+  const holdsPart = (name: string, truth: string) =>
+    given(name, state.threadParts[truth] ?? []) && Object.hasOwn(state.npcParts, name) && state.npcParts[name]!.length > 0;
+  // Not someone with the PC, whose part a move drops, so they aren't asked every move but are once they leave.
+  const withoutPart = (truth: string, now: string) =>
+    people(`${truth}\n${now}`).filter((name) => !holdsPart(name, truth) && !state.scene.visibleCast.includes(name));
   /** How many people a reply leaves with no part: of each open thread it keeps, the ones it gave none, and of each it adds, all it names. */
   const partsMissing = (kept: ThreadMove[]) => {
     const missing = (lacking: string[], change?: ThreadMove) => lacking.filter((name) => !given(name, change?.knows.map(({ name }) => name) ?? [])).length;
@@ -396,9 +404,10 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   let partsAsked = false;
   let partless: ReturnType<typeof sorted> | undefined;
   // A now that waits on the PC, as nows said "deal with her if she presses" for 45 rounds and no thread ever moved to its end.
+  // Never a wait denied, as "waiting on neither" reverted a woken thread's now and left it standing still (ticket 206).
   const pcNames = pcForms.filter(Boolean).map(RegExp.escape);
   const waits = new RegExp(
-    String.raw`\b(?:if|should|unless|in case|whenever|until)\s+(?:she|he|they|anyone|someone${pcNames.map((name) => `|${name}`).join("")})\b|\bwait(?:s|ing)?\s+(?:for|on|to see|until)\b`,
+    String.raw`\b(?:if|should|unless|in case|whenever|until)\s+(?:she|he|they|anyone|someone${pcNames.map((name) => `|${name}`).join("")})\b|(?<!(?:\bnot|\bnever|\bno longer|\b(?:wo|do|does|did|is|was|are|were)n['’]t|\brefuses? to|\brefused to)\s+)\bwait(?:s|ing)?\s+(?:for|on|to see|until)\b(?!\s+(?:neither|nothing|nobody|no one)\b(?![^.;,]*\bbut\b))`,
     "iu",
   );
   const here = state.scene.location.match(/\p{L}{4,}/gu) ?? [];
@@ -692,6 +701,8 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     const now = threadsNow[truth] ?? "";
     const plan = threadsPlan[truth] ?? "";
     const without = withoutPart(truth, `${now}\n${plan}`);
+    // Listed as given a part that never reached them, from before parts were recorded only once kept; counted on each move that sends them.
+    partsOwedAgain += without.filter((name) => given(name, state.threadParts[truth] ?? [])).length;
     // Named per thread, as a now putting someone with the PC elsewhere was over half of the nows asked again on the bench.
     const named = people(`${truth}\n${now}\n${plan}`);
     const withPcNow = named.filter((name) => state.scene.visibleCast.includes(name));
@@ -945,18 +956,20 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       const person = findPerson(state.npcs, name)?.name;
       return thread !== null && person !== undefined && state.scene.visibleCast.includes(person);
     };
+    // Recorded as given only where the part was kept, as someone it was dropped for was never asked again (ticket 206).
+    const parts: Record<string, string[]> = {};
     for (const change of [...kept, ...partsKept])
-      for (const { name, knows: part } of change.now === null ? [] : change.knows)
+      for (const { name, knows: part } of change.now === null ? [] : change.knows) {
         if (!/\p{L}/u.test(name) || !/\p{L}/u.test(part)) continue;
-        else if (more(change, name)) withPcParts++;
+        if (more(change, name)) withPcParts++;
         // Never the dead, who learn nothing more.
-        else if (!isBody(state, findPerson(state.npcs, name)?.name ?? name)) knows[name] = [...(knows[name] ?? []), part];
-    const parts = Object.fromEntries(
-      [...kept, ...partsKept].flatMap(({ thread, truth, now, knows }) => {
-        const names = knows.filter(({ name, knows }) => /\p{L}/u.test(name) && /\p{L}/u.test(knows)).map(({ name }) => name);
-        return now === null || names.length === 0 ? [] : [[thread ?? truth!, names] as const];
-      }),
-    );
+        else if (!isBody(state, findPerson(state.npcs, name)?.name ?? name)) {
+          knows[name] = [...(knows[name] ?? []), part];
+          const thread = change.thread ?? change.truth!;
+          // Not one the applier keeps nothing of, such as only what they don't know, as they'd be owed it every move.
+          if (knownOnly(part)) parts[thread] = [...new Set([...(parts[thread] ?? []), name])];
+        }
+      }
     const removedThreads = kept.flatMap(({ thread, now }) => (thread !== null && now === null ? [thread] : []));
     const question = {
       ...Object.fromEntries(Object.entries(await asking).filter(([truth]) => !removedThreads.includes(truth))),
@@ -1069,6 +1082,8 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       ...(pcParts > 0 && { pcParts }),
       // More parts of a thread the move gave someone with the PC, dropped.
       ...(withPcParts > 0 && { withPcParts }),
+      // People owed a part again that an older move recorded as given but dropped.
+      ...(partsOwedAgain > 0 && { partsOwedAgain }),
       // Plans that named their doer only as he or she, and were given their name.
       ...(namedPlans > 0 && { plansNamed: namedPlans }),
       // Loose Ends sent as what the PC waits on, and people sent as dropped out, with how many of each it used.

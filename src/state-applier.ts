@@ -1562,7 +1562,9 @@ export function applyEdit(state: State, edit: WorldEdit): State {
         // A part given again in other words replaces the old, as a move that reads more of the story restated parts every time.
         let next = { knows: knew, parts: own(npcParts, key) };
         for (const part of known) next = relearn(next.knows, next.parts, part);
-        const theirs = partTakers.has(name) && known.length > 0 ? [...next.parts, ...known.filter((part) => !next.parts.includes(part))] : next.parts;
+        // Even one they knew word for word already, so a part given is always held, as World Moves On asks again for one that isn't.
+        const held = parts.map(knownOnly).filter((part) => part && next.knows.includes(part) && !next.parts.includes(part));
+        const theirs = partTakers.has(name) && held.length > 0 ? [...next.parts, ...new Set(held)] : next.parts;
         // shortcut: the last few parts only, so a long story's turnover of threads can't fill the cap with them; keep more if old secrets go missing.
         if (theirs !== own(npcParts, key)) npcParts[key] = theirs.slice(-MAX_PARTS);
         if (known.length > 0 || knew.length > 0) npcKnows[key] = capped(next.knows, own(npcParts, key));

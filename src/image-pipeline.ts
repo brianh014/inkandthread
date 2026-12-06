@@ -56,7 +56,7 @@ type Moment = Pick<Scene, "description" | "npcs" | "inView" | "wearing">;
 const AVOID = "text, captions, letters, numbers, signatures, watermarks, dice";
 // Not AVOID, as a cover shows its title.
 const COVER_AVOID = "captions, author names, subtitles, taglines, labels, character names, signatures, watermarks, dice";
-// FLUX.2's graph has no negative prompt, and painted Art Styles drew a signature without this (ticket 256).
+// For Scene Images and portraits on FLUX.2, whose graph has no negative prompt: painted Art Styles drew signatures (ticket 256).
 // Said as what to draw, not as AVOID's list, as naming dice or letters in the prompt could draw them.
 const UNSIGNED = "An unsigned picture with no writing anywhere.";
 
@@ -419,15 +419,6 @@ const coverPayload = (prompt: string, people: ImagePayload["reference_images"]):
   style_preset: "",
 });
 
-/** `face` is the portrait being updated, so the new one keeps that face, as its prompt says. */
-const portraitPayload = (prompt: string, face: ImagePayload["reference_images"] = []): ImagePayload => ({
-  prompt,
-  negative_prompt: AVOID,
-  aspect_ratio: "1:1",
-  reference_images: face,
-  style_preset: "",
-});
-
 /** The adapters' messages are written to be shown, but a failed connection is Bun's own, which has a `code`. */
 export function shownFailure(error: unknown) {
   const { code, message } = error as Error & { code?: string };
@@ -559,12 +550,23 @@ export function imagePipeline(
     return pictured.filter((person) => kept.includes(person));
   };
 
+  // shortcut: Advanced Mode's family isn't known, so a FLUX.2 workflow with no negative node gets no UNSIGNED; ask its family if one signs.
+  const unsigned = (prompt: string) => (drawingFamily(settings.read()) === "flux2" ? `${prompt}\n${UNSIGNED}` : prompt);
+
   const scenePayload = (id: string, prompt: string, pictured: Pictured): ImagePayload => {
     const people = references(id, pictured);
     const reference_images = referenced(id, pictured).map((person) => people.find((each) => each.person === person)!.image);
-    const unsigned = drawingFamily(settings.read()) === "flux2" ? `${prompt}\n${UNSIGNED}` : prompt;
-    return { prompt: unsigned, negative_prompt: AVOID, aspect_ratio: "16:9", reference_images, style_preset: "" };
+    return { prompt: unsigned(prompt), negative_prompt: AVOID, aspect_ratio: "16:9", reference_images, style_preset: "" };
   };
+
+  /** `face` is the portrait being updated, so the new one keeps that face, as its prompt says. */
+  const portraitPayload = (prompt: string, face: ImagePayload["reference_images"] = []): ImagePayload => ({
+    prompt: unsigned(prompt),
+    negative_prompt: AVOID,
+    aspect_ratio: "1:1",
+    reference_images: face,
+    style_preset: "",
+  });
 
   // `byNoun` off for a picture the player asked for, as the stranger they name may share a kind with someone in view.
   async function drawMoment(id: string, messageId: number, { description: written, npcs, inView, wearing }: Moment, signal: AbortSignal, byNoun = true) {

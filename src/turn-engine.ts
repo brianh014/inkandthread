@@ -2032,9 +2032,10 @@ export function groundedNotes<Operation extends StateOperation>(upkept: Operatio
     if (operation.op !== "add_known_fact" && operation.op !== "add_loose_end") return true;
     const { op } = operation;
     const note = operation.op === "add_known_fact" ? operation.fact : operation.loose_end;
-    const dated = operation.op === "add_loose_end" && operation.in_days !== null;
+    const dated = operation.op === "add_loose_end" && operation.in_days != null;
     // A day for one already open, given again in its exact words, as its rule asks.
-    if (dated && held.add_loose_end.includes(note)) {
+    // Of those open before this reply, as one sent twice in it is a repeat.
+    if (dated && looseEnds.includes(note) && !gone.has(note)) {
       redated++;
       return true;
     }

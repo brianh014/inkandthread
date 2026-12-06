@@ -324,7 +324,7 @@ export async function upkeepOperations(
         (operation.op !== "set_known_npc_summary" || Object.hasOwn(known, findNamed(state.npcs, operation.name)?.name ?? operation.name)),
     );
     // A Loose End's days after the time, as they count from where the reply ends.
-    const dated = (operation: StateOperation) => operation.op === "add_loose_end" && operation.in_days !== null;
+    const dated = (operation: StateOperation) => operation.op === "add_loose_end" && operation.in_days != null;
     const kept = [
       ...sent.filter(({ op }) => op === "set_scene"),
       ...wasHeld!,

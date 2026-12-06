@@ -445,3 +445,14 @@ test("a new story can't be given Loose Ends from outside", async () => {
 
   expect(await journal(((await created.json()) as { id: string }).id)).toEqual([]);
 });
+
+test("an add_loose_end built in code with no in_days keeps the day it has and is never read as dated", () => {
+  const dated = applyOperations(onDay(3), [add(EXAM, 7)]).next;
+  const bare = { op: "add_loose_end", loose_end: EXAM } as StateOperation;
+  expect(applyOperations(dated, [bare]).next.looseEndsDay).toEqual({ [EXAM]: 10 });
+  expect(applyOperations(onDay(3), [{ ...bare, loose_end: MISSING } as StateOperation]).next.looseEndsDay).toEqual({});
+  // Not a re-dating of one already open, so it is dropped as a repeat like any undated add.
+  expect(groundedNotes([bare], dated, "")).toEqual([]);
+  // One new dated end sent twice in a reply is a repeat, not a re-dating of one open.
+  expect(groundedNotes([add(MISSING, 2), add(MISSING, 2)], dated, "")).toEqual([add(MISSING, 2)]);
+});

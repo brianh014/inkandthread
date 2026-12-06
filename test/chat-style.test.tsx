@@ -80,13 +80,21 @@ test("speech in square brackets for quote marks gets quote marks with every word
   ).toEqual([
     { text: "“No lift,” he said. “It's dropped, and I'll tell you what I heard: a step, then nothing.”" },
     { speaker: "Old Bao", text: "“I'd not touch it.”" },
-    { text: "“A grave is cold, girl.”" },
+    { text: "A grave is cold, girl." },
     { text: "She turns to Kit." },
   ]);
-  expect(narrator("She said: [Listen: the bell.]")).toEqual([{ text: "She said: “Listen: the bell.”" }]);
-  expect(narrator("[He shut the door on the wind.]\n[It's late: go.]\n[Reverend Amos T.]: “Come.”")).toEqual([
+  expect(narrator("She said: [Listen: the bell.]\n[Old Bao]:\n[I'd not touch it.]\nOld Bao: [Nor I.]")).toEqual([
+    { text: "She said: “Listen: the bell.”" },
+    { speaker: "Old Bao", text: "“I'd not touch it.”" },
+    { speaker: "Old Bao", text: "“Nor I.”" },
+  ]);
+  expect(
+    narrator("[He shut the door on the wind.]\n[It's late: go.]\n[Why had she come?]\nShe turns to [Kit: a wiry lad, freckled.]\n[Reverend Amos T.]: “Come.”"),
+  ).toEqual([
     { text: "He shut the door on the wind." },
     { text: "It's late: go." },
+    { text: "Why had she come?" },
+    { text: "She turns to Kit" },
     { speaker: "Reverend Amos T.", text: "“Come.”" },
   ]);
 });

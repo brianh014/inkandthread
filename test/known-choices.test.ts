@@ -1,7 +1,18 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { UPKEEP_LIMIT } from "../src/state-upkeep";
-import { askedOfDead, CHOICES_BUSY_WAIT, knownChoices, unknownWords, withoutTheDead, withoutUnread, writeChoices } from "../src/known-choices";
+import {
+  askedOfDead,
+  CHOICES_BUSY_WAIT,
+  knownChoices,
+  leftBehind,
+  leftSent,
+  unknownWords,
+  withoutLeftBehind,
+  withoutTheDead,
+  withoutUnread,
+  writeChoices,
+} from "../src/known-choices";
 import { openingState, type State } from "../src/state-applier";
 import { narration, scriptedTextProvider, startApp, tempFolder } from "./support";
 import { ProviderBusy, stillDead, type TextProvider, TextProviderFailed } from "../src/turn-engine";
@@ -300,6 +311,65 @@ test("a Choice that asks something of someone dead is dropped, and the others ke
   const fair = ["Ask Pavel's widow about the rope.", "Give Pavel a burial.", "Kiss Pavel goodbye.", "Ask Pavel for the lantern.", "Tell hope to wait."];
   const namesake = { scene: { location: "the galley", visibleCast: ["Lise", "Pavel Novak"] }, dead: ["Pavel Duda", "Hope Calder"] };
   expect(askedOfDead(fair, namesake)).toEqual(fair.map(() => undefined));
+});
+
+test("a Choice claiming a thing the PC left elsewhere is on them is dropped, but not where it was left, nor once held or named in the reply", () => {
+  const inventory = {
+    wearing: ["felt cap"],
+    carrying: ["Old Bao's receipt for Madam Yao's hand"],
+    setAside: [
+      { item: "sealed wrapper with the roster and false wax inside", slot: "carrying" as const, place: "The Yao house" },
+      { item: "pair of boots", slot: "wearing" as const, place: "The inn" },
+    ],
+  };
+  const atGate = { inventory, scene: { location: "The Academy gate", visibleCast: [] } };
+  const choices = [
+    "I keep silent about the wrapper in my sleeve and give my name.",
+    "I show the gatekeeper the receipt.",
+    "I ask what the roster says.",
+    "I pull on my muddy boots.",
+  ];
+  // The head noun only, so the roster inside the wrapper is still fair to speak of.
+  expect(leftBehind(choices, atGate, "The gatekeeper waits.")).toEqual(["wrapper", undefined, undefined, "boots"]);
+  expect(withoutLeftBehind(choices, atGate, "The gatekeeper waits.")).toEqual(choices.slice(1, 3));
+  // Where it was left, picking it up is fair; a reply naming it may have handed it back.
+  expect(leftBehind(choices, { ...atGate, scene: { location: "the Yao house", visibleCast: [] } }, "")[0]).toBeUndefined();
+  expect(leftBehind(choices, atGate, "Du Lan presses the wrapper into her hand.")[0]).toBeUndefined();
+  // Nor when another of it is held, nor someone else's.
+  const another = { ...atGate, inventory: { ...inventory, carrying: ["paper wrapper of tea"] } };
+  expect(leftBehind(choices, another, "")[0]).toBeUndefined();
+  expect(leftBehind(["Ask Pei Yuan about his wrapper."], atGate, "")).toEqual([undefined]);
+  // Only a Choice claiming it is on the PC, as going back for it or asking after it is fair.
+  const claims = [
+    "I hand Shi Qinghe the sealed wrapper.",
+    "I go back to the Yao house for the wrapper.",
+    "Ask Madam Yao to keep the wrapper safe.",
+    "I go back to the inn for my boots.",
+    "I ask Madam Yao where my wrapper is now.",
+    "Ask Madam Yao to show me the wrapper.",
+  ];
+  expect(leftBehind(claims, atGate, "")).toEqual(["wrapper", undefined, undefined, undefined, undefined, undefined]);
+  // Held under another head noun, or in another number, is still held; a plural left matches a singular claimed.
+  const coins = {
+    inventory: {
+      wearing: [],
+      carrying: ["purse of coins", "boot knife"],
+      setAside: [
+        { item: "handful of coins", slot: "carrying" as const, place: "The market" },
+        { item: "boots", slot: "wearing" as const, place: "The market" },
+        { item: "letters from home", slot: "carrying" as const, place: "The inn" },
+      ],
+    },
+    scene: atGate.scene,
+  };
+  expect(leftBehind(["I show the gatekeeper my coins.", "I pull on my boot.", "I read my letter again."], coins, "")).toEqual([
+    undefined,
+    undefined,
+    "letters",
+  ]);
+  // Sent to the Choices call only once something is set aside.
+  expect(leftSent({ inventory })).toEqual({ left: inventory.setAside.map(({ item, place }) => ({ item, place })) });
+  expect(leftSent({ inventory: { wearing: [], carrying: [] } })).toEqual({});
 });
 
 test("someone marked dead who speaks in the reply is no longer dead, unless they died in it", () => {

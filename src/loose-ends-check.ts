@@ -35,15 +35,19 @@ const SETTLED = `In settled, give the number of each Loose End the summary or re
 const OUTDATED = `In outdated, give the number of each known fact that another, numbered or in other_known_facts, already says, naming only one of the two, that the story has made untrue, or that tells only of a moment now over, and none that is a clue, a promise or still bears on anything open. If there is none, give an empty list.`;
 
 const numbers = z.array(z.number().int());
-// With why, as asked thinking off a Scribe named the first numbers of the list blind, the oldest among them.
-const reasoned = z.array(z.object({ number: z.number().int(), how: z.enum(["answered", "over"]), why: z.string() }));
+// With why, as asked thinking off a Scribe named the first numbers of the list blind, the oldest among them. How it settled, read as answered unless it says over exactly, so a stray word costs one entry rather than the pause.
+const reasoned = z.array(z.object({ number: z.number().int(), how: z.enum(["answered", "over"]).catch("answered"), why: z.string() }));
+const ASKS = "(?:who|whom|whose|what|whether|why|how|where|which)";
 /**
  * A Loose End asking something, which only an answer settles, never its moment being over, as a Scribe closed who broke a seal as
- * a scene the story had moved past.
- * shortcut: English question words only, and a statement holding one ("knows what I was told") waits for an answer too; widen
- * if stories in other languages keep their questions open.
+ * a scene the story had moved past: a question mark, a question word starting it or a clause, or one after knowing or not.
+ * shortcut: English words only, missing a mystery told as a statement ("the bell rang with no one to pull it"); widen if
+ * questions told otherwise keep closing as over.
  */
-const QUESTION = /\?|\b(?:who|whom|whose|what|whether|why|how|where|which)\b/i;
+const QUESTION = new RegExp(
+  String.raw`\?|^\s*${ASKS}\b|\band\s+${ASKS}\b|\b(?:know|knows|known|learn|learned|sure|seen|asks?|asking|wonders?)\s+(?:yet\s+)?(?:${ASKS}|if)\b|\b(?:not|n't|never)\s+(?:yet\s+)?\w+\s+${ASKS}\b`,
+  "i",
+);
 
 /**
  * The entries a reply's numbers name, once each and at most `most` of them, never one the player wrote, or none when it names
@@ -126,6 +130,7 @@ export async function closeLooseEnds(provider: TextProvider, saves: SaveStore, i
       ask(provider, SETTLED, { loose_ends: numbered(ends) }, { summary, latest_replies: replies }, z.object({ settled: reasoned }), "looseEnds", signal, true);
     const replied = await Promise.all([askEnds(), askEnds()]);
     const questionOver = ({ number, how }: { number: number; how: string }) => how === "over" && QUESTION.test(ends[number - 1] ?? "");
+    // Each reply's own verdict counts, so a question one calls over stays open even if the other calls it answered, as they disagree.
     const [first, second] = replied.map(({ settled }) => settled.filter((each) => !questionOver(each)).map(({ number }) => number));
     // No share named counts as guessing here, as two replies agreeing stand for it, and a story's list was often all settled
     // moments: a cut at 80% threw away 7 answers of 10 in one play. MOST_CLOSED still caps a pause.

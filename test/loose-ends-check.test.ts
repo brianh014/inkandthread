@@ -121,18 +121,30 @@ test("the pause closes what the Scribe found settled, asks nothing with few open
 });
 
 test("a question the replies call over rather than answered stays open, while a moment over closes", async () => {
-  const looseEnds = [...ends(3), "Who broke the seal, and why.", "The ferry leaves at noon."];
+  const looseEnds = [
+    "Who broke the seal, and why.",
+    "Bao has gone to the gate, and what he will tell the guard is not known.",
+    "I don't yet know whose hand wrote it.",
+    "Meet Tomas where the north road forks at dusk.",
+    "The ferry leaves at noon.",
+    "Loose end 5.",
+  ];
   const checked = savesWith({ ...structuredClone(openingState), looseEnds });
   const over = (...numbers: number[]) => numbers.map((number) => ({ number, how: "over", why: "The story has moved past it." }));
-  const reply = JSON.stringify({ settled: over(4, 5) });
+  const reply = JSON.stringify({ settled: over(1, 2, 3, 4, 5) });
   const log = await logOf(() => closeLooseEnds(scriptedTextProvider(reply, reply).textProvider, checked.saves, "save", signal));
-  expect((checked.changes as [[WorldEdit]])[0][0]).toMatchObject({ settled: ["The ferry leaves at noon."] });
-  expect(log).toContain('"questionsOver":[1,1]');
+  expect((checked.changes as [[WorldEdit]])[0][0]).toMatchObject({ settled: ["Meet Tomas where the north road forks at dusk.", "The ferry leaves at noon."] });
+  expect(log).toContain('"questionsOver":[3,3]');
+  // Called over by one and answered by the other, the two disagree, and it stays open; a stray word for how reads as answered.
+  const split = savesWith({ ...structuredClone(openingState), looseEnds });
+  const odd = JSON.stringify({ settled: [{ number: 1, how: "Answered!", why: "Ash confessed." }, ...over(5)] });
+  await closeLooseEnds(scriptedTextProvider(JSON.stringify({ settled: [...over(1), ...why(5)] }), odd).textProvider, split.saves, "save", signal);
+  expect((split.changes as [[WorldEdit]])[0][0]).toMatchObject({ settled: ["The ferry leaves at noon."] });
   // Answered, it closes.
   const answered = savesWith({ ...structuredClone(openingState), looseEnds });
-  const said = JSON.stringify({ settled: why(4) });
+  const said = JSON.stringify({ settled: why(2) });
   await closeLooseEnds(scriptedTextProvider(said, said).textProvider, answered.saves, "save", signal);
-  expect((answered.changes as [[WorldEdit]])[0][0]).toMatchObject({ settled: ["Who broke the seal, and why."] });
+  expect((answered.changes as [[WorldEdit]])[0][0]).toMatchObject({ settled: ["Bao has gone to the gate, and what he will tell the guard is not known."] });
 });
 
 /** Starts the known-facts check, waits it out, as the bench does, and lands it, as the end of a Turn does. */

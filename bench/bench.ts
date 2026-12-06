@@ -60,7 +60,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { z } from "zod";
 import { fakeImages, fakeTextProvider } from "../src/fake-services";
 import { log, setLogLevel, startLog } from "../src/logger";
-import { CONTINUE } from "../src/prompt-assembler";
+import { CONTINUE, messageWindow } from "../src/prompt-assembler";
 import { startServer } from "../src/rest-api";
 import { MAX_NPC_KNOWS, memoriesSent, type State, StateOperation } from "../src/state-applier";
 import { SCENE_PEOPLE } from "../src/limits";
@@ -1548,18 +1548,21 @@ function keptStory() {
   const id = saves.list()[0]!.id;
   const messages = saves.messages(id);
   const { sceneMemories, ...notes } = saves.latestState(id);
+  const memoryStart = saves.memoryStart(id);
   rmSync(copy, { recursive: true, force: true });
-  return { messages, sceneMemories, notes };
+  return { messages, sceneMemories, notes, memoryStart };
 }
 
 /** After a callback run's plays: each callback's code pass, age and reach, in result.json, and the sheet a blind judge marks. */
 function callbackSheet(folder: string, result: Result, set: CallbackSet) {
-  const { messages, sceneMemories, notes } = keptStory();
-  const covered = Math.max(0, ...sceneMemories.map(({ lastMessage }) => lastMessage));
-  // As the prompt sends them: the Messages after the last memory, and the memories as this run sends them (gists, or dropped).
+  const { messages, sceneMemories, notes, memoryStart } = keptStory();
+  // The app's default window, as the bench sets no textRecentMessages; pass it here if a run ever does.
+  const window = messageWindow(messages, sceneMemories, memoryStart);
+  const windowStart = window[0]?.id ?? messages.length + 1;
+  // As the prompt sends them: the Messages it sends whole, and the memories as this run sends them (gists, or dropped).
   // shortcut: every string of the state but its memories stands for the notes every prompt carries; narrow it if a field isn't sent.
   const pieces = {
-    window: messages.filter(({ id }) => id > covered).map(({ text }) => text),
+    window: window.map(({ text }) => text),
     notes: strings(notes),
     memories: memoriesSent(sceneMemories).map(({ text }) => text),
   };
@@ -1572,7 +1575,7 @@ function callbackSheet(folder: string, result: Result, set: CallbackSet) {
     return {
       play: at + 1,
       kind,
-      age: ageOf(message, sceneMemories),
+      age: ageOf(message, windowStart),
       reach: reachOf(words, pieces),
       vague,
       passed: reply !== undefined && passes(reply, words),

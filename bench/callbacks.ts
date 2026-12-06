@@ -46,10 +46,8 @@ export const CallbackSet = z.object({
 });
 export type CallbackSet = z.infer<typeof CallbackSet>;
 
-export const ageOf = (message: number, memories: { lastMessage: number }[]) => {
-  const covered = Math.max(0, ...memories.map(({ lastMessage }) => lastMessage));
-  return message > covered ? "recent" : message > covered / 2 ? "newer" : "older";
-};
+/** Recent from the first Message the prompt sends whole, then the newer or older half of what came before it. */
+export const ageOf = (message: number, windowStart: number) => (message >= windowStart ? "recent" : message > (windowStart - 1) / 2 ? "newer" : "older");
 
 /** The first place in `REACHES` where one piece (a Message, a note, a memory) holds every one of the words together. */
 export const reachOf = (words: string[], pieces: Record<Exclude<(typeof REACHES)[number], "nowhere">, string[]>) =>

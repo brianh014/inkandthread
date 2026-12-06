@@ -162,6 +162,24 @@ export const echoes = (words: string[], text: string) => words.filter((word) => 
  */
 export const sameDeed = (old: string, plan: string) => echoes(deedWords(old), plan) >= 2;
 
+// A plan's doer and its verb of intent, after any clause leading them, as "the thief will" in "Once the gate is shut, the thief will".
+const doerPart = (plan: string) =>
+  plan
+    .match(/^[^.!?]*?\b(?:will|shall|means|intends|plans|is to)\b/u)?.[0]
+    .split(",")
+    .at(-1) ?? "";
+
+/**
+ * Whether a new plan is an old one's deed put off, as sameDeed, but never by the doers' role words, as "the thief will sell the
+ * ledger" is no put-off "the thief will rob the stacks for the ledger" (ticket 235). Kept when the cut leaves the old deed fewer
+ * than two words, as "the widow will visit Crane" put off to noon is still caught.
+ */
+export function samePlan(old: string, plan: string) {
+  const doers = new Set(deedWords(`${doerPart(old)} ${doerPart(plan)}`));
+  const words = deedWords(old).filter((word) => !doers.has(word));
+  return echoes(words.length >= 2 ? words : deedWords(old), plan) >= 2;
+}
+
 /**
  * Whether a reply asked to bring a plan on did: it tells the deed by two of its own words, whoever is named, as someone the PC
  * doesn't know goes unnamed, or by what words it has where the doer is named; or it brings the doer into view or has them speak,
@@ -942,7 +960,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     // now telling the deed, as a now telling why it didn't happen has the same words.
     // shortcut: a deed put off that names the PC or their company anyway (its doer now in the scene, or "after Ash sleeps") keeps
     // its new hour; compare by meaning if moves slip through that way.
-    const echoing = kept.filter(({ thread, plan }) => thread !== null && !!plan && fell.has(thread) && sameDeed(threadsPlan[thread] ?? "", plan));
+    const echoing = kept.filter(({ thread, plan }) => thread !== null && !!plan && fell.has(thread) && samePlan(threadsPlan[thread] ?? "", plan));
     const putOff = new Set(echoing.filter(({ thread, plan }) => !(near(plan!) === 2 && near(threadsPlan[thread!]!) < 2)));
     const plan = Object.fromEntries(
       kept.flatMap((change) =>

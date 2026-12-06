@@ -6,7 +6,7 @@ import { saveStore } from "../src/save-store";
 import { settingsStore } from "../src/settings-store";
 import { applyEdit, applyOperations, MAX_NPC_KNOWS, openingState, type State, type WorldEdit } from "../src/state-applier";
 import { journalChange } from "../src/prompt-assembler";
-import { hoursPerReply, laterDeed, MOVE_EVERY, MOVE_LIMIT, moveDue, NOWS_REASK, sameDeed, turnThreadChanges } from "../src/world-moves-on";
+import { hoursPerReply, laterDeed, MOVE_EVERY, MOVE_LIMIT, moveDue, NOWS_REASK, sameDeed, samePlan, turnThreadChanges } from "../src/world-moves-on";
 import { threadPeople } from "../src/thread-people";
 import { ThinkingBudgetReached, ThoughtTooLong } from "../src/turn-engine";
 import { logOf, narration, scriptedDice, scriptedImages, scriptedTextProvider, tempFolder } from "./support";
@@ -1358,6 +1358,20 @@ test("a deed counts as put off by its own words, never by the names and places a
   expect(sameDeed("Kit will steal the ledger.", "Kit will steal the ledger at dawn.")).toBe(true);
   // One shared word is no deed again.
   expect(sameDeed("Thorne will leave at dawn.", "Thorne will leave the city for the coast.")).toBe(false);
+});
+
+test("a new plan of the same doer is put off only by its deed's words, never by the doer's role", () => {
+  const old = "The thief will rob the library stacks for the ledger.";
+  expect(samePlan(old, "The thief will sell the ledger at the market.")).toBe(false);
+  expect(samePlan(old, "At dawn the thief will rob the library stacks for the ledger.")).toBe(true);
+  expect(
+    samePlan("Once the guards leave the gate, the thief will take the ledger.", "Once the guards leave the gate, the thief will take the ledger at dawn."),
+  ).toBe(true);
+  expect(samePlan("The thief means to rob the stacks for the ledger.", "The thief means to sell the ledger.")).toBe(false);
+  // A deed of one word besides its doer keeps the doer's role, so a short deed put off is still caught.
+  expect(samePlan("The widow will visit Crane.", "The widow will visit Crane at noon.")).toBe(true);
+  // A reply telling the deed still counts its doer's role.
+  expect(sameDeed("The thief will steal the ledger.", "At last the thief stole the ledger.")).toBe(true);
 });
 
 test("a move keeps its usable changes and drops only those that change a thread twice, misquote one or add one without its truth", async () => {

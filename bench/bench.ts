@@ -80,6 +80,7 @@ import { chartPage } from "./chart";
 import { liveFile, livePlay, randomStory, sendAction } from "./live";
 import { resultFiles } from "./result-files";
 import { capsOf, GENRES, type GenreKey, JUDGE_RULES, JudgeReply, MISTAKES, RUBRIC, RUBRIC_VERSION, scorePlay } from "./rubric";
+import { keptBeside, pastRunFor } from "./estimate";
 import { stateFaults } from "./state-checks";
 import { NEAR_MISS, difficultyRank, leanWords, phraseRate, readLogged, textCounts } from "./text-counts";
 import { type Call, tokenTable, tokenUse } from "./token-use";
@@ -323,11 +324,12 @@ const providerOf = (url: string) =>
 // Before any run exists, about what one round sends and gets back, per side, in tokens.
 const ROUGH = { narrator: { in: 30_000, out: 2_500 }, reviewer: { in: 5_000, out: 1_000 } };
 
-/** Every run's result, kept and recent, newest first. */
-function allResults() {
-  const found = resultFiles(RESULTS, RUNS).map((path) => ({ path, result: JSON.parse(readFileSync(path, "utf8")) as Result }));
+/** Every run's result, kept and recent, newest first, with any `more` result files. */
+function allResults(more: string[] = []) {
+  const found = [...resultFiles(RESULTS, RUNS), ...more].map((path) => ({ path, result: JSON.parse(readFileSync(path, "utf8")) as Result }));
   // A kept run is listed once, as kept; results are walked first.
-  const unique = found.filter(({ result }, at) => found.findIndex((other) => other.result.date === result.date) === at);
+  // A result.json of another shape beside a kept Save's run is left out.
+  const unique = found.filter(({ result }, at) => result.date && result.models && found.findIndex((other) => other.result.date === result.date) === at);
   return unique.toSorted((a, b) => b.result.date.localeCompare(a.result.date));
 }
 
@@ -344,15 +346,28 @@ async function pricesOf(models: string[]) {
   }
 }
 
-async function estimate(provider: string, narrator: string, reviewer: string, rounds: number, runs: number) {
+async function estimate(provider: string, models: Result["models"], all: ReturnType<typeof setUp>["all"], rounds: number, runs: number) {
+  const { narrator, reviewer } = models;
   if (provider === "local") return { dollars: 0, how: "a local server costs nothing" };
   if (provider !== "openrouter") return { dollars: null, how: "cost unknown: only OpenRouter's prices are looked up" };
-  // That Narrator's own, as another model's token counts gave twice the cost, and of this length if it has one, as prompts grow
-  // through a story: a 120-round run cost three to five times what its 45-round runs foretold.
-  // Not a callback run's, which asks only for the reply.
-  const own = allResults().filter(({ result }) => result.provider === provider && result.models.narrator === narrator && !result.mode?.startsWith("callbacks"));
-  const from = (own.find(({ result }) => result.rounds === rounds) ?? own[0])?.result;
-  const last = from?.summary;
+  // That Narrator's own, as another model's token counts gave twice the cost; a 120-round run cost three to five times what its
+  // 45-round runs foretold, and a round from a kept Save two to four times a fresh story's.
+  const own = allResults(fromSaves ? keptBeside(fromSaves) : [])
+    .map(({ result }) => result)
+    .filter((result) => result.provider === provider && result.models.narrator === narrator);
+  const past = pastRunFor(own, rounds, fromSaves, callbacksFile !== undefined);
+  const last = past?.run.summary;
+  // What its rounds were billed, with the host's price, thinking and caching, as tokens at list prices came to about half of it.
+  // Only of a run set up as this one, as the host and thinking change the bill.
+  const run = past?.run;
+  const alike =
+    run?.models.reviewer === reviewer &&
+    run.models.reviewThinking === models.reviewThinking &&
+    run.thinking === all.textThinking &&
+    (run.host ?? "") === (all.textHost ?? "");
+  const billed = alike ? (last?.["cost.perRound"] ?? 0) : 0;
+  if (billed > 0)
+    return { dollars: billed * rounds * runs, how: `what a round cost in this Narrator's last ${past?.what}; retries can make it half to double` };
   const perRound = last
     ? {
         narrator: { in: last["perRound.narrator.in"] ?? 0, out: last["perRound.narrator.out"] ?? 0 },
@@ -367,11 +382,7 @@ async function estimate(provider: string, narrator: string, reviewer: string, ro
   return {
     dollars: round * rounds * runs,
     how: `${
-      !from
-        ? "a rough guess of tokens per round, as this Narrator has no run yet"
-        : from.rounds === rounds
-          ? "tokens per round from this Narrator's last run of this length"
-          : `tokens per round from this Narrator's last run, of ${from.rounds} rounds, so a longer run's growing prompts cost more`
+      past ? `tokens per round from this Narrator's last ${past.what}` : "a rough guess of tokens per round, as this Narrator has no run yet"
     }, at OpenRouter's list prices; thinking, caching and retries can make it half to double`,
   };
 }
@@ -1307,7 +1318,7 @@ async function live() {
   const { settingsPath, all, provider, models } = setUp(given);
   // Before the play, as the branch may move on while it's open.
   const commit = commitNow();
-  const { dollars, how } = fake ? { dollars: 0, how: "the fakes cost nothing" } : await estimate(provider, models.narrator, models.reviewer, turns, 1);
+  const { dollars, how } = fake ? { dollars: 0, how: "the fakes cost nothing" } : await estimate(provider, models, all, turns, 1);
   console.log(`A live play of up to ${turns} Turns on ${provider} ${models.narrator}, reviewer ${models.reviewer}.`);
   console.log(dollars === null ? `Estimated cost: ${how}.` : `Estimated cost: about $${dollars.toFixed(2)} (${how}).`);
   if (!flag("--yes") && prompt("Start? [y/N]")?.trim().toLowerCase() !== "y") fail("Not started.");
@@ -1410,7 +1421,7 @@ async function run() {
 
   const { settings, settingsPath, all, provider, models } = setUp(readWorld());
 
-  const { dollars, how } = fake ? { dollars: 0, how: "the fakes cost nothing" } : await estimate(provider, models.narrator, models.reviewer, rounds, runs);
+  const { dollars, how } = fake ? { dollars: 0, how: "the fakes cost nothing" } : await estimate(provider, models, all, rounds, runs);
   const pinned = all.textHost ? ` on ${all.textHost}${all.textHostFallback ? " (falling back)" : ""}` : "";
   console.log(`${runs} play(s) of ${rounds} rounds on ${provider} ${models.narrator}${pinned}, reviewer ${models.reviewer}.`);
   console.log(dollars === null ? `Estimated cost: ${how}.` : `Estimated cost: about $${dollars.toFixed(2)} (${how}).`);

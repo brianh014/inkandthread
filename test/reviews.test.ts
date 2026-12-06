@@ -201,6 +201,10 @@ test("the reviewer uses its own model, Thinking, and its own server and key only
   store.update({ textApiKey: "main-key", textModel: "narrator/model", textHost: "deepinfra", textHostFallback: false, textThinking: "low" });
   expect(reviewerSettings(store).read()).toMatchObject({ textModel: "narrator/model", textThinking: "low", textHost: "deepinfra", textThinkingTokens: 14_000 });
   store.update({ reviewOtherModel: true, reviewModel: "other/model", reviewThinking: "high" });
+  // Never off, as a review with thinking off comes back with no fixes.
+  store.update({ textThinking: "off", reviewThinking: "same" });
+  expect(reviewerSettings(store).read().textThinking).toBe("low");
+  store.update({ reviewThinking: "high" });
   // On the Narrator's server it keeps the player's host and fallback, so a pin chosen for privacy holds for its calls too.
   expect(reviewerSettings(store).read()).toMatchObject({
     textModel: "other/model",

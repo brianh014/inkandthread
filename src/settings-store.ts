@@ -46,8 +46,9 @@ export const SettingsUpdate = z
     textMaxTokens: z.number().int().min(1000).max(200_000),
     // Counted from the first byte, as loading a model can take minutes.
     textReplyMinutes: z.number().positive().max(60),
-    // OpenRouter's reasoning effort, which it passes to models that take one. Default sends none, leaving the model's own.
-    textThinking: z.enum(["default", "low", "medium", "high"]),
+    // OpenRouter's reasoning effort, which it passes to models that take one. Default sends none, leaving the model's own. Off is
+    // the Narrator's alone, as some models write better unthinking; the Scribe never gets it.
+    textThinking: z.enum(["off", "default", "low", "medium", "high"]),
     // Streamed thinking past these stops the reply, as a stuck model can think until the token limit and write nothing. Picture prompts think longer.
     textThinkingTokens: z.number().int().min(1000).max(200_000),
     pictureThinkingTokens: z.number().int().min(1000).max(200_000),
@@ -240,7 +241,10 @@ export type TextSettings = Pick<SettingsStore, "read">;
 export const reviewerSettings = (settings: TextSettings): TextSettings => ({
   read: () => {
     const all = settings.read();
-    const textThinking = all.reviewThinking === "same" ? all.textThinking : all.reviewThinking;
+    // Low, not off, for a Narrator set to Off, as with thinking off a reviewer's fixes came back empty and State Upkeep invented
+    // what the reply never showed.
+    const same = all.textThinking === "off" ? "low" : all.textThinking;
+    const textThinking = all.reviewThinking === "same" ? same : all.reviewThinking;
     // A review reads the whole world, so it may think as long as the longer limit allows, or Review thinking would be cut off.
     const thinking = { textThinking, textThinkingTokens: Math.max(all.textThinkingTokens, all.pictureThinkingTokens) };
     if (!all.reviewOtherModel) return { ...all, ...thinking };

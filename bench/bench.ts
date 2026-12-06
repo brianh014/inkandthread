@@ -84,7 +84,7 @@ import { keptBeside, pastRunFor } from "./estimate";
 import { knowsChanges, stateFaults } from "./state-checks";
 import { NEAR_MISS, difficultyRank, leanWords, phraseRate, readLogged, textCounts } from "./text-counts";
 import { type Call, tokenTable, tokenUse } from "./token-use";
-import { playDice, seeded } from "./dice";
+import { playDice, playPicks, seeded } from "./dice";
 
 const BENCH = import.meta.dir;
 // The world a run plays without --world. Results from before it had a name of its own recorded it as "world.json".
@@ -698,7 +698,8 @@ async function openPlay(
     await factsChecked(id);
     await Bun.sleep(SETTLE);
     const drawing = async () => ((await (await fetch(new URL(`/saves/${id}/images`, server.url))).json()) as { pending: boolean }).pending;
-    for (let waited = 0, seen = -1; waited < 600 && (saves.gallery(id).length !== seen || (await drawing())); waited += 5) {
+    // From the count now, so a play with nothing drawing ends here rather than sleeping again.
+    for (let waited = 0, seen = saves.gallery(id).length; waited < 600 && (saves.gallery(id).length !== seen || (await drawing())); waited += 5) {
       seen = saves.gallery(id).length;
       await Bun.sleep(SETTLE);
     }
@@ -867,7 +868,7 @@ async function play(
   world: z.infer<typeof World>,
   folder: string,
 ) {
-  const pick = seeded(seed * 1000 + index);
+  const pick = playPicks(seed, index, basename(worldFile));
   const { server, saves, id, first, replayed, send, latestNarrator, settle, close, finish } = await openPlay(
     index,
     seed,

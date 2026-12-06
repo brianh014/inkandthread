@@ -340,8 +340,33 @@ test("a Choice claiming a thing the PC left elsewhere is on them is dropped, but
   expect(leftBehind(choices, another, "")[0]).toBeUndefined();
   expect(leftBehind(["Ask Pei Yuan about his wrapper."], atGate, "")).toEqual([undefined]);
   // Only a Choice claiming it is on the PC, as going back for it or asking after it is fair.
-  const claims = ["I hand Shi Qinghe the sealed wrapper.", "I go back to the Yao house for the wrapper.", "Ask Madam Yao to keep the wrapper safe."];
-  expect(leftBehind(claims, atGate, "")).toEqual(["wrapper", undefined, undefined]);
+  const claims = [
+    "I hand Shi Qinghe the sealed wrapper.",
+    "I go back to the Yao house for the wrapper.",
+    "Ask Madam Yao to keep the wrapper safe.",
+    "I go back to the inn for my boots.",
+    "I ask Madam Yao where my wrapper is now.",
+    "Ask Madam Yao to show me the wrapper.",
+  ];
+  expect(leftBehind(claims, atGate, "")).toEqual(["wrapper", undefined, undefined, undefined, undefined, undefined]);
+  // Held under another head noun, or in another number, is still held; a plural left matches a singular claimed.
+  const coins = {
+    inventory: {
+      wearing: [],
+      carrying: ["purse of coins", "boot knife"],
+      setAside: [
+        { item: "handful of coins", slot: "carrying" as const, place: "The market" },
+        { item: "boots", slot: "wearing" as const, place: "The market" },
+        { item: "letters from home", slot: "carrying" as const, place: "The inn" },
+      ],
+    },
+    scene: atGate.scene,
+  };
+  expect(leftBehind(["I show the gatekeeper my coins.", "I pull on my boot.", "I read my letter again."], coins, "")).toEqual([
+    undefined,
+    undefined,
+    "letters",
+  ]);
   // Sent to the Choices call only once something is set aside.
   expect(leftSent({ inventory })).toEqual({ left: inventory.setAside.map(({ item, place }) => ({ item, place })) });
   expect(leftSent({ inventory: { wearing: [], carrying: [] } })).toEqual({});

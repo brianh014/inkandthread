@@ -431,8 +431,10 @@ export function askedOfDead(choices: string[], { scene, dead }: Pick<State, "sce
 // Words that end an item's name, and counts before what the item is, as "sealed wrapper with the roster" is a wrapper and "pair of boots" boots.
 const ITEM_END = /\s*(?:[,;(]|\b(?:with|for|in|on|from|to|at|by|inside|under|that|which)\b).*$/iu;
 const QUANTITY = /^(?:pair|set|piece|handful|bunch|couple|sheaf|bundle|stack|string)$/u;
-// The noun, or its plural, as a whole word.
-const named = (noun: string) => new RegExp(String.raw`(?<![\p{L}\p{N}])${RegExp.escape(noun)}s?(?![\p{L}\p{N}])`, "iu");
+// A noun without its plural ending, as "boots" is a boot. shortcut: -s and -es only, so "knives" isn't a knife.
+const stem = (noun: string) => noun.replace(/(?<=\p{L}{3})(?:es|s)$/u, "");
+// The noun in any number, as a whole word.
+const named = (noun: string) => new RegExp(String.raw`(?<![\p{L}\p{N}])${RegExp.escape(stem(noun))}(?:s|es)?(?![\p{L}\p{N}])`, "iu");
 const headNoun = (item: string) => {
   const words =
     item
@@ -444,30 +446,34 @@ const headNoun = (item: string) => {
   return (before && !QUANTITY.test(before) ? before : words.at(-1)) ?? "";
 };
 
-// What claims a thing is on the PC: "my" before it, "in my" after it, or handing or showing it.
+// The PC's own deeds with a thing in hand, at a Choice's start or after "I" or "and", never "ask her to show".
+const USING = "show|hand|produce|unfold|unwrap|slip|draw|read|use|open|wear|pull on|put on";
+// What claims a thing is on the PC: one of those deeds with it, or it "in my" sleeve, pocket or hand.
 // shortcut: English and these verbs only, so a Choice worded otherwise slips through; widen if the bench shows more.
 const ON_ME = (noun: string) => {
   const thing = String.raw`(?:[\p{L}'’-]+\s+){0,2}${named(noun).source}`;
   return new RegExp(
-    String.raw`\bmy\s+${thing}|\bthe\s+${thing}\s+(?:in|from|under|inside|out of)\s+my\b|\b(?:show|shows|hand|hands|produce|unfold|unwrap|slip|draw)\s+(?:[\p{L}'’-]+\s+){0,3}?the\s+${thing}`,
+    String.raw`(?:^|\bI\s+|\band\s+)(?:${USING})\s+(?:[\p{L}'’-]+\s+){0,3}?(?:the|my)\s+${thing}|\b(?:the|my)\s+${thing}\s+(?:in|from|under|inside|out of)\s+my\b`,
     "iu",
   );
 };
 
 /**
  * The thing set aside elsewhere that each Choice claims is on the PC, as a wrapper left on a table two places back was offered as
- * kept in the PC's sleeve, and picked. Never where it was left, as picking it up is fair, nor when something held or the reply
- * names it, as the reply may have handed it back before State Upkeep records it. Going back for it, or asking after it, is fair.
- * shortcut: by its head noun and the place's exact words, so a reworded room of the same place drops a fair pick-up; compare
- * places by their words if fair Choices drop.
+ * kept in the PC's sleeve, and picked. Never where it was left, as picking it up is fair, nor when something held is one or the
+ * reply names it, as the reply may have handed it back before State Upkeep records it. Going back for it, or asking after it, is fair.
+ * shortcut: by its head noun and the place's exact words, so a reworded room of the same place drops a fair pick-up, and a thing
+ * given to someone is judged by where it was given, not where they are; compare places by their words, or record who has it, if
+ * fair Choices drop.
  */
 export function leftBehind(choices: string[], { inventory, scene }: Pick<State, "inventory" | "scene">, reply: string) {
   const here = scene.location.trim().toLowerCase();
-  const held = [...inventory.wearing, ...inventory.carrying].map(headNoun);
+  // Any word of what is held, as a purse of coins held still has coins after a handful was spent.
+  const held = [...inventory.wearing, ...inventory.carrying].join(" ");
   const away = (inventory.setAside ?? [])
     .filter(({ place }) => place.trim().toLowerCase() !== here)
     .map(({ item }) => headNoun(item))
-    .filter((noun) => noun.length >= 3 && !held.includes(noun) && !named(noun).test(reply));
+    .filter((noun) => noun.length >= 3 && !named(noun).test(held) && !named(noun).test(reply));
   return choices.map((choice) => away.find((noun) => ON_ME(noun).test(choice)));
 }
 

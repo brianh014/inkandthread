@@ -1086,21 +1086,23 @@ const meeting = (...names: string[]) => [
 ];
 const knownPeople = async (id: string) => ((await app.get(`/saves/${id}/journal`).then((r) => r.json())) as { npcs: string[] }).npcs;
 
-test("someone new given a first name the PC or someone in the story has is written again, kept on the last attempt", async () => {
+test("someone new under another form of the PC's name or someone's in the story is written again, kept on the last attempt", async () => {
   play([
     meeting("Ash Tate"),
     meeting("Mara Kade"),
     meeting("Owen Kade", "Man in grey coat"),
-    meeting("Man in red coat", "Mrs. Owen"),
-    meeting("Mrs. Owen"),
+    meeting("Man in red coat", "Mara Kade Vey"),
+    meeting("Mara Kade Vey"),
+    meeting("Mara Kade Vey"),
+    // Someone who only shares a first word is someone else, and never costs a retry.
     meeting("Mrs. Owen"),
   ]);
   const id = await app.createSave();
 
-  for (const input of ["I look.", "I look.", "I look."]) expect((await app.post(`/saves/${id}/turns`, { input })).status).toBe(201);
+  for (const input of ["I look.", "I look.", "I look.", "I look."]) expect((await app.post(`/saves/${id}/turns`, { input })).status).toBe(201);
 
-  expect(provider.requests).toHaveLength(6);
-  expect(await knownPeople(id)).toEqual(["Mara Kade", "Owen Kade", "Man in grey coat", "Mrs. Owen"]);
+  expect(provider.requests).toHaveLength(7);
+  expect(await knownPeople(id)).toEqual(["Mara Kade", "Owen Kade", "Man in grey coat", "Mara Kade Vey", "Mrs. Owen"]);
 });
 
 test("a spaced speaker tag, an empty one and a line of prose in brackets are tidied", () => {
@@ -1302,7 +1304,7 @@ test("a line for someone who only shares the PC's title isn't the PC's", () => {
   expect(spokenLineFault('[Elena]: "Hold."', "Captain Elena Reyes")).toBe("a spoken line for the PC");
 });
 
-test("a given name is the first word after any article or title, and only clashes then", () => {
+test("a new person clashes only as another form of a name someone has", () => {
   const state = (...names: string[]) =>
     ({ npcs: names.map((name) => ({ name, appearance: "tall" })), pcKnown: { npcs: [] }, inventory: { wearing: [], carrying: [] } }) as never;
   const adds = (...names: string[]) => names.map((name) => ({ op: "add_npc" as const, name, appearance: "tall" }));
@@ -1310,7 +1312,12 @@ test("a given name is the first word after any article or title, and only clashe
 
   expect(refused(["The Bartender", "Old Man"], adds("The Guard", "Young Man", "Man in grey coat"))).toBe(0);
   expect(refused(["Sarah"], [...adds("Sarah Connor"), { op: "merge_npc", name: "Sarah", into: "Sarah Connor" }])).toBe(0);
-  expect(refused([], adds("Tom Hardy", "Tom Jones"))).toBe(1);
+  // Only another form of a name someone has, as people who share a first word are told apart by their whole names.
+  expect(refused([], adds("Tom Hardy", "Tom Jones"))).toBe(0);
+  expect(refused(["Nie Yuzhen"], adds("Nie An", "Nie Suxin"))).toBe(0);
+  expect(refused(["Nie Yuzhen", "Nie An"], adds("Nie"))).toBe(1);
+  expect(refused(["Mara"], adds("mara"))).toBe(1);
+  expect(refused(["Shen"], adds("Shen Yü"))).toBe(1);
   expect(refused([], adds("Dr. Ash Vale"))).toBe(1);
 });
 
@@ -1363,48 +1370,24 @@ test("an Important Character listed with no looks joins by their full name and g
     const twice = introduce(openingState, people, "Ash", [], undefined, cast);
     expect([twice.bare, twice.refused.length, twice.state.npcs.length]).toEqual([0, 0, 1]);
   }
-  // Nor one whose given name someone already has, as that would refuse a reply that named her rightly.
+  // Nor someone else who shares her first word, there or added in the same reply, as relatives do in names written family name first.
   const shenLo = { ...openingState, npcs: [{ name: "Shen Lo", appearance: "tall" }] };
-  expect(introduce(shenLo, [{ name: "Shen Yü", appearance: "" }], "Ash", [], undefined, cast).refused).toEqual([]);
-  // Nor one whose given name someone in the same reply has, by add_npc or listed with looks, nor a second looks-less one. The
-  // reply's other operations for her go too, as an update would be refused and a short name would find the other.
+  const beside = introduce(shenLo, [{ name: "Shen Yü", appearance: "" }], "Ash", [], undefined, cast);
+  expect([beside.refused, beside.waiting, beside.state.npcs.map(({ name }) => name)]).toEqual([[], 0, ["Shen Lo", "Shen Yü"]]);
   const lo = { op: "add_npc" as const, name: "Shen Lo", appearance: "tall" };
-  const updated = introduce(
+  const both = introduce(
     openingState,
     [{ name: "Shen Yü", appearance: "" }],
     "Ash",
-    [
-      lo,
-      { op: "update_npc", name: "Shen Yü", appearance: "grey silk", portrait: false },
-      { op: "npc_dies", name: "Shen" },
-      { op: "add_known_npc", name: "Shen Lo" },
-    ],
+    [lo, { op: "update_npc", name: "Shen Yü", appearance: "grey silk", portrait: false }, { op: "add_known_npc", name: "Shen Lo" }],
     undefined,
     cast,
   );
-  expect([updated.refused, updated.waiting, updated.operations]).toEqual([[], 1, [lo, { op: "add_known_npc", name: "Shen Lo" }]]);
-  expect(applyOperations(updated.state, updated.operations).refused).toEqual([]);
-  const addsLo = introduce(
-    openingState,
-    [{ name: "Shen Yü", appearance: "" }],
-    "Ash",
-    [{ op: "add_npc", name: "Shen Lo", appearance: "tall" }],
-    undefined,
-    cast,
-  );
-  expect([addsLo.refused, addsLo.state.npcs, addsLo.operations]).toEqual([[], [], [{ op: "add_npc", name: "Shen Lo", appearance: "tall" }]]);
-  const listsLo = introduce(
-    openingState,
-    [
-      { name: "Shen Yü", appearance: "" },
-      { name: "Shen Lo", appearance: "tall" },
-    ],
-    "Ash",
-    [],
-    undefined,
-    cast,
-  );
-  expect([listsLo.refused, listsLo.state.npcs]).toEqual([[], [{ name: "Shen Lo", appearance: "tall" }]]);
+  expect([both.refused, both.waiting, both.shared]).toEqual([[], 0, 1]);
+  expect(applyOperations(both.state, both.operations).next.npcs).toEqual([
+    { name: "Shen Yü", appearance: "grey silk" },
+    { name: "Shen Lo", appearance: "tall" },
+  ]);
   const bothBare = introduce(
     openingState,
     [
@@ -1416,7 +1399,22 @@ test("an Important Character listed with no looks joins by their full name and g
     undefined,
     [...cast, "Shen Lo"],
   );
-  expect([bothBare.refused, bothBare.state.npcs]).toEqual([[], [{ name: "Shen Yü", appearance: "" }]]);
+  expect([bothBare.refused, bothBare.state.npcs.map(({ name }) => name)]).toEqual([[], ["Shen Yü", "Shen Lo"]]);
+  // But she waits beside someone who may be her under a short name, and the reply's other operations for her go too, as an
+  // update would be refused and the short name would find no one.
+  const shen = { ...openingState, npcs: [{ name: "Shen", appearance: "tall" }] };
+  const held = introduce(
+    shen,
+    [{ name: "Shen Yü", appearance: "" }],
+    "Ash",
+    [
+      { op: "update_npc", name: "Shen Yü", appearance: "grey silk", portrait: false },
+      { op: "add_known_npc", name: "Shen" },
+    ],
+    undefined,
+    cast,
+  );
+  expect([held.refused, held.waiting, held.state.npcs, held.operations]).toEqual([[], 1, shen.npcs, [{ op: "add_known_npc", name: "Shen" }]]);
 
   // Her update_npc in the same reply is no longer refused, and someone merged into her gives her their looks.
   expect(applyOperations(listed.state, [{ op: "update_npc", name: "Shen Yü", appearance: "tall", portrait: null }]).refused).toEqual([]);
@@ -1427,7 +1425,7 @@ test("an Important Character listed with no looks joins by their full name and g
   expect(merged.npcs).toEqual([{ name: "Shen Yü", appearance: "a slight woman in grey silk" }]);
 });
 
-test("a merge in the same reply counts in the given-name checks: its target as added, the one merged away as gone", () => {
+test("a merge in the same reply counts in the name checks: its target as added, the one merged away as gone", () => {
   const cast = ["Shen Yü"];
   const shen = { ...openingState, npcs: [{ name: "Shen", appearance: "tall" }] };
   // A short name merged into a looks-less Important Character introduces her rather than holding her back.
@@ -1435,7 +1433,7 @@ test("a merge in the same reply counts in the given-name checks: its target as a
   expect([named.refused, named.waiting]).toEqual([[], 0]);
   const told = applyOperations(named.state, named.operations);
   expect([told.refused, told.next.npcs, told.next.pcKnown.npcs]).toEqual([[], [{ name: "Shen Yü", appearance: "tall" }], ["Shen Yü"]]);
-  // A merge target sharing a given name with someone else added in the same reply is refused.
+  // A merge's target is added, so beside someone who shares only a first word it stands, as relatives do.
   const lo = { ...openingState, npcs: [{ name: "Lo", appearance: "tall" }] };
   const merges = (state: typeof openingState, operations: Parameters<typeof introduce>[3]) => introduce(state, [], "Ash", operations).refused.length;
   expect(
@@ -1443,19 +1441,22 @@ test("a merge in the same reply counts in the given-name checks: its target as a
       { op: "merge_npc", name: "Lo", into: "Shen Lo" },
       { op: "add_npc", name: "Shen Yü", appearance: "grey silk" },
     ]),
-  ).toBe(1);
+  ).toBe(0);
+  // But one that may be someone added in the same reply, or already there, under another form of their name is refused, though
+  // not for the one merged away.
+  const grey = { ...openingState, npcs: [{ name: "The woman in grey", appearance: "tall" }] };
   expect(
-    merges(lo, [
-      { op: "add_npc", name: "Shen Lo", appearance: "tall" },
-      { op: "merge_npc", name: "Lo", into: "Shen Lo" },
-      { op: "add_npc", name: "Shen Yü", appearance: "grey silk" },
+    merges(grey, [
+      { op: "add_npc", name: "Shen", appearance: "tall" },
+      { op: "merge_npc", name: "The woman in grey", into: "Shen Yü" },
     ]),
   ).toBe(1);
-  // Or with someone already there, but not with the one merged away, added in the same reply or not.
-  expect(merges({ ...lo, npcs: [...lo.npcs, { name: "Shen Yü", appearance: "grey silk" }] }, [{ op: "merge_npc", name: "Lo", into: "Shen Lo" }])).toBe(1);
+  expect(merges({ ...grey, npcs: [...grey.npcs, ...shen.npcs] }, [{ op: "merge_npc", name: "The woman in grey", into: "Shen Yü" }])).toBe(1);
+  // As is one into a fuller name of the merged one that may be someone else there too.
+  expect(merges({ ...lo, npcs: [...lo.npcs, ...shen.npcs] }, [{ op: "merge_npc", name: "Lo", into: "Shen Lo" }])).toBe(1);
   expect(merges(shen, [{ op: "merge_npc", name: "Shen", into: "Shen Yü" }])).toBe(0);
   expect(merges({ ...shen, npcs: [{ name: "Shen Yü, the Healer", appearance: "tall" }] }, [{ op: "merge_npc", name: "Shen", into: "Shen Ka" }])).toBe(0);
-  // Nor one by the merged one's own given name, which only renames within it, though someone else has it too.
+  // Nor one into another form of the merged one's own name, which only renames within it, though someone else shares its first word.
   const shenMa = { ...shen, npcs: [...shen.npcs, { name: "Shen Ma", appearance: "short" }] };
   expect(merges(shenMa, [{ op: "merge_npc", name: "Shen", into: "Shen Yü" }])).toBe(0);
   expect(

@@ -866,6 +866,7 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   const threadTexts = plotThreads.flatMap((truth) => [truth, threadsNow[truth] ?? "", threadsPlan[truth] ?? ""]).join("\n");
   // By full or given name only, never a surname alone, as the PC's kin or anyone sharing a surname with someone on the page would
   // never count as gone.
+  // shortcut: givenName is the first word, the surname in names written family name first, so there the PC's kin never count as gone; tell the orders apart if that misleads.
   const ownNames = (name: string) => {
     const given = givenName(name);
     return [name, ...name.split(/\s+/).filter((word) => given !== undefined && word.toLowerCase().replace(/\.$/, "") === given)];

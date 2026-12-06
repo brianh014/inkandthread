@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { applyOperations, endPassingLooks, introduce, openingState, type State } from "../src/state-applier";
+import { applyOperations, endPassingLooks, findNamed, introduce, openingState, type State } from "../src/state-applier";
+import { spokenLineFault } from "../src/turn-engine";
 
 const court: State = {
   ...openingState,
@@ -165,4 +166,38 @@ test("someone met and listed again with looks, known by a short name the player 
 test("a title it doesn't list but that leads a longer name hides no one's given name", () => {
   const camp: State = { ...openingState, npcs: [{ name: "General Mara Voss", appearance: "a scarred woman" }] };
   for (const name of ["Mara", "Mara Voss"]) expect(applyOperations(camp, [{ op: "npc_dies", name }]).next.dead).toEqual(["General Mara Voss"]);
+});
+
+test("relatives who share a first word, as in names written family name first, both join and are each found by their own name", () => {
+  const people = [
+    { name: "Nie Yuzhen", appearance: "a grey-haired woman" },
+    { name: "Nie An", appearance: "a boy with a cut lip" },
+  ];
+  const met = introduce(openingState, people, "Ash", [{ op: "add_npc", name: "Nie Suxin", appearance: "a tall man" }]);
+  expect([met.refused, met.shared]).toEqual([[], 2]);
+  const { next, refused } = applyOperations(met.state, met.operations);
+  expect([refused, next.npcs.map(({ name }) => name)]).toEqual([[], ["Nie Yuzhen", "Nie An", "Nie Suxin"]]);
+  expect(["Yuzhen", "An", "Suxin", "Nie An"].map((name) => findNamed(next.npcs, name)?.name)).toEqual(["Nie Yuzhen", "Nie An", "Nie Suxin", "Nie An"]);
+  // The name they share finds no one, as it could be any of them.
+  expect(findNamed(next.npcs, "Nie")).toBeUndefined();
+});
+
+test("a line for a relative who shares the PC's first word isn't the PC's", () => {
+  expect(spokenLineFault('[Nie An]: "Hold."', "Nie Yuzhen")).toBeUndefined();
+  expect(spokenLineFault('[Elena Vasquez]: "Hold."', "Captain Elena Reyes")).toBeUndefined();
+  for (const label of ["Nie Yuzhen", "Nie"]) expect(spokenLineFault(`[${label}]: "Hold."`, "Nie Yuzhen")).toBe("a spoken line for the PC");
+  for (const label of ["Elena", "Captain Elena", "Elena Reyes", "Elena R."])
+    expect(spokenLineFault(`[${label}]: "Hold."`, "Captain Elena Reyes")).toBe("a spoken line for the PC");
+});
+
+test("siblings sharing every later name, or a name that is a word of a description, are not someone already there", () => {
+  const state = {
+    ...openingState,
+    npcs: [
+      { name: "Maria Garcia Lopez", appearance: "tall" },
+      { name: "Man in grey coat", appearance: "tall" },
+    ],
+  };
+  const adds = ["Juan Garcia Lopez", "Grey"].map((name) => ({ op: "add_npc" as const, name, appearance: "short" }));
+  expect(introduce(state, [], "Ash", adds).refused).toEqual([]);
 });

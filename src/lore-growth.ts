@@ -64,11 +64,13 @@ export async function growLore(provider: TextProvider, saves: SaveStore, id: str
     );
     // No keyword that is another entry's title, as one keyed to a person's name was recalled whenever they were named, pinning the
     // mood of the scene it was written in to them; it is still found by its own words, if three are left, as an entry needs. Only
-    // the titles of entries kept, as a dropped sibling's title is mostly another name for the entry itself ("The Healer" for a
+    // the titles of entries kept or already there, as a dropped sibling's title is mostly another name for the entry itself ("The Healer" for a
     // named healer), dropping the shortest one at a time, so two that strip each other lose only one.
+    // A title that names an entry already there still counts, as it is that entry's other name.
+    const covered = entries.flatMap((entry) => (entry && titles.has(nameOf(entry.title)) ? [entry] : []));
     let keyed = kept;
     for (;;) {
-      const others = [...state.worldBible, ...kept].map(({ title }) => nameOf(title));
+      const others = [...state.worldBible, ...covered, ...kept].map(({ title }) => nameOf(title));
       keyed = kept.map((entry) => ({
         ...entry,
         keywords: entry.keywords.filter((word) => nameOf(word) === nameOf(entry.title) || !others.includes(nameOf(word))),

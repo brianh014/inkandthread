@@ -97,7 +97,7 @@ test("at the world's moving on the Scribe adds Lore for what the replies establi
   expect(scribe.prompts.some((prompt) => JSON.stringify(prompt).includes("rob the library"))).toBe(false);
 });
 
-test("an entry keeps a keyword that only a sibling dropped for telling nothing, or for too few keywords, has as its title", async () => {
+test("an entry keeps a keyword that only a sibling dropped for telling nothing, or for too few keywords, has as its title, but not one that names an entry already there", async () => {
   const { bible, log } = await grow({
     named: ["Wren Hale", "the mill"],
     entries: [
@@ -106,10 +106,15 @@ test("an entry keeps a keyword that only a sibling dropped for telling nothing, 
       { title: "The Mill", keywords: ["mill", "the old mill", "millstone"], content: "The mill stands empty since the miller drowned last spring." },
       // It and the mill strip each other, and it is left the shorter, so it alone is dropped and strips nothing from the mill.
       { title: "The Old Mill", keywords: ["old mill", "the mill"], content: "The old mill's wheel turns at night with no one inside." },
+      // Dropped as the older Gulls entry's keyword, so its title still strips the harbour's.
+      { title: "Gull", keywords: ["gull", "gulls", "seabird"], content: "Gulls wheel over the harbour and steal from the nets." },
+      { title: "The Harbour", keywords: ["harbour", "the docks", "gull", "the quay"], content: "The harbour silted up after the flood and only skiffs dock." },
     ],
   });
 
   expect(bible.find(({ title }) => title === "Wren Hale")?.keywords).toEqual(["Wren Hale", "the healer", "Wren"]);
   expect(bible.find(({ title }) => title === "The Mill")?.keywords).toEqual(["mill", "the old mill", "millstone"]);
-  expect(log).toContain('"named":2,"added":2,"dropped":2,"unkeyed":0');
+  expect(bible.find(({ title }) => title === "The Harbour")?.keywords).toEqual(["harbour", "the docks", "the quay"]);
+  expect(bible.some(({ title }) => ["The Healer", "The Old Mill", "Gull"].includes(title))).toBe(false);
+  expect(log).toContain('"named":2,"added":3,"dropped":3,"unkeyed":1');
 });

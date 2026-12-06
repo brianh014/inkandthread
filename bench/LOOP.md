@@ -91,6 +91,17 @@ The main session only coordinates and keeps the ledger, so its context stays sma
 >
 > Return at most 150 words: what changed, the tests and the commit hash.
 
+## Picture changes
+
+A change to how pictures are drawn (the image model or workflow, `AVOID`, which portraits go in and in what order, the Simple Local graph) is judged on the picture bench (ticket 92, `bench/pictures.ts`), not by playing stories. It redraws the 24 Scene Images of `bench/pictures/set.json`, from the four 120-round GLM-5.3 `--draw` runs kept in `bench-baselines`, from their stored prompts at seeds 11, 22 and 33: 72 pictures, on local ComfyUI only, with no text model.
+
+1. Draw on main and on the change, in a bench slot: `bun bench pictures --label <name> --settings ../novelforge/bench/settings.json`. A run of the set takes NOISE_TIME.
+2. `bun bench pictures judge <A> <B>` writes `bench/runs/pictures/judge-A-B/pairs.md`, each pair's sides shuffled as X and Y.
+3. Give a blind Opus subagent only that folder: "Judge the picture pairs in `<folder>` by the brief at the top of `pairs.md`, and save `verdicts.json` there."
+4. `bun bench pictures tally <folder>` says which drew better: by 10 pairs of 72 with no more picture majors. It shows each world apart.
+
+Two runs of main came out NOISE_RESULT. It can't test how prompts are written (the review, marks, Art Style wording), as the stored prompts are already written.
+
 ## Failures
 
 - **Credit or limit error** (HTTP 402, or OpenRouter saying the key's limit is reached): stop and write the summary.

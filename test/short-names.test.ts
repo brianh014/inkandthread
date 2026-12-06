@@ -197,6 +197,9 @@ test("a line under the PC's given name is the PC's where the family name comes f
   // Initials and titles still read as the PC with someone else known.
   for (const label of ["Nie Y.", "Nie Yuzhen"]) expect(spokenLineFault(`[${label}]: "Hold."`, "Nie Yuzhen", "", ["Nie An"])).toBe("a spoken line for the PC");
   expect(spokenLineFault('[Captain Elena]: "Hold."', "Captain Elena Reyes", "", ["Tom Reed"])).toBe("a spoken line for the PC");
+  // A surname alone is the PC's only where no one known or added shares it, as the orders can't be told apart.
+  expect(spokenLineFault('[Reyes]: "Hold."', "Elena Reyes")).toBe("a spoken line for the PC");
+  expect(spokenLineFault('[Reyes]: "Hold."', "Elena Reyes", "", ["Marco Reyes"])).toBeUndefined();
 });
 
 test("siblings sharing every later name, or a name that is a word of a description, are not someone already there", () => {

@@ -812,7 +812,17 @@ async function openPlay(
       ),
     );
     // What the page itself shows by thirds of the story, only the rounds played on a kept Save's.
-    Object.assign(flat, textCounts(saves.messages(id), saves.checks(id), saves.read(id).pc.name, logged, resumed?.message));
+    Object.assign(
+      flat,
+      textCounts(
+        saves.messages(id),
+        saves.checks(id),
+        saves.read(id).pc.name,
+        logged,
+        resumed?.message,
+        saves.latestState(id).npcs.map(({ name }) => name),
+      ),
+    );
     // The last Message, so a judge's mistake can't be placed past the story.
     flat.messages = saves.messages(id).at(-1)?.id ?? 0;
     if (resumed) flat["continued.round"] = resumed.round;
@@ -1722,7 +1732,14 @@ function counts() {
     if (saves.list().length === 0) fail(`${found} holds no Save.`);
     for (const { id } of saves.list()) {
       const messages = saves.messages(id);
-      const flat = textCounts(messages, saves.checks(id), saves.read(id).pc.name, readLogged(join(dirname(found), "inkandthread.log")));
+      const flat = textCounts(
+        messages,
+        saves.checks(id),
+        saves.read(id).pc.name,
+        readLogged(join(dirname(found), "inkandthread.log")),
+        0,
+        saves.latestState(id).npcs.map(({ name }) => name),
+      );
       console.log(`
 ${relative(process.cwd(), found)} ${id}: ${messages.filter(({ role }) => role === "narrator").length} replies`);
       console.log(`${"".padEnd(24)}${["all", "first", "middle", "last"].map((label) => label.padStart(8)).join("")}`);

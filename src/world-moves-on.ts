@@ -870,15 +870,20 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   // family name first the first word is that surname.
   const pcName = saves.read(id).pc.name ?? "";
   const cast = !pcName || state.npcs.some(({ name }) => name === pcName) ? state.npcs : [...state.npcs, { name: pcName }];
+  // Once a name, as a long story asks for each gone person's forms against every Message.
+  const forms = new Map<string, string[]>();
   const ownNames = (name: string) => {
     const given = givenName(name);
     if (given === undefined) return [name];
-    const alone = (word: string) => findNamed(cast, word)?.name === name;
-    const first = name
-      .split(/\s+/)
-      .map((word) => word.replace(/[,.;:!?]+$/u, ""))
-      .filter((word) => word.toLowerCase() === given);
-    return [name, ...(first.some(alone) ? first : nameForms(name).slice(1).filter(alone))];
+    if (!forms.has(name)) {
+      const alone = name
+        .split(/\s+/)
+        .map((word) => word.replace(/[,.;:!?]+$/u, ""))
+        .filter((word) => findNamed(cast, word)?.name === name);
+      const first = alone.filter((word) => word.toLowerCase() === given);
+      forms.set(name, [name, ...(first.length > 0 ? first : alone.filter((word) => /^\p{Lu}/u.test(word)))]);
+    }
+    return forms.get(name)!;
   };
   // A whole name in any case, as one that is only an epithet ("the steward with the board") opens a sentence capitalised.
   const namedIn = (text: string) => (name: string) => ownNames(name).some((form, at) => mentions(text, form, at === 0 ? "iu" : "u"));

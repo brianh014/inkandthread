@@ -2872,7 +2872,7 @@ test("a move is sent what the PC waits on of the threads' people, and who has dr
 
 test("a family name written first names none of the PC's kin who share it, but a word of a name no one else holds does", async () => {
   const told = play(narration("Yuzhen meets Lena at the quay.", nextDay()), moved());
-  const people = ["Kit", "Nie An", "Nie Suxin", "Lena"];
+  const people = ["Kit", "Nie An", "Nie Suxin", "Nie Bo", "Lena"];
   const id = store().create({
     worldBrief: "A drowned city",
     pc: { name: "Nie Yuzhen" },
@@ -2882,7 +2882,7 @@ test("a family name written first names none of the PC's kin who share it, but a
       summary: "",
       worldRules: [],
       plotThreads: [THIEF],
-      threadsNow: { [THIEF]: "Kit watches the Nie house, where Suxin keeps the ledger." },
+      threadsNow: { [THIEF]: "Kit watches the Nie house, where Suxin keeps the ledger and Bo stands guard." },
       npcs: people.map((name) => ({ name, appearance: "a stranger" })),
       pcKnown: { facts: [], npcs: people },
       worldBible: [],

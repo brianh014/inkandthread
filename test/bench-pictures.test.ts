@@ -115,12 +115,17 @@ test("a stored prompt's images are whom Simple Local numbered then: those with a
   expect(numberedAs("the person from image 1 and the person from image 3", [null, "Ana"], all)).toBeUndefined();
 });
 
-test("a stored prompt is renumbered to today's order, and one whose portrait isn't sent is written as the app writes no image", () => {
+test("a stored prompt is renumbered to today's order, and one whose portrait isn't sent is a person with what followed", () => {
   const prompt = "the person from image 1, tall, greets the person from image 2. The same person from image 1 smiles.";
   expect(renumbered(prompt, ["Ana", null], ["Ana", null])).toBe(prompt);
   expect(renumbered(prompt, ["Ana", null], [null, "Ana"])).toBe(
     "the person from image 2, tall, greets the person from image 1. The same person from image 2 smiles.",
   );
-  expect(renumbered(prompt, ["Ana", null], [null])).toBe("tall, greets the person from image 1. The same person smiles.");
+  expect(renumbered(prompt, ["Ana", null], [null])).toBe("a person, tall, greets the person from image 1. The same person smiles.");
+  // A comma that is the sentence's own, after a mark with no looks, keeps its subject.
+  expect(renumbered("The person from image 1, who limps, waits.", ["Bo"], [])).toBe("A person, who limps, waits.");
   expect(renumbered(`The person from image 1 kneels. ${LIKENESS}`, [null], [])).toBe("A person kneels.");
+  // The Narrator's own likeness sentence goes too, and a last sentence that isn't one stays.
+  expect(renumbered("The person from image 1 kneels. Same faces as the images, dressed as written.", [null], [])).toBe("A person kneels.");
+  expect(renumbered("The person from image 1 kneels. Rain falls.", [null], [])).toBe("A person kneels. Rain falls.");
 });

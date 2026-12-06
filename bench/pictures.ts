@@ -13,7 +13,7 @@ import { z } from "zod";
 import { comfyImages } from "../src/comfyui";
 import { localIsSetUp } from "../src/graph-builder";
 import type { ImageAdapter } from "../src/image-adapter";
-import { imagePipeline, LIKENESS, pcLooks, pcNow } from "../src/image-pipeline";
+import { imagePipeline, pcLooks, pcNow } from "../src/image-pipeline";
 import { extension, saveStore } from "../src/save-store";
 import { settingsStore } from "../src/settings-store";
 
@@ -148,7 +148,8 @@ const IMAGE = /\b(the) (same )?person from image (\d+)(, )?/gi;
 /**
  * Whom a stored Scene Image prompt numbers as image 1, 2 and on, as Simple Local numbered them when it was drawn: those pictured
  * who had a portrait by then, in the prompt's order. Undefined when their count isn't the prompt's numbers, so a guess never
- * points a number at the wrong face: a portrait from the scene's own Message drawn after it, or a scene the limit cut.
+ * points a number at the wrong face: a PC portrait stored at Message 0 but first drawn mid-story, or a scene the limit cut. A
+ * portrait from the scene's own Message was drawn before it, as a Turn's portraits are queued ahead of its scene.
  * shortcut: assumes Simple Local drew the Saves, as the set's were; store whom each image was with the scene if a set comes from
  * another mode or has more people than the limit.
  */
@@ -159,17 +160,21 @@ export function numberedAs(prompt: string, pictured: Pictured, hadPortrait: (per
 }
 
 /**
- * The prompt with each "image N" pointing at the same person in today's order, `now`, or, where theirs isn't sent, written as
- * the app writes someone with no image: their looks alone, and no likeness sentence once no one is sent.
+ * The prompt with each "image N" pointing at the same person in today's order, `now`, or, where theirs isn't sent, as "a person"
+ * with whatever followed, as the comma after the mark may open their looks or be the sentence's own; and with no likeness
+ * sentence once no one is sent.
  */
 export function renumbered(prompt: string, was: Pictured, now: Pictured) {
-  const text = prompt.replace(IMAGE, (_, the: string, same: string | undefined, number: string, looks: string | undefined) => {
+  const text = prompt.replace(IMAGE, (_, the: string, same: string | undefined, number: string, comma: string | undefined) => {
     const image = now.indexOf(was[Number(number) - 1]!) + 1;
-    if (image) return `${the} ${same ?? ""}person from image ${image}${looks ?? ""}`;
-    if (same) return `${the} same person${looks ?? ""}`;
-    return looks ? "" : the === "The" ? "A person" : "a person";
+    if (image) return `${the} ${same ?? ""}person from image ${image}${comma ?? ""}`;
+    if (same) return `${the} same person${comma ?? ""}`;
+    return `${the === "The" ? "A" : "a"} person${comma ?? ""}`;
   });
-  return was.some((person) => now.includes(person)) ? text : text.replace(` ${LIKENESS}`, "");
+  if (was.length === 0 || was.some((person) => now.includes(person))) return text;
+  // A prompt drawn with portraits ends with a likeness sentence, the app's or the Narrator's, which names the images.
+  const sentences = text.split(/(?<=[.!?])\s+/);
+  return /\bimages?\b/i.test(sentences.at(-1)!) ? sentences.slice(0, -1).join(" ") : text;
 }
 
 type Drew = Pick<Run, "seeds" | "pictures">;

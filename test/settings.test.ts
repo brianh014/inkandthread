@@ -580,4 +580,7 @@ test("a stored 80 recent Messages, the old default every saved file held, reads 
   expect(store().read().textRecentMessages).toBe(80);
   writeFileSync(file, JSON.stringify({ textRecentMessages: 120 }));
   expect(store().read().textRecentMessages).toBe(120);
+  // As the bench marks its copy, so a Settings file written for it plays the 80 it says.
+  writeFileSync(file, JSON.stringify({ textRecentMessages: 80, recentReset: true }));
+  expect(store().read().textRecentMessages).toBe(80);
 });

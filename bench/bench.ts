@@ -54,13 +54,13 @@
 //                                --against counts the callbacks one run got right and the other wrong, each way
 //   bun bench fold <Saves folder> --memory-ceiling <tokens> --out <folder>   a copy of a kept Save with every gist that
 //                                ceiling needs written, as a gist is written one a Turn and a one-round play would fold none
-import { closeSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { z } from "zod";
 import { fakeImages, fakeTextProvider } from "../src/fake-services";
 import { log, setLogLevel, startLog } from "../src/logger";
-import { CONTINUE, messageWindow } from "../src/prompt-assembler";
+import { CONTINUE, messageWindow, WINDOW_MESSAGES } from "../src/prompt-assembler";
 import { startServer } from "../src/rest-api";
 import { memoriesSent, type State, StateOperation } from "../src/state-applier";
 import { SCENE_PEOPLE } from "../src/limits";
@@ -260,8 +260,8 @@ type Result = {
   continued?: { from: string; round: number; at?: number; tone?: string };
   /** RUBRIC_VERSION it was judged by; absent on runs judged before the second, whose scores don't compare. */
   rubric?: number;
-  /** --memory-ceiling and --memory-drop, which change what the Narrator is sent, so charts leave such a run out. */
-  memory?: { ceiling?: number; drop?: boolean };
+  /** --memory-ceiling and --memory-drop, and recent Messages other than the app's default, which change what the Narrator is sent, so charts leave such a run out. */
+  memory?: { ceiling?: number; drop?: boolean; recent?: number };
   /** A --callbacks run's callbacks, in the set's order, with the judge's verdicts once given. */
   callbacks?: Played[];
   plays: Flat[];
@@ -840,10 +840,10 @@ async function openPlay(
       flat[`perRound.${side}.out`] = Math.round(mine.reduce((sum, { out }) => sum + out, 0) / rounds);
     }
 
-    const { textHost, textHostFallback } = settings.read();
+    const { textHost, textHostFallback, textRecentMessages } = settings.read();
     const switches = memorySwitches();
     const memory = switches ? ` The oldest Scene Memories ${switches.drop ? "dropped" : "sent as gists"} past ${switches.ceiling ?? "the app's"} tokens.` : "";
-    const setup = `Narrator host: ${textHost ? `${textHost}${textHostFallback ? ", falling back" : ", no fallback"}` : "any"}.${memory}`;
+    const setup = `Narrator host: ${textHost ? `${textHost}${textHostFallback ? ", falling back" : ", no fallback"}` : "any"}. Recent Messages: ${textRecentMessages}.${memory}`;
     writeFileSync(join(folder, "transcript.md"), transcript(world, saves, id, steps, setup, resumed));
     if (draw) keepPictures(saves, id, join(folder, "pictures"));
     // A callback keeps only its reply, as 150 copies of a long Save are gigabytes.
@@ -1169,9 +1169,21 @@ function setUp(world?: Pick<z.infer<typeof World>, "modelInstructions" | "imageI
   // the prompts; with none set up, as an OpenRouter model, which takes prose prompts.
   const temp = mkdtempSync(join(tmpdir(), "inkandthread-bench-"));
   const settingsPath = join(temp, "settings.json");
-  if (!fake) copyFileSync(given, settingsPath);
   const remove = () => rmSync(temp, { recursive: true, force: true });
   process.on("exit", remove);
+  if (!fake) {
+    const stored: { recentReset?: boolean; textRecentMessages?: number; textProfiles?: Record<string, { textRecentMessages?: number }> } = JSON.parse(
+      readFileSync(given, "utf8"),
+    );
+    // The app reads a stored 80 recent Messages, the old default, as the new 40 once, so such a file says one window and plays another.
+    const unread = !stored.recentReset && [stored, ...Object.values(stored.textProfiles ?? {})].some((kept) => kept.textRecentMessages === 80);
+    if (unread)
+      fail(
+        `${given} holds 80 recent Messages, the old default, which the app reads as 40. Drop textRecentMessages to play 40, or add "recentReset": true to play 80.`,
+      );
+    // Marked as past that reading, so the window plays as written.
+    writeFileSync(settingsPath, JSON.stringify({ ...stored, recentReset: true }), { mode: 0o600 });
+  }
   process.on("SIGINT", () => process.exit(130));
   const settings = settingsStore(settingsPath);
   const { modelInstructions = "", imageInstructions = "" } = world ?? {};
@@ -1415,7 +1427,10 @@ async function run() {
 
   const { dollars, how } = fake ? { dollars: 0, how: "the fakes cost nothing" } : await estimate(provider, models, all, rounds, runs);
   const pinned = all.textHost ? ` on ${all.textHost}${all.textHostFallback ? " (falling back)" : ""}` : "";
-  console.log(`${runs} play(s) of ${rounds} rounds on ${provider} ${models.narrator}${pinned}, reviewer ${models.reviewer}.`);
+  console.log(
+    `${runs} play(s) of ${rounds} rounds on ${provider} ${models.narrator}${pinned}, reviewer ${models.reviewer}, ${all.textRecentMessages} recent Messages.`,
+  );
+  const memory = { ...memorySwitches(), ...(all.textRecentMessages !== WINDOW_MESSAGES && { recent: all.textRecentMessages }) };
   console.log(dollars === null ? `Estimated cost: ${how}.` : `Estimated cost: about $${dollars.toFixed(2)} (${how}).`);
   if (!flag("--yes") && prompt("Start? [y/N]")?.trim().toLowerCase() !== "y") fail("Not started.");
 
@@ -1437,7 +1452,7 @@ async function run() {
     seed,
     rounds,
     runs,
-    ...(memorySwitches() && { memory: memorySwitches() }),
+    ...(Object.keys(memory).length > 0 && { memory }),
     ...(fromSaves && {
       continued: {
         from: relative(process.cwd(), fromSaves).replaceAll("\\", "/"),

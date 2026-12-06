@@ -723,8 +723,8 @@ type Narrated = {
   previous?: string;
   /** All the player has read so far, the Starting Hook and the Messages, so a Choice is never built on what the PC hasn't. Built only when asked, as a long story's is large. */
   seen?: () => string;
-  /** For the opening, the Important Characters its Starting Hook names, whom it must bring on, as an opening that skipped them left the plot they seed unplayed. */
-  mustMeet?: string[];
+  /** For the opening, the Important Characters its Starting Hook names. One it leaves out is only logged, as they may arrive later. */
+  hookPeople?: string[];
   /** The Save's Important Characters' names, who join the state when named, with looks or not. */
   cast?: string[];
   /** The player's own words for an Edit, which stand in for whatever narration the reply holds. */
@@ -1067,9 +1067,11 @@ export async function playTurn(
     offerChoices,
     previous: lastNarration(messages),
     seen: () => [saves.read(id).startingHook ?? "", ...messages.map(({ text }) => text)].join("\n"),
-    mustMeet:
+    hookPeople:
       kind === "opening"
-        ? (saves.read(id).importantCharacters ?? []).map(({ name }) => name).filter((name) => (saves.read(id).startingHook ?? "").includes(name))
+        ? ((save) => (save.importantCharacters ?? []).map(({ name }) => name).filter((name) => peopleLeftOut(save.startingHook ?? "", [name]).length === 0))(
+            saves.read(id),
+          )
         : [],
     memory,
     due,
@@ -1401,7 +1403,7 @@ async function narrate(
     offerChoices,
     previous = "",
     seen,
-    mustMeet = [],
+    hookPeople = [],
     cast = [],
     narration: edited,
     memory: pendingMemory,
@@ -1547,11 +1549,9 @@ async function narrate(
       // The opening sets the book's voice, which every reply copies, so speech it leaves in the prose is written again there alone:
       // checked on every reply, it doubled a Turn's calls on a model that writes speech in the prose, and the retry didn't change it.
       const inline = edited === undefined && kind === "opening" && speechOutsideLines(narration) ? INLINE_SPEECH : undefined;
-      const unmet = edited === undefined && kind === "opening" && peopleLeftOut(narration, mustMeet).length > 0 ? LEFT_OUT : undefined;
       // A long speech is only logged, as rewriting it restarted too many Turns the player could see.
       const noted = edited === undefined && isNoteAboutTurn(narration) ? NOTE_ABOUT_TURN : undefined;
-      const fault =
-        attempt < MAX_ATTEMPTS ? (noted ?? (upkeep ? undefined : unplaced) ?? (spoken === LONG_SPEECH ? undefined : spoken) ?? inline ?? unmet) : undefined;
+      const fault = attempt < MAX_ATTEMPTS ? (noted ?? (upkeep ? undefined : unplaced) ?? (spoken === LONG_SPEECH ? undefined : spoken) ?? inline) : undefined;
       unplacedBefore = fault === unplaced && !!unplaced;
       if (fault) throw new InvalidResponse(undefined, { cause: fault });
       if (spoken === LONG_SPEECH) log.warning("turn", "Long speech kept", { attempt, generation });
@@ -1572,6 +1572,9 @@ async function narrate(
       const narrated = applyOperations(introducedBefore.state, introducedBefore.operations, pcTraits);
       const clashesBefore = attempt < MAX_ATTEMPTS ? introducedBefore.refused : [];
       if (clashesBefore.length > 0 || narrated.refused.length > 0) throw new InvalidResponse(undefined, { cause: [...clashesBefore, ...narrated.refused] });
+      // Only logged, never written again: the hook says how the story starts, and who it names may come as the player's moves reach them.
+      const leftOut = edited === undefined && kind === "opening" ? peopleLeftOut(narration, hookPeople).length : 0;
+      if (leftOut > 0) log.info("turn", "Opening left out people its Starting Hook names", { attempt, generation, count: leftOut });
       // Both together, as a reply that did so had started the story over, while either alone was a sound reply's slip.
       const restarted = narrated.repeats > 0 && narrated.ignored.some(({ reason }) => reason === "earlier than now");
       if (restarted && attempt < MAX_ATTEMPTS) throw new InvalidResponse(undefined, { cause: RESTARTED });
@@ -2159,7 +2162,6 @@ const copiesRefusedLine = (narration: string, refused: string[]) =>
   });
 const LONG_SPEECH = "someone speaks more than three times";
 const INLINE_SPEECH = "speech in the prose, not on a speaker line";
-const LEFT_OUT = "an opening that leaves out someone its Starting Hook names";
 
 /** Whether someone with a Lore Entry of their own has been named nowhere in what the player has read. */
 const unnamedSecret = (name: string, worldBible: State["worldBible"], read: string) =>
@@ -2205,7 +2207,6 @@ function playerReason({ cause }: InvalidResponse) {
   if (cause === TAG_WITHOUT_BRACKET) return "A spoken line in the last reply was missing its speaker";
   if (cause === PC_LINE) return "The last reply spoke for your character";
   if (cause === INLINE_SPEECH) return "The story's opening didn't set out who says what";
-  if (cause === LEFT_OUT) return "The story's opening left out someone it was set up to meet";
   if (cause === "a picture without set_scene") return "The last reply moved to a new scene without saying where";
   if (cause === DECLINED) return "The last reply wasn't a story, which can mean the AI's content rules block this";
   if (cause === NOTE_ABOUT_TURN) return "The last reply was a note about the story instead of the story";

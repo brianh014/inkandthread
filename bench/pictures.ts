@@ -92,8 +92,9 @@ async function drawSet(args: string[]) {
     scheduler: current.comfyScheduler,
     workflow: current.comfyWorkflow ? Bun.hash(current.comfyWorkflow).toString(16) : "",
   };
-  const given = option("--seeds")?.split(",").map(Number);
-  if (given && (given.some((seed) => !Number.isSafeInteger(seed) || seed < 0) || new Set(given).size !== given.length))
+  const typed = option("--seeds")?.split(",");
+  const given = typed?.map(Number);
+  if (typed && given && (typed.some((seed) => !/^\d+$/.test(seed)) || new Set(given).size !== given.length))
     fail("--seeds takes distinct whole numbers, as 44,55,66.");
   const seeds = given ?? SEEDS;
   const run: Run = { label, set: setFile, seeds, drawing, pictures: [] };
@@ -264,7 +265,8 @@ export function tally(key: Key[], verdicts: z.infer<typeof Verdicts>) {
     const keyed = key.find((each) => each.pair === pair);
     if (!keyed) throw new Error(`No pair ${pair} in the key.`);
     const [sideA, sideB] = keyed.x === "A" ? [X, Y] : [Y, X];
-    const winner = verdict === "tie" ? "ties" : (verdict === "X") === (keyed.x === "A") ? "a" : "b";
+    // The same picture on both sides can't be better, whatever the judge said.
+    const winner = verdict === "tie" || keyed.same ? "ties" : (verdict === "X") === (keyed.x === "A") ? "a" : "b";
     const world = keyed.file.split("-M")[0]!;
     const scene = keyed.file.replace(/-s\d+\.png$/, "");
     worlds[world] ??= zero();

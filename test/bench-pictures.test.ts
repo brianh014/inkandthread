@@ -49,7 +49,7 @@ test("the tally turns X and Y back into A and B, by world", () => {
   const { worlds, scenes, all } = tally(key, [
     { pair: 1, X: none, Y: { majors: ["two merged"], minors: [] }, verdict: "X", why: "" },
     { pair: 2, X: none, Y: { majors: [], minors: ["scar"] }, verdict: "X", why: "" },
-    { pair: 3, X: none, Y: none, verdict: "tie", why: "" },
+    { pair: 3, X: none, Y: none, verdict: "X", why: "" },
   ]);
   expect(all).toMatchObject({ pairs: 3, a: 1, b: 1, ties: 1, aMajors: 0, bMajors: 1, aMinors: 1, bMinors: 0 });
   expect(worlds.horror).toMatchObject({ pairs: 2, a: 1, b: 1 });

@@ -190,7 +190,15 @@ test("a picture shows as many people as Settings allow, two unless raised", () =
   expect(requestedImagePrompt("prose", 2)).toContain("as the narration has it, and at most two, leaving anyone else out of view");
   expect(requestedImagePrompt("keywords", 4)).toContain("as the narration has it, at most two, each as a short phrase");
   expect(requestedImagePrompt("prose", 4)).toContain("and at most four, leaving anyone else out of view");
-  expect(systemPrompt("prose")).toContain("and at most two, leaving anyone else out of view");
+  expect(systemPrompt("prose")).toContain("and at most two, the PC one of them whenever the PC is part of the moment, leaving anyone else out of view");
+});
+
+test("a scene picture keeps one of its places for the PC, but not with one place or for a picture the player asked for", () => {
+  const forPc = "the PC one of them whenever the PC is part of the moment";
+  expect(systemPrompt("prose")).toContain(forPc);
+  expect(systemPrompt("keywords")).toContain(forPc);
+  expect(requestedImagePrompt("prose", 2)).not.toContain(forPc);
+  expect(requestedImagePrompt("keywords", 2)).not.toContain(forPc);
 });
 
 test("the Narrator ends with a likeness sentence in braces, which asks to keep each face but not the portrait's clothing", () => {

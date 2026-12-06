@@ -1154,7 +1154,7 @@ export async function reviewScenePrompt(
       ? "Copy every part in square brackets and the sentence in curly braces exactly, each where it was, except that you may take out whoever shouldn't be in the picture, with their part in square brackets."
       : "Keep it as comma-separated keyword phrases.";
   const fewer = crowded
-    ? `It pictures more than ${most} people, which an image model merges or drops, so first take out all but the ${most} the moment is most about, with their parts in square brackets and whatever else says they are there, leaving them out of view.
+    ? `It pictures more than ${most} people, which an image model merges or drops, so first take out all but the ${most} the moment is most about${most >= 2 ? ", keeping the PC when they are part of it" : ""}, with their parts in square brackets and whatever else says they are there, leaving them out of view.
 `
     : "";
   const prompt: Prompt = [

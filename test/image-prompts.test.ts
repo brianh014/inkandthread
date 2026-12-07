@@ -234,20 +234,31 @@ test("a scene's looks leave out lasting marks on the hands, as they were drawn o
   expect(withoutHandMarks("a woman of forty in a dark blue robe with ink-stained cuffs and thin cloth gloves")).toBe(
     "a woman of forty in a dark blue robe and thin cloth gloves",
   );
-  expect(withoutHandMarks("a scar across his knuckles and a grey beard, in a coat")).toBe("a grey beard, in a coat");
+  expect(withoutHandMarks("a scar across his knuckles and a grey beard; in a coat")).toBe("a grey beard; in a coat");
+  // Who they are and their skin stay, from the words before the mark.
   expect(withoutHandMarks("a man with calloused hands")).toBe("a man");
-  // Not a mark on the face, a passing one, a thing they touch, or ink-black hair.
+  expect(withoutHandMarks("brown skin ink-stained at the knuckles, a burn scar on one wrist")).toBe("brown skin");
+  expect(withoutHandMarks("a burly man in his fifties whose tattooed knuckles are scabbed")).toBe("a burly man in his fifties");
+  // Not a mark on the face, a passing one, a thing they touch or hold, one far from the hands, or ink-black hair.
   for (const kept of [
     "a woman with ink on her cheek",
     "blood on his hands",
     "one hand on a scarred table",
     "ink-black hair and long nails",
     "an inkwell in her hand",
+    "a scribe carrying a pot of ink in her hand",
+    "a scarred old knight who folds his arms",
+    "a tattooed sailor in rolled sleeves",
   ])
     expect(withoutHandMarks(kept)).toBe(kept);
-  // In a mark's phrase and in the looks it adds, not in what the prompt says they do.
+  // In a mark's phrase and the looks it adds, someone unknown too, and not in what the prompt says they do.
   const sela = { name: "Sela", appearance: "a woman with brown skin ink-stained at the knuckles" };
-  expect(expandMarks("[Sela: a woman, pale scar on one palm] opens her scarred palm.", [sela], pc).prompt).toBe("a woman opens her scarred palm.");
+  expect(expandMarks("[Sela: a woman, pale scar on one palm] opens her scarred palm.", [sela], pc)).toEqual({
+    prompt: "a woman, brown skin opens her scarred palm.",
+    pictured: ["Sela"],
+    handMarks: 1,
+  });
+  expect(expandMarks("[the smith: a man with burned hands] works.", [sela], pc).prompt).toBe("a man works.");
 });
 
 test("a portrait's template keeps only what a head and shoulders frame shows", () => {

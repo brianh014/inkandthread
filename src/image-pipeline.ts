@@ -193,6 +193,17 @@ export function withoutHandMarks(looks: string) {
     .replace(/[,;]$/, "");
 }
 
+/**
+ * Someone's looks cut to the words that name them again with "the", as "the stocky man" of "kneeling, a stocky man in his
+ * fifties": the first "a ... man" or the like, or else its lead words, as "a sailor in oilskins" gives "the sailor".
+ */
+export function shortForm(looks: string) {
+  const lead = (looks.match(PERSON)?.[0] ?? looks.split(/[,;(]|\s+(?:with|in|wearing|who|whose|that|holding|carrying|and)\s+/i)[0]!)
+    .trim()
+    .replace(/^(?:a|an|another|the|one)\s+/i, "");
+  return lead ? `the ${lead}` : "";
+}
+
 const FILLER = new Set(["a", "an", "the", "his", "her", "their", "of"]);
 
 export const SHAVEN =
@@ -229,6 +240,8 @@ export function missingFeatures(looks: string, phrase: string) {
 export function expandMarks(text: string, npcs: Npc[], pcName: string, referenced: Pictured = [], pcAppearance = "") {
   const pictured: Pictured = [];
   const described = new Set<string | null>();
+  // The looks each first went in with, to name them again by where no image does (ticket 276).
+  const firstLooks = new Map<string | null, string>();
   let handMarks = 0;
   // `alone` where nothing names the person before it, so the pose left first once the mark opening it is cut has someone doing it.
   const handMarksCut = (looks: string, alone: boolean) => {
@@ -260,12 +273,22 @@ export function expandMarks(text: string, npcs: Npc[], pcName: string, reference
       const image = referenced.indexOf(person) + 1;
       // Not a possessive, as "image 1's arm" is the image's.
       const possessive = /^['’]s\b/.test(whole.slice(at + _.length));
-      if (pictured.includes(person) && !firstDescribed)
-        return image && pictured.length > 1 && !possessive ? `the same person from image ${image}` : "the same person";
+      if (pictured.includes(person) && !firstDescribed) {
+        if (image) return pictured.length > 1 && !possessive ? `the same person from image ${image}` : "the same person";
+        // By their looks, as "the same person" for each of two people drew the act on the wrong one; their own words when given,
+        // as "a woman" again drew a second woman. Not when another already pictured goes by the same words.
+        // shortcut: only those pictured before it are compared; pre-scan the marks if a later-pictured twin is seen merged.
+        const again = shortForm(withoutHandMarks(brief) || firstLooks.get(person) || "");
+        const shared = [...firstLooks].some(([other, looks]) => other !== person && shortForm(looks).toLowerCase() === again.toLowerCase());
+        if (!again || shared) return "the same person";
+        // Without its own "the" where the prompt has one before the mark, as "behind the [Name]" read "behind the the ...".
+        return /(?<![\p{L}])the\s+$/iu.test(whole.slice(0, at)) ? again.slice(4) : again;
+      }
       const first = !pictured.includes(person);
       if (first) pictured.push(person);
       const stored = npc ? npc.appearance : pcAppearance;
       const looks = bareChin(handMarksCut([brief, ...(first ? missingFeatures(stored, brief) : [])].filter(Boolean).join(", "), !image), stored);
+      if (looks && !firstLooks.has(person)) firstLooks.set(person, looks);
       if (!image) return looks || "a person";
       // A comma closes the phrase only when the sentence reads on, as in "the person from image 1, a tall woman, kneels".
       const readsOn = /^\s*[a-z]/i.test(whole.slice(at + _.length));

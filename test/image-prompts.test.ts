@@ -237,10 +237,10 @@ test("a portrait's template keeps only what a head and shoulders frame shows", (
   expect(chestUp("a boy of ten with red hair and bare feet, in a tunic")).toBe("a boy of ten with red hair, in a tunic");
   // Marks on the hands, which were drawn on the face, go, by clause or by sentence, keeping the skin, hair or beard beside them.
   expect(chestUp("Female, late twenties, dry weather-browned skin, dark eyes, a pale scar across the left thumb, chapped knuckles.")).toBe(
-    "Female, late twenties, dry weather-browned skin, dark eyes",
+    "Female, late twenties, dry weather-browned skin, dark eyes.",
   );
   expect(chestUp("Female, seventeen. Slight and wiry, wide dark eyes, a pale scar across one palm.")).toBe(
-    "Female, seventeen. Slight and wiry, wide dark eyes",
+    "Female, seventeen. Slight and wiry, wide dark eyes.",
   );
   expect(chestUp("Female; grey eyes; a scar across one knuckle; dark hair cropped at the jaw.")).toBe("Female; grey eyes; dark hair cropped at the jaw.");
   expect(chestUp("a narrow man of sixty, deep brown skin and ink-blackened knuckles, in a kurta")).toBe("a narrow man of sixty, deep brown skin, in a kurta");
@@ -248,6 +248,10 @@ test("a portrait's template keeps only what a head and shoulders frame shows", (
   expect(chestUp("He is a narrow, silver-haired man with ink-blackened knuckles and a key ring. He jingles it.")).toBe(
     "He is a narrow, silver-haired man. He jingles it.",
   );
+  expect(chestUp("She is forty. A broad-shouldered woman with calloused hands. Grey eyes.")).toBe("She is forty. A broad-shouldered woman. Grey eyes.");
+  expect(chestUp("a man, barefoot and grinning")).toBe("a man");
+  expect(chestUp("a woman of 5.5 feet, dark hair")).toBe("a woman of 5.5, dark hair");
+  expect(chestUp("Female, late twenties, a scar on the thumb. Dark hair.")).toBe("Female, late twenties. Dark hair.");
   // A palm-fibre belt names no palm, and trimmed looks trim to themselves, as the writer's template trims them again.
   const trimmed = chestUp("a boy of seventeen, a palm-fibre belt, river-silt under his nails");
   expect(trimmed).toBe("a boy of seventeen, a palm-fibre belt");

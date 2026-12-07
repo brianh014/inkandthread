@@ -322,9 +322,11 @@ export function markNames(text: string, npcs: Npc[], pcName: string) {
 // Whole words only, as "man-at-arms" names no arm.
 const BELOW_THE_FRAME =
   /(?<![\p{L}-])(?:hands?|wrists?|fingers?|fingertips?|thumbs?|knuckles?|palms?|(?:finger)?nails?|arms?|legs?|knees?|feet|foot|barefoot|toes?|boots?|shoes?|sandals?|hose|breeches|trousers|pants|skirt|holding|carrying|clutching|gripping)(?![\p{L}-])/iu;
+// Words that say who someone is, which a clause keeps when it goes on to name their hands.
+const PERSON_WORD = /(?<![\p{L}-])(?:woman|man|girl|boy|lady|female|male|youth|lad|child|person)(?![\p{L}-])/iu;
 const BAREFOOT = /(?<![\p{L}-])barefoot(?![\p{L}-])\s*/giu;
-// What's left dangling where the first clause is cut, as "a man in boots" is cut to "a man in".
-const DANGLING = /(?:\s+(?:in|on|with|and|a|an|the|his|her|their|bare|long))+\s*$/iu;
+// What's left dangling where a clause is cut, as "a man in boots" is cut to "a man in", or "brown skin ashy at the knuckles" to "... at".
+const DANGLING = /(?:\s+(?:in|on|at|to|of|by|across|under|over|with|and|a|an|the|his|her|their|bare|long))+\s*$/iu;
 
 /**
  * Only the looks a head and shoulders frame shows, as a scar on a thumb or ink on the knuckles was drawn on the face (ticket 257).
@@ -334,19 +336,26 @@ const DANGLING = /(?:\s+(?:in|on|with|and|a|an|the|his|her|their|bare|long))+\s*
  * "paint and plaster under her nails" kept "paint", drawn on the face.
  */
 export const chestUp = (looks: string) => {
-  // Each clause with the comma, semicolon or full stop that ends it, as looks are written as lists and as sentences.
-  const [head = "", ...rest] = looks.replace(BAREFOOT, "").split(/(?<=[,;.])/);
+  // Each clause with the comma, semicolon or full stop that ends it, as looks are written as lists and as sentences; a full
+  // stop only before a space, as in "5.5".
+  const [head = "", ...rest] = looks.split(/(?<=[,;]|\.(?=\s))/);
   const shown = (clause: string, cut = false) => {
     const [body, end] = [clause.replace(/[,;.]$/, ""), /[,;.]$/.exec(clause)?.[0] ?? ""];
     if (!cut && !BELOW_THE_FRAME.test(body)) return clause;
-    const [first = "", ...parts] = body.split(/(?=\s+(?:with|and)\s)/);
+    const [first = "", ...parts] = (cut ? body.replace(BAREFOOT, "") : body).split(/(?=\s+(?:with|and)\s)/);
     const below = BELOW_THE_FRAME.exec(first);
-    const kept = cut ? (below ? first.slice(0, below.index).replace(DANGLING, "").trimEnd() : first) : "";
-    const others = (cut ? parts : [first, ...parts]).filter((part) => !BELOW_THE_FRAME.test(part) && (cut || FEATURE.test(part)));
+    // A later clause's first words only where they say who this is or give skin, hair or beard, as "a broad-shouldered woman with calloused hands".
+    const kept = cut || PERSON_WORD.test(first) || FEATURE.test(first) ? (below ? first.slice(0, below.index).replace(DANGLING, "").trimEnd() : first) : "";
+    const others = parts.filter((part) => !BELOW_THE_FRAME.test(part) && (cut || FEATURE.test(part)));
     const text = [kept, ...others].join("");
-    return text.trim() ? `${cut ? text : text.replace(/^\s*(?:with|and)\s/, " ")}${end}` : "";
+    return text.trim() ? `${kept.trim() ? text : text.replace(/^\s*(?:with|and)\s/, " ")}${end}` : end === "." ? "." : "";
   };
-  return [shown(head, true), ...rest.map((clause) => shown(clause))].join("").trim().replace(/[,;]$/, "");
+  return [shown(head, true), ...rest.map((clause) => shown(clause))]
+    .join("")
+    .replace(/[,;]?(?:\.)+/g, ".") // a sentence's last clause left out keeps its full stop
+    .replace(/^\.\s*/, "")
+    .trim()
+    .replace(/[,;]$/, "");
 };
 
 const portraitPrompt = (looks: string, style: PromptStyle) =>

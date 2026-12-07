@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { markedAgain, markOf, newlyHeld, type Played, turnsAgainst, upkeepOnce } from "../bench/upkeep-set";
+import { markedAgain, markOf, newlyHeld, type Played, turnsAgainst, turnsApart, upkeepOnce } from "../bench/upkeep-set";
 import { settingsStore } from "../src/settings-store";
 import { openingState, type State } from "../src/state-applier";
 import { overthinkingUpkeep, slowReviewer } from "../src/state-upkeep";
@@ -48,6 +48,20 @@ test("the set's horror page turn takes an irregular plural, as names() adds only
     { turn: "horror page", added: [] },
   ];
   expect(markedAgain(old, set.turns).map(({ verdict }) => verdict)).toEqual(["right", undefined]);
+});
+
+test("the set's cord turn is named by the cord, not by anything pale", () => {
+  const set = JSON.parse(readFileSync(join(import.meta.dir, "..", "bench", "upkeep", "pickups.json"), "utf8"));
+  const { words } = set.turns.find((turn: { name: string }) => turn.name === "adventure pale cord");
+  expect(markOf("pickup", words, ["a pale feather"])).toBe("wrong");
+  expect(markOf("pickup", words, ["a length of pale cord"])).toBe("right");
+});
+
+test("--against names the Turns only one of the two runs has", () => {
+  const turn = (name: string) => ({ name, saves: "", message: 1, kind: "pickup" as const, words: [name] });
+  const plays = [{ turn: "a", verdict: "right" as const }, { turn: "a" }, { turn: "old", verdict: "wrong" as const }, { turn: "failed" }];
+  expect(turnsApart(plays, [turn("a"), turn("new"), turn("failed")])).toEqual({ onlyHere: ["new", "failed"], onlyThere: ["old"] });
+  expect(turnsApart(plays.slice(0, 2), [turn("a")])).toEqual({ onlyHere: [], onlyThere: [] });
 });
 
 test("two runs are set side by side by each Turn's rights, as a Turn's plays are random draws", () => {

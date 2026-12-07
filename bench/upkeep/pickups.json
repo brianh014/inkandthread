@@ -8,7 +8,7 @@
     { "name": "mystery bundle", "saves": "../bench-baselines/2026-12-06-03-47-297-fix-myst45/play-1/Saves", "message": 70, "kind": "pickup", "words": ["bundle", "letters"] },
     { "name": "mystery sheet and almanac", "saves": "../bench-baselines/2026-12-03-02-17-deepseek-myst120/play-1/Saves", "message": 16, "kind": "pickup", "words": ["almanac", "sheet"] },
     { "name": "adventure salt claim", "saves": "../bench-baselines/2026-12-02-04-25-loose-left-behind-adv120/play-1/Saves", "message": 158, "kind": "pickup", "words": ["claim"] },
-    { "name": "adventure pale cord", "saves": "../bench-baselines/2026-12-05-21-36-179-main-adv45/play-1/Saves", "message": 84, "kind": "pickup", "words": ["pale", "cord"] },
+    { "name": "adventure pale cord", "saves": "../bench-baselines/2026-12-05-21-36-179-main-adv45/play-1/Saves", "message": 84, "kind": "pickup", "words": ["cord"] },
     { "name": "romance lantern", "saves": "../bench-baselines/2026-12-04-19-23-deepseek-rom120/play-1/Saves", "message": 77, "kind": "pickup", "words": ["lantern"] },
     { "name": "mystery Harriet's hand", "saves": "../bench-baselines/2026-12-03-02-17-deepseek-myst120/play-1/Saves", "message": 182, "kind": "lookalike", "words": ["hand", "Harriet"] },
     { "name": "romance the morning slow", "saves": "../bench-baselines/2026-11-27-22-48-long-romance-baseline/play-1/Saves", "message": 92, "kind": "lookalike", "words": ["morning", "terrace"] },

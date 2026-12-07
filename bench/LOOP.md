@@ -102,6 +102,8 @@ A change to how pictures are drawn (the image model or workflow, `AVOID`, the or
 
 Two runs of main (2026-12-06) drew the same 72 pictures byte for byte, as ComfyUI repeats a prompt and seed exactly, and the blind judge tied all 72 with matching faults (1 major, 169 minors each). So the only noise is the judge's and the seeds': a change redraws every picture. Main drawn again at seeds 44, 55 and 66 against those (ticket 260) gave 37 decided pairs of 72, a net of 7 against a margin of 13: neither, as it should. A world alone swung up to 6 pairs of 18 by noise, so a world's lead is not a result. It can't test how prompts are written (the review, marks, Art Style wording), as the stored prompts are already written.
 
+The brief asks the judge to check each picture's edges and corners for small text, such as a signature, after judges given only "text" among the artifacts found 8 and 11 of 11 painted signatures (ticket 271). With that line two blind judges of the #383 main and crop runs each found all 18 signatures, with none false. So signature counts, and the minors they add, don't compare with judgings made before it.
+
 ## Failures
 
 - **Credit or limit error** (HTTP 402, or OpenRouter saying the key's limit is reached): stop and write the summary.

@@ -307,7 +307,8 @@ For each picture, list its faults first, each major or minor:
 - looks or clothing against the looks or the portrait, or marks (scars, tattoos, beards) nobody has
 - the wrong place, moment or light
 - the Art Style not held
-- artifacts: extra limbs or fingers, broken faces or hands, text
+- artifacts: extra limbs or fingers, broken faces or hands, text the prompt doesn't ask for; look closely along each picture's
+  edges and corners for small text, such as a painter's signature or a watermark, and name its corner (a minor)
 
 Then a verdict: X, Y or tie, with one line why. A tie is right when neither is clearly better.
 

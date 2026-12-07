@@ -151,36 +151,44 @@ const HAND_MARK = new RegExp(
   String.raw`(?<!\p{L}|\bof\s)(?:scars?|scarred|ink|inked|stain(?:s|ed)?|callus(?:es|ed)?|calloused|tattoo(?:s|ed)?|birthmarks?|burns?|burned|burnt)(?!\p{L})(?:[\s-]+[\p{L}'’]+){0,4}?[\s-]+(?:${BARE_HANDS})(?![\p{L}-])`,
   "iu",
 );
+const HAND_WORD = new RegExp(String.raw`(?<![\p{L}-])(?:${BARE_HANDS})(?![\p{L}-])`, "iu");
+// What someone is doing to a thing, an "-ing" word and its object, as "flowing silver hair" or "bleeding into her sleeves" is no
+// pose. shortcut: a pose with no object, such as "resting on the desk", is cut with its mark; widen if scenes lose such poses.
+const POSE = /^\s+(?!during\s)\p{L}{2,}ing\s+(?:a|an|the|his|her|their|its|some|one|two)\s/iu;
 
 /**
  * Looks without their lasting marks on the hands, as FLUX.2 Klein drew a scar on one palm on the cheek and ink on the knuckles
- * as wounds (ticket 272). The mark goes to the end of its comma item or "with" or "and" part, which keeps the words
+ * as wounds (ticket 272). The mark goes to the end of its comma item or "with" or "and" part, or to what they are doing, which keeps the words
  * before it only where they say who this is or give skin, hair or beard, as "brown skin ink-stained at the knuckles" keeps the skin.
  */
 export function withoutHandMarks(looks: string) {
+  // A full stop too, as looks are written as sentences, but only before a space, as in "5.5".
   return looks
-    .split(/(?<=[,;])/)
-    .map((item) => {
-      const [body = "", end = ""] = /^([\s\S]*?)([,;]?)$/.exec(item)!.slice(1);
+    .split(/(?<=[,;]|\.(?=\s))/)
+    .reduce((done, item) => {
+      const [body = "", end = ""] = /^([\s\S]*?)([,;.]?)$/.exec(item)!.slice(1);
       const [first = "", ...rest] = body.split(/(?=\s+(?:with|and)\s)/);
       const kept = [first, ...rest]
         .map((part) => {
           const mark = HAND_MARK.exec(part);
           if (!mark) return part;
           const before = part.slice(0, mark.index);
+          // What they're doing after it stays, as a scene's "ink-stained fingers writing a letter" lost the pose.
+          const after = part.slice(mark.index + mark[0].length);
+          const pose = POSE.test(after) && !HAND_WORD.test(after) ? after : "";
           return PERSON_WORD.test(before) || FEATURE.test(before)
-            ? before
+            ? `${before
                 .replace(/(?:\s+(?:who|whose|that))+\s*$/i, "")
                 .replace(DANGLING, "")
-                .trimEnd()
-            : "";
+                .trimEnd()}${pose}`
+            : pose;
         })
         .filter((part) => part.trim() && !/^\s*(?:with|and)\s*$/i.test(part));
       if (kept[0] !== undefined && kept[0] !== first) kept[0] = kept[0].replace(/^\s+(?:with|and)\s+/, " ");
       const text = kept.join("");
-      return text.trim() ? `${text}${end}` : "";
-    })
-    .join("")
+      // A sentence's last item cut leaves its full stop on the item before.
+      return text.trim() ? `${done}${text}${end}` : end === "." ? done.replace(/[,;]$/, ".") : done;
+    }, "")
     .trim()
     .replace(/[,;]$/, "");
 }
@@ -222,10 +230,13 @@ export function expandMarks(text: string, npcs: Npc[], pcName: string, reference
   const pictured: Pictured = [];
   const described = new Set<string | null>();
   let handMarks = 0;
-  const handMarksCut = (looks: string) => {
+  // `alone` where nothing names the person before it, so the pose left first once the mark opening it is cut has someone doing it.
+  const handMarksCut = (looks: string, alone: boolean) => {
     const cut = withoutHandMarks(looks);
-    if (cut !== looks) handMarks++;
-    return cut;
+    if (cut === looks) return cut;
+    handMarks++;
+    const mark = HAND_MARK.exec(looks);
+    return alone && mark?.index === 0 && POSE.test(looks.slice(mark[0].length)) ? `a person ${cut}` : cut;
   };
   const prompt = text
     // JSON in braces, as DeepSeek once put the scene's fields after the likeness sentence, isn't a likeness sentence.
@@ -240,7 +251,7 @@ export function expandMarks(text: string, npcs: Npc[], pcName: string, reference
       const brief = (phrase ?? "").trim();
       const isPc = named(pcName, mark.trim());
       const npc = isPc ? undefined : findPerson(npcs, mark.trim());
-      if (!isPc && !npc) return handMarksCut(brief) || "a person";
+      if (!isPc && !npc) return handMarksCut(brief, true) || "a person";
       const person = isPc ? null : npc!.name;
       // A described mark after a bare one keeps its words, as "the same person" there drew someone else in their place.
       const firstDescribed = !!brief && !described.has(person);
@@ -254,7 +265,7 @@ export function expandMarks(text: string, npcs: Npc[], pcName: string, reference
       const first = !pictured.includes(person);
       if (first) pictured.push(person);
       const stored = npc ? npc.appearance : pcAppearance;
-      const looks = bareChin(handMarksCut([brief, ...(first ? missingFeatures(stored, brief) : [])].filter(Boolean).join(", ")), stored);
+      const looks = bareChin(handMarksCut([brief, ...(first ? missingFeatures(stored, brief) : [])].filter(Boolean).join(", "), !image), stored);
       if (!image) return looks || "a person";
       // A comma closes the phrase only when the sentence reads on, as in "the person from image 1, a tall woman, kneels".
       const readsOn = /^\s*[a-z]/i.test(whole.slice(at + _.length));
@@ -370,9 +381,9 @@ export function markNames(text: string, npcs: Npc[], pcName: string) {
 }
 
 // What a head and shoulders frame can't show, as an image model squeezes the whole body in to fit a mention of feet.
-// Whole words only, as "man-at-arms" names no arm.
+// Whole words only, as "man-at-arms" names no arm, and no feet in a height, as "5.5 feet" or "six feet tall".
 const BELOW_THE_FRAME = new RegExp(
-  String.raw`(?<![\p{L}-])(?:${HANDS}|arms?|legs?|knees?|feet|foot|barefoot|toes?|boots?|shoes?|sandals?|hose|breeches|trousers|pants|skirt|holding|carrying|clutching|gripping)(?![\p{L}-])`,
+  String.raw`(?<![\p{L}-])(?:${HANDS}|arms?|legs?|knees?|(?<!\d\s*)(?:feet|foot)(?!\s+tall)|barefoot|toes?|boots?|shoes?|sandals?|hose|breeches|trousers|pants|skirt|holding|carrying|clutching|gripping)(?![\p{L}-])`,
   "iu",
 );
 // Words that say who someone is, which a clause keeps when it goes on to name their hands.
@@ -396,9 +407,14 @@ export const chestUp = (looks: string) => {
     const [body, end] = [clause.replace(/[,;.]$/, ""), /[,;.]$/.exec(clause)?.[0] ?? ""];
     if (!cut && !BELOW_THE_FRAME.test(body)) return clause;
     const [first = "", ...parts] = (cut ? body.replace(BAREFOOT, "") : body).split(/(?=\s+(?:with|and)\s)/);
+    // Cut from a hand's mark where one leads to it, as "brown skin ink-stained at the knuckles" kept "ink-stained" for the face,
+    // but only where the words before it still say who this is, as "a scarred old man raising his hands" names the man after it.
     const below = BELOW_THE_FRAME.exec(first);
+    const mark = HAND_MARK.exec(first);
+    const before = mark && first.slice(0, mark.index);
+    const at = mark && before && (PERSON_WORD.test(before) || FEATURE.test(before)) ? Math.min(below?.index ?? Infinity, mark.index) : below?.index;
     // A later clause's first words only where they say who this is or give skin, hair or beard, as "a broad-shouldered woman with calloused hands".
-    const kept = cut || PERSON_WORD.test(first) || FEATURE.test(first) ? (below ? first.slice(0, below.index).replace(DANGLING, "").trimEnd() : first) : "";
+    const kept = cut || PERSON_WORD.test(first) || FEATURE.test(first) ? (below ? first.slice(0, at!).replace(DANGLING, "").trimEnd() : first) : "";
     const others = parts.filter((part) => !BELOW_THE_FRAME.test(part) && (cut || FEATURE.test(part)));
     const text = [kept, ...others].join("");
     return text.trim() ? `${kept.trim() ? text : text.replace(/^\s*(?:with|and)\s/, " ")}${end}` : end === "." ? "." : "";

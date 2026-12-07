@@ -3,7 +3,18 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promptStyle } from "../src/graph-builder";
-import { chestUp, expandMarks, flashlights, imagePipeline, markNames, pcLooks, portraitsDue, restyledBy, unnamed } from "../src/image-pipeline";
+import {
+  chestUp,
+  expandMarks,
+  flashlights,
+  imagePipeline,
+  markNames,
+  pcLooks,
+  portraitsDue,
+  restyledBy,
+  unnamed,
+  withoutHandMarks,
+} from "../src/image-pipeline";
 import { saveStore } from "../src/save-store";
 import { settingsStore } from "../src/settings-store";
 import type { PictureAsk } from "../src/world-creation";
@@ -218,6 +229,27 @@ test("an Image Prompt puts each person once in what they do, keeps props plain a
   expect(IN_ITS_WORLD_AND_STYLE).toContain("or for a future or invented world which real styles it borrows from");
 });
 
+test("a scene's looks leave out lasting marks on the hands, as they were drawn on the face", () => {
+  expect(withoutHandMarks("a wiry woman, dark brown skin, amber eyes, pale scar on one palm")).toBe("a wiry woman, dark brown skin, amber eyes");
+  expect(withoutHandMarks("a woman of forty in a dark blue robe with ink-stained cuffs and thin cloth gloves")).toBe(
+    "a woman of forty in a dark blue robe and thin cloth gloves",
+  );
+  expect(withoutHandMarks("a scar across his knuckles and a grey beard, in a coat")).toBe("a grey beard, in a coat");
+  expect(withoutHandMarks("a man with calloused hands")).toBe("a man");
+  // Not a mark on the face, a passing one, a thing they touch, or ink-black hair.
+  for (const kept of [
+    "a woman with ink on her cheek",
+    "blood on his hands",
+    "one hand on a scarred table",
+    "ink-black hair and long nails",
+    "an inkwell in her hand",
+  ])
+    expect(withoutHandMarks(kept)).toBe(kept);
+  // In a mark's phrase and in the looks it adds, not in what the prompt says they do.
+  const sela = { name: "Sela", appearance: "a woman with brown skin ink-stained at the knuckles" };
+  expect(expandMarks("[Sela: a woman, pale scar on one palm] opens her scarred palm.", [sela], pc).prompt).toBe("a woman opens her scarred palm.");
+});
+
 test("a portrait's template keeps only what a head and shoulders frame shows", () => {
   const seren =
     "a woman in her late twenties, gaunt and hollow-cheeked, with long dark hair, pale bare feet streaked with mud, swallowed in a hooded brown wool cloak, her wrists bound behind her back";
@@ -229,6 +261,10 @@ test("a portrait's template keeps only what a head and shoulders frame shows", (
   );
   expect(chestUp("a lanky stooped man of about forty with long thin arms, a bald head, in a smock")).toBe(
     "a lanky stooped man of about forty, a bald head, in a smock",
+  );
+  // Cuffs are at the wrists, as ink on them was drawn on the face (ticket 273).
+  expect(chestUp("a woman in her forties, ink-stained grey cuffs showing beneath the sleeves, black hair under a head-wrap")).toBe(
+    "a woman in her forties, black hair under a head-wrap",
   );
   expect(chestUp("a grizzled man-at-arms of about forty, in a mail shirt")).toBe("a grizzled man-at-arms of about forty, in a mail shirt");
   expect(chestUp("a woman holding a lantern, with grey hair")).toBe("a woman, with grey hair");

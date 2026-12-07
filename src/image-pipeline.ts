@@ -141,6 +141,33 @@ const sameWords = (one: string, other: string) => {
 };
 
 const FEATURE = /\b(?:skin|skinned|complexion|hair|haired|beard|bearded|mo?ustached?|bald|freckles|freckled)\b/i;
+// The hands and what's worn on them, whole words only, for chestUp's frame and the scene marks cut.
+const HANDS = String.raw`hands?|wrists?|fingers?|fingertips?|thumbs?|knuckles?|palms?|(?:finger)?nails?|cuffs?`;
+// A lasting mark named before the hand it's on, as a passing one such as blood is usually the moment's point, and "one hand on
+// a scarred table" names no mark of theirs.
+const HAND_MARK = new RegExp(
+  String.raw`(?<!\p{L})(?:scars?|scarred|ink|inked|stain(?:s|ed)?|callus(?:es|ed)?|calloused|tattoo(?:s|ed)?|birthmarks?|burns?|burned|burnt)(?!\p{L}).*?(?<![\p{L}-])(?:${HANDS}|arms?|forearms?|sleeves?)(?![\p{L}-])`,
+  "iu",
+);
+
+/**
+ * Looks without their lasting marks on the hands or sleeves, each comma item or "with" or "and" part of one that names one, as
+ * FLUX.2 Klein drew a scar on one palm on the cheek and ink-stained cuffs as ink on the face (tickets 272, 273).
+ */
+export function withoutHandMarks(looks: string) {
+  return looks
+    .split(",")
+    .map((item) => {
+      const [first = "", ...rest] = item.split(/(?=\s+(?:with|and)\s)/);
+      const kept = [first, ...rest].filter((part) => !HAND_MARK.test(part));
+      if (kept[0] !== undefined && kept[0] !== first) kept[0] = kept[0].replace(/^\s+(?:with|and)\s+/, " ");
+      return kept.join("");
+    })
+    .filter((item) => item.trim())
+    .join(",")
+    .trim();
+}
+
 const FILLER = new Set(["a", "an", "the", "his", "her", "their", "of"]);
 
 export const SHAVEN =
@@ -204,7 +231,7 @@ export function expandMarks(text: string, npcs: Npc[], pcName: string, reference
       const first = !pictured.includes(person);
       if (first) pictured.push(person);
       const stored = npc ? npc.appearance : pcAppearance;
-      const looks = bareChin([brief, ...(first ? missingFeatures(stored, brief) : [])].filter(Boolean).join(", "), stored);
+      const looks = bareChin(withoutHandMarks([brief, ...(first ? missingFeatures(stored, brief) : [])].filter(Boolean).join(", ")), stored);
       if (!image) return looks || "a person";
       // A comma closes the phrase only when the sentence reads on, as in "the person from image 1, a tall woman, kneels".
       const readsOn = /^\s*[a-z]/i.test(whole.slice(at + _.length));
@@ -320,8 +347,10 @@ export function markNames(text: string, npcs: Npc[], pcName: string) {
 
 // What a head and shoulders frame can't show, as an image model squeezes the whole body in to fit a mention of feet.
 // Whole words only, as "man-at-arms" names no arm.
-const BELOW_THE_FRAME =
-  /(?<![\p{L}-])(?:hands?|wrists?|fingers?|fingertips?|thumbs?|knuckles?|palms?|(?:finger)?nails?|arms?|legs?|knees?|feet|foot|barefoot|toes?|boots?|shoes?|sandals?|hose|breeches|trousers|pants|skirt|holding|carrying|clutching|gripping)(?![\p{L}-])/iu;
+const BELOW_THE_FRAME = new RegExp(
+  String.raw`(?<![\p{L}-])(?:${HANDS}|arms?|legs?|knees?|feet|foot|barefoot|toes?|boots?|shoes?|sandals?|hose|breeches|trousers|pants|skirt|holding|carrying|clutching|gripping)(?![\p{L}-])`,
+  "iu",
+);
 // Words that say who someone is, which a clause keeps when it goes on to name their hands.
 const PERSON_WORD = /(?<![\p{L}-])(?:woman|man|girl|boy|lady|female|male|youth|lad|child|person)(?![\p{L}-])/iu;
 const BAREFOOT = /(?<![\p{L}-])barefoot(?![\p{L}-])\s*/giu;
@@ -635,6 +664,8 @@ export function imagePipeline(
     const prompt = electricTorches(expanded, saves.latestState(id).era);
     const bareChins = prompt.split(BARE_CHIN).length - description.split(BARE_CHIN).length;
     if (bareChins > 0) log.info("images", "Scene prompt given bare chins for the image model", { bareChins });
+    const handMarks = (description.match(/\[[^[\]]*\]/g) ?? []).filter((mark) => withoutHandMarks(mark) !== mark).length;
+    if (handMarks > 0) log.info("images", "Hand marks left out of a scene prompt's looks", { handMarks });
     const bytes = await adapter(scenePayload(id, prompt, pictured), signal);
     // Counted before storing, as the player has paid for it whether or not its Message is still there.
     session++;

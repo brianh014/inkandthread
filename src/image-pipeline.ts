@@ -193,6 +193,17 @@ export function withoutHandMarks(looks: string) {
     .replace(/[,;]$/, "");
 }
 
+const MARK = /\[([^[\]:]+)(?::([^[\]]*))?\]/g;
+
+/**
+ * The words that name someone again, as "the stocky man" of "kneeling, a stocky man in his fifties", with the noun they go by:
+ * an "a ... man" or the like opening their looks or one of its parts, so neither a pose nor someone else they hold is taken.
+ */
+export function shortForm(looks: string) {
+  const found = [...looks.matchAll(PERSON)].find(({ index }) => /(?:^|[,;])\s*$/.test(looks.slice(0, index)));
+  return found && { again: found[0].replace(/^\S+/, "the"), noun: found[1]!.toLowerCase() };
+}
+
 const FILLER = new Set(["a", "an", "the", "his", "her", "their", "of"]);
 
 export const SHAVEN =
@@ -229,6 +240,9 @@ export function missingFeatures(looks: string, phrase: string) {
 export function expandMarks(text: string, npcs: Npc[], pcName: string, referenced: Pictured = [], pcAppearance = "") {
   const pictured: Pictured = [];
   const described = new Set<string | null>();
+  // The looks each first went in with, to name them again by where no image does (ticket 276).
+  const firstLooks = new Map<string | null, string>();
+  const whoIs = (mark: string) => (named(pcName, mark.trim()) ? null : findPerson(npcs, mark.trim())?.name);
   let handMarks = 0;
   // `alone` where nothing names the person before it, so the pose left first once the mark opening it is cut has someone doing it.
   const handMarksCut = (looks: string, alone: boolean) => {
@@ -247,7 +261,7 @@ export function expandMarks(text: string, npcs: Npc[], pcName: string, reference
     .replace(/(\{[^{}]*\})[\s\S]*$/, "$1")
     // An unclosed brace at the end counts too, as models sometimes leave the closing one off.
     .replace(/\s*\{([^{}]*)(?:\}|$)/g, (_, likeness: string) => (referenced.length > 0 ? ` ${likeness.trim()}` : ""))
-    .replace(/\[([^[\]:]+)(?::([^[\]]*))?\]/g, (_, mark: string, phrase: string | undefined, at: number, whole: string) => {
+    .replace(MARK, (_, mark: string, phrase: string | undefined, at: number, whole: string) => {
       const brief = (phrase ?? "").trim();
       const isPc = named(pcName, mark.trim());
       const npc = isPc ? undefined : findPerson(npcs, mark.trim());
@@ -260,12 +274,22 @@ export function expandMarks(text: string, npcs: Npc[], pcName: string, reference
       const image = referenced.indexOf(person) + 1;
       // Not a possessive, as "image 1's arm" is the image's.
       const possessive = /^['’]s\b/.test(whole.slice(at + _.length));
-      if (pictured.includes(person) && !firstDescribed)
-        return image && pictured.length > 1 && !possessive ? `the same person from image ${image}` : "the same person";
+      if (pictured.includes(person) && !firstDescribed) {
+        if (image) return pictured.length > 1 && !possessive ? `the same person from image ${image}` : "the same person";
+        // By their looks, as "the same person" for each of two people drew the act on the wrong one; their own words when given,
+        // as "a woman" again drew a second woman.
+        const form = shortForm(handMarksCut(brief, false) || firstLooks.get(person) || "");
+        // Not when their noun is anywhere else in the prompt, marked or not, as "the man" beside another man tells no one apart.
+        const others = text.replace(MARK, (other, name: string) => (whoIs(name) === person ? "" : other));
+        if (!form || new RegExp(`(?<![\\p{L}])${form.noun}(?![\\p{L}])`, "iu").test(others)) return "the same person";
+        // Without its own "the" where the prompt has one before the mark, as "behind the [Name]" read "behind the the ...".
+        return /(?<![\p{L}])the\s+$/iu.test(whole.slice(0, at)) ? form.again.slice(4) : form.again;
+      }
       const first = !pictured.includes(person);
       if (first) pictured.push(person);
       const stored = npc ? npc.appearance : pcAppearance;
       const looks = bareChin(handMarksCut([brief, ...(first ? missingFeatures(stored, brief) : [])].filter(Boolean).join(", "), !image), stored);
+      if (looks && !firstLooks.has(person)) firstLooks.set(person, looks);
       if (!image) return looks || "a person";
       // A comma closes the phrase only when the sentence reads on, as in "the person from image 1, a tall woman, kneels".
       const readsOn = /^\s*[a-z]/i.test(whole.slice(at + _.length));

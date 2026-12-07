@@ -68,6 +68,12 @@ export const markedAgain = (plays: Pick<Played, "turn" | "verdict" | "added">[],
     const turn = turns.find(({ name }) => name === one.turn);
     return turn && one.verdict ? { ...one, verdict: markOf(turn.kind, turn.words, one.added) } : one;
   });
+/** The Turns only this set has and only the other run played, as a run keeps its set's path but not its Turns. */
+export const turnsApart = (plays: Pick<Played, "turn">[], turns: SetTurn[]) => {
+  const there = new Set(plays.map(({ turn }) => turn));
+  const here = new Set(turns.map(({ name }) => name));
+  return { onlyHere: [...here].filter((name) => !there.has(name)), onlyThere: [...there].filter((name) => !here.has(name)) };
+};
 
 /** What Upkeep was given for reply `message`: the state the move's Turn began from, the reply before the move, the move, its Check. */
 export function turnOf(saves: SaveStore, id: string, message: number) {
@@ -224,6 +230,9 @@ export async function upkeepSet(
     const parsed = Against.safeParse(JSON.parse(readFileSync(file, "utf8")));
     if (!parsed.success) fail(`${file} is no upkeep run's result: ${parsed.error.message}`);
     against = parsed.data;
+    const { onlyHere, onlyThere } = turnsApart(against.plays, set.turns);
+    if (onlyHere.length) console.warn(`Not in ${given.against}, so left out of the comparison: ${onlyHere.join(", ")}.`);
+    if (onlyThere.length) console.warn(`Not in this set, so left out of the comparison: ${onlyThere.join(", ")}.`);
   }
 
   // Copies, as opening a Save may bring its tables up to date.

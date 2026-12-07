@@ -231,9 +231,7 @@ test("an Image Prompt puts each person once in what they do, keeps props plain a
 
 test("a scene's looks leave out lasting marks on the hands, as they were drawn on the face", () => {
   expect(withoutHandMarks("a wiry woman, dark brown skin, amber eyes, pale scar on one palm")).toBe("a wiry woman, dark brown skin, amber eyes");
-  expect(withoutHandMarks("a woman of forty in a dark blue robe with ink-stained cuffs and thin cloth gloves")).toBe(
-    "a woman of forty in a dark blue robe and thin cloth gloves",
-  );
+  expect(withoutHandMarks("a woman of forty with ink-stained fingers and thin cloth gloves")).toBe("a woman of forty and thin cloth gloves");
   expect(withoutHandMarks("a scar across his knuckles and a grey beard; in a coat")).toBe("a grey beard; in a coat");
   // Who they are and their skin stay, from the words before the mark.
   expect(withoutHandMarks("a man with calloused hands")).toBe("a man");
@@ -249,6 +247,7 @@ test("a scene's looks leave out lasting marks on the hands, as they were drawn o
     "a scribe carrying a pot of ink in her hand",
     "a scarred old knight who folds his arms",
     "a tattooed sailor in rolled sleeves",
+    "grey wool sleeves with ink-stained cuffs",
   ])
     expect(withoutHandMarks(kept)).toBe(kept);
   // In a mark's phrase and the looks it adds, someone unknown too, and not in what the prompt says they do.

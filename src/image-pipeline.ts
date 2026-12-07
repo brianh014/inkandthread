@@ -141,18 +141,20 @@ const sameWords = (one: string, other: string) => {
 };
 
 const FEATURE = /\b(?:skin|skinned|complexion|hair|haired|beard|bearded|mo?ustached?|bald|freckles|freckled)\b/i;
-// The hands and what's worn on them, whole words only, for chestUp's frame and the scene marks cut.
-const HANDS = String.raw`hands?|wrists?|fingers?|fingertips?|thumbs?|knuckles?|palms?|(?:finger)?nails?|cuffs?`;
+// The hands, whole words only, for the scene marks cut, and with the cuffs on them for chestUp's frame.
+const BARE_HANDS = String.raw`hands?|wrists?|fingers?|fingertips?|thumbs?|knuckles?|palms?|(?:finger)?nails?`;
+const HANDS = String.raw`${BARE_HANDS}|cuffs?`;
 // A lasting mark and the hand it's on, a few words apart at most, as a passing one such as blood is usually the moment's point,
-// "one hand on a scarred table" names no mark of theirs, and "a pot of ink in her hand" is a thing they hold.
+// "one hand on a scarred table" names no mark of theirs, and "a pot of ink in her hand" is a thing they hold. Not one on the
+// cuffs, as their ink drew no mark on a face in scenes, and scenes without it lost the detail (bench, PR #410).
 const HAND_MARK = new RegExp(
-  String.raw`(?<!\p{L}|\bof\s)(?:scars?|scarred|ink|inked|stain(?:s|ed)?|callus(?:es|ed)?|calloused|tattoo(?:s|ed)?|birthmarks?|burns?|burned|burnt)(?!\p{L})(?:[\s-]+[\p{L}'’]+){0,4}?[\s-]+(?:${HANDS})(?![\p{L}-])`,
+  String.raw`(?<!\p{L}|\bof\s)(?:scars?|scarred|ink|inked|stain(?:s|ed)?|callus(?:es|ed)?|calloused|tattoo(?:s|ed)?|birthmarks?|burns?|burned|burnt)(?!\p{L})(?:[\s-]+[\p{L}'’]+){0,4}?[\s-]+(?:${BARE_HANDS})(?![\p{L}-])`,
   "iu",
 );
 
 /**
- * Looks without their lasting marks on the hands, as FLUX.2 Klein drew a scar on one palm on the cheek and ink-stained cuffs as
- * ink on the face (tickets 272, 273). The mark goes to the end of its comma item or "with" or "and" part, which keeps the words
+ * Looks without their lasting marks on the hands, as FLUX.2 Klein drew a scar on one palm on the cheek and ink on the knuckles
+ * as wounds (ticket 272). The mark goes to the end of its comma item or "with" or "and" part, which keeps the words
  * before it only where they say who this is or give skin, hair or beard, as "brown skin ink-stained at the knuckles" keeps the skin.
  */
 export function withoutHandMarks(looks: string) {

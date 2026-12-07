@@ -25,7 +25,10 @@ export const SEEDS = [11, 22, 33];
 export const PictureSet = z.object({
   about: z.string().optional(),
   /** Each world's kept Saves folder, from the repo root, and the Messages whose Scene Images are redrawn. */
-  worlds: z.record(z.string(), z.object({ saves: z.string().min(1), messages: z.array(z.number().int().min(1)).min(1) })),
+  worlds: z.record(
+    z.string().regex(/^[^\\/:*?"<>|\p{Cc}]+$/u, `a world's name goes into file names, so it can't hold \\ / : * ? " < > | or a control character`),
+    z.object({ saves: z.string().min(1), messages: z.array(z.number().int().min(1)).min(1) }),
+  ),
 });
 
 export type Drawn = { file: string; world: string; message: number; seed: number; prompt: string; references: number; ms: number };
@@ -327,7 +330,7 @@ export function tally(key: Key[], verdicts: z.infer<typeof Verdicts>) {
     const [sideA, sideB] = keyed.x === "A" ? [X, Y] : [Y, X];
     // The same picture on both sides can't be better, whatever the judge said.
     const winner = verdict === "tie" || keyed.same ? "ties" : (verdict === "X") === (keyed.x === "A") ? "a" : "b";
-    const world = keyed.file.split("-M")[0]!;
+    const world = keyed.file.replace(/-M\d+-s\d+\.\w+$/, "");
     const scene = keyed.file.replace(/-s\d+\.\w+$/, "");
     worlds[world] ??= zero();
     scenes[scene] ??= zero();

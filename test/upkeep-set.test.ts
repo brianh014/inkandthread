@@ -59,8 +59,8 @@ test("the set's cord turn is named by the cord, not by anything pale", () => {
 
 test("--against names the Turns only one of the two runs has", () => {
   const turn = (name: string) => ({ name, saves: "", message: 1, kind: "pickup" as const, words: [name] });
-  const plays = [{ turn: "a" }, { turn: "a" }, { turn: "old" }];
-  expect(turnsApart(plays, [turn("a"), turn("new")])).toEqual({ onlyHere: ["new"], onlyThere: ["old"] });
+  const plays = [{ turn: "a", verdict: "right" as const }, { turn: "a" }, { turn: "old", verdict: "wrong" as const }, { turn: "failed" }];
+  expect(turnsApart(plays, [turn("a"), turn("new"), turn("failed")])).toEqual({ onlyHere: ["new", "failed"], onlyThere: ["old"] });
   expect(turnsApart(plays.slice(0, 2), [turn("a")])).toEqual({ onlyHere: [], onlyThere: [] });
 });
 

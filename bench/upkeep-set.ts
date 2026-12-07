@@ -54,7 +54,7 @@ const heldIn = ({ inventory }: State) => [...inventory.wearing, ...inventory.car
 export const newlyHeld = (state: State, operations: StateOperation[]) =>
   heldIn(applyOperations(state, operations).next).filter((item) => !heldIn(state).includes(item));
 /** The word whole, or its plural, so "pot" never finds "potion" nor "arm" "armour". */
-const names = (item: string, word: string) => holds(item, word) && new RegExp(`${word.trim()}(?:e?s)?(?![\\p{L}\\p{N}])`, "iu").test(item);
+const names = (item: string, word: string) => holds(item, word) && new RegExp(`${RegExp.escape(word.trim())}(?:e?s)?(?![\\p{L}\\p{N}])`, "iu").test(item);
 /** A pick-up is right when the PC newly holds something one of its words names, a look-alike when they don't. */
 export const markOf = (kind: SetTurn["kind"], words: string[], added: string[]) =>
   added.some((item) => words.some((word) => names(item, word))) === (kind === "pickup") ? "right" : "wrong";
@@ -167,8 +167,8 @@ export function upkeepTable(plays: Played[]) {
  * Each Turn's rights in two runs of one set, out of its plays not skipped, and the Turns that did better or worse here, as a sign
  * count. Turns, not plays, are paired, as a Turn's plays are random draws: play 3 here has nothing to do with play 3 there.
  */
-export function turnsAgainst(here: Played[], there: Played[]) {
-  const share = (plays: Played[], name: string) => {
+export function turnsAgainst(here: Played[], there: Pick<Played, "turn" | "verdict">[]) {
+  const share = (plays: Pick<Played, "turn" | "verdict">[], name: string) => {
     const kept = plays.filter(({ turn, verdict }) => turn === name && verdict);
     return { right: kept.filter(({ verdict }) => verdict === "right").length, of: kept.length };
   };
@@ -181,6 +181,12 @@ export function turnsAgainst(here: Played[], there: Played[]) {
     worse: rows.filter((row) => rate(row.here) < rate(row.there)).length,
   };
 }
+
+// What --against reads of another run, checked before any Upkeep is paid for.
+const Against = z.object({
+  thinking: z.enum(["on", "off"]),
+  plays: z.array(z.object({ turn: z.string(), verdict: z.enum(["right", "wrong"]).optional() })),
+});
 
 function fail(message: string): never {
   console.error(message);
@@ -201,7 +207,14 @@ export async function upkeepSet(
   const thinking = given.thinking ?? "on";
   if (thinking !== "on" && thinking !== "off") fail("--upkeep-thinking takes on or off.");
   if (!given.label) fail("--label is required.");
-  const against = given.against && (JSON.parse(readFileSync(join(resolve(given.against), "result.json"), "utf8")) as Run);
+  let against: z.infer<typeof Against> | undefined;
+  if (given.against) {
+    const file = join(resolve(given.against), "result.json");
+    if (!existsSync(file)) fail(`No result.json in ${resolve(given.against)}.`);
+    const parsed = Against.safeParse(JSON.parse(readFileSync(file, "utf8")));
+    if (!parsed.success) fail(`${file} is no upkeep run's result: ${parsed.error.message}`);
+    against = parsed.data;
+  }
 
   // Copies, as opening a Save may bring its tables up to date.
   const copies = new Map<string, { saves: SaveStore; id: string }>();

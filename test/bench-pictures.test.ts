@@ -16,6 +16,20 @@ test("the committed set holds 6 scenes in each of the four bench worlds, 72 pict
   expect(Object.values(set.worlds).reduce((sum, { messages }) => sum + messages.length, 0) * SEEDS.length).toBe(72);
 });
 
+test("a set whose world's name can't be a file name fails before anything is drawn", () => {
+  const world = { saves: "x", messages: [1] };
+  expect(PictureSet.safeParse({ worlds: { "noir-Mystery": world } }).success).toBe(true);
+  expect(PictureSet.safeParse({ worlds: { "noir/mystery": world } }).success).toBe(false);
+  expect(PictureSet.safeParse({ worlds: { "": world } }).success).toBe(false);
+});
+
+test("the tally keeps a world's whole name when it holds -M", () => {
+  const key: Key[] = [{ pair: 1, file: "noir-Mystery-M6-s11.png", x: "A", same: false }];
+  const { worlds, scenes } = tally(key, [{ pair: 1, X: none, Y: none, verdict: "X", why: "" }]);
+  expect(Object.keys(worlds)).toEqual(["noir-Mystery"]);
+  expect(Object.keys(scenes)).toEqual(["noir-Mystery-M6"]);
+});
+
 test("pairs only pictures both runs drew, each side X by chance", () => {
   const flips = [0.2, 0.8];
   const pairs = pairUp(

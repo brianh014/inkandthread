@@ -321,26 +321,32 @@ export function markNames(text: string, npcs: Npc[], pcName: string) {
 // What a head and shoulders frame can't show, as an image model squeezes the whole body in to fit a mention of feet.
 // Whole words only, as "man-at-arms" names no arm.
 const BELOW_THE_FRAME =
-  /(?<![\p{L}-])(?:hands?|wrists?|fingers?|arms?|legs?|knees?|feet|foot|barefoot|toes?|boots?|shoes?|sandals?|hose|breeches|trousers|pants|skirt|holding|carrying|clutching|gripping)(?![\p{L}-])/iu;
+  /(?<![\p{L}-])(?:hands?|wrists?|fingers?|fingertips?|thumbs?|knuckles?|palms?|(?:finger)?nails?|arms?|legs?|knees?|feet|foot|barefoot|toes?|boots?|shoes?|sandals?|hose|breeches|trousers|pants|skirt|holding|carrying|clutching|gripping)(?![\p{L}-])/iu;
 const BAREFOOT = /(?<![\p{L}-])barefoot(?![\p{L}-])\s*/giu;
 // What's left dangling where the first clause is cut, as "a man in boots" is cut to "a man in".
 const DANGLING = /(?:\s+(?:in|on|with|and|a|an|the|his|her|their|bare|long))+\s*$/iu;
 
 /**
- * Only the looks a head and shoulders frame shows. The first clause gives their age and sex, as looks start "a boy of about
- * fourteen", so it is cut only at what the frame can't show, as "a gangly barefoot boy" lost his age, sex and red hair.
- * shortcut: drops whole later comma clauses, so one naming hair and feet together loses the hair; split by phrase if that shows.
+ * Only the looks a head and shoulders frame shows, as a scar on a thumb or ink on the knuckles was drawn on the face (ticket 257).
+ * The first clause gives their age and sex, as looks start "a boy of about fourteen", so it is cut only at what the frame can't
+ * show, as "a gangly barefoot boy" lost his age, sex and red hair. A later clause naming what the frame can't show keeps only
+ * its "with" or "and" phrases that give skin, hair or beard, as "deep brown skin and ink-blackened knuckles" kept the skin, while
+ * "paint and plaster under her nails" kept "paint", drawn on the face.
  */
 export const chestUp = (looks: string) => {
-  const [head = "", ...rest] = looks.split(",");
-  const [who = "", ...parts] = head.replace(BAREFOOT, "").split(/(?=\s+(?:with|and)\s)/);
-  const below = BELOW_THE_FRAME.exec(who);
-  const kept = below ? who.slice(0, below.index).replace(DANGLING, "").trimEnd() : who;
-  const first = [kept, ...parts.filter((part) => !BELOW_THE_FRAME.test(part))].join("");
-  return [first, ...rest.filter((clause) => !BELOW_THE_FRAME.test(clause))]
-    .filter((clause) => clause.trim())
-    .join(",")
-    .trim();
+  // Each clause with the comma, semicolon or full stop that ends it, as looks are written as lists and as sentences.
+  const [head = "", ...rest] = looks.replace(BAREFOOT, "").split(/(?<=[,;.])/);
+  const shown = (clause: string, cut = false) => {
+    const [body, end] = [clause.replace(/[,;.]$/, ""), /[,;.]$/.exec(clause)?.[0] ?? ""];
+    if (!cut && !BELOW_THE_FRAME.test(body)) return clause;
+    const [first = "", ...parts] = body.split(/(?=\s+(?:with|and)\s)/);
+    const below = BELOW_THE_FRAME.exec(first);
+    const kept = cut ? (below ? first.slice(0, below.index).replace(DANGLING, "").trimEnd() : first) : "";
+    const others = (cut ? parts : [first, ...parts]).filter((part) => !BELOW_THE_FRAME.test(part) && (cut || FEATURE.test(part)));
+    const text = [kept, ...others].join("");
+    return text.trim() ? `${cut ? text : text.replace(/^\s*(?:with|and)\s/, " ")}${end}` : "";
+  };
+  return [shown(head, true), ...rest.map((clause) => shown(clause))].join("").trim().replace(/[,;]$/, "");
 };
 
 const portraitPrompt = (looks: string, style: PromptStyle) =>
@@ -464,7 +470,13 @@ export function imagePipeline(
   const writer = (ask: PictureAsk) => async (signal: AbortSignal) => {
     const style = promptStyle(settings.read());
     const template = ask.kind === "cover" ? coverPrompt(ask) : portraitPrompt(ask.looks, style);
-    const styled = { ...ask, artStyle: artStyleFor(ask.artStyle, drawingFamily(settings.read())) };
+    // A portrait's writer sees only the looks its frame shows, as one told of a thumb scar or inky knuckles drew them on the face.
+    const looks = ask.kind === "portrait" ? { looks: chestUp(ask.looks) } : {};
+    if (ask.kind === "portrait" && looks.looks !== ask.looks) {
+      const words = (text = "") => text.split(/\s+/).filter(Boolean).length;
+      log.info("images", "Portrait looks kept to its frame", { wordsLeftOut: words(ask.looks) - words(looks.looks) });
+    }
+    const styled = { ...ask, ...looks, artStyle: artStyleFor(ask.artStyle, drawingFamily(settings.read())) };
     // The Art Style first, as the text model would have put it.
     const written = await writePicture(styled, style, [styled.artStyle.trim(), template, ask.nudge?.trim()].filter(Boolean).join("\n"), signal);
     // Never a cover's, as its title is lettered from the prompt.

@@ -19,7 +19,7 @@ import type { TextSettings } from "../src/settings-store";
 import { applyOperations, type State, type StateOperation } from "../src/state-applier";
 import { slowReviewer, startUpkeepThinking, upkeepOperations } from "../src/state-upkeep";
 import { type TextProvider, ThinkingBudgetReached } from "../src/turn-engine";
-import { holds, plain } from "./callbacks";
+import { plain } from "./callbacks";
 
 const ROOT = resolve(import.meta.dir, "..");
 const SET = join(import.meta.dir, "upkeep", "pickups.json");
@@ -53,9 +53,9 @@ const heldIn = ({ inventory }: State) => [...inventory.wearing, ...inventory.car
 /** What the PC holds once the operations are applied that they didn't before, so an add put down again or held already counts for nothing. */
 export const newlyHeld = (state: State, operations: StateOperation[]) =>
   heldIn(applyOperations(state, operations).next).filter((item) => !heldIn(state).includes(item));
-/** The word whole, or its plural, so "pot" never finds "potion" nor "arm" "armour". */
+/** The word whole, or its plural, so "pot" never finds "potion" or "teapot", nor "arm" "armour". */
 const names = (item: string, word: string) =>
-  holds(item, word) && new RegExp(`${RegExp.escape(plain(word.trim()))}(?:e?s)?(?![\\p{L}\\p{N}])`, "iu").test(plain(item));
+  new RegExp(`(?<![\\p{L}\\p{N}])${RegExp.escape(plain(word.trim()))}(?:e?s)?(?![\\p{L}\\p{N}])`, "iu").test(plain(item));
 /** A pick-up is right when the PC newly holds something one of its words names, a look-alike when they don't. */
 export const markOf = (kind: SetTurn["kind"], words: string[], added: string[]) =>
   added.some((item) => words.some((word) => names(item, word))) === (kind === "pickup") ? "right" : "wrong";

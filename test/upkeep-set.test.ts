@@ -28,6 +28,8 @@ test("a pick-up is right only when the PC still holds the thing once the operati
   // A word whole or its plural, never the start of another.
   expect(markOf("lookalike", ["arm"], newlyHeld(state, [add("leather armour")]))).toBe("right");
   expect(markOf("pickup", ["pot"], newlyHeld(state, [add("two brass pots")]))).toBe("right");
+  // Nor the end of one, though the word starts another in the same item.
+  expect(markOf("pickup", ["pot"], newlyHeld(state, [add("teapot potion")]))).toBe("wrong");
   // A word is taken as written, never as a pattern.
   expect(markOf("pickup", ["lantern (brass)"], ["a lantern (brass)"])).toBe("right");
   expect(markOf("pickup", ["lantern (brass)"], ["a lantern brass"])).toBe("wrong");

@@ -237,6 +237,9 @@ test("a scene's looks leave out lasting marks on the hands, as they were drawn o
   expect(withoutHandMarks("a man with calloused hands")).toBe("a man");
   expect(withoutHandMarks("brown skin ink-stained at the knuckles, a burn scar on one wrist")).toBe("brown skin");
   expect(withoutHandMarks("a burly man in his fifties whose tattooed knuckles are scabbed")).toBe("a burly man in his fifties");
+  // Looks written as sentences keep the sentences after a mark, and their full stops.
+  expect(withoutHandMarks("A tall woman. Scarred hands. Grey eyes.")).toBe("A tall woman. Grey eyes.");
+  expect(withoutHandMarks("A tall woman, scarred hands. Grey eyes.")).toBe("A tall woman. Grey eyes.");
   // Not a mark on the face, a passing one, a thing they touch or hold, one far from the hands, or ink-black hair.
   for (const kept of [
     "a woman with ink on her cheek",
@@ -258,6 +261,16 @@ test("a scene's looks leave out lasting marks on the hands, as they were drawn o
     handMarks: 1,
   });
   expect(expandMarks("[the smith: a man with burned hands] works.", [sela], pc).prompt).toBe("a man works.");
+  // Only the mark goes from a pose in the same item, someone doing it where nothing came before, and never a tail on the hands.
+  expect(withoutHandMarks("a woman with ink-stained fingers holding a quill")).toBe("a woman holding a quill");
+  expect(withoutHandMarks("a scar on her palm running to the wrist")).toBe("");
+  expect(withoutHandMarks("a man, scarred hands during the war")).toBe("a man");
+  expect(expandMarks("[the clerk: ink-stained fingers writing a letter by candlelight] sits.", [sela], pc).prompt).toBe(
+    "a person writing a letter by candlelight sits.",
+  );
+  expect(expandMarks("[Sela: ink-stained fingers writing a letter] sits.", [sela], pc, ["Sela"]).prompt).toBe(
+    "the person from image 1, writing a letter, brown skin, sits.",
+  );
 });
 
 test("a portrait's template keeps only what a head and shoulders frame shows", () => {
@@ -296,7 +309,12 @@ test("a portrait's template keeps only what a head and shoulders frame shows", (
   );
   expect(chestUp("She is forty. A broad-shouldered woman with calloused hands. Grey eyes.")).toBe("She is forty. A broad-shouldered woman. Grey eyes.");
   expect(chestUp("a man, barefoot and grinning")).toBe("a man");
-  expect(chestUp("a woman of 5.5 feet, dark hair")).toBe("a woman of 5.5, dark hair");
+  // A height is no feet in the frame.
+  expect(chestUp("a woman of 5.5 feet, dark hair")).toBe("a woman of 5.5 feet, dark hair");
+  expect(chestUp("a tall man standing six feet tall, grey eyes, bare feet")).toBe("a tall man standing six feet tall, grey eyes");
+  // A hand's mark goes with the hand, as the stain was drawn on the face.
+  expect(chestUp("a tall woman, brown skin ink-stained at the knuckles, grey eyes")).toBe("a tall woman, brown skin, grey eyes");
+  expect(chestUp("Tattooed hands, a shaved head")).toBe("a shaved head");
   expect(chestUp("Female, late twenties, a scar on the thumb. Dark hair.")).toBe("Female, late twenties. Dark hair.");
   // A palm-fibre belt names no palm, and trimmed looks trim to themselves, as the writer's template trims them again.
   const trimmed = chestUp("a boy of seventeen, a palm-fibre belt, river-silt under his nails");

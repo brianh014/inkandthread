@@ -2,7 +2,21 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { LIKENESS } from "../src/image-pipeline";
-import { better, type Drawn, type Key, marginOf, numberedAs, PictureSet, pairUp, plainPng, portraitFile, renumbered, SEEDS, tally } from "../bench/pictures";
+import {
+  better,
+  type Drawn,
+  type Key,
+  marginOf,
+  numberedAs,
+  PictureSet,
+  pairUp,
+  plainPng,
+  portraitFile,
+  renumbered,
+  SEEDS,
+  tally,
+  Verdicts,
+} from "../bench/pictures";
 
 const drawn = (file: string): Drawn => {
   const [, world, message, seed] = file.match(/^(.+)-M(\d+)-s(\d+)\.png$/)!;
@@ -72,6 +86,11 @@ test("the tally turns X and Y back into A and B, by world", () => {
   expect(worlds.romance).toMatchObject({ pairs: 1, ties: 1 });
   expect(scenes["horror-M6"]).toMatchObject({ pairs: 2, a: 1, b: 1 });
   expect(scenes["romance-M2"]).toMatchObject({ pairs: 1, ties: 1 });
+});
+
+test("a verdict with an empty list left out is read as empty", () => {
+  const [read] = Verdicts.parse([{ pair: 1, X: { majors: ["two merged"] }, Y: {}, verdict: "Y", why: "" }]);
+  expect(read).toMatchObject({ X: { majors: ["two merged"], minors: [] }, Y: { majors: [], minors: [] } });
 });
 
 const count = (a: number, b: number) => ({ pairs: a + b, a, b, ties: 0, aMajors: 0, bMajors: 0, aMinors: 0, bMinors: 0 });

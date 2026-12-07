@@ -35,7 +35,8 @@ export type Drawn = { file: string; world: string; message: number; seed: number
 type Run = { label: string; set: string; seeds: number[]; drawing: Record<string, unknown>; pictures: Drawn[] };
 export type Key = { pair: number; file: string; x: "A" | "B"; same: boolean };
 
-const Faults = z.object({ majors: z.array(z.string()), minors: z.array(z.string()) });
+// An empty list may be left out, as a judge did.
+const Faults = z.object({ majors: z.array(z.string()).default([]), minors: z.array(z.string()).default([]) });
 export const Verdicts = z.array(z.object({ pair: z.number().int().min(1), X: Faults, Y: Faults, verdict: z.enum(["X", "Y", "tie"]), why: z.string() }));
 
 function fail(message: string): never {

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { markOf, newlyHeld, type Played, turnsAgainst, upkeepOnce } from "../bench/upkeep-set";
 import { settingsStore } from "../src/settings-store";
@@ -35,6 +36,12 @@ test("a pick-up is right only when the PC still holds the thing once the operati
   expect(markOf("pickup", ["lantern (brass)"], ["a lantern brass"])).toBe("wrong");
   expect(markOf("pickup", ["map [torn]"], ["a map [torn]"])).toBe("right");
   expect(markOf("pickup", ["captain's key"], ["the captain’s key"])).toBe("right");
+});
+
+test("the set's horror page turn takes an irregular plural, as names() adds only s or es", () => {
+  const set = JSON.parse(readFileSync(join(import.meta.dir, "..", "bench", "upkeep", "pickups.json"), "utf8"));
+  const { words } = set.turns.find((turn: { name: string }) => turn.name === "horror page");
+  expect(markOf("pickup", words, ["two torn leaves"])).toBe("right");
 });
 
 test("two runs are set side by side by each Turn's rights, as a Turn's plays are random draws", () => {

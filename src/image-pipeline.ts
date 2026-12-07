@@ -152,9 +152,9 @@ const HAND_MARK = new RegExp(
   "iu",
 );
 const HAND_WORD = new RegExp(String.raw`(?<![\p{L}-])(?:${BARE_HANDS})(?![\p{L}-])`, "iu");
-// A word ending "-ing" that says what someone is doing, so not "a ring" or "the morning".
-const POSE =
-  /^\s+(?!(?:during|ring|string|morning|evening|thing|nothing|something|anything|everything|king|wing|ceiling|clothing)(?!\p{L}))\p{L}{2,}ing(?!\p{L})/iu;
+// What someone is doing to a thing, an "-ing" word and its object, as "flowing silver hair" or "bleeding into her sleeves" is no
+// pose. shortcut: a pose with no object, such as "resting on the desk", is cut with its mark; widen if scenes lose such poses.
+const POSE = /^\s+(?!during\s)\p{L}{2,}ing\s+(?:a|an|the|his|her|their|its|some|one|two)\s/iu;
 
 /**
  * Looks without their lasting marks on the hands, as FLUX.2 Klein drew a scar on one palm on the cheek and ink on the knuckles
@@ -230,12 +230,13 @@ export function expandMarks(text: string, npcs: Npc[], pcName: string, reference
   const pictured: Pictured = [];
   const described = new Set<string | null>();
   let handMarks = 0;
-  // `alone` where nothing names the person before it, so a pose left first after its mark is cut has someone doing it.
+  // `alone` where nothing names the person before it, so the pose left first once the mark opening it is cut has someone doing it.
   const handMarksCut = (looks: string, alone: boolean) => {
     const cut = withoutHandMarks(looks);
     if (cut === looks) return cut;
     handMarks++;
-    return alone && POSE.test(` ${cut}`) ? `a person ${cut}` : cut;
+    const mark = HAND_MARK.exec(looks);
+    return alone && mark?.index === 0 && POSE.test(looks.slice(mark[0].length)) ? `a person ${cut}` : cut;
   };
   const prompt = text
     // JSON in braces, as DeepSeek once put the scene's fields after the likeness sentence, isn't a likeness sentence.
@@ -380,9 +381,9 @@ export function markNames(text: string, npcs: Npc[], pcName: string) {
 }
 
 // What a head and shoulders frame can't show, as an image model squeezes the whole body in to fit a mention of feet.
-// Whole words only, as "man-at-arms" names no arm, and no feet after a number, as "5.5 feet tall" is a height.
+// Whole words only, as "man-at-arms" names no arm, and no feet in a height, as "5.5 feet" or "six feet tall".
 const BELOW_THE_FRAME = new RegExp(
-  String.raw`(?<![\p{L}-])(?:${HANDS}|arms?|legs?|knees?|(?<!(?:\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half))\s*)(?:feet|foot)|barefoot|toes?|boots?|shoes?|sandals?|hose|breeches|trousers|pants|skirt|holding|carrying|clutching|gripping)(?![\p{L}-])`,
+  String.raw`(?<![\p{L}-])(?:${HANDS}|arms?|legs?|knees?|(?<!\d\s*)(?:feet|foot)(?!\s+tall)|barefoot|toes?|boots?|shoes?|sandals?|hose|breeches|trousers|pants|skirt|holding|carrying|clutching|gripping)(?![\p{L}-])`,
   "iu",
 );
 // Words that say who someone is, which a clause keeps when it goes on to name their hands.
@@ -406,9 +407,12 @@ export const chestUp = (looks: string) => {
     const [body, end] = [clause.replace(/[,;.]$/, ""), /[,;.]$/.exec(clause)?.[0] ?? ""];
     if (!cut && !BELOW_THE_FRAME.test(body)) return clause;
     const [first = "", ...parts] = (cut ? body.replace(BAREFOOT, "") : body).split(/(?=\s+(?:with|and)\s)/);
-    // Cut from a hand's mark where one leads to it, as "brown skin ink-stained at the knuckles" kept "ink-stained" for the face.
+    // Cut from a hand's mark where one leads to it, as "brown skin ink-stained at the knuckles" kept "ink-stained" for the face,
+    // but only where the words before it still say who this is, as "a scarred old man raising his hands" names the man after it.
     const below = BELOW_THE_FRAME.exec(first);
-    const at = below && Math.min(below.index, HAND_MARK.exec(first)?.index ?? below.index);
+    const mark = HAND_MARK.exec(first);
+    const before = mark && first.slice(0, mark.index);
+    const at = mark && before && (PERSON_WORD.test(before) || FEATURE.test(before)) ? Math.min(below?.index ?? Infinity, mark.index) : below?.index;
     // A later clause's first words only where they say who this is or give skin, hair or beard, as "a broad-shouldered woman with calloused hands".
     const kept = cut || PERSON_WORD.test(first) || FEATURE.test(first) ? (below ? first.slice(0, at!).replace(DANGLING, "").trimEnd() : first) : "";
     const others = parts.filter((part) => !BELOW_THE_FRAME.test(part) && (cut || FEATURE.test(part)));

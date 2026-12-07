@@ -141,6 +141,50 @@ const sameWords = (one: string, other: string) => {
 };
 
 const FEATURE = /\b(?:skin|skinned|complexion|hair|haired|beard|bearded|mo?ustached?|bald|freckles|freckled)\b/i;
+// The hands, whole words only, for the scene marks cut, and with the cuffs on them for chestUp's frame.
+const BARE_HANDS = String.raw`hands?|wrists?|fingers?|fingertips?|thumbs?|knuckles?|palms?|(?:finger)?nails?`;
+const HANDS = String.raw`${BARE_HANDS}|cuffs?`;
+// A lasting mark and the hand it's on, a few words apart at most, as a passing one such as blood is usually the moment's point,
+// "one hand on a scarred table" names no mark of theirs, and "a pot of ink in her hand" is a thing they hold. Not one on the
+// cuffs, as their ink drew no mark on a face in scenes, and scenes without it lost the detail (bench, PR #410).
+const HAND_MARK = new RegExp(
+  String.raw`(?<!\p{L}|\bof\s)(?:scars?|scarred|ink|inked|stain(?:s|ed)?|callus(?:es|ed)?|calloused|tattoo(?:s|ed)?|birthmarks?|burns?|burned|burnt)(?!\p{L})(?:[\s-]+[\p{L}'’]+){0,4}?[\s-]+(?:${BARE_HANDS})(?![\p{L}-])`,
+  "iu",
+);
+
+/**
+ * Looks without their lasting marks on the hands, as FLUX.2 Klein drew a scar on one palm on the cheek and ink on the knuckles
+ * as wounds (ticket 272). The mark goes to the end of its comma item or "with" or "and" part, which keeps the words
+ * before it only where they say who this is or give skin, hair or beard, as "brown skin ink-stained at the knuckles" keeps the skin.
+ */
+export function withoutHandMarks(looks: string) {
+  return looks
+    .split(/(?<=[,;])/)
+    .map((item) => {
+      const [body = "", end = ""] = /^([\s\S]*?)([,;]?)$/.exec(item)!.slice(1);
+      const [first = "", ...rest] = body.split(/(?=\s+(?:with|and)\s)/);
+      const kept = [first, ...rest]
+        .map((part) => {
+          const mark = HAND_MARK.exec(part);
+          if (!mark) return part;
+          const before = part.slice(0, mark.index);
+          return PERSON_WORD.test(before) || FEATURE.test(before)
+            ? before
+                .replace(/(?:\s+(?:who|whose|that))+\s*$/i, "")
+                .replace(DANGLING, "")
+                .trimEnd()
+            : "";
+        })
+        .filter((part) => part.trim() && !/^\s*(?:with|and)\s*$/i.test(part));
+      if (kept[0] !== undefined && kept[0] !== first) kept[0] = kept[0].replace(/^\s+(?:with|and)\s+/, " ");
+      const text = kept.join("");
+      return text.trim() ? `${text}${end}` : "";
+    })
+    .join("")
+    .trim()
+    .replace(/[,;]$/, "");
+}
+
 const FILLER = new Set(["a", "an", "the", "his", "her", "their", "of"]);
 
 export const SHAVEN =
@@ -177,6 +221,12 @@ export function missingFeatures(looks: string, phrase: string) {
 export function expandMarks(text: string, npcs: Npc[], pcName: string, referenced: Pictured = [], pcAppearance = "") {
   const pictured: Pictured = [];
   const described = new Set<string | null>();
+  let handMarks = 0;
+  const handMarksCut = (looks: string) => {
+    const cut = withoutHandMarks(looks);
+    if (cut !== looks) handMarks++;
+    return cut;
+  };
   const prompt = text
     // JSON in braces, as DeepSeek once put the scene's fields after the likeness sentence, isn't a likeness sentence.
     .replace(/\s*\{[^{}]*"\s*:[^{}]*(?:\}|$)/g, "")
@@ -190,7 +240,7 @@ export function expandMarks(text: string, npcs: Npc[], pcName: string, reference
       const brief = (phrase ?? "").trim();
       const isPc = named(pcName, mark.trim());
       const npc = isPc ? undefined : findPerson(npcs, mark.trim());
-      if (!isPc && !npc) return brief || "a person";
+      if (!isPc && !npc) return handMarksCut(brief) || "a person";
       const person = isPc ? null : npc!.name;
       // A described mark after a bare one keeps its words, as "the same person" there drew someone else in their place.
       const firstDescribed = !!brief && !described.has(person);
@@ -204,7 +254,7 @@ export function expandMarks(text: string, npcs: Npc[], pcName: string, reference
       const first = !pictured.includes(person);
       if (first) pictured.push(person);
       const stored = npc ? npc.appearance : pcAppearance;
-      const looks = bareChin([brief, ...(first ? missingFeatures(stored, brief) : [])].filter(Boolean).join(", "), stored);
+      const looks = bareChin(handMarksCut([brief, ...(first ? missingFeatures(stored, brief) : [])].filter(Boolean).join(", ")), stored);
       if (!image) return looks || "a person";
       // A comma closes the phrase only when the sentence reads on, as in "the person from image 1, a tall woman, kneels".
       const readsOn = /^\s*[a-z]/i.test(whole.slice(at + _.length));
@@ -212,7 +262,8 @@ export function expandMarks(text: string, npcs: Npc[], pcName: string, reference
     });
   // A DeepSeek prompt ended with its likeness sentence some sixty times over.
   const sentences = prompt.split(/(?<=[.!?])\s+/);
-  return { prompt: sentences.filter((sentence, at) => sentences.indexOf(sentence) === at).join(" "), pictured };
+  // The count only where marks were cut, so a prompt with none reads as before.
+  return { prompt: sentences.filter((sentence, at) => sentences.indexOf(sentence) === at).join(" "), pictured, ...(handMarks > 0 && { handMarks }) };
 }
 
 export const LIKENESS = "The people from the images are the same people with their faces preserved, dressed and posed as written here.";
@@ -320,8 +371,10 @@ export function markNames(text: string, npcs: Npc[], pcName: string) {
 
 // What a head and shoulders frame can't show, as an image model squeezes the whole body in to fit a mention of feet.
 // Whole words only, as "man-at-arms" names no arm.
-const BELOW_THE_FRAME =
-  /(?<![\p{L}-])(?:hands?|wrists?|fingers?|fingertips?|thumbs?|knuckles?|palms?|(?:finger)?nails?|arms?|legs?|knees?|feet|foot|barefoot|toes?|boots?|shoes?|sandals?|hose|breeches|trousers|pants|skirt|holding|carrying|clutching|gripping)(?![\p{L}-])/iu;
+const BELOW_THE_FRAME = new RegExp(
+  String.raw`(?<![\p{L}-])(?:${HANDS}|arms?|legs?|knees?|feet|foot|barefoot|toes?|boots?|shoes?|sandals?|hose|breeches|trousers|pants|skirt|holding|carrying|clutching|gripping)(?![\p{L}-])`,
+  "iu",
+);
 // Words that say who someone is, which a clause keeps when it goes on to name their hands.
 const PERSON_WORD = /(?<![\p{L}-])(?:woman|man|girl|boy|lady|female|male|youth|lad|child|person)(?![\p{L}-])/iu;
 const BAREFOOT = /(?<![\p{L}-])barefoot(?![\p{L}-])\s*/giu;
@@ -631,10 +684,11 @@ export function imagePipeline(
     const portraits = referenced(id, pictured);
     const ended = description.trimEnd();
     const likeness = portraits.length === 0 || /\{(?![^{}]*"\s*:)/.test(ended) ? "" : `${/[.!?]$/.test(ended) ? "" : "."} {${LIKENESS}}`;
-    const { prompt: expanded } = expandMarks(`${ended}${likeness}`, npcs, pcName, portraits, pcAppearance);
+    const { prompt: expanded, handMarks } = expandMarks(`${ended}${likeness}`, npcs, pcName, portraits, pcAppearance);
     const prompt = electricTorches(expanded, saves.latestState(id).era);
     const bareChins = prompt.split(BARE_CHIN).length - description.split(BARE_CHIN).length;
     if (bareChins > 0) log.info("images", "Scene prompt given bare chins for the image model", { bareChins });
+    if (handMarks) log.info("images", "Hand marks left out of a scene prompt's looks", { handMarks });
     const bytes = await adapter(scenePayload(id, prompt, pictured), signal);
     // Counted before storing, as the player has paid for it whether or not its Message is still there.
     session++;

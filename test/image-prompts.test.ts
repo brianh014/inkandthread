@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { promptStyle } from "../src/graph-builder";
-import { chestUp, expandMarks, flashlights, markNames, pcLooks, portraitsDue, restyledBy, unnamed } from "../src/image-pipeline";
+import { chestUp, expandMarks, flashlights, imagePipeline, markNames, pcLooks, portraitsDue, restyledBy, unnamed } from "../src/image-pipeline";
+import { saveStore } from "../src/save-store";
+import { settingsStore } from "../src/settings-store";
+import type { PictureAsk } from "../src/world-creation";
 import { assemblePrompt, IN_ITS_WORLD_AND_STYLE, requestedImagePrompt } from "../src/prompt-assembler";
 import { applyOperations, findPerson, openingState } from "../src/state-applier";
 import { drawnAsMeant } from "../src/world-creation";
@@ -229,6 +235,41 @@ test("a portrait's template keeps only what a head and shoulders frame shows", (
   expect(chestUp("a man in boots, grey hair")).toBe("a man, grey hair");
   expect(chestUp("barefoot, a boy of ten")).toBe("a boy of ten");
   expect(chestUp("a boy of ten with red hair and bare feet, in a tunic")).toBe("a boy of ten with red hair, in a tunic");
+  // Marks on the hands, which were drawn on the face, go, by clause or by sentence, keeping the skin, hair or beard beside them.
+  expect(chestUp("Female, late twenties, dry weather-browned skin, dark eyes, a pale scar across the left thumb, chapped knuckles.")).toBe(
+    "Female, late twenties, dry weather-browned skin, dark eyes.",
+  );
+  expect(chestUp("Female, seventeen. Slight and wiry, wide dark eyes, a pale scar across one palm.")).toBe(
+    "Female, seventeen. Slight and wiry, wide dark eyes.",
+  );
+  expect(chestUp("Female; grey eyes; a scar across one knuckle; dark hair cropped at the jaw.")).toBe("Female; grey eyes; dark hair cropped at the jaw.");
+  expect(chestUp("a narrow man of sixty, deep brown skin and ink-blackened knuckles, in a kurta")).toBe("a narrow man of sixty, deep brown skin, in a kurta");
+  expect(chestUp("a woman of thirty, olive skin, paint and plaster under her nails")).toBe("a woman of thirty, olive skin");
+  expect(chestUp("He is a narrow, silver-haired man with ink-blackened knuckles and a key ring. He jingles it.")).toBe(
+    "He is a narrow, silver-haired man. He jingles it.",
+  );
+  expect(chestUp("She is forty. A broad-shouldered woman with calloused hands. Grey eyes.")).toBe("She is forty. A broad-shouldered woman. Grey eyes.");
+  expect(chestUp("a man, barefoot and grinning")).toBe("a man");
+  expect(chestUp("a woman of 5.5 feet, dark hair")).toBe("a woman of 5.5, dark hair");
+  expect(chestUp("Female, late twenties, a scar on the thumb. Dark hair.")).toBe("Female, late twenties. Dark hair.");
+  // A palm-fibre belt names no palm, and trimmed looks trim to themselves, as the writer's template trims them again.
+  const trimmed = chestUp("a boy of seventeen, a palm-fibre belt, river-silt under his nails");
+  expect(trimmed).toBe("a boy of seventeen, a palm-fibre belt");
+  expect(chestUp(trimmed)).toBe(trimmed);
+});
+
+test("a portrait's writer is given only the looks its frame shows, and a cover's people as they are", async () => {
+  const asked: PictureAsk[] = [];
+  const dir = mkdtempSync(join(tmpdir(), "chest-up-"));
+  const images = imagePipeline(saveStore(dir), {} as never, settingsStore(join(dir, "settings.json")), async (ask, _style, template) => {
+    asked.push(ask);
+    return template;
+  });
+  const setting = { theme: "", world: "", artStyle: "" };
+  const signal = new AbortController().signal;
+  await images.writer({ kind: "portrait", looks: "a woman of thirty, dark hair, a scar across one thumb", ...setting })(signal);
+  await images.writer({ kind: "cover", title: "T", people: ["a scar across one thumb"], ...setting })(signal);
+  expect(asked.map((ask) => (ask.kind === "portrait" ? ask.looks : ask.people[0]))).toEqual(["a woman of thirty, dark hair", "a scar across one thumb"]);
 });
 
 test("a portrait's scar is said to be long healed, and a moustache with no beard gets a bare chin", () => {

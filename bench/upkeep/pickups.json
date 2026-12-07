@@ -2,7 +2,7 @@
   "about": "Ticket 262: State Upkeep replayed alone on kept DeepSeek replies. 9 pick-ups the reply shows the PC taking and still holding at its end (3 the original play missed: the sack, the page, the bundle; 6 it caught) and 4 look-alikes whose move says 'take' with nothing taken. A pick-up is right when the PC newly holds a thing one of its words names; a look-alike is wrong when they do.",
   "turns": [
     { "name": "horror sack", "saves": "../bench-baselines/2026-12-06-01-03-217-fix-horror45/play-1/Saves", "message": 90, "kind": "pickup", "words": ["sack"] },
-    { "name": "horror page", "saves": "../bench-baselines/2026-12-06-17-29-285t-main-horror45/play-1/Saves", "message": 16, "kind": "pickup", "words": ["page", "leaf", "corner", "scrap"] },
+    { "name": "horror page", "saves": "../bench-baselines/2026-12-06-17-29-285t-main-horror45/play-1/Saves", "message": 16, "kind": "pickup", "words": ["page", "leaf", "leaves", "corner", "scrap"] },
     { "name": "horror brass pot", "saves": "../bench-baselines/2026-12-06-17-30-285t-nofallback-horror45/play-1/Saves", "message": 38, "kind": "pickup", "words": ["pot"] },
     { "name": "horror register scrap", "saves": "../bench-baselines/2026-12-04-17-59-deepseek-horror120/play-1/Saves", "message": 104, "kind": "pickup", "words": ["scrap", "corner", "register"] },
     { "name": "mystery bundle", "saves": "../bench-baselines/2026-12-06-03-47-297-fix-myst45/play-1/Saves", "message": 70, "kind": "pickup", "words": ["bundle", "letters"] },

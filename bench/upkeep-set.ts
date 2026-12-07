@@ -53,12 +53,21 @@ const heldIn = ({ inventory }: State) => [...inventory.wearing, ...inventory.car
 /** What the PC holds once the operations are applied that they didn't before, so an add put down again or held already counts for nothing. */
 export const newlyHeld = (state: State, operations: StateOperation[]) =>
   heldIn(applyOperations(state, operations).next).filter((item) => !heldIn(state).includes(item));
-/** The word whole, or its plural, so "pot" never finds "potion" or "teapot", nor "arm" "armour". */
+/**
+ * The word whole, or with s or es, so "pot" never finds "potion" or "teapot", nor "arm" "armour". A set lists any other plural
+ * ("leaves") as a word of its own.
+ */
 const names = (item: string, word: string) =>
   new RegExp(`(?<![\\p{L}\\p{N}])${RegExp.escape(plain(word.trim()))}(?:e?s)?(?![\\p{L}\\p{N}])`, "iu").test(plain(item));
 /** A pick-up is right when the PC newly holds something one of its words names, a look-alike when they don't. */
 export const markOf = (kind: SetTurn["kind"], words: string[], added: string[]) =>
   added.some((item) => words.some((word) => names(item, word))) === (kind === "pickup") ? "right" : "wrong";
+/** Another run's plays marked again by this set's words, as that run may have been marked by older ones. */
+export const markedAgain = (plays: Pick<Played, "turn" | "verdict" | "added">[], turns: SetTurn[]): typeof plays =>
+  plays.map((one) => {
+    const turn = turns.find(({ name }) => name === one.turn);
+    return turn && one.verdict ? { ...one, verdict: markOf(turn.kind, turn.words, one.added) } : one;
+  });
 
 /** What Upkeep was given for reply `message`: the state the move's Turn began from, the reply before the move, the move, its Check. */
 export function turnOf(saves: SaveStore, id: string, message: number) {
@@ -186,7 +195,7 @@ export function turnsAgainst(here: Played[], there: Pick<Played, "turn" | "verdi
 // What --against reads of another run, checked before any Upkeep is paid for.
 const Against = z.object({
   thinking: z.enum(["on", "off"]),
-  plays: z.array(z.object({ turn: z.string(), verdict: z.enum(["right", "wrong"]).optional() })),
+  plays: z.array(z.object({ turn: z.string(), verdict: z.enum(["right", "wrong"]).optional(), added: z.array(z.string()) })),
 });
 
 function fail(message: string): never {
@@ -283,7 +292,7 @@ export async function upkeepSet(
   });
   console.log(`\n${upkeepTable(played)}`);
   if (against) {
-    const { rows, better, worse } = turnsAgainst(played, against.plays);
+    const { rows, better, worse } = turnsAgainst(played, markedAgain(against.plays, set.turns));
     console.log(`
 Against ${given.against} (${against.thinking}), rights here : there`);
     for (const row of rows) console.log(`${row.name.padEnd(30)} ${row.here.right}/${row.here.of} : ${row.there.right}/${row.there.of}`);

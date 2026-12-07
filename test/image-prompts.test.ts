@@ -123,7 +123,7 @@ test("a person named without a mark is marked, so their portrait goes in and the
   const marked = markNames(written, npcs, pc);
   expect(marked).toBe("[Ash Vane], a short man, waves at [Hesper]. Hesper's boat bobs. Ashore, [Orin: an old man] naps by [Orin]. {Keep each face.}");
   expect(expandMarks(marked, npcs, pc, [null, "Hesper"]).prompt).toBe(
-    "the person from image 1, a short man, waves at the person from image 2. Hesper's boat bobs. Ashore, an old man naps by the old man. Keep each face.",
+    "the person from image 1, a short man, waves at the person from image 2. Hesper's boat bobs. Ashore, an old man naps by the same person. Keep each face.",
   );
   expect(markNames("Vane nods", npcs, pc)).toBe("[Vane] nods");
   // A lowercase description is no name, as marking "boatman" alone broke the phrase around it.
@@ -539,8 +539,8 @@ test("a person named again with no image is told by their looks, so two without 
     "a tall woman in a red coat sits by kneeling, a stocky man in his fifties. the tall woman drinks while the stocky man talks",
   );
   // Their own words again begin with "the", as "a woman" again drew a second woman; a possessive reads the same.
-  expect(expandMarks("[Ana: a tall woman] waves at [Bo: a sailor in oilskins]. [Ana: a woman in red] laughs at [Bo]'s hat", people, "Wren").prompt).toBe(
-    "a tall woman waves at a sailor in oilskins. the woman laughs at the sailor's hat",
+  expect(expandMarks("[Ana: a tall woman] waves at [Bo: a boy in oilskins]. [Ana: a woman in red] laughs at [Bo]'s hat", people, "Wren").prompt).toBe(
+    "a tall woman waves at a boy in oilskins. the woman laughs at the boy's hat",
   );
   // The PC with no portrait beside someone with one, as the count of portraits leaves some out.
   expect(expandMarks("[Ana: a tall woman] greets [Wren: a girl]. [Wren] bows", people, "Wren", ["Ana"]).prompt).toBe(
@@ -549,9 +549,15 @@ test("a person named again with no image is told by their looks, so two without 
   expect(expandMarks("[Ana: a tall woman] waits by [Bo: a boy]. A dog sleeps behind the [Ana]", people, "Wren").prompt).toBe(
     "a tall woman waits by a boy. A dog sleeps behind the tall woman",
   );
-  // Two who go by the same words, or one with no looks, stay as before.
-  expect(expandMarks("[Ana: a man] greets [Bo: a man]. [Ana] bows", people, "Wren").prompt).toBe("a man greets a man. the same person bows");
-  expect(expandMarks("[Ana] greets [Cal: a boy]. [Ana] bows", people, "Wren").prompt).toBe("a person greets a boy. the same person bows");
+  // As before where their noun names anyone else in the prompt, marked, unknown or unmarked, or no "a ... woman" opens their
+  // looks or a part of it, as a pose, hair alone or someone they hold would name the wrong thing.
+  const same = (prompt: string, among = people) => expect(expandMarks(prompt, among, "Wren").prompt).toEndWith("the same person bows");
+  same("[Ana: a tall woman] greets [Bo: a short woman]. [Ana] bows");
+  same("[Ana: a man] greets [Stranger: a man]. [Ana] bows");
+  same("[Ana: a man] greets an old man. [Ana] bows");
+  same("[Ana: kneeling by the fire] greets [Cal: a boy]. [Ana] bows");
+  same("[Ana: clinging to a wounded man] greets [Cal: a boy]. [Ana] bows");
+  same("[Ana] greets [Cal: a boy]. [Ana] bows", [{ name: "Ana", appearance: "a tall woman with red hair" }, ...people.slice(1)]);
 });
 
 test("an injury told as someone else's isn't the PC's", () => {

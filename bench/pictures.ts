@@ -26,7 +26,7 @@ export const PictureSet = z.object({
   about: z.string().optional(),
   /** Each world's kept Saves folder, from the repo root, and the Messages whose Scene Images are redrawn. */
   worlds: z.record(
-    z.string().regex(/^[^\\/:*?"<>|]+$/, `a world's name goes into file names, so it can't hold \\ / : * ? " < > |`),
+    z.string().regex(/^[^\\/:*?"<>|\p{Cc}]+$/u, `a world's name goes into file names, so it can't hold \\ / : * ? " < > | or a control character`),
     z.object({ saves: z.string().min(1), messages: z.array(z.number().int().min(1)).min(1) }),
   ),
 });

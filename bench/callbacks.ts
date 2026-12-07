@@ -14,7 +14,7 @@ export const REACHES = ["window", "notes", "memories", "nowhere"] as const;
 export const VERDICTS = ["right", "wrong", "hedged"] as const;
 
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const plain = (text: string) => text.replaceAll("’", "'");
+export const plain = (text: string) => text.replaceAll("’", "'");
 /** Whether the text holds the word at a word's start, any case, so "keg" finds "kegs". */
 export const holds = (text: string, word: string) => new RegExp(`(?<![\\p{L}\\p{N}])${literal(plain(word.trim()))}`, "iu").test(plain(text));
 /** Every must-appear word, each "a|b" met by either, is in the reply. */

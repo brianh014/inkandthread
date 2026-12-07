@@ -21,6 +21,7 @@ test("a set whose world's name can't be a file name fails before anything is dra
   expect(PictureSet.safeParse({ worlds: { "noir-Mystery": world } }).success).toBe(true);
   expect(PictureSet.safeParse({ worlds: { "noir/mystery": world } }).success).toBe(false);
   expect(PictureSet.safeParse({ worlds: { "": world } }).success).toBe(false);
+  expect(PictureSet.safeParse({ worlds: { "noir\tmystery": world } }).success).toBe(false);
 });
 
 test("the tally keeps a world's whole name when it holds -M", () => {

@@ -19,7 +19,7 @@ import type { TextSettings } from "../src/settings-store";
 import { applyOperations, type State, type StateOperation } from "../src/state-applier";
 import { slowReviewer, startUpkeepThinking, upkeepOperations } from "../src/state-upkeep";
 import { type TextProvider, ThinkingBudgetReached } from "../src/turn-engine";
-import { holds } from "./callbacks";
+import { holds, plain } from "./callbacks";
 
 const ROOT = resolve(import.meta.dir, "..");
 const SET = join(import.meta.dir, "upkeep", "pickups.json");
@@ -41,7 +41,7 @@ export const UpkeepSet = z.object({
         message: z.number().int().min(2),
         kind: z.enum(["pickup", "lookalike"]),
         /** Any of these in an add_item's item is the thing taken. */
-        words: z.array(z.string().min(1)).min(1),
+        words: z.array(z.string().trim().min(1)).min(1),
       }),
     )
     .min(1)
@@ -54,7 +54,8 @@ const heldIn = ({ inventory }: State) => [...inventory.wearing, ...inventory.car
 export const newlyHeld = (state: State, operations: StateOperation[]) =>
   heldIn(applyOperations(state, operations).next).filter((item) => !heldIn(state).includes(item));
 /** The word whole, or its plural, so "pot" never finds "potion" nor "arm" "armour". */
-const names = (item: string, word: string) => holds(item, word) && new RegExp(`${RegExp.escape(word.trim())}(?:e?s)?(?![\\p{L}\\p{N}])`, "iu").test(item);
+const names = (item: string, word: string) =>
+  holds(item, word) && new RegExp(`${RegExp.escape(plain(word.trim()))}(?:e?s)?(?![\\p{L}\\p{N}])`, "iu").test(plain(item));
 /** A pick-up is right when the PC newly holds something one of its words names, a look-alike when they don't. */
 export const markOf = (kind: SetTurn["kind"], words: string[], added: string[]) =>
   added.some((item) => words.some((word) => names(item, word))) === (kind === "pickup") ? "right" : "wrong";

@@ -169,11 +169,23 @@ const RUNAWAY_CHARS = 24_000;
 export class TurnFailed extends Error {
   constructor(
     message: string,
-    readonly failure: "refused" | "retryable",
+    /** `unreviewed`: a new world was written but its review failed, so it is held for another review. */
+    readonly failure: "refused" | "retryable" | "unreviewed",
     readonly input: string,
     options: ErrorOptions,
   ) {
     super(message, options);
+  }
+}
+
+/** A new world the Narrator wrote whose review failed, kept in `written` so only the review need run again. */
+export class WorldUnreviewed extends TurnFailed {
+  constructor(
+    message: string,
+    readonly written: unknown,
+    options: ErrorOptions,
+  ) {
+    super(message, "unreviewed", "", options);
   }
 }
 

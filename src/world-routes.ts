@@ -34,6 +34,7 @@ import {
   type WorldChoices,
   type WorldPc,
 } from "./world-creation";
+import { WorldUnreviewed } from "./turn-engine";
 
 /** What a form's pictures may be held under, as it names their folder. */
 const HELD_ID = /^[\w-]{1,64}$/;
@@ -164,6 +165,22 @@ export function worldRoutes({ options, saves, images, builds }: ServerContext) {
   // Held here until Begin because a Save holds it all at once, and so that the client never holds the secrets.
   // shortcut: an abandoned world and its images stay until the app restarts, evict them if that ever adds up.
   const worlds = new Map<string, World & Pick<State, "storyTime"> & WorldChoices & WorldPc & { sheet: Awaited<ReturnType<typeof pcSheet>> }>();
+  // A world written whose review failed, as its finishing with only the review left to run, so Review again costs no new world.
+  const unreviewed = new Map<string, (signal: AbortSignal) => Promise<string>>();
+  /** Holds what `finish` wrote when its review fails, for /review, and lets go of it once a world is done. */
+  const reviewable =
+    (id: string, finish: (signal: AbortSignal, written?: unknown) => Promise<string>, written?: unknown) =>
+    (signal: AbortSignal): Promise<string> =>
+      finish(signal, written).then(
+        (overview) => {
+          unreviewed.delete(id);
+          return overview;
+        },
+        (error) => {
+          if (error instanceof WorldUnreviewed) unreviewed.set(id, reviewable(id, finish, error.written));
+          throw error;
+        },
+      );
   // By the id a form or its world goes by, then the image: "cover", "portrait" for the PC's, or "npcs/<ref>" for an Important Character's.
   // These can be drawn before either a world or a Save exists.
   const held = new Map<string, { drawn: Promise<DrawnImage>; stop: AbortController }>();
@@ -343,17 +360,14 @@ export function worldRoutes({ options, saves, images, builds }: ServerContext) {
         return build(id, named, 201, async (signal) => {
           // First, as it's the small call, and a failure here then costs no world.
           const sheet = await pcSheet(options, pc, inventory, signal);
-          const { overview, world } = await generateWorld(
-            options,
-            choices,
-            { pc, inventory },
-            drawSparks({ world: id, basedOn: !!choices.basedOn }, choices.basedOn ? CANON_SPARKS : undefined),
-            signal,
-          );
-          signal.throwIfAborted();
-          worlds.set(id, { ...world, ...choices, pc, inventory, sheet });
-          drawWorldImages(id, overview, choices);
-          return overview;
+          const sparks = drawSparks({ world: id, basedOn: !!choices.basedOn }, choices.basedOn ? CANON_SPARKS : undefined);
+          return reviewable(id, async (signal, written) => {
+            const { overview, world } = await generateWorld(options, choices, { pc, inventory }, sparks, signal, written);
+            signal.throwIfAborted();
+            worlds.set(id, { ...world, ...choices, pc, inventory, sheet });
+            drawWorldImages(id, overview, choices);
+            return overview;
+          })(signal);
         });
       },
     },
@@ -402,6 +416,7 @@ export function worldRoutes({ options, saves, images, builds }: ServerContext) {
         const importantCharacters = characters.map(({ name, description, onCover = true }) => ({ name, description, onCover }));
         const id = saves.create({ title, theme, worldBrief, basedOn, startingHook, pc, artStyle, importantCharacters, pcOnCover, opening });
         worlds.delete(req.params.id);
+        unreviewed.delete(req.params.id);
         // Any rebuild still going is of a world the player has left behind.
         builds.drop(req.params.id);
         const taken = (image: string) => heldOf(req.params.id, image)?.drawn;
@@ -459,19 +474,29 @@ export function worldRoutes({ options, saves, images, builds }: ServerContext) {
         const { build: named, ...choices } = await parseBody(req, WorldRequest);
         const before = worlds.get(id);
         if (!before) throw new WorldNotFound();
-        return build(id, named, 200, async (signal) => {
-          const { overview, world } = await generateWorld(
-            options,
-            choices,
-            before,
-            drawSparks({ world: id, basedOn: !!choices.basedOn }, choices.basedOn ? CANON_SPARKS : undefined),
-            signal,
-          );
-          signal.throwIfAborted();
-          worlds.set(id, { ...before, ...world, ...choices });
-          drawWorldImages(id, overview, choices);
-          return overview;
-        });
+        const sparks = drawSparks({ world: id, basedOn: !!choices.basedOn }, choices.basedOn ? CANON_SPARKS : undefined);
+        return build(
+          id,
+          named,
+          200,
+          reviewable(id, async (signal, written) => {
+            const { overview, world } = await generateWorld(options, choices, before, sparks, signal, written);
+            signal.throwIfAborted();
+            worlds.set(id, { ...before, ...world, ...choices });
+            drawWorldImages(id, overview, choices);
+            return overview;
+          }),
+        );
+      },
+    },
+    // Runs only the review of a world whose review failed, with the Scribe as Settings now have it.
+    "/worlds/:id/review": {
+      POST: async (req) => {
+        const { build: named } = await parseBody(req, z.object({ build: z.string().regex(HELD_ID).optional() }));
+        const again = unreviewed.get(req.params.id);
+        if (!again) throw new WorldNotFound();
+        log.info("world", "World reviewed again", { world: req.params.id });
+        return build(req.params.id, named, 200, again);
       },
     },
     "/worlds/:id/builds/:build": {

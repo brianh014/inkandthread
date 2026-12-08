@@ -66,6 +66,8 @@ export const blank = {
   nudges: {} as Record<HeldPicture, string>,
   /** Each picture asked for or uploaded, and how many times it has changed, so that a new image is a new address. */
   drawn: {} as Record<HeldPicture, number>,
+  /** A world written from this form whose review failed, which the server holds for Review again. A new build replaces it. */
+  unreviewed: false,
   /** The world written from this form. Going back to change the form discards it. */
   world: undefined as { overview: string } | undefined,
 };

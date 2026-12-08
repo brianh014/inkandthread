@@ -269,6 +269,10 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
           <b>Begin</b>, or <b>Regenerate</b> for a different world from the same choices. Your PC and any pictures stay. Going back to change your choices
           discards this world.
         </p>
+        <p>
+          The Scribe reviews each new world before you see it, for contradictions and secrets that slip into the overview. If its AI can't, the world is kept
+          and waits: <b>Review again</b>, or choose another Scribe AI in Settings first.
+        </p>
       </>
     ),
   },

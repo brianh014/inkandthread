@@ -35,7 +35,7 @@ import {
   type WorldEdit,
   WorldUpdate,
 } from "./state-applier";
-import { askForJson, jsonSchemaOf, type TextProvider, TurnFailed } from "./turn-engine";
+import { askForJson, jsonSchemaOf, type TextProvider, TurnFailed, WorldUnreviewed } from "./turn-engine";
 
 /** `artStyle` and `pcOnCover` only paint the cover, so they never reach the Narrator. */
 export type WorldChoices = {
@@ -1591,7 +1591,7 @@ async function reviewed<T>(
     if (what === "World") {
       log.warning("world", "World failed its review", { model, ...errorType(error) });
       const said = error instanceof TurnFailed ? ` ${error.message}.` : "";
-      throw new TurnFailed(`The Scribe couldn't review the world.${said} Try again, or choose another Scribe model in Settings.`, "retryable", "", {
+      throw new WorldUnreviewed(`The Scribe couldn't review the world.${said} Review it again, or choose another Scribe model in Settings.`, unreviewed, {
         cause: error,
       });
     }
@@ -1767,19 +1767,22 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(reply))
 }
 
 /** Only `overview` may reach the player. */
-export async function generateWorld(context: Context, choices: WorldChoices, pc: WorldPc, sparks: Sparks, signal: AbortSignal) {
+/** `written` is a world already written whose review failed (`WorldUnreviewed`), so only the review runs. */
+export async function generateWorld(context: Context, choices: WorldChoices, pc: WorldPc, sparks: Sparks, signal: AbortSignal, written?: unknown) {
   // Their text reaches the log only in the prompt, under Story in log.
   log.info("world", "Author's Notes", { given: !!choices.authorsNotes, chars: choices.authorsNotes?.length ?? 0 });
   // The review looks for a leak in the Overview, but past that it is Narrator free text, kept clean only by the prompts.
-  const written = await askForJson(context.textProvider, worldPrompt(context, choices, pc, sparks), WorldReply, REFUSAL, signal, {
-    call: "world",
-    thinkingScale: WORLD_THINKING,
-  });
+  const draft =
+    (written as z.infer<typeof WorldReply> | undefined) ??
+    (await askForJson(context.textProvider, worldPrompt(context, choices, pc, sparks), WorldReply, REFUSAL, signal, {
+      call: "world",
+      thinkingScale: WORLD_THINKING,
+    }));
   const { world_overview, lore_entries, world_rules, plot_threads, calendar, naming, start_date, start_time_of_day } = await reviewWorld(
     context,
     choices,
     pc,
-    written,
+    draft,
     sparks,
     signal,
   );

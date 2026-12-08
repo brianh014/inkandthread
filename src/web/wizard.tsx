@@ -14,9 +14,11 @@ import {
   pickForMe,
   regenerateWorld,
   resumeBuild,
+  reviewWorldAgain,
   setupProblem,
   Unreachable,
   uploadHeldImage,
+  WorldUnreviewed,
 } from "./api";
 import { toneLabel, toneText } from "../tones";
 import { DecideIcon, EditIcon } from "./icons";
@@ -51,6 +53,7 @@ const buildingText = (picturesOn: boolean | undefined) =>
 /** Steps live in the hash like screens, so the browser's back button walks them. `step` is the part after `#/new/`: none, "art" or "overview". */
 // Begin makes the Save and lets go of the world at once, so a Cancel would leave a story the player never reached.
 const OPENING = "Opening the book…";
+const REVIEWING = "The Scribe is reviewing the world.";
 
 export function NewStory({ step }: { step?: string }) {
   const [draft, setDraft] = useState(stored);
@@ -208,12 +211,14 @@ export function NewStory({ step }: { step?: string }) {
       keepBuilding(worldId, id);
       try {
         const { overview } = await work(id, signal);
-        setDraft((current) => ({ ...current, world: { overview }, drawn: redrew(current.drawn, ...allPictures) }));
+        setDraft((current) => ({ ...current, world: { overview }, unreviewed: false, drawn: redrew(current.drawn, ...allPictures) }));
         location.hash = "/new/overview";
       } catch (failure) {
         // It may still be going, and the player is told to reload.
         if (failure instanceof Unreachable) return setError(failure.message);
         forgetBuilding();
+        // Any other failure, a world no longer held among them, leaves nothing to review.
+        set({ unreviewed: failure instanceof WorldUnreviewed });
         throw failure;
       }
       forgetBuilding();
@@ -256,6 +261,15 @@ export function NewStory({ step }: { step?: string }) {
       {error && (
         <p role="alert" className="error">
           {error}
+        </p>
+      )}
+      {draft.unreviewed && !busy && (
+        <p className="notice">
+          The world is written and waits only for the Scribe's review.{" "}
+          <button type="button" className="quiet" onClick={() => build(REVIEWING, (id, signal) => reviewWorldAgain(worldId, id, signal))}>
+            Review again
+          </button>{" "}
+          <a href="#/settings">Open Settings</a>
         </p>
       )}
     </>

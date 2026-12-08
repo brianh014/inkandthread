@@ -379,6 +379,31 @@ test("the wizard's calls carry a world from Pick for me to a Save", async () => 
   expect(await getSave(id)).toMatchObject({ worldBrief, artStyle: "Ink" });
 });
 
+test("the Author's Notes reach only the world build, and never Pick for me or the Save", async () => {
+  const sheet = JSON.stringify({ wearing: [], carrying: [], health: "unhurt", injuries: [], conditions: [] });
+  const replies = [JSON.stringify({ title: "Salt" }), sheet, worldReply("First."), worldReply("Second.")];
+  const prompts: string[] = [];
+  start(async (prompt) => {
+    prompts.push(JSON.stringify(prompt));
+    return replies.shift()!;
+  });
+  const notes = "The mayor drowned his brother.";
+  // As a page that sent them would, though the form never does.
+  await pickForMe("Fantasy", { title: "", worldBrief: "A drowned city", authorsNotes: notes } as never);
+  const choices = { title: "Salt", theme: "Fantasy", worldBrief: "A drowned city", startingHook: "" };
+  await generateWorld({ ...choices, authorsNotes: notes, id: "form-n", pc: { name: "Ash" }, inventory: "" }, "build-1");
+  await regenerateWorld("form-n", choices, "build-2");
+  const { id } = await beginStory("form-n", "Ink");
+
+  const [pick, , built, rebuilt] = prompts;
+  expect(pick).not.toContain("drowned his brother");
+  expect(built).toContain("drowned his brother");
+  expect(built).toContain("authors_notes are");
+  // None given is the prompt as it always was.
+  expect(rebuilt).not.toContain("authors_notes");
+  expect(JSON.stringify(await getSave(id))).not.toContain("drowned his brother");
+});
+
 test("a failed generation reaches the wizard as an error it can show", async () => {
   start(unreachable("offline"));
 

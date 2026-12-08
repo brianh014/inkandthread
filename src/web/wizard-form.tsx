@@ -18,7 +18,7 @@ export type EnhanceTools = (
 /** Says why typing stopped, as a full box gives no sign of its own. */
 const full = (text: string) => text.length >= LONG_TEXT && <p className="muted">That's the most this box can hold: {LONG_TEXT} characters.</p>;
 
-/** The first step's boxes: the world, the PC, the Important Characters and the Starting Hook. */
+/** The first step's boxes: the world, the PC, the Important Characters, the Starting Hook and the Author's Notes. */
 export function WorldForm(props: {
   draft: Draft;
   setDraft: Dispatch<SetStateAction<Draft>>;
@@ -190,6 +190,23 @@ export function WorldForm(props: {
         ) : (
           <p className="muted">Your PC just starts in the world, with no immediate hook.</p>
         )}
+      </div>
+      <div className="enhanceable">
+        <label>
+          Author's notes (optional)
+          <textarea
+            rows={3}
+            maxLength={LONG_TEXT}
+            value={draft.authorsNotes}
+            onChange={(e) => set({ authorsNotes: e.target.value })}
+            aria-describedby="authors-notes-hint"
+          />
+        </label>
+        <p id="authors-notes-hint" className="muted">
+          Anything else you want in the story, secrets included. The Narrator keeps them to itself.
+        </p>
+        {full(draft.authorsNotes)}
+        {enhanceTools("authorsNotes", "Author's notes", draft.authorsNotes, (text) => set({ authorsNotes: text }))}
       </div>
     </div>
   );

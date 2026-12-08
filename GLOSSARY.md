@@ -118,6 +118,10 @@ _Avoid_: World details, lore
 The optional opening situation chosen during story creation.
 _Avoid_: Hook (alone)
 
+**Author's Notes**:
+The player's optional last words on the New Story form: anything else they want the story to have, secrets included. They steer the world as it is built or Regenerated and win over the theme, Tone, World Brief and Starting Hook, though never over the PC. The Narrator keeps what they ask for hidden in the World Bible and never spells it out. A Save never keeps them; they live on only in the world they shaped. Unlike Model Instructions, which steer every call for the whole story.
+_Avoid_: Director's Note (retired), extra details, Model Instructions
+
 **Tone**:
 The mood and voice the Narrator tells the story in, such as wry or grim, picked on the New Story form and changed in the Journal. It is separate from the theme, which says what kind of world and story it is: a Tone says how it is told, and wins on that where the two differ, though the player's Model Instructions win over it. It never changes what happens or how a Check falls. The default, The world's own, sets none, leaving the mood the world was built with. Words only, never the pictures.
 _Avoid_: Mood, style (the Art Style and Chat style), intensity

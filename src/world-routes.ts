@@ -52,6 +52,7 @@ const WorldRequest = z.object({
   worldBrief: longText.min(1),
   basedOn: z.string().trim().max(200).default(""),
   startingHook: longText,
+  authorsNotes: longText.default(""),
   characters: z
     .array(z.object({ name: z.string().trim().min(1).max(80), description: longText, ref: Ref.optional(), onCover: z.boolean().optional() }))
     .max(10)

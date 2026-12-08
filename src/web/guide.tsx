@@ -237,6 +237,12 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
           <li>
             <b>Starting Hook</b>: the situation the story opens on. Turn it off and your PC simply starts in the world.
           </li>
+          <li>
+            <b>Author's notes</b> (optional): anything else you want in the story, secrets and twists included. The AI builds them into the world, ahead of the
+            theme, Tone, World Brief and Starting Hook but never over your PC, and keeps them out of what you read on Your World, so the story can still
+            surprise you. {tool(DecideIcon, "Enhance")} works here too, though Pick for me leaves this box alone. Only the world's building reads them: the
+            story never keeps the notes themselves, only the world they shaped.
+          </li>
         </ul>
         <p>
           Each box has {tool(DecideIcon, "Write")} when it's empty and {tool(DecideIcon, "Enhance")} when it isn't: the Narrator writes it or builds on your

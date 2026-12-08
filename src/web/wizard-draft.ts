@@ -52,6 +52,8 @@ export const blank = {
   title: "",
   hookOn: true,
   startingHook: "",
+  /** The Author's Notes, which only the world build reads. */
+  authorsNotes: "",
   characters: [] as FormCharacter[],
   artStyle: Object.keys(ART_STYLES)[0]!,
   ownArtStyle: "",

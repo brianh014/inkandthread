@@ -146,6 +146,8 @@ export function NewStory({ step }: { step?: string }) {
     characters: withCoverChoice(draft.characters),
     pcOnCover: draft.pcOnCover,
   };
+  // Apart from worldChoices, as only the world build reads them, and only when they hold something.
+  const notes = draft.authorsNotes.trim() ? { authorsNotes: draft.authorsNotes.trim() } : {};
 
   const fillForm = () =>
     inPlace(() =>
@@ -197,7 +199,7 @@ export function NewStory({ step }: { step?: string }) {
         onCover,
       }));
     const { inventory, ...pc } = draft.pc;
-    return build(BUILDING, (id, signal) => generateWorld({ ...worldChoices, characters, artStyle, id: worldId, pc, inventory }, id, signal));
+    return build(BUILDING, (id, signal) => generateWorld({ ...worldChoices, ...notes, characters, artStyle, id: worldId, pc, inventory }, id, signal));
   }
 
   /** The tab keeps the build until it ends, so a reload picks that one up rather than paying for another. */
@@ -438,7 +440,7 @@ export function NewStory({ step }: { step?: string }) {
   if (page === "overview") {
     const regenerate = () =>
       build("The Narrator is rebuilding the world. This can take a few minutes.", (id, signal) =>
-        regenerateWorld(worldId, { ...worldChoices, artStyle }, id, signal),
+        regenerateWorld(worldId, { ...worldChoices, ...notes, artStyle }, id, signal),
       );
     const begin = () =>
       run(OPENING, async (signal) => {

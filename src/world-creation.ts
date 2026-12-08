@@ -35,7 +35,7 @@ import {
   type WorldEdit,
   WorldUpdate,
 } from "./state-applier";
-import { askForJson, jsonSchemaOf, type TextProvider } from "./turn-engine";
+import { askForJson, jsonSchemaOf, type TextProvider, TurnFailed } from "./turn-engine";
 
 /** `artStyle` and `pcOnCover` only paint the cover, so they never reach the Narrator. */
 export type WorldChoices = {
@@ -1567,8 +1567,8 @@ const CHANGE_FAULTS = ["not_as_asked", "contradiction", "plot_hole", "leaked_sec
 
 /**
  * A second look at what the Narrator wrote, by the reviewer's model, which is the Narrator's unless the player chose another.
- * Any failure keeps `unreviewed`, as a review must never cost the player what they asked for, and the log gets the failure's
- * type only, as a provider's error can repeat the prompt.
+ * A failed World Change review keeps `unreviewed`, as it must never cost the player what they asked for, while a new world
+ * fails without one. The log gets the failure's type only, as a provider's error can repeat the prompt.
  */
 async function reviewed<T>(
   context: Context,
@@ -1587,6 +1587,14 @@ async function reviewed<T>(
     return result;
   } catch (error) {
     if (signal.aborted) throw error;
+    // A new world fails without its review, as only the review catches a secret leaked into the Overview the player reads.
+    if (what === "World") {
+      log.warning("world", "World failed its review", { model, ...errorType(error) });
+      const said = error instanceof TurnFailed ? ` ${error.message}.` : "";
+      throw new TurnFailed(`The Scribe couldn't review the world.${said} Try again, or choose another Scribe model in Settings.`, "retryable", "", {
+        cause: error,
+      });
+    }
     log.warning("world", `${what} kept unreviewed`, { model, ...errorType(error) });
     return unreviewed;
   }

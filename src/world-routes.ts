@@ -166,6 +166,7 @@ export function worldRoutes({ options, saves, images, builds }: ServerContext) {
   // shortcut: an abandoned world and its images stay until the app restarts, evict them if that ever adds up.
   const worlds = new Map<string, World & Pick<State, "storyTime"> & WorldChoices & WorldPc & { sheet: Awaited<ReturnType<typeof pcSheet>> }>();
   // A world written whose review failed, as its finishing with only the review left to run, so Review again costs no new world.
+  // shortcut: one a player abandons stays until the app restarts, like `worlds`; evict them together if that ever adds up.
   const unreviewed = new Map<string, (signal: AbortSignal) => Promise<string>>();
   /** Holds what `finish` wrote when its review fails, for /review, and lets go of it once a world is done. */
   const reviewable =

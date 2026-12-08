@@ -151,6 +151,8 @@ export function NewStory({ step }: { step?: string }) {
   };
   // Apart from worldChoices, as only the world build reads them, and only when they hold something.
   const notes = draft.authorsNotes.trim() ? { authorsNotes: draft.authorsNotes.trim() } : {};
+  // What a world is built from, so Review again is offered only while the form still matches the world held for it.
+  const builtFrom = JSON.stringify({ ...worldChoices, ...notes, pc: draft.pc });
 
   const fillForm = () =>
     inPlace(() =>
@@ -211,14 +213,14 @@ export function NewStory({ step }: { step?: string }) {
       keepBuilding(worldId, id);
       try {
         const { overview } = await work(id, signal);
-        setDraft((current) => ({ ...current, world: { overview }, unreviewed: false, drawn: redrew(current.drawn, ...allPictures) }));
+        setDraft((current) => ({ ...current, world: { overview }, unreviewed: "", drawn: redrew(current.drawn, ...allPictures) }));
         location.hash = "/new/overview";
       } catch (failure) {
         // It may still be going, and the player is told to reload.
         if (failure instanceof Unreachable) return setError(failure.message);
         forgetBuilding();
-        // Any other failure, a world no longer held among them, leaves nothing to review.
-        set({ unreviewed: failure instanceof WorldUnreviewed });
+        // A cancel leaves the held world as it was. Any other failure, a world no longer held among them, leaves nothing to review.
+        if (!signal.aborted) set({ unreviewed: failure instanceof WorldUnreviewed ? builtFrom : "" });
         throw failure;
       }
       forgetBuilding();
@@ -263,9 +265,9 @@ export function NewStory({ step }: { step?: string }) {
           {error}
         </p>
       )}
-      {draft.unreviewed && !busy && (
+      {draft.unreviewed === builtFrom && !busy && (
         <p className="notice">
-          The world is written and waits only for the Scribe's review.{" "}
+          The world is written and waits only for the Scribe's review.{page === "overview" ? " Begin keeps the world shown here." : ""}{" "}
           <button type="button" className="quiet" onClick={() => build(REVIEWING, (id, signal) => reviewWorldAgain(worldId, id, signal))}>
             Review again
           </button>{" "}

@@ -1590,7 +1590,13 @@ async function reviewed<T>(
     // A new world fails without its review, as only the review catches a secret leaked into the Overview the player reads.
     if (what === "World") {
       log.warning("world", "World failed its review", { model, ...errorType(error) });
-      const said = error instanceof TurnFailed ? ` ${error.message}.` : "";
+      // A refusal's own words speak of the Narrator and the choices, so it's told in the Scribe's.
+      const said =
+        error instanceof TurnFailed && error.failure === "refused"
+          ? " Its AI refused to."
+          : error instanceof TurnFailed
+            ? ` ${error.message.replace(/[.\s]+$/, "")}.`
+            : "";
       throw new WorldUnreviewed(`The Scribe couldn't review the world.${said} Review it again, or choose another Scribe model in Settings.`, unreviewed, {
         cause: error,
       });
@@ -1766,8 +1772,10 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(reply))
   });
 }
 
-/** Only `overview` may reach the player. */
-/** `written` is a world already written whose review failed (`WorldUnreviewed`), so only the review runs. */
+/**
+ * Only `overview` may reach the player. `written` is a world already written whose review failed (`WorldUnreviewed`), so
+ * only the review runs.
+ */
 export async function generateWorld(context: Context, choices: WorldChoices, pc: WorldPc, sparks: Sparks, signal: AbortSignal, written?: unknown) {
   // Their text reaches the log only in the prompt, under Story in log.
   log.info("world", "Author's Notes", { given: !!choices.authorsNotes, chars: choices.authorsNotes?.length ?? 0 });

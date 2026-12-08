@@ -164,7 +164,9 @@ export function errorResponse(error: unknown) {
   if (error instanceof TurnFailed) {
     const { message, failure, input } = error;
     // Not the error itself, as its `input` is the story, and not its cause, as a provider's can echo the prompt.
-    (failure === "refused" ? log.warning : log.error)("turn", "A Turn failed", { failure, message });
+    // A world held for review is logged where it failed, and may be asked about again on each poll.
+    if (failure === "retryable") log.error("turn", "A Turn failed", { failure, message });
+    else if (failure === "refused") log.warning("turn", "A Turn failed", { failure, message });
     return Response.json({ error: message, failure, input }, { status: failure === "refused" ? 422 : 502 });
   }
   log.error("http", "A request failed", errorFields(error));

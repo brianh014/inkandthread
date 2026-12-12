@@ -421,7 +421,7 @@ export function worldRoutes({ options, saves, images, builds }: ServerContext) {
         // Any rebuild still going is of a world the player has left behind.
         builds.drop(req.params.id);
         const taken = (image: string) => heldOf(req.params.id, image)?.drawn;
-        images.saveCreated(id, taken("portrait"));
+        images.saveCreated(id, taken("portrait"), !!taken("cover"));
         // Often still drawing. The Save may be gone by the time each lands, and a story without one loses nothing.
         const keep = (image: string, store: (drawn: DrawnImage & { bytes: Uint8Array }) => void) =>
           taken(image)

@@ -724,7 +724,8 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
         <h3>No pictures appear</h3>
         <p>
           Check <b>Create new images</b> is on and press <b>Test image</b> in Settings. For ComfyUI, make sure it is running, and that the models you chose are
-          still there. Scene pictures come only when the scene changes; use Draw a picture for more.
+          still there. Scene pictures come only when the scene changes; use Draw a picture for more. A story begun with pictures off gets its Cover and
+          portraits on the next Turn after you turn them on.
         </p>
         <h3>Windows or macOS won't open it</h3>
         <p>

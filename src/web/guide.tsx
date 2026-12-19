@@ -237,6 +237,12 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
           <li>
             <b>Starting Hook</b>: the situation the story opens on. Turn it off and your PC simply starts in the world.
           </li>
+          <li>
+            <b>Author's notes</b> (optional): anything else you want in the story, secrets and twists included. The AI builds them into the world, ahead of the
+            theme, Tone, World Brief and Starting Hook but never over your PC, and keeps them out of what you read on Your World, so the story can still
+            surprise you. {tool(DecideIcon, "Enhance")} works here too, though Pick for me leaves this box alone. Only the world's building reads them: the
+            story never keeps the notes themselves, only the world they shaped.
+          </li>
         </ul>
         <p>
           Each box has {tool(DecideIcon, "Write")} when it's empty and {tool(DecideIcon, "Enhance")} when it isn't: the Narrator writes it or builds on your
@@ -262,6 +268,10 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
           The Narrator builds the world: a spoiler-free overview of what your PC would know, while the rest stays secret for the story to reveal. Read it, then{" "}
           <b>Begin</b>, or <b>Regenerate</b> for a different world from the same choices. Your PC and any pictures stay. Going back to change your choices
           discards this world.
+        </p>
+        <p>
+          The Scribe reviews each new world before you see it, for contradictions and secrets that slip into the overview. If its AI can't, the world is kept
+          and waits: <b>Review again</b>, or choose another Scribe AI in Settings first.
         </p>
       </>
     ),
@@ -714,7 +724,8 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
         <h3>No pictures appear</h3>
         <p>
           Check <b>Create new images</b> is on and press <b>Test image</b> in Settings. For ComfyUI, make sure it is running, and that the models you chose are
-          still there. Scene pictures come only when the scene changes; use Draw a picture for more.
+          still there. Scene pictures come only when the scene changes; use Draw a picture for more. A story begun with pictures off gets its Cover and
+          portraits on the next Turn after you turn them on.
         </p>
         <h3>Windows or macOS won't open it</h3>
         <p>

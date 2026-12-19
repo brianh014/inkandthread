@@ -52,6 +52,8 @@ export const blank = {
   title: "",
   hookOn: true,
   startingHook: "",
+  /** The Author's Notes, which only the world build reads. */
+  authorsNotes: "",
   characters: [] as FormCharacter[],
   artStyle: Object.keys(ART_STYLES)[0]!,
   ownArtStyle: "",
@@ -64,6 +66,8 @@ export const blank = {
   nudges: {} as Record<HeldPicture, string>,
   /** Each picture asked for or uploaded, and how many times it has changed, so that a new image is a new address. */
   drawn: {} as Record<HeldPicture, number>,
+  /** The choices of a world written from this form whose review failed, which the server holds for Review again, or empty. */
+  unreviewed: "",
   /** The world written from this form. Going back to change the form discards it. */
   world: undefined as { overview: string } | undefined,
 };

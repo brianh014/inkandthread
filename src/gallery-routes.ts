@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { IdParam, IMAGES_OFF, imageResponse, Nudge, parseBody, PromptRequest, routes, type ServerContext, uploaded } from "./http";
-import { coverPeople, pcLooks, pcNow, visibleNpcs } from "./image-pipeline";
+import { pcLooks, pcNow, storyCover, visibleNpcs } from "./image-pipeline";
 import { log } from "./logger";
 import { PortraitNotFound, type SaveStore } from "./save-store";
 import { usualLooks } from "./state-applier";
@@ -13,9 +13,6 @@ const RedrawRequest = PromptRequest.extend({ kind: z.enum(["cover", "portrait", 
 
 // Only these have a prompt the text model writes from the story, as a Scene Image's comes from its Turn.
 const UpdateRequest = z.object({ kind: z.enum(["cover", "portrait", "original"]), ref: z.number().int().nonnegative(), nudge: Nudge });
-
-// Besides the PC, so a cover isn't crowded.
-const COVER_NPCS = 3;
 
 // An allowlist, as the Cover and portraits are never the player's to delete.
 const DeleteImageRequest = z.object({ kind: z.enum(["scene", "requested"]), ref: z.number().int().nonnegative() });
@@ -36,6 +33,14 @@ export function galleryRoutes({ options, saves, turns, images }: ServerContext) 
   const visibleImages = (id: string) => {
     const known = saves.latestState(id).pcKnown.npcs;
     return saves.gallery(id).filter(({ npc }) => npc === null || known.includes(npc));
+  };
+  /** Someone's portrait as the story shows them now, null for the PC. */
+  const portraitAsk = (id: string, name: string | null, nudge?: string): PictureAsk => {
+    const { pc, theme, artStyle } = saves.read(id);
+    const state = saves.latestState(id);
+    const npc = state.npcs.find((each) => each.name === name);
+    const looks = name === null ? pcLooks(pcNow(pc, state), state.inventory.wearing) : npc ? usualLooks(npc).trim() : "";
+    return { kind: "portrait", theme, world: state.worldBrief, artStyle, era: state.era, ...(nudge && { nudge }), looks };
   };
 
   return routes({
@@ -107,28 +112,7 @@ export function galleryRoutes({ options, saves, turns, images }: ServerContext) 
         const image = visibleImages(id).find((candidate) => candidate.kind === kind && candidate.ref === ref);
         if (!image) return Response.json({ error: "Image not found" }, { status: 404 });
         if (!images.ready()) return Response.json({ error: IMAGES_OFF }, { status: 409 });
-        const { pc, title, theme, artStyle, importantCharacters, pcOnCover } = saves.read(id);
-        const state = saves.latestState(id);
-        const { inventory, npcs, scene, worldBrief, pcKnown } = state;
-        const looksOf = (name: string) => {
-          const npc = npcs.find((each) => each.name === name);
-          return npc ? usualLooks(npc).trim() : "";
-        };
-        const pcLooksNow = pcLooks(pcNow(pc, state), inventory.wearing);
-        // Those the player put on the Cover, as the story shows them now if met. A Save from before kept no list, so it shows the PC and those met lately.
-        const coverCast = () => {
-          if (importantCharacters) {
-            const now = importantCharacters.map((character) => ({ ...character, description: looksOf(character.name) || character.description }));
-            return coverPeople(pcNow(pc, state), inventory.wearing, now, "", pcOnCover).map(({ looks }) => looks);
-          }
-          const met = [...new Set([...scene.visibleCast, ...saves.recentCast(id)])].filter((name) => pcKnown.npcs.includes(name)).slice(0, COVER_NPCS);
-          return [pcLooksNow, ...met.map(looksOf)].filter(Boolean);
-        };
-        const setting = { theme, world: worldBrief, artStyle, era: state.era, ...(nudge && { nudge }) };
-        const ask: PictureAsk =
-          kind === "cover"
-            ? { kind, title, ...setting, people: coverCast() }
-            : { kind: "portrait", ...setting, looks: image.npc === null ? pcLooksNow : looksOf(image.npc) };
+        const ask: PictureAsk = kind === "cover" ? storyCover(saves, id, nudge) : portraitAsk(id, image.npc, nudge);
         if (ask.kind === "portrait" && !ask.looks) return Response.json({ error: "There are no looks to draw this from." }, { status: 409 });
         if (!images.redraw(id, { kind, ref }, image.messageId, ask)) {
           return Response.json({ error: "This image is already being redrawn." }, { status: 409 });

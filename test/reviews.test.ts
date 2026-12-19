@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import { reviewerSettings, settingsStore } from "../src/settings-store";
 import { openingState } from "../src/state-applier";
+import { TurnFailed } from "../src/turn-engine";
 import { changeWorld, generateWorld } from "../src/world-creation";
 import { logOf, scriptedTextProvider, tempFolder } from "./support";
 
@@ -72,14 +73,17 @@ test("a World review with no edits keeps the world as written", async () => {
   expect(world.plotThreads).toEqual(WORLD.plot_threads);
 });
 
-test("an edit that misquotes the world is asked again, and a failed review keeps the world unreviewed", async () => {
+test("an edit that misquotes the world is asked again, and a failed review fails the world, naming the Scribe", async () => {
   const misquoted = { ...NO_EDITS, world_rules: [{ fault: "contradiction", old: "Not in the world.", new: "Some magic." }] };
   const { made, reviewer } = build(JSON.stringify(WORLD), JSON.stringify(misquoted), new Error("down"));
-  let result: Awaited<typeof made> | undefined;
-  const log = await logOf(async () => (result = await made));
+  let failure: unknown;
+  const log = await logOf(async () => {
+    failure = await made.catch((error) => error);
+  });
   expect(reviewer.prompts).toHaveLength(2);
-  expect(result!.world.worldRules).toEqual(WORLD.world_rules);
-  expect(log).toContain("World kept unreviewed");
+  expect(failure).toBeInstanceOf(TurnFailed);
+  expect((failure as TurnFailed).message).toStartWith("The Scribe couldn't review the world.");
+  expect(log).toContain("World failed its review");
 });
 
 test("a plot thread rewritten well past a sentence or two is asked again, as the review is told to keep it to a sentence or two", async () => {

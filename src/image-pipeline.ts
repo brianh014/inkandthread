@@ -514,6 +514,37 @@ export function coverPeople(
   return people.filter(({ looks }) => looks);
 }
 
+// Besides the PC, so a cover isn't crowded.
+const COVER_NPCS = 3;
+
+/** A Cover as the story stands, for the Gallery's Update and for a story that has none. */
+export function storyCover(saves: SaveStore, id: string, nudge?: string): Extract<PictureAsk, { kind: "cover" }> {
+  const { pc, title, theme, artStyle, importantCharacters, pcOnCover } = saves.read(id);
+  const state = saves.latestState(id);
+  const { inventory, npcs, scene, worldBrief, pcKnown } = state;
+  const looksOf = (name: string) => {
+    const npc = npcs.find((each) => each.name === name);
+    return npc ? usualLooks(npc).trim() : "";
+  };
+  // Those the player put on the Cover, as the story shows them now if met. A Save from before kept no list, so it shows the PC and those met lately.
+  const people = importantCharacters
+    ? coverPeople(
+        pcNow(pc, state),
+        inventory.wearing,
+        importantCharacters.map((character) => ({ ...character, description: looksOf(character.name) || character.description })),
+        "",
+        pcOnCover,
+      ).map(({ looks }) => looks)
+    : [
+        pcLooks(pcNow(pc, state), inventory.wearing),
+        ...[...new Set([...scene.visibleCast, ...saves.recentCast(id)])]
+          .filter((name) => pcKnown.npcs.includes(name))
+          .slice(0, COVER_NPCS)
+          .map(looksOf),
+      ].filter(Boolean);
+  return { kind: "cover", title, theme, world: worldBrief, artStyle, era: state.era, ...(nudge && { nudge }), people };
+}
+
 /** `people` are the portraits of those it shows, the PC's first, so each looks like themselves. */
 // No style_preset in any payload: each Image Prompt carries its own Art Style, as the text model writes the whole of it.
 // shortcut: an image from before that has no Art Style in its prompt, so its Redraw draws without one, Update writes it in.
@@ -762,6 +793,17 @@ export function imagePipeline(
     log.info("images", "Image drawn", about(id, { kind: "portrait", messageId }));
   }
 
+  async function drawCover(id: string, messageId: number, signal: AbortSignal) {
+    if (saves.read(id).hasCover) return;
+    const prompt = await writer(storyCover(saves, id))(signal);
+    // Read now, as the PC's portrait queued before this has just been drawn.
+    const bytes = await adapter(coverPayload(prompt, reference("pc", saves.portraitOf(id, null))), signal);
+    session++;
+    if (saves.read(id).hasCover) return log.info("images", "Cover not kept, as one came in while it drew", about(id, { kind: "cover", messageId }));
+    saves.setCover(id, bytes, prompt);
+    log.info("images", "Image drawn", about(id, { kind: "cover", messageId }));
+  }
+
   /** The same kind of request that made the image, so only the prompt, the Art Style and the Settings can differ. */
   function redrawPayload(id: string, { kind, ref }: ImageTarget, messageId: number, prompt: string, keepFace = false) {
     if (kind === "scene" || kind === "requested") {
@@ -853,6 +895,8 @@ export function imagePipeline(
   // Whose portrait each Save has asked for since this server started, null for the PC: one asked for and lost with a server that
   // stopped, as the phone app's does when the phone stops it, is asked for again, but one that failed waits for the Scene to move.
   const asked = new Map<string, Set<string | null>>();
+  // The Saves whose missing Cover this server has asked for, so a failed one isn't drawn again every Turn.
+  const coverAsked = new Set<string>();
   const portraitJob = (id: string, messageId: number, npc?: Npc, early?: Promise<EarlyImage>): Job => {
     asked.set(id, (asked.get(id) ?? new Set()).add(npc?.name ?? null));
     return queued(id, { kind: "portrait", messageId, npc: npc?.name ?? null, draw: (signal) => drawPortrait(id, messageId, npc, signal, early) });
@@ -985,9 +1029,12 @@ export function imagePipeline(
     /**
      * The PC's portrait outlives every Revert, so no Message holds it. Nothing here may delay the new Save. An `early`
      * portrait waits in the queue, so a Turn can neither draw a second nor miss it as a reference. If it came to nothing, one is drawn.
+     * With `coverComing`, the form's Cover is still to land, so none is drawn for the story while it does.
      */
-    saveCreated(id: string, early?: Promise<EarlyImage>) {
-      enqueue(id, (jobs) => jobs.queue.push(portraitJob(id, OPENING_SNAPSHOT, undefined, early)));
+    saveCreated(id: string, early?: Promise<EarlyImage>, coverComing = false) {
+      if (coverComing) coverAsked.add(id);
+      // Not with images off, which would mark the PC as asked for, and a Turn once they're on draws them.
+      if (ready() || early) enqueue(id, (jobs) => jobs.queue.push(portraitJob(id, OPENING_SNAPSHOT, undefined, early)));
     },
 
     /**
@@ -999,23 +1046,34 @@ export function imagePipeline(
       // First, so a job for the merged name finds the portrait and draws none.
       const moved = (scene.merged ?? []).filter(([from, to]) => saves.renamePortrait(id, from, to)).length;
       if (moved > 0) log.info("images", "Portraits moved to merged names", { save: id, count: moved });
+      // Nothing is asked for or marked as asked while images are off, so those missed are drawn once the player turns them on.
+      const on = ready();
       enqueue(id, (jobs) => {
-        // Who has no portrait and was never asked for one by this server, as a queue lost when it stopped left the story faceless
-        // until the Scene moved. Read before the Turn's own jobs mark theirs as asked.
-        const before = asked.get(id);
-        const state = saves.latestState(id);
-        const missing = scene.npcs.filter(
-          ({ name }) =>
-            !!scene.inView?.includes(name) &&
-            !before?.has(name) &&
-            !scene.portraits.some((npc) => npc.name === name) &&
-            !saves.portraitOf(id, name) &&
-            !isBody(state, name),
-        );
-        const pcMissing = !scene.moved && !before?.has(null) && !saves.portraitOf(id, null);
-        if (missing.length > 0 || pcMissing) log.info("images", "Missing portraits asked for", { save: id, count: missing.length + (pcMissing ? 1 : 0) });
-        if (scene.moved || pcMissing) jobs.queue.push(portraitJob(id, OPENING_SNAPSHOT));
-        jobs.queue.push(...[...scene.portraits, ...missing].map((npc) => portraitJob(id, messageId, npc)));
+        if (on) {
+          // Who has no portrait and was never asked for one by this server, as a queue lost when it stopped left the story faceless
+          // until the Scene moved. Read before the Turn's own jobs mark theirs as asked.
+          const before = asked.get(id);
+          const state = saves.latestState(id);
+          const missing = scene.npcs.filter(
+            ({ name }) =>
+              !!scene.inView?.includes(name) &&
+              !before?.has(name) &&
+              !scene.portraits.some((npc) => npc.name === name) &&
+              !saves.portraitOf(id, name) &&
+              !isBody(state, name),
+          );
+          const pcMissing = !scene.moved && !before?.has(null) && !saves.portraitOf(id, null);
+          if (missing.length > 0 || pcMissing) log.info("images", "Missing portraits asked for", { save: id, count: missing.length + (pcMissing ? 1 : 0) });
+          if (scene.moved || pcMissing) jobs.queue.push(portraitJob(id, OPENING_SNAPSHOT));
+          jobs.queue.push(...[...scene.portraits, ...missing].map((npc) => portraitJob(id, messageId, npc)));
+          // A story begun with images off has no Cover, drawn after the portraits, as it shows the PC's face. Only one with a title, which a Cover letters.
+          const { hasCover, title } = coverAsked.has(id) ? { hasCover: true, title: "" } : saves.read(id);
+          if (!hasCover && title.trim()) {
+            coverAsked.add(id);
+            log.info("images", "Missing cover asked for", { save: id });
+            jobs.queue.push(queued(id, { kind: "cover", messageId, draw: (signal) => drawCover(id, messageId, signal) }));
+          }
+        }
         // A lone word, such as one object named alone, was drawn as that thing with no place or people.
         // shortcut: only a lone word in lower case, the fragment a reply sent, as tests draw from one capitalised word; count words if a real one shows.
         const fragment = /^\p{Ll}\S*$/u.test(scene.description.trim());

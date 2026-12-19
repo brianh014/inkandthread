@@ -13,6 +13,7 @@ import {
   pickForMe,
   playTurn,
   regenerateWorld,
+  reviewWorldAgain,
   replaceResponse,
   resumeBuild,
   resumeTurn,
@@ -22,18 +23,20 @@ import {
   saveSettings,
   setupProblem,
   Unreachable,
+  WorldUnreviewed,
   GOOGLE_URL,
   NANOGPT_URL,
 } from "../src/web/api";
 import { ContentRefused, type TextProvider } from "../src/turn-engine";
+import { settingsStore } from "../src/settings-store";
 import { logOf, narration, startApp, tempFolder } from "./support";
 
 let folder: ReturnType<typeof tempFolder>;
 let app: ReturnType<typeof startApp>;
 
 /** The browser's relative fetch, aimed at a real server. `tamper` gets each Turn request and decides what comes back. */
-function start(textProvider: TextProvider, tamper = (send: () => Promise<Response>) => send()) {
-  app = startApp(join(folder.path, "Saves"), textProvider);
+function start(textProvider: TextProvider, tamper = (send: () => Promise<Response>) => send(), reviewProvider?: TextProvider) {
+  app = startApp(join(folder.path, "Saves"), textProvider, undefined, undefined, undefined, undefined, undefined, reviewProvider);
   const realFetch = fetch;
   spyOn(globalThis, "fetch").mockImplementation((async (path: string, init?: RequestInit) => {
     const send = () => realFetch(app.url(path), init);
@@ -379,6 +382,31 @@ test("the wizard's calls carry a world from Pick for me to a Save", async () => 
   expect(await getSave(id)).toMatchObject({ worldBrief, artStyle: "Ink" });
 });
 
+test("the Author's Notes reach only the world build, and never Pick for me or the Save", async () => {
+  const sheet = JSON.stringify({ wearing: [], carrying: [], health: "unhurt", injuries: [], conditions: [] });
+  const replies = [JSON.stringify({ title: "Salt" }), sheet, worldReply("First."), worldReply("Second.")];
+  const prompts: string[] = [];
+  start(async (prompt) => {
+    prompts.push(JSON.stringify(prompt));
+    return replies.shift()!;
+  });
+  const notes = "The mayor drowned his brother.";
+  // As a page that sent them would, though the form never does.
+  await pickForMe("Fantasy", { title: "", worldBrief: "A drowned city", authorsNotes: notes } as never);
+  const choices = { title: "Salt", theme: "Fantasy", worldBrief: "A drowned city", startingHook: "" };
+  await generateWorld({ ...choices, authorsNotes: notes, id: "form-n", pc: { name: "Ash" }, inventory: "" }, "build-1");
+  await regenerateWorld("form-n", choices, "build-2");
+  const { id } = await beginStory("form-n", "Ink");
+
+  const [pick, , built, rebuilt] = prompts;
+  expect(pick).not.toContain("drowned his brother");
+  expect(built).toContain("drowned his brother");
+  expect(built).toContain("authors_notes are");
+  // None given is the prompt as it always was.
+  expect(rebuilt).not.toContain("authors_notes");
+  expect(JSON.stringify(await getSave(id))).not.toContain("drowned his brother");
+});
+
 test("a failed generation reaches the wizard as an error it can show", async () => {
   start(unreachable("offline"));
 
@@ -434,6 +462,39 @@ test("a build the app can't be asked about is told apart from one that failed", 
   } finally {
     turnPolling.everyMs = realEvery;
   }
+});
+
+test("a world whose review fails is held, and Review again runs only the review before Begin", async () => {
+  // A model, as a Scribe without one reviews nothing.
+  settingsStore(join(folder.path, "settings.json")).update({ textModel: "narrator/model" });
+  const sheet = JSON.stringify({ wearing: [], carrying: [], health: "unhurt", injuries: [], conditions: [] });
+  const narrator = [sheet, worldReply("Written once.")];
+  let scribeDown = true;
+  let asked = 0;
+  start(
+    async () => narrator.shift()!,
+    undefined,
+    async () => {
+      asked++;
+      if (scribeDown) throw new Error("down");
+      return JSON.stringify({ world_overview: null, lore_entries: [], world_rules: [], plot_threads: [], calendar: null, naming: null, start: null });
+    },
+  );
+  const world = { title: "Salt", theme: "Fantasy", worldBrief: "A drowned city", startingHook: "", id: "form-r", pc: { name: "Ash" }, inventory: "" };
+
+  const failed = await generateWorld(world, "build-1").catch((error) => error);
+  expect(failed).toBeInstanceOf(WorldUnreviewed);
+  expect(failed.message).toStartWith("The Scribe couldn't review the world.");
+  await expect(beginStory("form-r", "Ink")).rejects.toThrow();
+
+  // Every try of the first review failed, and only the review is asked again.
+  const tries = asked;
+  scribeDown = false;
+  const { overview } = await reviewWorldAgain("form-r", "build-2");
+  expect(overview).toBe("Written once.");
+  expect(narrator).toHaveLength(0);
+  expect(asked).toBe(tries + 1);
+  expect(await beginStory("form-r", "Ink")).toMatchObject({ id: expect.any(String) });
 });
 
 test("a reloaded page picks up its build, and cancelling it there stops it on the server", async () => {

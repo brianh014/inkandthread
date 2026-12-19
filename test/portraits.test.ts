@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { ImageAdapter } from "../src/image-adapter";
+import { saveStore } from "../src/save-store";
 import { png, scriptedImages, scriptedTextProvider, startApp, tempFolder } from "./support";
 
 type Journal = { npcs: string[]; portraits: { id: number; npc: string | null; redraws: number; messageId: number }[] };
@@ -82,18 +83,20 @@ test("an NPC gets a portrait on entering the visible cast, not on being added, a
 
 // As the phone app's server stops with the app, and the portraits it had queued were lost until the Scene moved.
 test("someone in view with no portrait is asked for again after a restart, but not again by the server that asked", async () => {
-  play([turn(meet("Hesper"), inView("Hesper"), know("Hesper")), turn(inView("Hesper")), turn(inView("Hesper"))], png(1));
-  const id = await app.createSave();
-  // Asked for with images off, so never drawn, as a portrait lost with its server.
-  await playSettled(id);
+  play([turn(meet("Hesper"), inView("Hesper"), know("Hesper")), turn(inView("Hesper")), turn(inView("Hesper"))], new Error("lost"), png(1), png(2));
   await enableImages();
+  const id = await app.createSave();
+  const restore = allowLogged();
+  // Its draw fails, as a portrait lost with its server is never drawn. The Scene Image of the move is drawn.
+  await playSettled(id);
+  restore();
 
   await playSettled(id);
-  expect(portraitPrompts()).toEqual([]);
+  expect(portraitPrompts()).toHaveLength(1);
 
   await app.restart();
   await playSettled(id);
-  expect(portraitPrompts()).toHaveLength(1);
+  expect(portraitPrompts()).toHaveLength(2);
   expect((await journalOf(id)).portraits).toMatchObject([{ npc: "Hesper" }]);
 });
 
@@ -238,8 +241,8 @@ test("a failed portrait doesn't touch play, tells the client nothing, and the ne
   restore();
 });
 
-test("with images off nobody is drawn, and once they're on the next move of the Scene draws whoever was missed", async () => {
-  play([turn(meet("Hesper"), know("Hesper"), inView("Hesper")), turn(), turn(moveTo("The pier", "Hesper"))], png(1), png(2), png(3));
+test("with images off nobody is drawn, and once they're on the next Turn draws whoever was missed", async () => {
+  play([turn(meet("Hesper"), know("Hesper"), inView("Hesper")), turn()], png(1), png(2), png(3));
   await enableImages();
   await app.patch("/settings", { imagesEnabled: false });
   const id = await createPc();
@@ -249,11 +252,28 @@ test("with images off nobody is drawn, and once they're on the next move of the 
 
   await app.patch("/settings", { imagesEnabled: true });
   await playSettled(id);
-  expect(images.payloads).toEqual([]);
-
-  await playSettled(id);
   expect(portraitPrompts()).toHaveLength(2);
   expect((await journalOf(id)).portraits.map(({ npc }) => npc)).toEqual([null, "Hesper"]);
+});
+
+// A story begun with images off had no Cover, and nothing drew one later.
+test("a story with no Cover gets one once images are on, after the PC's portrait it's drawn from, and only once", async () => {
+  play([turn(), turn(), turn()], png(1), png(2));
+  const saves = saveStore(join(folder.path, "Saves"));
+  const id = saves.create({ worldBrief: "A drowned city", pc: { name: "Ash", physicalTraits: "Grey-eyed" }, title: "The Salt Bell" });
+  await app.patch("/settings", { imagesEnabled: false });
+
+  await playSettled(id);
+  expect(images.payloads).toEqual([]);
+
+  await app.patch("/settings", { imagesEnabled: true });
+  await enableImages();
+  await playSettled(id);
+  await playSettled(id);
+  expect(images.payloads.map(({ aspect_ratio }) => aspect_ratio)).toEqual(["1:1", "2:3"]);
+  expect(images.payloads[1]!.prompt).toContain("The Salt Bell");
+  expect(images.payloads[1]!.reference_images.map(({ role }) => role)).toEqual(["pc"]);
+  expect(saves.read(id).hasCover).toBe(true);
 });
 
 test("turning images off stops a waiting portrait", async () => {

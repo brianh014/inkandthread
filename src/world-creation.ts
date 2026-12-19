@@ -35,7 +35,7 @@ import {
   type WorldEdit,
   WorldUpdate,
 } from "./state-applier";
-import { askForJson, jsonSchemaOf, type TextProvider } from "./turn-engine";
+import { askForJson, jsonSchemaOf, type TextProvider, TurnFailed, WorldUnreviewed } from "./turn-engine";
 
 /** `artStyle` and `pcOnCover` only paint the cover, so they never reach the Narrator. */
 export type WorldChoices = {
@@ -47,6 +47,8 @@ export type WorldChoices = {
   /** An existing book, show, film or game the story is set in, empty for a world of the player's own. */
   basedOn?: string;
   startingHook: string;
+  /** The Author's Notes, empty for none. Only the world build reads them. */
+  authorsNotes?: string;
   characters?: Character[];
   artStyle?: string;
   pcOnCover?: boolean;
@@ -60,8 +62,8 @@ export type WorldPc = { pc: Save["pc"]; inventory: string };
 export const PC_FIELDS = ["name", "background", "physicalTraits", "inventory"] as const;
 export const WORLD_FIELDS = ["title", "worldBrief", "startingHook"] as const;
 /** The boxes Enhance can write or rewrite. */
-// Pick for me never writes an Important Character, so only Enhance has their boxes.
-export const ENHANCE_FIELDS = [...WORLD_FIELDS, ...PC_FIELDS, "characterName", "characterDescription"] as const;
+// Pick for me never writes an Important Character or the Author's Notes, so only Enhance has their boxes.
+export const ENHANCE_FIELDS = [...WORLD_FIELDS, ...PC_FIELDS, "characterName", "characterDescription", "authorsNotes"] as const;
 /** The PC as the wizard's boxes hold them. */
 export type PcDraft = Record<(typeof PC_FIELDS)[number], string>;
 export type WorldField = (typeof WORLD_FIELDS)[number];
@@ -626,13 +628,17 @@ const sparksLine = (sparks: Sparks) =>
   }`;
 
 /** The player's choices a world is built from, as the Narrator is sent them. */
-const worldChoicesData = ({ title, theme, tone, worldBrief, basedOn, startingHook, characters = [] }: WorldChoices, { pc, inventory }: WorldPc) => ({
+const worldChoicesData = (
+  { title, theme, tone, worldBrief, basedOn, startingHook, authorsNotes, characters = [] }: WorldChoices,
+  { pc, inventory }: WorldPc,
+) => ({
   title,
   theme,
   ...(tone && { tone }),
   ...(basedOn && { based_on: basedOn }),
   world_brief: worldBrief,
   starting_hook: startingHook,
+  ...(authorsNotes && { authors_notes: authorsNotes }),
   important_characters: characters.map(({ name, description }) => ({ name, description })),
   pc,
   inventory,
@@ -642,7 +648,7 @@ const worldPrompt = (context: Context, choices: WorldChoices, given: WorldPc, sp
   {
     role: "system",
     content: `You are the Narrator of a story, creating its world before play begins. ${CHOICES_ARE_DATA}
-Build the world from the theme, title and world_brief.${choices.basedOn ? " based_on names an existing work the player wants the story set in: build it within that work as it stands at the story's date and keep to its canon, so that its people stay who they are there and what you invent goes on people and events of your own. The theme, tone and world_brief say where and when in it the story is, and win wherever they differ from it. Write into the lore entries the canon people, places and rules the story needs, as in play you see only those." : ""} If there is a starting_hook, make sure the world can open with it. important_characters are people the player wants in the story, and they are canon: give each a lore entry of their own that keeps who they are to the others, and weave them into the world and plot threads.
+Build the world from the theme, title and world_brief.${choices.basedOn ? " based_on names an existing work the player wants the story set in: build it within that work as it stands at the story's date and keep to its canon, so that its people stay who they are there and what you invent goes on people and events of your own. The theme, tone and world_brief say where and when in it the story is, and win wherever they differ from it. Write into the lore entries the canon people, places and rules the story needs, as in play you see only those." : ""} If there is a starting_hook, make sure the world can open with it.${choices.authorsNotes ? " authors_notes are the player's own wishes for the story and win over the theme, tone, world_brief and starting_hook, never the pc or how important_characters seem: build them in, keeping what they ask for to the plot threads and hidden parts, never world_overview." : ""} important_characters are people the player wants in the story, and they are canon: give each a lore entry of their own that keeps who they are to the others, and weave them into the world and plot threads.
 pc and inventory are the player's PC and what they start with. ${PC_IS_CANON} The PC belongs in this world from the start, unless the player's choices bring them from elsewhere. If anything about them conflicts with the theme or world_brief, the world changes and the PC does not. Change only what the conflict needs, and keep the theme and tone. For example, a wizard who throws fireballs in a strict modern-day world means magic exists there.
 Reply only with JSON matching this schema, with its keys in the same order: ${JSON.stringify(jsonSchemaOf(WorldReply))}
 naming says in a sentence or two how people here name people and places and how those names sound. Give every name in the world by it, and in play new names will follow it too.
@@ -666,6 +672,8 @@ const ABOUT: Record<EnhanceField, string> = {
   startingHook:
     "a Starting Hook: the situation the story opens on, as plain notes for the Narrator to start from, such as where and when the PC is, what has just happened or is about to, and who or what is involved, in two to four sentences. It sets the story up and is never the story's opening itself: no narration of the scene, no dialogue, and nothing the PC does or feels in the moment",
   characterName: "the name of one Important Character, a person the player wants in the story besides the PC, whom character describes so far",
+  authorsNotes:
+    "the player's Author's Notes: anything else they want the story to have, secrets and twists included, as plain notes for the Narrator, never narration",
   characterDescription: "who one Important Character is, a person the player wants in the story besides the PC, whom character names: a sentence or two",
   name: "the PC's name",
   background:
@@ -1559,8 +1567,8 @@ const CHANGE_FAULTS = ["not_as_asked", "contradiction", "plot_hole", "leaked_sec
 
 /**
  * A second look at what the Narrator wrote, by the reviewer's model, which is the Narrator's unless the player chose another.
- * Any failure keeps `unreviewed`, as a review must never cost the player what they asked for, and the log gets the failure's
- * type only, as a provider's error can repeat the prompt.
+ * A failed World Change review keeps `unreviewed`, as it must never cost the player what they asked for, while a new world
+ * fails without one. The log gets the failure's type only, as a provider's error can repeat the prompt.
  */
 async function reviewed<T>(
   context: Context,
@@ -1579,6 +1587,20 @@ async function reviewed<T>(
     return result;
   } catch (error) {
     if (signal.aborted) throw error;
+    // A new world fails without its review, as only the review catches a secret leaked into the Overview the player reads.
+    if (what === "World") {
+      log.warning("world", "World failed its review", { model, ...errorType(error) });
+      // A refusal's own words speak of the Narrator and the choices, so it's told in the Scribe's.
+      const said =
+        error instanceof TurnFailed && error.failure === "refused"
+          ? " Its AI refused to."
+          : error instanceof TurnFailed
+            ? ` ${error.message.replace(/[.\s]+$/, "")}.`
+            : "";
+      throw new WorldUnreviewed(`The Scribe couldn't review the world.${said} Review it again, or choose another Scribe model in Settings.`, unreviewed, {
+        cause: error,
+      });
+    }
     log.warning("world", `${what} kept unreviewed`, { model, ...errorType(error) });
     return unreviewed;
   }
@@ -1727,7 +1749,7 @@ function reviewWorld(context: Context, choices: WorldChoices, pc: WorldPc, world
 Fix only what has one of these faults:
 - contradiction: parts of the world contradict each other, in what happened or how long ago, start_date and the calendar among them.
 - plot_hole: something rests on what the rest of the world rules out.
-- strays_from_choices: it ignores or changes the theme, ${choices.tone ? "tone, " : ""}title, ${choices.basedOn ? "based_on (its people and facts as the work has them), " : ""}world_brief, starting_hook, important_characters or pc.
+- strays_from_choices: it ignores or changes the theme, ${choices.tone ? "tone, " : ""}title, ${choices.basedOn ? "based_on (its people and facts as the work has them), " : ""}world_brief, starting_hook, ${choices.authorsNotes ? "authors_notes, " : ""}important_characters or pc.
 - unreachable_thread: the PC could never come across a plot thread from where the story opens.
 - leaked_secret: world_overview, the only part the player reads, reveals or hints at a plot thread or a secret of the lore entries.
 - thin_story: a part falls short of this, so strengthen only what is thin. ${STORY_CRAFT}
@@ -1750,18 +1772,25 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(reply))
   });
 }
 
-/** Only `overview` may reach the player. */
-export async function generateWorld(context: Context, choices: WorldChoices, pc: WorldPc, sparks: Sparks, signal: AbortSignal) {
+/**
+ * Only `overview` may reach the player. `written` is a world already written whose review failed (`WorldUnreviewed`), so
+ * only the review runs.
+ */
+export async function generateWorld(context: Context, choices: WorldChoices, pc: WorldPc, sparks: Sparks, signal: AbortSignal, written?: unknown) {
+  // Their text reaches the log only in the prompt, under Story in log.
+  log.info("world", "Author's Notes", { given: !!choices.authorsNotes, chars: choices.authorsNotes?.length ?? 0 });
   // The review looks for a leak in the Overview, but past that it is Narrator free text, kept clean only by the prompts.
-  const written = await askForJson(context.textProvider, worldPrompt(context, choices, pc, sparks), WorldReply, REFUSAL, signal, {
-    call: "world",
-    thinkingScale: WORLD_THINKING,
-  });
+  const draft =
+    (written as z.infer<typeof WorldReply> | undefined) ??
+    (await askForJson(context.textProvider, worldPrompt(context, choices, pc, sparks), WorldReply, REFUSAL, signal, {
+      call: "world",
+      thinkingScale: WORLD_THINKING,
+    }));
   const { world_overview, lore_entries, world_rules, plot_threads, calendar, naming, start_date, start_time_of_day } = await reviewWorld(
     context,
     choices,
     pc,
-    written,
+    draft,
     sparks,
     signal,
   );

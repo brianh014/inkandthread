@@ -14,9 +14,11 @@ import {
   pickForMe,
   regenerateWorld,
   resumeBuild,
+  reviewWorldAgain,
   setupProblem,
   Unreachable,
   uploadHeldImage,
+  WorldUnreviewed,
 } from "./api";
 import { toneLabel, toneText } from "../tones";
 import { DecideIcon, EditIcon } from "./icons";
@@ -51,6 +53,7 @@ const buildingText = (picturesOn: boolean | undefined) =>
 /** Steps live in the hash like screens, so the browser's back button walks them. `step` is the part after `#/new/`: none, "art" or "overview". */
 // Begin makes the Save and lets go of the world at once, so a Cancel would leave a story the player never reached.
 const OPENING = "Opening the book…";
+const REVIEWING = "The Scribe is reviewing the world.";
 
 export function NewStory({ step }: { step?: string }) {
   const [draft, setDraft] = useState(stored);
@@ -146,6 +149,10 @@ export function NewStory({ step }: { step?: string }) {
     characters: withCoverChoice(draft.characters),
     pcOnCover: draft.pcOnCover,
   };
+  // Apart from worldChoices, as only the world build reads them, and only when they hold something.
+  const notes = draft.authorsNotes.trim() ? { authorsNotes: draft.authorsNotes.trim() } : {};
+  // What a world is built from, so Review again is offered only while the form still matches the world held for it.
+  const builtFrom = JSON.stringify({ ...worldChoices, ...notes, pc: draft.pc });
 
   const fillForm = () =>
     inPlace(() =>
@@ -197,7 +204,7 @@ export function NewStory({ step }: { step?: string }) {
         onCover,
       }));
     const { inventory, ...pc } = draft.pc;
-    return build(BUILDING, (id, signal) => generateWorld({ ...worldChoices, characters, artStyle, id: worldId, pc, inventory }, id, signal));
+    return build(BUILDING, (id, signal) => generateWorld({ ...worldChoices, ...notes, characters, artStyle, id: worldId, pc, inventory }, id, signal));
   }
 
   /** The tab keeps the build until it ends, so a reload picks that one up rather than paying for another. */
@@ -206,12 +213,14 @@ export function NewStory({ step }: { step?: string }) {
       keepBuilding(worldId, id);
       try {
         const { overview } = await work(id, signal);
-        setDraft((current) => ({ ...current, world: { overview }, drawn: redrew(current.drawn, ...allPictures) }));
+        setDraft((current) => ({ ...current, world: { overview }, unreviewed: "", drawn: redrew(current.drawn, ...allPictures) }));
         location.hash = "/new/overview";
       } catch (failure) {
         // It may still be going, and the player is told to reload.
         if (failure instanceof Unreachable) return setError(failure.message);
         forgetBuilding();
+        // A cancel leaves the held world as it was. Any other failure, a world no longer held among them, leaves nothing to review.
+        if (!signal.aborted) set({ unreviewed: failure instanceof WorldUnreviewed ? builtFrom : "" });
         throw failure;
       }
       forgetBuilding();
@@ -254,6 +263,15 @@ export function NewStory({ step }: { step?: string }) {
       {error && (
         <p role="alert" className="error">
           {error}
+        </p>
+      )}
+      {draft.unreviewed === builtFrom && !busy && (
+        <p className="notice">
+          The world is written and waits only for the Scribe's review.{page === "overview" ? " Begin keeps the world shown here." : ""}{" "}
+          <button type="button" className="quiet" onClick={() => build(REVIEWING, (id, signal) => reviewWorldAgain(worldId, id, signal))}>
+            Review again
+          </button>{" "}
+          <a href="#/settings">Open Settings</a>
         </p>
       )}
     </>
@@ -438,7 +456,7 @@ export function NewStory({ step }: { step?: string }) {
   if (page === "overview") {
     const regenerate = () =>
       build("The Narrator is rebuilding the world. This can take a few minutes.", (id, signal) =>
-        regenerateWorld(worldId, { ...worldChoices, artStyle }, id, signal),
+        regenerateWorld(worldId, { ...worldChoices, ...notes, artStyle }, id, signal),
       );
     const begin = () =>
       run(OPENING, async (signal) => {

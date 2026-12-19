@@ -77,16 +77,23 @@ const jsonBody = (body: object): RequestInit => ({
   body: JSON.stringify(body),
 });
 
-async function errorMessage(response: Response) {
-  const { error } = (await response.json().catch(() => ({}))) as { error?: string };
+const messageOf = (response: Response, { error }: { error?: string }) =>
   // The page updates on a refresh but the server doesn't, so an older server won't have a newer route.
-  if (error === "Not found") return "The running app is older than this page. Restart Ink & Thread, then try again.";
-  return error ?? `Request failed (${response.status})`;
+  error === "Not found" ? "The running app is older than this page. Restart Ink & Thread, then try again." : (error ?? `Request failed (${response.status})`);
+
+async function errorMessage(response: Response) {
+  return messageOf(response, await response.json().catch(() => ({})));
 }
+
+/** A new world was written but the Scribe couldn't review it, so the server holds it for `reviewWorldAgain`. */
+export class WorldUnreviewed extends Error {}
 
 async function request<T>(path: string, init?: RequestInit) {
   const response = await fetch(path, init);
-  if (!response.ok) throw new Error(await errorMessage(response));
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { error?: string; failure?: string };
+    throw new (body.failure === "unreviewed" ? WorldUnreviewed : Error)(messageOf(response, body));
+  }
   return (await response.json()) as T;
 }
 
@@ -400,6 +407,10 @@ export const generateWorld = (world: WorldChoices & WorldPc & { id: string }, bu
 
 export const regenerateWorld = (id: string, choices: WorldChoices, build: string, cancel?: AbortSignal) =>
   awaitBuild(id, build, (signal) => request(`/worlds/${id}/regenerate`, { ...jsonBody({ ...choices, build }), signal }), cancel);
+
+/** Runs only the review of a world held after its review failed, as a build like the others. */
+export const reviewWorldAgain = (id: string, build: string, cancel?: AbortSignal) =>
+  awaitBuild(id, build, (signal) => request(`/worlds/${id}/review`, { ...jsonBody({ build }), signal }), cancel);
 
 /** Picks up a build this page no longer holds, after a reload. */
 export function resumeBuild(id: string, build: string, cancel: AbortSignal) {

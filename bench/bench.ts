@@ -86,7 +86,7 @@ import { liveFile, livePlay, randomStory, sendAction } from "./live";
 import { pictures } from "./pictures";
 import { upkeepSet } from "./upkeep-set";
 import { resultFiles } from "./result-files";
-import { capsOf, GENRES, type GenreKey, JUDGE_RULES, JudgeReply, MISTAKES, RUBRIC, RUBRIC_VERSION, scorePlay } from "./rubric";
+import { capsOf, GENRES, type GenreKey, JUDGE_RULES, JudgeAnswer, type JudgeReply, MISTAKES, RUBRIC, RUBRIC_VERSION, scorePlay, weigh } from "./rubric";
 import { keptBeside, pastRunFor } from "./estimate";
 import { knowsChanges, stateFaults } from "./state-checks";
 import { NEAR_MISS, difficultyRank, leanWords, phraseRate, readLogged, textCounts } from "./text-counts";
@@ -98,7 +98,7 @@ const BENCH = import.meta.dir;
 const DEFAULT_WORLD = "adventure.json";
 // The app's version, then the iteration on it: bump the iteration whenever the prompts, the rubric, a world or how a Turn is
 // checked and retried change, and start it again at 1 when the app's version changes. A chart compares only runs of one version.
-const BENCH_ITERATION = 35;
+const BENCH_ITERATION = 36;
 const BENCH_VERSION = `${VERSION}.${BENCH_ITERATION}`;
 // The length a chart compares, as a longer story scores differently; runs of another length are left out.
 const CHART_ROUNDS = 120;
@@ -1124,11 +1124,24 @@ const judgeRules = (world = readWorld()) => {
     : "";
   return [JUDGE_RULES, required, world.judge].filter(Boolean).join("\n");
 };
-/** The judge's reply for a world, with its genres' scores required. */
-const judgeReplyFor = (world: z.infer<typeof World>) => {
+/** The judge's reply for a world, with its genres' scores required; given the play's transcript, with every quote where it says. */
+const judgeAnswerFor = (world: z.infer<typeof World>, transcript?: string) => {
   const genres = genresOf(world);
-  return JudgeReply.refine((reply) => genres.every((key) => reply[key]), `every play of this world needs ${genres.join(" and ")}`);
+  const answer = JudgeAnswer.refine((reply) => genres.every((key) => reply[key]), `every play of this world needs ${genres.join(" and ")}`);
+  return transcript === undefined
+    ? answer
+    : answer.superRefine((reply, context) => {
+        const weighed = weigh(reply, transcript);
+        if ("unfound" in weighed) context.addIssue({ code: "custom", message: weighed.unfound.join("; ") });
+      });
 };
+/** Each play's reply weighed against its transcript, or the command stops naming every quote not where it says, in every play. */
+function weighAll(answers: JudgeAnswer[], transcripts: string[], plays: string[]) {
+  const weighed = answers.map((answer, at) => weigh(answer, transcripts[at]!));
+  const unfound = weighed.flatMap((out, at) => ("unfound" in out ? out.unfound.map((line) => `${plays[at]}: ${line}`) : []));
+  if (unfound.length) fail(`Every mistake's quote must be at the place its where names. Fix these and save again:\n${unfound.join("\n")}`);
+  return weighed as JudgeReply[];
+}
 
 /** One play, in a process of its own, as the log is one file per process. Started only by `run`, which reads its play.json. */
 async function playOne() {
@@ -1529,19 +1542,19 @@ async function run() {
     const plays: JudgeReply[] = [];
     for (const index of kept) {
       const story = readFileSync(join(folder, `play-${index}`, "transcript.md"), "utf8");
-      plays.push(
-        await askForJson(
-          judgeWith,
-          [
-            { role: "system", content: judgeRules() },
-            { role: "user", content: story },
-          ],
-          judgeReplyFor(readWorld()),
-          "The Narrator refused to judge the story.",
-          new AbortController().signal,
-          { call: "judge" },
-        ),
+      const answer = await askForJson(
+        judgeWith,
+        [
+          { role: "system", content: judgeRules() },
+          { role: "user", content: story },
+        ],
+        // A quote not where it says is asked again like any refused reply, resending the whole transcript, which is paid.
+        judgeAnswerFor(readWorld(), story),
+        "The Narrator refused to judge the story.",
+        new AbortController().signal,
+        { call: "judge" },
       );
+      plays.push(...weighAll([answer], [story], [`Play ${index}`]));
     }
     await Bun.sleep(3000);
     judged(result, models.narrator, plays);
@@ -1685,15 +1698,20 @@ function judgeRun() {
   const by = option("--by");
   const scores = option("--scores");
   if (!by || !scores) fail("Give --by <model> and --scores <file>.");
-  const plays = z
-    .array(judgeReplyFor(worldNamed(result.world ?? DEFAULT_WORLD)))
+  const answers = z
+    .array(judgeAnswerFor(worldNamed(result.world ?? DEFAULT_WORLD)))
     .length(result.runs)
     .parse(JSON.parse(readFileSync(scores, "utf8")));
-  plays.forEach(({ mistakes }, at) => {
-    const last = result.plays[at]?.messages;
-    const past = mistakes.filter(({ where }) => last && Number(where.match(/^M(\d+)/i)?.[1] ?? 0) > last);
-    if (past.length) fail(`Play ${at + 1} has mistakes placed past its last Message, M${last}: ${past.map(({ where }) => where).join(", ")}.`);
-  });
+  // The folders of the plays that finished, which the replies follow in order.
+  const indexes = Array.from({ length: result.runs + (result.failedPlays?.length ?? 0) }, (_, at) => at + 1).filter(
+    (index) => !result.failedPlays?.includes(index),
+  );
+  const transcripts = indexes.map((index) => readFileSync(join(folder!, `play-${index}`, "transcript.md"), "utf8"));
+  const plays = weighAll(
+    answers,
+    transcripts,
+    indexes.map((index) => `Play ${index}`),
+  );
   judged(result, by, plays);
   writeFileSync(join(folder!, "result.json"), JSON.stringify(result, null, 2));
   report(result);
@@ -1725,11 +1743,9 @@ ${judgeRules(world)}
     return console.log(`The rules are in ${join(folder, "judge.md")}.`);
   }
   const by = option("--by") ?? fail("Give --by <model>.");
-  const play = judgeReplyFor(world).parse(JSON.parse(readFileSync(scores, "utf8")));
+  const answer = judgeAnswerFor(world).parse(JSON.parse(readFileSync(scores, "utf8")));
+  const play = weighAll([answer], [readFileSync(join(folder, "transcript.md"), "utf8")], ["The play"])[0]!;
   const played = JSON.parse(readFileSync(join(folder, "counts.json"), "utf8")) as { counts: Flat };
-  const last = played.counts.messages;
-  const past = play.mistakes.filter(({ where }) => last && Number(where.match(/^M(\d+)/i)?.[1] ?? 0) > last);
-  if (past.length) fail(`Mistakes are placed past the play's last Message, M${last}: ${past.map(({ where }) => where).join(", ")}.`);
   const scored = scorePlay(play, played.counts.turns ?? 0);
   writeFileSync(join(folder, "counts.json"), JSON.stringify({ ...played, rubric: RUBRIC_VERSION, judge: { by, play, scored } }, null, 2));
   for (const [key, value] of Object.entries(scored))

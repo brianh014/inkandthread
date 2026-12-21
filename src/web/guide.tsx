@@ -512,6 +512,11 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             who serves the model. See {link("models", "Choosing your AI")}.
           </li>
           <li>
+            <b>Use flex prices</b> (OpenRouter and NanoGPT): off by default. Some AIs cost less on flex, a provider's spare capacity, but replies can take
+            longer to start. When flex has no room, or your AI has no flex price, the usual price is paid. With a <b>Provider</b> chosen, only that one's flex
+            is used. A Scribe on another model has its own, <b>Use flex prices for the Scribe</b>.
+          </li>
+          <li>
             <b>Thinking</b> (OpenRouter, NanoGPT and Google AI Studio): how long an AI that thinks before it writes may think. We recommend <b>Off</b>, the
             default: in our tests thinking made the story slower and dearer, and no better, though some AIs think anyway. The Scribe still thinks, at Low when
             this is Off, as it keeps the record worse without it. On High, some AIs think past <b>Longest thinking</b>, and the reply is then stopped and asked

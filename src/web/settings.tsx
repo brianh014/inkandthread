@@ -913,6 +913,24 @@ export const CommandField = ({ line, onLine }: { line: string; onLine: (line: st
   </>
 );
 
+/** Whether a provider sells some models at a flex price. */
+const sellsFlex = (choice: TextChoice) => choice === "openrouter" || choice === "nanogpt";
+
+function FlexToggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <>
+      <label className="toggle">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+        {label}
+      </label>
+      <p className="muted">
+        A lower price for running on spare capacity, so replies can take longer to start. When there's no room, or the model has no flex price, the usual price
+        is paid.
+      </p>
+    </>
+  );
+}
+
 /** The Scribe: keeps the story's record after every reply and reviews the world and World Changes. The Narrator's model, or another one, on any provider. */
 export function ReviewSettings({
   draft,
@@ -995,7 +1013,12 @@ export function ReviewSettings({
                 choices={textChoices(saved)}
                 onChange={(provider) => {
                   setReviewKey("");
-                  set({ reviewBaseUrl: provider === "local" ? "http://localhost:1234/v1" : TEXT_PROVIDERS[provider], reviewModel: "", reviewHost: "" });
+                  set({
+                    reviewBaseUrl: provider === "local" ? "http://localhost:1234/v1" : TEXT_PROVIDERS[provider],
+                    reviewModel: "",
+                    reviewHost: "",
+                    reviewFlex: false,
+                  });
                 }}
               />
               {choice === "local" && (
@@ -1069,6 +1092,9 @@ export function ReviewSettings({
                   ]}
                   onChange={(reviewRouting) => set({ reviewRouting })}
                 />
+              )}
+              {sellsFlex(own ? choice : textChoiceOf(draft.textBaseUrl)) && (
+                <FlexToggle label="Use flex prices for the Scribe" checked={draft.reviewFlex} onChange={(reviewFlex) => set({ reviewFlex })} />
               )}
             </>
           )}
@@ -1171,7 +1197,7 @@ function InstallSettings({
     set({
       textBaseUrl,
       textCommand: [],
-      ...(saved.textProfiles[textBaseUrl] ?? { textModel: "", textHost: "" }),
+      ...(saved.textProfiles[textBaseUrl] ?? { textModel: "", textHost: "", textFlex: false }),
       ...(draft.reviewSameProvider && { reviewModel: "", reviewHost: "" }),
     });
   };
@@ -1350,6 +1376,7 @@ function InstallSettings({
                     <p className="muted">Staying on one provider keeps its prompt cache, which can cut the cost of a Turn.</p>
                   </>
                 )}
+                {sellsFlex(textChoice) && <FlexToggle label="Use flex prices" checked={draft.textFlex} onChange={(textFlex) => set({ textFlex })} />}
               </>
             )}
           </>

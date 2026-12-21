@@ -47,6 +47,7 @@ type Chunk = {
   id?: string;
   provider?: string;
   usage?: TextUsage;
+  service_tier?: string | null;
   error?: ProviderError;
   choices?: {
     // OpenRouter streams thinking as `reasoning`; llama.cpp and others as `reasoning_content`.
@@ -154,8 +155,15 @@ export async function textHosts(settings: TextSettings, model: string, signal: A
 type Routing = Pick<ReturnType<SettingsStore["read"]>, "textRouting" | "textHost" | "textHostFallback">;
 
 // Each host keeps its own prompt cache, so one host Turn after Turn is what makes the cache pay.
-const routing = ({ textRouting, textHost, textHostFallback }: Routing) =>
-  textHost ? { order: [textHost], allow_fallbacks: textHostFallback } : textRouting === "default" ? {} : { sort: textRouting };
+// A flex request stays on a named host with `only`, as OpenRouter tries every host's flex tier before the usual one of the host in `order`.
+const routing = ({ textRouting, textHost, textHostFallback }: Routing, flex: boolean) =>
+  textHost && flex
+    ? { only: [textHost] }
+    : textHost
+      ? { order: [textHost], allow_fallbacks: textHostFallback }
+      : textRouting === "default"
+        ? {}
+        : { sort: textRouting };
 
 /**
  * The Scribe's provider, keeping its fault in Settings until a call succeeds or Settings are saved, so the player is told,
@@ -269,8 +277,8 @@ export function textProvider(
     return takes ?? false;
   }
 
-  const once: TextProvider = async (
-    prompt,
+  const once = async (
+    prompt: Parameters<TextProvider>[0],
     {
       call,
       schema,
@@ -286,7 +294,8 @@ export function textProvider(
       onUsage,
       onCall,
       signal,
-    },
+    }: Parameters<TextProvider>[1],
+    mayFlex = true,
   ) => {
     const {
       textBaseUrl,
@@ -379,6 +388,7 @@ export function textProvider(
     let withThinking = false;
     let offable = false;
     let budget: number | undefined;
+    let flex = mayFlex && chosen.textFlex && (openRouter || isNanoGpt(url));
     let off = (thinkingOff || playerOff) && !offRefused.has(modelKey);
     const send = async (useSchema: boolean, askUsage: boolean) => {
       asked ??= Date.now();
@@ -412,8 +422,9 @@ export function textProvider(
               ? { reasoning_effort: off ? "none" : textThinking }
               : { reasoning: off ? { enabled: false } : budget ? { max_tokens: budget } : { effort: textThinking } })),
           ...(useSchema && { response_format: { type: "json_schema", json_schema: { name: "narrator_response", strict: true, schema } } }),
+          ...(flex && { service_tier: "flex" }),
           // OpenRouter only: a strict server such as OpenAI refuses a field it does not know.
-          ...(openRouter && { prompt_cache_key: callKey, provider: { ...(useSchema && { require_parameters: true }), ...routing(chosen) } }),
+          ...(openRouter && { prompt_cache_key: callKey, provider: { ...(useSchema && { require_parameters: true }), ...routing(chosen, flex) } }),
         }),
       });
       heardFrom();
@@ -431,6 +442,16 @@ export function textProvider(
       seen.schema = useSchema;
       const askUsage = !openRouter && !usageRefused.has(url);
       let response = await send(useSchema, askUsage);
+      // Flex has no room, or this host or model won't take it, so the call goes at the usual tier before anything shows. First, as a
+      // 400 or 404 over flex would otherwise be read below as refusing the thinking level or the schema.
+      // shortcut: flex that fails after its 200 fails the call as any other does; ask again here if a provider reports it that way.
+      if (flex && !response.ok && ![401, 402, 403].includes(response.status)) {
+        await response.body?.cancel();
+        flex = false;
+        log.info("text", "Flex refused, usual tier asked", { ...named, model: textModel, status: response.status });
+        response = await send(useSchema, askUsage);
+      }
+      if (flex) seen.flex = true;
       // Tried first, as a host or model that won't take the level would otherwise be read below as refusing the schema, which then goes for good.
       const refused = () => response.status === 400 || response.status === 404;
       // A model that must think refuses thinking off, so it's sent its level instead, and never asked for none again.
@@ -504,7 +525,7 @@ export function textProvider(
         seen.lines = ((seen.lines as number) ?? 0) + 1;
         // Enough to tell cut-off JSON from an HTML page, and it can't hold a word of the story.
         seen.last = { chars: data.length, first: data[0], final: data.at(-1) };
-        const { id, provider, usage, error, choices } = JSON.parse(data) as Chunk;
+        const { id, provider, usage, service_tier, error, choices } = JSON.parse(data) as Chunk;
         delete seen.last;
         if (id && id !== seen.generation) onGeneration?.(id);
         if (error) throw failure(error, response.status);
@@ -513,6 +534,7 @@ export function textProvider(
           generation: id ?? seen.generation,
           provider: provider ?? seen.provider,
           usage: usage ?? seen.usage,
+          tier: service_tier ?? seen.tier,
           finish: finish_reason ?? seen.finish,
           nativeFinish: native_finish_reason ?? seen.nativeFinish,
         });
@@ -603,8 +625,8 @@ export function textProvider(
       if (!(cause instanceof SilentFromStart) || request.signal.aborted) throw cause;
       const call = request.call;
       log.warning("text", "Silent reply asked again", { ...(call && { call }), id, model: settings.read().textModel, ms: Date.now() - started });
-      // Without the short wait, as the caller's own limit holds the time left.
-      return once(prompt, { ...request, firstByteMs: undefined });
+      // Without the short wait, as the caller's own limit holds the time left, and never on flex, which may have been the wait.
+      return once(prompt, { ...request, firstByteMs: undefined }, false);
     }
   };
 }

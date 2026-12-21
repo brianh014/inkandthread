@@ -362,6 +362,36 @@ test.each([
   expect(provider.requests[0]!.body.provider).toEqual(expected);
 });
 
+// Every other test's request, on a fresh install's Settings, is the proof flex is off unless chosen.
+test("flex is asked for only when chosen, keeps to a named host, and goes at the usual tier when refused", async () => {
+  const full = () => new Response(JSON.stringify({ error: { code: 429, message: "No flex capacity" } }), { status: 429 });
+  play([narrated("Rain."), narrated("Rain."), full(), narrated("Rain.")], schemaModel, scriptedDice(), true);
+  const settings = settingsStore(join(folder.path, "settings.json"));
+  const ask = () => textProvider(settings)([{ role: "user", content: "Hello" }], { signal: new AbortController().signal, onText: () => {} });
+
+  await ask();
+  settings.update({ textHost: "xiaomi", textHostFallback: false, textFlex: true });
+  await ask();
+  await ask();
+
+  expect(provider.requests.map(({ body }) => [body.service_tier, body.provider])).toEqual([
+    [undefined, {}],
+    ["flex", { only: ["xiaomi"] }],
+    ["flex", { only: ["xiaomi"] }],
+    [undefined, { order: ["xiaomi"], allow_fallbacks: false }],
+  ]);
+});
+
+test("NanoGPT is asked for flex, and a server that may not know the field never is", async () => {
+  play([narrated("Rain."), narrated("Rain.")]);
+  const settings = settingsStore(join(folder.path, "settings.json"));
+  for (const textBaseUrl of [provider.nanoGptUrl, provider.baseUrl]) {
+    settings.update({ textBaseUrl, textModel: "fake/model", textFlex: true });
+    await textProvider(settings)([{ role: "user", content: "Hello" }], { signal: new AbortController().signal, onText: () => {} });
+  }
+  expect(provider.requests.map(({ body }) => body.service_tier)).toEqual(["flex", undefined]);
+});
+
 test("a server with no schema mode isn't sent routing it may not know", async () => {
   play([narrated("Rain.")], { data: [{ id: "fake/model" }] });
   const id = await app.createSave();

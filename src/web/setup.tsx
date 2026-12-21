@@ -265,7 +265,7 @@ function Steps({ initial }: { initial: Settings }) {
                 set({
                   textBaseUrl,
                   textCommand: [],
-                  ...(saved.textProfiles[textBaseUrl] ?? { textModel: "", textHost: "" }),
+                  ...(saved.textProfiles[textBaseUrl] ?? { textModel: "", textHost: "", textFlex: false }),
                   ...(draft.reviewSameProvider && { reviewModel: "", reviewHost: "" }),
                 });
               }}

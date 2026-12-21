@@ -73,7 +73,7 @@ The `[lane]` says who does the work: `browser`, `server` (code only), `narrator`
    - `user`: the move, `{"pc": name, "in_character": input}`.
    - Added at the end only when needed: a Check's result and any truth it handed over, the reason a retry was asked for, a Rewrite's direction.
    - Logs "Prompt size" by part, counts only, with the segment's size, the segment notes and the Lore they hold (`notes`, `loreSent`), what this Turn added and whether it started a new one.
-6. `[narrator]` `narrate()` calls `askNarrator()`, which calls the text provider (`src/text-provider.ts`): `POST {url}/chat/completions`, `stream: true`, `response_format` json_schema strict (forms: any, noCheck, edit, each holding the thread labels), thinking level, OpenRouter routing. A silent stream is asked once more; refusal fails the Turn.
+6. `[narrator]` `narrate()` calls `askNarrator()`, which calls the text provider (`src/text-provider.ts`): `POST {url}/chat/completions`, `stream: true`, `response_format` json_schema strict (forms: any, noCheck, edit, each holding the thread labels), thinking level, OpenRouter routing. With flex prices on, a refused flex request is sent again at the usual tier. A silent stream is asked once more, never on flex; refusal fails the Turn.
 7. `[server]` `onText` strips thinking and reads the opening `check` with `openingCheck()`:
    - null, None or Easy: the narration streams as `narration` events.
    - Moderate, Hard or Very Hard: the call is stopped on purpose once the rating is whole.

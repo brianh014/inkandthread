@@ -39,6 +39,8 @@ export const SettingsUpdate = z
     textRouting: z.enum(["price", "throughput", "latency", "default"]),
     textHost: z.string(),
     textHostFallback: z.boolean(),
+    // OpenRouter and NanoGPT only: asks for the flex tier, cheaper spare capacity that is slower and may be full.
+    textFlex: z.boolean(),
     modelInstructions: z.string(),
     // Reach only image prompts, as Model Instructions reach only story text.
     imageInstructions: z.string(),
@@ -60,6 +62,8 @@ export const SettingsUpdate = z
     reviewHostFallback: z.boolean(),
     // The Scribe's OpenRouter routing when no provider is pinned for it. Same follows the Narrator's Routing.
     reviewRouting: z.enum(["same", "price", "throughput", "latency", "default"]),
+    // The Scribe's own flex, once it runs on another model.
+    reviewFlex: z.boolean(),
     reviewSameProvider: z.boolean(),
     reviewBaseUrl: z.url({ protocol: /^https?$/ }),
     reviewApiKey: z.string(),
@@ -138,6 +142,7 @@ const TextProfile = SettingsUpdate.pick({
   textRouting: true,
   textHost: true,
   textHostFallback: true,
+  textFlex: true,
   textMaxTokens: true,
   textReplyMinutes: true,
   textThinking: true,
@@ -176,6 +181,7 @@ const defaults = {
   textRouting: "default",
   textHost: "",
   textHostFallback: true,
+  textFlex: false,
   modelInstructions: "",
   imageInstructions: "",
   // Over twice the longest real reply, reasoning included, so only a runaway reaches it.
@@ -192,6 +198,7 @@ const defaults = {
   reviewHost: "",
   reviewHostFallback: true,
   reviewRouting: "same",
+  reviewFlex: false,
   reviewSameProvider: true,
   reviewBaseUrl: "https://openrouter.ai/api/v1",
   reviewApiKey: "",
@@ -259,7 +266,7 @@ export const reviewerSettings = (settings: TextSettings): TextSettings => ({
     const textHost = all.reviewHost || (all.reviewSameProvider ? all.textHost : "");
     const textHostFallback = all.reviewHost ? all.reviewHostFallback : all.textHostFallback;
     const textRouting = all.reviewRouting === "same" ? all.textRouting : all.reviewRouting;
-    return { ...all, ...server, ...thinking, textModel: all.reviewModel, textHost, textHostFallback, textRouting };
+    return { ...all, ...server, ...thinking, textModel: all.reviewModel, textHost, textHostFallback, textRouting, textFlex: all.reviewFlex };
   },
 });
 

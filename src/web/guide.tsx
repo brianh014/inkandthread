@@ -116,7 +116,12 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
         </p>
         <ul>
           <li>
-            <b>An AI for the story</b>, the Narrator. This is the only one you must have.
+            <b>An AI for the story</b>, the Narrator, which writes what you read.
+          </li>
+          <li>
+            <b>An AI for the record</b>, the Scribe. After every reply it notes where you are, who's there, what you carry and what people have learned, and the
+            Narrator works from those notes, so they keep a long story straight. It also writes the Choices. The Narrator's AI can do this job too, or you can
+            give it to another.
           </li>
           <li>
             <b>An AI for the pictures</b>, if you want them. Without one the story is text only, and you can add it later.
@@ -148,8 +153,9 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             Choose a model. {tool(ChartIcon, "How the AIs compare")} on that page helps you pick. Press <b>Test</b> if you'd like to see it answer.
           </li>
           <li>
-            Leave the Scribe, the AI that keeps the story's record, as it is. The Narrator's own AI does that job too. {link("settings", "Settings")} says when
-            another is worth it.
+            Choose the Scribe. If your Narrator is a low-cost AI, let it do both jobs. If it's a more expensive one, tick <b>Use another model as the Scribe</b>{" "}
+            and choose a cheaper AI: the Scribe is a good part of what a Turn costs, and in our tests cheap ones kept the record about as well.{" "}
+            {link("settings", "Settings")} says more.
           </li>
           <li>Choose pictures or text only, and you're ready to play.</li>
         </ol>

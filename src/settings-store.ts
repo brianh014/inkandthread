@@ -64,7 +64,9 @@ export const SettingsUpdate = z
     reviewBaseUrl: z.url({ protocol: /^https?$/ }),
     reviewApiKey: z.string(),
     // Its own, so reviews can think harder than Turns. Same follows the Narrator's Thinking.
-    reviewThinking: z.enum(["same", "default", "low", "medium", "high"]),
+    // shortcut: "off" is for the bench's --review-thinking only and the Settings don't offer it, as #381 found a Scribe without
+    // thinking misses fixes; offer it there only if a bench shows otherwise.
+    reviewThinking: z.enum(["same", "off", "default", "low", "medium", "high"]),
     // Recent Messages sent in full each Turn. Older ones reach the Narrator as Scene Memories, written in batches of 20, so it can't go below two batches.
     textRecentMessages: z.number().int().min(40).max(400),
     // A Question's answer over this many words is retried. Not below the 80 the prompt asks for.

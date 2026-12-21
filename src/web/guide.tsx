@@ -91,8 +91,8 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             Choose <b>Setup Ink & Thread</b> on the Menu. Until the AI that writes your story is set up, it takes the place of New Story and Your Stories. Its
             pages go one at a time, with what to pick beside each: the AI that writes your story, its key and model, the Scribe, a second AI that keeps the
             story's record, pictures or text only, and how the story reads. Only the first AI is needed; the rest can be skipped. Beside the model,{" "}
-            {tool(ChartIcon, "How the AIs compare")} shows how each AI told our test stories and what a Turn cost. {link("models", "Choosing your AI")} says
-            more about which to pick.
+            {tool(ChartIcon, "How the AIs compare")} shows how well each AI writes and what a Turn costs. {link("models", "Choosing your AI")} says more about
+            which to pick.
           </li>
           <li>
             When it's done, choose <b>Begin a New Story</b>. Write as much or as little as you like, or press {tool(DecideIcon, "Pick for me")} and let the
@@ -181,11 +181,14 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
         </ul>
         <h3>How the AIs compare</h3>
         <p>
-          We play the same stories on each AI and judge how well it tells them. Each dot is one AI: <b>higher</b> tells a better story, and <b>further left</b>{" "}
-          costs less a Turn. Its label names the AI that wrote the story, then the Scribe that kept its record. The ones here cost from about half a cent to two
-          cents a Turn, before pictures. If you're not sure, start with one on the left: you can switch at any time, even in the middle of a story.
+          We had each AI tell the same story as the Narrator, a few times each, and judged how well it writes: whether the plot surprises, people stay true to
+          themselves, the story moves at a good pace, the prose is good and more. Pictures don't count.
         </p>
-        <p>Pick a score or a story above the chart to see where each AI is strong, or press {tool(FullScreenIcon, "Full screen")} to see it larger.</p>
+        <p>
+          Each dot is one AI: <b>higher</b> writes better, and <b>further left</b> costs less. The line through it runs from its worst play to its best, so a
+          small gap between two AIs can be chance. A Turn costs from about half a cent to three cents here, before pictures. If you're not sure, start with one
+          on the left: you can switch at any time, even in the middle of a story. Press {tool(FullScreenIcon, "Full screen")} to see it larger.
+        </p>
         <BenchChart />
         <h3>Pictures</h3>
         <p>
@@ -591,8 +594,8 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             from you. It works after the reply shows, so you don't wait on it. Tick <b>Use another model as the Scribe</b> to have a different AI do it. A
             low-cost Narrator can be the Scribe too. With a more expensive one, use a cheaper AI as the Scribe to save money: in our tests cheap ones kept the
             record about as well. A stronger Scribe than a low-cost Narrator can make the story a little better, but can double the cost of a Turn.{" "}
-            {link("models", "How the AIs compare")} shows how each AI did with its Scribe. We recommend Low thinking and a fast provider, as work that takes too
-            long is skipped. It uses the Narrator's provider unless you untick <b>Same provider as the Narrator</b> and give it its own. On OpenRouter,{" "}
+            {link("models", "How the AIs compare")} shows what each costs. We recommend Low thinking and a fast provider, as work that takes too long is
+            skipped. It uses the Narrator's provider unless you untick <b>Same provider as the Narrator</b> and give it its own. On OpenRouter,{" "}
             <b>Scribe's OpenRouter provider</b> pins the company that runs it, as the Narrator's <b>Provider</b> does, and with none pinned,{" "}
             <b>Scribe's routing</b> picks how OpenRouter chooses one, as the Narrator's <b>Routing</b> does. Its calls show in Usage under its own model.{" "}
             <b>Scribe thinking</b> lets it think harder, or less, than the story. On High, some AIs think past <b>Longest thinking</b>, and its work is then

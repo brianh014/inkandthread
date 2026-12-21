@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { type ChartResult, chartPage } from "../../bench/chart";
+import { chartPage } from "../../bench/chart";
 import bench from "./bench-results.json";
 import { ChartIcon, FullScreenIcon } from "./icons";
 
 // Written by `bun bench chart` from the kept bench runs, so the chart ships with the app and needs no network.
-const page = chartPage(bench.results as ChartResult[], bench.rounds, { titles: bench.titles, scores: bench.scores });
-// The pickers, key and chart title above a full-screen chart, so it is sized to show whole beneath them.
-const ABOVE_CHART = "220px";
+const page = chartPage(bench.points, bench.rounds, bench.stories);
+// The heading and its line above a full-screen chart, so it is sized to show whole beneath them.
+const ABOVE_CHART = "140px";
 
 /**
- * The bench's chart page in a frame: its selectors pick the version, the score and the story. The frame takes the app's theme
- * and shows the paper through it. Inline it grows to its page's height; `full` fills its box instead, without the page's heading
- * and explanation, the page as wide as the box and each chart no taller than fits on screen.
+ * The bench's chart page in a frame, which takes the app's theme and shows the paper through it. Inline it grows to its page's
+ * height; `full` fills its box instead, the page as wide as the box and the chart no taller than fits on screen.
  */
 function Frame({ full = false }: { full?: boolean }) {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -23,8 +22,7 @@ function Frame({ full = false }: { full?: boolean }) {
     doc.body.style.background = "transparent";
     if (full) {
       const style = doc.createElement("style");
-      // The Guide already says what the chart is, so full screen shows only the pickers and the chart.
-      style.textContent = `body { max-width: none; } h1, body > p { display: none; } svg { max-height: calc(100vh - ${ABOVE_CHART}); }`;
+      style.textContent = `body { max-width: none; } svg { max-height: calc(100vh - ${ABOVE_CHART}); }`;
       doc.head.append(style);
       return;
     }
@@ -55,7 +53,7 @@ function FullChart({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** How the AIs scored on Ink & Thread's own bench, with a button in its corner to see it full screen. */
+/** How well each AI writes on Ink & Thread's own bench, with a button in its corner to see it full screen. */
 export function BenchChart() {
   const [full, setFull] = useState(false);
   return (

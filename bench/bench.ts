@@ -24,8 +24,8 @@
 //   bun bench counts <run, play or Saves folder> [--phrase "I'll not"]...   what code counts on each play's page (repeats,
 //                                      word limits, speech, Checks...) overall and by thirds, from a copy of its Save, with the
 //                                      words its replies lean on; a run records the same numbers in result.json as text.*
-//   bun bench chart [--rounds N]       the kept, judged, drawn Choices runs of one length (90) as charts, with a pick of bench
-//                                      version, score and story, to bench/charts/bench-chart.html
+//   bun bench chart [--rounds N]       how well each Narrator writes against what a Turn costs, from the kept, judged Choices runs of
+//                                      one length (60) and bench version, to bench/charts/bench-chart.html and the app's copy
 //   bun bench live --label <name> --turns N [--world <file> | --random [--theme <name>] | --from <Saves folder> --world <its world>] [--draw] [--yes]
 //                                opens one story for an agent to play Turn by Turn, steering it by what it reads (bench/LIVE.md);
 //                                kept in bench/live, graded apart, and never in the table or charts
@@ -82,7 +82,7 @@ import { askForJson, type TextProvider, worldMoved } from "../src/turn-engine";
 import { factsChecked } from "../src/loose-ends-check";
 import { gistDue, nextGist } from "../src/memory-gists";
 import { ageOf, CallbackSet, callbackTable, flips, type Played, passes, reachOf, strings, tally, toJudge, Verdicts } from "./callbacks";
-import { chartPage } from "./chart";
+import { charted, chartPage, points } from "./chart";
 import { liveFile, livePlay, randomStory, sendAction } from "./live";
 import { pictures } from "./pictures";
 import { upkeepSet } from "./upkeep-set";
@@ -101,8 +101,8 @@ const DEFAULT_WORLD = "adventure.json";
 // checked and retried change, and start it again at 1 when the app's version changes. A chart compares only runs of one version.
 const BENCH_ITERATION = 36;
 const BENCH_VERSION = `${VERSION}.${BENCH_ITERATION}`;
-// The length a chart compares, as a longer story scores differently; runs of another length are left out.
-const CHART_ROUNDS = 90;
+// The length the chart compares, the shortest that ranks Narrators by craft (3 plays each, ticket 282); runs of another length are left out.
+const CHART_ROUNDS = 60;
 // --fake plays on the stand-in models, free and offline, to try the bench itself; its numbers say nothing of a real Narrator.
 const fake = process.argv.includes("--fake");
 // --draw draws on local ComfyUI, which costs nothing per picture; a paid image API is never drawn on.
@@ -1881,55 +1881,20 @@ function sharedWorlds() {
 }
 
 function chart() {
-  const kept = allResults().filter(({ path }) => path.startsWith(RESULTS));
   const rounds = option("--rounds") ? count("--rounds") : CHART_ROUNDS;
   const titles = sharedWorlds();
-  // Every score the bench asks, so the chart offers each one before any kept run has it.
-  const scores = [...Object.keys(RUBRIC), ...Object.keys(GENRES)];
-  // Only the numbers the chart reads, of the shared worlds, as the app ships this file for players to compare models.
-  const results = kept
-    .map(({ result }) => result)
-    .filter((result) => (result.world ?? DEFAULT_WORLD) in titles)
-    .map(({ version, setup, rounds, mode, world, drawn, provider, thinking, models, judge, plays, rubric }) => ({
-      version,
-      setup,
-      rounds,
-      mode,
-      world,
-      drawn,
-      provider,
-      thinking,
-      models,
-      ...(rubric && { rubric }),
-      judge: judge && {
-        // From the second rubric on, the scores after caps and the overall after the penalty, as the bench reports them.
-        plays: judge.plays.map((play, at) => {
-          const flat = rubric ? plays[at]! : undefined;
-          const capped = (key: string, score: number) => ({ score: flat?.[`judge.${key}`] ?? score });
-          return {
-            scores: Object.fromEntries(Object.entries(play.scores).map(([key, { score }]) => [key, capped(key, score)])),
-            genres: Object.fromEntries((Object.keys(GENRES) as GenreKey[]).flatMap((key) => (play[key] ? [[key, capped(key, play[key].score)]] : []))),
-            ...(flat && { overall: flat["judge.overall"] }),
-          };
-        }),
-      },
-      plays: plays.map((flat) => ({
-        "cost.total": flat["cost.total"] ?? 0,
-        turns: flat.turns ?? 0,
-        "timing.turn.median": flat["timing.turn.median"] ?? 0,
-        "timing.firstText.median": flat["timing.firstText.median"] ?? 0,
-      })),
-    }));
-  writeFileSync(
-    join(BENCH, "..", "src", "web", "bench-results.json"),
-    `${JSON.stringify({ rounds, titles, scores, results })}
-`,
-  );
+  const worldOf = (result: Result) => result.world ?? DEFAULT_WORLD;
+  // Shared worlds only, as the app ships this file for players to compare models.
+  const kept = allResults().flatMap(({ path, result }) => (path.startsWith(RESULTS) && worldOf(result) in titles ? [result] : []));
+  const runs = charted(kept, rounds);
+  const stories = [...new Set(runs.map((result) => titles[worldOf(result)]!))].toSorted();
+  const found = points(runs);
+  writeFileSync(join(BENCH, "..", "src", "web", "bench-results.json"), `${JSON.stringify({ rounds, stories, points: found }, null, 2)}\n`);
   const folder = join(BENCH, "charts");
   mkdirSync(folder, { recursive: true });
   const target = join(folder, "bench-chart.html");
-  writeFileSync(target, chartPage(results, rounds, { titles, scores }));
-  console.log(`Kept runs of ${rounds} rounds, every bench version and story, charted in ${relative(process.cwd(), target)} and src/web/bench-results.json.`);
+  writeFileSync(target, chartPage(found, rounds, stories));
+  console.log(`${found.length} Narrators over ${rounds} rounds charted in ${relative(process.cwd(), target)} and src/web/bench-results.json.`);
 }
 
 const command = args[0];

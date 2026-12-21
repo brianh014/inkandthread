@@ -328,7 +328,7 @@ function Steps({ initial }: { initial: Settings }) {
             {local && <p className="muted">Choose the model your server runs.</p>}
             <p className="muted bench-chart-hint">
               <BenchChartButton />
-              How well each AI told our test stories, and what a Turn cost, to help you choose.
+              How well each AI writes, and what a Turn costs, to help you choose.
             </p>
             <ModelField
               key={draft.textBaseUrl}

@@ -996,8 +996,8 @@ export function ReviewSettings({
       </label>
       <p className="muted">
         Off, the Narrator's model is the Scribe, which works well with a low-cost one. With a more expensive Narrator, use a cheaper model here to save money,
-        as it keeps the record about as well. We recommend Low thinking and a fast provider, as work that takes too long is skipped. See{" "}
-        <a href="#/guide/models">How the AIs compare</a>.
+        as it keeps the record about as well. We recommend Low thinking and a fast provider, as work that takes too long is skipped.{" "}
+        <a href="#/guide/models">How the AIs compare</a> shows what each costs.
       </p>
       {draft.reviewOtherModel && (
         <>
@@ -1310,7 +1310,7 @@ function InstallSettings({
                   onChange={chooseModel}
                 />
                 <p className="muted">
-                  <a href="#/guide/models">How the AIs compare</a> on Ink & Thread's own stories.
+                  <a href="#/guide/models">How the AIs compare</a> shows how well each writes and what a Turn costs.
                 </p>
                 {local && !addressSaved && <p className="muted">Save the address to choose from this server's models.</p>}
                 {textChoice === "google" && (

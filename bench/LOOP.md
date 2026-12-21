@@ -16,7 +16,7 @@ Start a session with: "Run the bench loop in `bench/LOOP.md`", adding any change
 | | |
 |---|---|
 | World | `bench/worlds/mystery.json`, 60 rounds, 1 run per round |
-| Pairings, alternating | GLM narrates and DeepSeek reviews: `--narrator z-ai/glm-5.3-flash --reviewer deepseek/deepseek-v4.1-flash-1017`. Then DeepSeek narrates and GLM reviews: the two swapped. Pass models by flag only. |
+| Pairings, alternating | GLM narrates and DeepSeek reviews: `--narrator z-ai/glm-5.3-flash --reviewer deepseek/deepseek-v4.1-flash-1214`. Then DeepSeek narrates and GLM reviews: the two swapped. Pass models by flag only. |
 | Judge | A blind Fable 5.2 subagent at high effort. Self-judging ran about a point generous. |
 | Fixer | An Opus subagent, test-first |
 | Pictures | `--draw` on local ComfyUI; without it if ComfyUI is down, noted in the ledger |

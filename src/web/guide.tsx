@@ -111,9 +111,8 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
         </p>
         <p>
           OpenRouter and NanoGPT each reach hundreds of AIs, the drawing ones too, with one key. Pick whichever suits you. With either, choose it in{" "}
-          <b>Settings → Text</b>, paste the key into <b>Text API key</b>, choose a <b>Text model</b> and press <b>Test text</b>. We recommend DeepSeek V4.1
-          Flash (<code>deepseek/deepseek-v4.1-flash-1017</code> on OpenRouter): in our tests it wrote the better stories of the low-cost AIs we tried, for under
-          half a cent a Turn.
+          <b>Settings → Text</b>, paste the key into <b>Text API key</b>, choose a <b>Text model</b> and press <b>Test text</b>. <b>How the AIs compare</b>,
+          below, shows how well each AI told our test stories and what a Turn cost, to help you choose.
         </p>
         <ul>
           <li>
@@ -125,14 +124,14 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             which makes each Turn cheaper.
           </li>
           <li>
-            <b>NanoGPT</b>: pay as you go, or a monthly subscription with a weekly allowance for open AIs such as DeepSeek, enough for about 200 Turns a day,
-            plus some pictures a day, so the price stays the same however much you play. Sign up at <code>nano-gpt.com</code>, add a balance or subscribe, then
-            create an API key. NanoGPT picks which provider serves the AI, and on the subscription you can't choose one.
+            <b>NanoGPT</b>: pay as you go, or a monthly subscription with a weekly allowance for open AIs, enough for about 200 Turns a day, plus some pictures
+            a day, so the price stays the same however much you play. Sign up at <code>nano-gpt.com</code>, add a balance or subscribe, then create an API key.
+            NanoGPT picks which provider serves the AI, and on the subscription you can't choose one.
           </li>
           <li>
             <b>Google AI Studio</b>, which has a free key: sign in at <code>aistudio.google.com</code> with a Google account and choose <b>Get API key</b>.
-            Choose <b>Google AI Studio</b> in <b>Settings → Text</b>, paste the key, save, then pick a Gemini Flash model. On the free tier Google may use what
-            you send, your story among it, to improve its products, and it limits how many Turns a day you get.
+            Choose <b>Google AI Studio</b> in <b>Settings → Text</b>, paste the key, save, then pick a model the free tier covers. On the free tier Google may
+            use what you send, your story among it, to improve its products, and it limits how many Turns a day you get.
           </li>
           <li>
             <b>Any other OpenAI-compatible service</b>, such as DeepInfra: choose <b>Local / OpenAI server</b>, give its address (for DeepInfra,{" "}

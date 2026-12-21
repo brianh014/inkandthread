@@ -278,7 +278,7 @@ function Steps({ initial }: { initial: Settings }) {
                   google:
                     "A free key with a Google account, to try Ink & Thread. The free tier limits how many Turns a day you get, and Google may use what you send, your story among it, to improve its products.",
                   nanogpt:
-                    "One account and key reach every model, the drawing ones too. Pay as you go, or subscribe for a weekly allowance on open models such as DeepSeek that stays the same price however much you play. NanoGPT picks the provider. Sign up, add a balance or subscribe, then make a key and paste it below.",
+                    "One account and key reach every model, the drawing ones too. Pay as you go, or subscribe for a weekly allowance on open models that stays the same price however much you play. NanoGPT picks the provider. Sign up, add a balance or subscribe, then make a key and paste it below.",
                   local:
                     "An AI on your own computer, or any other OpenAI-compatible server. Nothing leaves your computer, but a long story outgrows a 10 GB graphics card, so it suits short stories, privacy and trying things out. Ollama is at http://localhost:11434/v1, LM Studio at http://localhost:1234/v1.",
                   command: "A program you set up, such as a provider's own command-line tool, instead of a server.",
@@ -324,21 +324,11 @@ function Steps({ initial }: { initial: Settings }) {
           <p className="muted">A command has no model to choose here: set the model and its thinking in the command, if the program allows. Test it below.</p>
         ) : (
           <>
-            <p className="muted">
-              {/* The Guide and README name the same models, so change them together. */}
-              {
-                {
-                  openrouter:
-                    "We recommend DeepSeek V4.1 Flash (search “deepseek flash”): in our tests it wrote the better stories of the low-cost AIs we tried, for under half a cent a Turn.",
-                  google: "We recommend a Gemini Flash model.",
-                  nanogpt: "We recommend DeepSeek V4.1 Flash, though any model you like will do.",
-                  local: "Choose the model your server runs. DeepSeek writes well if you can run it.",
-                }[textChoice]
-              }
-            </p>
+            {textChoice === "google" && <p className="muted">The free tier covers only some models.</p>}
+            {local && <p className="muted">Choose the model your server runs.</p>}
             <p className="muted bench-chart-hint">
               <BenchChartButton />
-              How well each AI told our test stories, and what a Turn cost.
+              How well each AI told our test stories, and what a Turn cost, to help you choose.
             </p>
             <ModelField
               key={draft.textBaseUrl}

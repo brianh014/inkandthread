@@ -517,9 +517,9 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
           </li>
           <li>
             <b>Thinking</b> (OpenRouter, NanoGPT and Google AI Studio): how long an AI that thinks before it writes may think. We recommend <b>Off</b>, the
-            default: in our tests thinking made the story slower and dearer, and no better, though some AIs think anyway. The Scribe still thinks, at Low when
-            this is Off, as it keeps the record worse without it. On High, some AIs think past <b>Longest thinking</b>, and the reply is then stopped and asked
-            again, which can fail every try: use Medium, or raise <b>Longest thinking</b>.
+            default: in our tests thinking made the story slower and more expensive, and no better, though some AIs think anyway. The Scribe still thinks, at
+            Low when this is Off, as it keeps the record worse without it. On High, some AIs think past <b>Longest thinking</b>, and the reply is then stopped
+            and asked again, which can fail every try: use Medium, or raise <b>Longest thinking</b>.
           </li>
           <li>
             Each provider keeps its own key, model and settings, so switching back brings them back. Where a provider lists its models, choose{" "}
@@ -533,8 +533,8 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             have learned, and the time, so the next reply starts from what's true. It writes the Choices too. Every few replies it also writes the Story
             Summary. It also looks over your new world, and any change to it, for contradictions and plot holes, and quietly fixes them, keeping its secrets
             from you. It works after the reply shows, so you don't wait on it. Tick <b>Use another model as the Scribe</b> to have a different AI do it. A
-            low-cost Narrator can be the Scribe too. With a dearer one, use a cheaper AI as the Scribe to save money: in our tests cheap ones kept the record
-            about as well. A stronger Scribe than a low-cost Narrator can make the story a little better, but can double the cost of a Turn.{" "}
+            low-cost Narrator can be the Scribe too. With a more expensive one, use a cheaper AI as the Scribe to save money: in our tests cheap ones kept the
+            record about as well. A stronger Scribe than a low-cost Narrator can make the story a little better, but can double the cost of a Turn.{" "}
             {link("models", "How the AIs compare")} shows how each AI did with its Scribe. We recommend Low thinking and a fast provider, as work that takes too
             long is skipped. It uses the Narrator's provider unless you untick <b>Same provider as the Narrator</b> and give it its own. On OpenRouter,{" "}
             <b>Scribe's OpenRouter provider</b> pins the company that runs it, as the Narrator's <b>Provider</b> does, and with none pinned,{" "}

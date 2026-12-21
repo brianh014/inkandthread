@@ -188,7 +188,7 @@ const defaults = {
   textMaxTokens: 16_000,
   // The slowest real reply so far took five.
   textReplyMinutes: 8,
-  // Off, as on the bench thinking made the story slower and dearer and no better; the Scribe still thinks, at Low then.
+  // Off, as on the bench thinking made the story slower and more expensive and no better; the Scribe still thinks, at Low then.
   textThinking: "off",
   // Above the longest thinking of a kept reply in play: about 7,000 on a Turn and 13,000 on a picture prompt.
   textThinkingTokens: 10_000,

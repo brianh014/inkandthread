@@ -995,8 +995,8 @@ export function ReviewSettings({
         Use another model as the Scribe
       </label>
       <p className="muted">
-        Off, the Narrator's model is the Scribe, which works well with a low-cost one. With a dearer Narrator, use a cheaper model here to save money, as it
-        keeps the record about as well. We recommend Low thinking and a fast provider, as work that takes too long is skipped. See{" "}
+        Off, the Narrator's model is the Scribe, which works well with a low-cost one. With a more expensive Narrator, use a cheaper model here to save money,
+        as it keeps the record about as well. We recommend Low thinking and a fast provider, as work that takes too long is skipped. See{" "}
         <a href="#/guide/models">How the AIs compare</a>.
       </p>
       {draft.reviewOtherModel && (
@@ -1335,10 +1335,10 @@ function InstallSettings({
                       onChange={(textThinking) => set({ textThinking })}
                     />
                     <p className="muted">
-                      How long a model that thinks before it writes may think. We recommend Off: in our tests thinking made the story slower and dearer, and no
-                      better. The Scribe and State Upkeep still think, at Low when this is Off, as they keep the record worse without it. A model that doesn't
-                      take it is sent nothing. On High, some models think past Longest thinking, and the reply is then stopped and asked again, which can fail
-                      every try. Use Medium, or raise Longest thinking.
+                      How long a model that thinks before it writes may think. We recommend Off: in our tests thinking made the story slower and more expensive,
+                      and no better. The Scribe and State Upkeep still think, at Low when this is Off, as they keep the record worse without it. A model that
+                      doesn't take it is sent nothing. On High, some models think past Longest thinking, and the reply is then stopped and asked again, which
+                      can fail every try. Use Medium, or raise Longest thinking.
                     </p>
                   </>
                 )}

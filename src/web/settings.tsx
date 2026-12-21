@@ -995,8 +995,9 @@ export function ReviewSettings({
         Use another model as the Scribe
       </label>
       <p className="muted">
-        Off, the Narrator's model is the Scribe, which works well. A stronger one can make the story a little better, but can double the cost of a Turn. We
-        recommend Low thinking and a fast provider, as work that takes too long is skipped. See <a href="#/guide/models">How the AIs compare</a>.
+        Off, the Narrator's model is the Scribe, which works well with a low-cost one. With a dearer Narrator, use a cheaper model here to save money, as it
+        keeps the record about as well. We recommend Low thinking and a fast provider, as work that takes too long is skipped. See{" "}
+        <a href="#/guide/models">How the AIs compare</a>.
       </p>
       {draft.reviewOtherModel && (
         <>

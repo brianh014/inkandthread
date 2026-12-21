@@ -1309,9 +1309,10 @@ function InstallSettings({
                       onChange={(textThinking) => set({ textThinking })}
                     />
                     <p className="muted">
-                      How long a model that thinks before it writes may think. Less is quicker and cheaper, and some models write the story better Off. The
-                      Scribe and State Upkeep still think, at Low when this is Off. A model that doesn't take it is sent nothing. On High, some models think
-                      past Longest thinking, and the reply is then stopped and asked again, which can fail every try. Use Medium, or raise Longest thinking.
+                      How long a model that thinks before it writes may think. We recommend Off: in our tests thinking made the story slower and dearer, and no
+                      better. The Scribe and State Upkeep still think, at Low when this is Off, as they keep the record worse without it. A model that doesn't
+                      take it is sent nothing. On High, some models think past Longest thinking, and the reply is then stopped and asked again, which can fail
+                      every try. Use Medium, or raise Longest thinking.
                     </p>
                   </>
                 )}

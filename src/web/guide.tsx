@@ -512,9 +512,10 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             who serves the model. See {link("models", "Choosing your AI")}.
           </li>
           <li>
-            <b>Thinking</b> (OpenRouter, NanoGPT and Google AI Studio): how long an AI that thinks before it writes may think. Lower is quicker and cheaper, and
-            some AIs write the story better <b>Off</b>, though some ignore it. The Scribe still thinks, at Low when this is Off. On High, some AIs think past{" "}
-            <b>Longest thinking</b>, and the reply is then stopped and asked again, which can fail every try: use Medium, or raise <b>Longest thinking</b>.
+            <b>Thinking</b> (OpenRouter, NanoGPT and Google AI Studio): how long an AI that thinks before it writes may think. We recommend <b>Off</b>, the
+            default: in our tests thinking made the story slower and dearer, and no better, though some AIs think anyway. The Scribe still thinks, at Low when
+            this is Off, as it keeps the record worse without it. On High, some AIs think past <b>Longest thinking</b>, and the reply is then stopped and asked
+            again, which can fail every try: use Medium, or raise <b>Longest thinking</b>.
           </li>
           <li>
             Each provider keeps its own key, model and settings, so switching back brings them back. Where a provider lists its models, choose{" "}

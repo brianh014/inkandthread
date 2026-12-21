@@ -230,6 +230,8 @@ test("State Upkeep that runs past its time limit keeps the Narrator's state, and
   UPKEEP_LIMIT.ms = 20;
   try {
     play([narration("Ash walks home.", { op: "add_item", slot: "carrying", item: "a key" })], [], true);
+    // At The model's own, which a time-out can lower; Off's Low can't go lower.
+    settingsStore(join(folder.path, "settings.json")).update({ textThinking: "default" });
     const id = createSave();
 
     const log = await logOf(async () => expect((await turn(id)).ok).toBe(true), "info");
@@ -454,6 +456,7 @@ test("a time-out lowers Review thinking only while it is above Low, and logs onl
 });
 
 test("reviews lowered after a time-out stay lowered, however quick the next are, as raising them again timed out again", async () => {
+  settingsStore(join(folder.path, "settings.json")).update({ textThinking: "default" });
   reviewTimedOut("fix", settingsStore(join(folder.path, "settings.json")));
   play([narration("Ash walks home."), narration("Ash sits."), narration("Ash sleeps.")], [upkept(), upkept(), upkept()]);
   const id = createSave();

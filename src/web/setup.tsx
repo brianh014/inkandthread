@@ -363,8 +363,8 @@ function Steps({ initial }: { initial: Settings }) {
                   onChange={(textThinking) => set({ textThinking })}
                 />
                 <p className="muted">
-                  How long a model that thinks before it writes may think. Medium is a good start. On High, some models think past their limit, and the reply is
-                  stopped and asked again, which can fail every try.
+                  How long a model that thinks before it writes may think. We recommend Off, which is quicker and cheaper and wrote as well in our tests; the
+                  Scribe still thinks. On High, some models think past their limit, and the reply is stopped and asked again, which can fail every try.
                 </p>
               </>
             )}

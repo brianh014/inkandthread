@@ -545,9 +545,10 @@ test("every reply is sent with the token limit from Settings", async () => {
   expect(provider.requests.map(({ body }) => body.max_tokens)).toEqual([16_000, 4000]);
 });
 
-test("OpenRouter is sent the Thinking level only once the player picks one, and only for a model that takes it", async () => {
+test("OpenRouter is sent no Thinking level at The model's own, only once the player picks one, and only for a model that takes it", async () => {
   const thinking = { data: [{ id: "fake/model", supported_parameters: ["structured_outputs", "reasoning"] }] };
   play([narrated("Rain."), narrated("Sleet.")], thinking, scriptedDice(), true);
+  settingsStore(join(folder.path, "settings.json")).update({ textThinking: "default" });
   const id = await app.createSave();
   await app.post(`/saves/${id}/turns`, { input: "I wait." });
   settingsStore(join(folder.path, "settings.json")).update({ textThinking: "low" });

@@ -24,7 +24,7 @@
 //   bun bench counts <run, play or Saves folder> [--phrase "I'll not"]...   what code counts on each play's page (repeats,
 //                                      word limits, speech, Checks...) overall and by thirds, from a copy of its Save, with the
 //                                      words its replies lean on; a run records the same numbers in result.json as text.*
-//   bun bench chart [--rounds N]       the kept, judged, drawn Choices runs of one length (120) as charts, with a pick of bench
+//   bun bench chart [--rounds N]       the kept, judged, drawn Choices runs of one length (90) as charts, with a pick of bench
 //                                      version, score and story, to bench/charts/bench-chart.html
 //   bun bench live --label <name> --turns N [--world <file> | --random [--theme <name>] | --from <Saves folder> --world <its world>] [--draw] [--yes]
 //                                opens one story for an agent to play Turn by Turn, steering it by what it reads (bench/LIVE.md);
@@ -101,7 +101,7 @@ const DEFAULT_WORLD = "adventure.json";
 const BENCH_ITERATION = 36;
 const BENCH_VERSION = `${VERSION}.${BENCH_ITERATION}`;
 // The length a chart compares, as a longer story scores differently; runs of another length are left out.
-const CHART_ROUNDS = 120;
+const CHART_ROUNDS = 90;
 // --fake plays on the stand-in models, free and offline, to try the bench itself; its numbers say nothing of a real Narrator.
 const fake = process.argv.includes("--fake");
 // --draw draws on local ComfyUI, which costs nothing per picture; a paid image API is never drawn on.

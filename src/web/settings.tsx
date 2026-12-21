@@ -988,16 +988,15 @@ export function ReviewSettings({
       <legend>Scribe</legend>
       <p className="muted">
         After every reply, the Scribe keeps the story's record straight: where you are, who's there, what you wear and carry, what people learn, and the time,
-        and every few replies it writes the Story Summary. It also reviews a new world, and any change to it, for contradictions and plot holes. Its calls are
-        small, so a smart model costs little.
+        and every few replies it writes the Story Summary. It also reviews a new world, and any change to it, for contradictions and plot holes.
       </p>
       <label className="toggle">
         <input type="checkbox" checked={draft.reviewOtherModel} onChange={(e) => set({ reviewOtherModel: e.target.checked })} />
         Use another model as the Scribe
       </label>
       <p className="muted">
-        We recommend one from a different family than the Narrator's, at least as smart, on Medium thinking, as it catches what the Narrator misses. Off, the
-        Narrator's model is the Scribe.
+        Off, the Narrator's model is the Scribe, which works well. A stronger one can make the story a little better, but can double the cost of a Turn. We
+        recommend Low thinking and a fast provider, as work that takes too long is skipped. See <a href="#/guide/models">How the AIs compare</a>.
       </p>
       {draft.reviewOtherModel && (
         <>

@@ -383,13 +383,7 @@ function Steps({ initial }: { initial: Settings }) {
         </TestBox>
       </>
     ),
-    [REVIEW]: (
-      <>
-        {/* The Guide and README name the same model, so change them together. */}
-        <p>We recommend GLM 5.3 (search “glm”) on Medium thinking with DeepSeek as the Narrator, or DeepSeek V4.1 Flash with GLM as the Narrator.</p>
-        <ReviewSettings draft={draft} saved={saved} set={set} narratorModels={models} reviewKey={reviewKey} setReviewKey={setReviewKey} />
-      </>
-    ),
+    [REVIEW]: <ReviewSettings draft={draft} saved={saved} set={set} narratorModels={models} reviewKey={reviewKey} setReviewKey={setReviewKey} />,
     [PICTURES]: (
       <>
         <p>Ink & Thread can draw the Cover, a portrait of each person and the scene as the story moves.</p>

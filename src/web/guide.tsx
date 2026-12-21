@@ -66,6 +66,12 @@ const tool = (icon: ReactNode, name: string) => (
 
 const link = (slug: string, text: string) => <a href={`#/guide/${slug}`}>{text}</a>;
 
+const site = (url: string, text: string) => (
+  <a href={url} target="_blank" rel="noreferrer">
+    {text}
+  </a>
+);
+
 const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
   {
     slug: "start",
@@ -103,100 +109,144 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
     name: "Choosing your AI",
     body: (
       <>
-        <h3>The story: an online AI is best</h3>
+        <h3>What you need</h3>
         <p>
-          The Narrator needs a capable AI. Each Turn sends it the newest Messages in full, plus the world, the Journal and the Old Memories (in a very long
-          story, the oldest go condensed), so a long story's prompt grows past 30,000 tokens. A large online AI takes all of that, keeps the story straight and
-          costs pennies a Turn.
-        </p>
-        <p>
-          OpenRouter and NanoGPT each reach hundreds of AIs, the drawing ones too, with one key. Pick whichever suits you. With either, choose it in{" "}
-          <b>Settings → Text</b>, paste the key into <b>Text API key</b>, choose a <b>Text model</b> and press <b>Test text</b>. <b>How the AIs compare</b>,
-          below, shows how well each AI told our test stories and what a Turn cost, to help you choose.
+          Ink & Thread doesn't come with an AI, so you connect one. The easiest way is an online service: you make an account, copy its key into Ink & Thread
+          and choose an AI. You need no special computer.
         </p>
         <ul>
           <li>
-            <b>OpenRouter</b>: you pay for what you use, a few cents a Turn. Sign up at <code>openrouter.ai</code>, open <b>Credits</b> and add a few dollars,
-            then open <b>Keys</b>, choose <b>Create Key</b> and copy the key. It's shown only once, so keep a copy somewhere safe. You can also choose which of
-            its providers serves the AI, and how it routes. The same AI can write noticeably worse on one provider than another, as some run a smaller copy of
-            it to save cost or handle a long story less well, and OpenRouter may switch providers between Turns. If replies suddenly turn odd, such as speaking
-            for your character or losing track of the scene, choose one provider under <b>Provider</b>. Staying on one provider also keeps its prompt cache,
-            which makes each Turn cheaper.
+            <b>An AI for the story</b>, the Narrator. This is the only one you must have.
           </li>
           <li>
-            <b>NanoGPT</b>: pay as you go, or a monthly subscription with a weekly allowance for open AIs, enough for about 200 Turns a day, plus some pictures
-            a day, so the price stays the same however much you play. Sign up at <code>nano-gpt.com</code>, add a balance or subscribe, then create an API key.
-            NanoGPT picks which provider serves the AI, and on the subscription you can't choose one.
+            <b>An AI for the pictures</b>, if you want them. Without one the story is text only, and you can add it later.
+          </li>
+        </ul>
+        <p>A few words you'll meet:</p>
+        <ul>
+          <li>
+            <b>Provider</b>: the service that runs the AI.
           </li>
           <li>
-            <b>Google AI Studio</b>, which has a free key: sign in at <code>aistudio.google.com</code> with a Google account and choose <b>Get API key</b>.
-            Choose <b>Google AI Studio</b> in <b>Settings → Text</b>, paste the key, save, then pick a model the free tier covers. On the free tier Google may
-            use what you send, your story among it, to improve its products, and it limits how many Turns a day you get.
+            <b>API key</b>: a long password the service gives you, so it knows the request is yours. Keep it private.
           </li>
           <li>
-            <b>Any other OpenAI-compatible service</b>, such as DeepInfra: choose <b>Local / OpenAI server</b>, give its address (for DeepInfra,{" "}
-            <code>https://api.deepinfra.com/v1/openai</code>), save, then pick the model and enter its key.
+            <b>Model</b>: one particular AI. A service offers many, and they differ in how well they write and what they cost.
           </li>
           <li>
-            <b>An AI on your own computer</b>, with Ollama (<code>http://localhost:11434/v1</code>), LM Studio (<code>http://localhost:1234/v1</code>) or
-            another OpenAI-compatible server: choose <b>Local / OpenAI server</b>. It suits short stories, privacy and trying things out. A 10 GB graphics card
-            holds a model of about 12B with a 16,000-token context, so the Narrator sees much less of a long story. Set <b>Longest reply, in tokens</b> to about
-            3000 and <b>Recent Messages</b> to 40, and raise the context length in the server itself (Ollama's default is small and cuts the prompt without
-            saying so).
+            <b>Turn</b>: you say or do something, and the Narrator writes what happens next. Online AIs charge a little for each one.
+          </li>
+        </ul>
+        <h3>Setting it up</h3>
+        <ol>
+          <li>Choose a service below, make an account there and copy its key.</li>
+          <li>
+            Choose <b>Setup Ink & Thread</b> on the Menu, or <b>Settings → Guided setup</b> if you've been through it before. Pick your service and paste the
+            key.
+          </li>
+          <li>
+            Choose a model. {tool(ChartIcon, "How the AIs compare")} on that page helps you pick. Press <b>Test</b> if you'd like to see it answer.
+          </li>
+          <li>
+            Leave the Scribe, the AI that keeps the story's record, as it is. The Narrator's own AI does that job too. {link("settings", "Settings")} says when
+            another is worth it.
+          </li>
+          <li>Choose pictures or text only, and you're ready to play.</li>
+        </ol>
+        <p>You can change any of this later in Settings.</p>
+        <h3>Which service to use</h3>
+        <p>OpenRouter and NanoGPT both offer hundreds of AIs, for the story and the pictures, with one key. Either is a good choice.</p>
+        <ul>
+          <li>
+            <b>OpenRouter</b>: you pay only for what you use. Sign up at {site("https://openrouter.ai", "openrouter.ai")},{" "}
+            {site("https://openrouter.ai/settings/credits", "add a few dollars of credit")}, then {site("https://openrouter.ai/settings/keys", "make a key")}.
+            The key is shown only once, so copy it straight away.
+          </li>
+          <li>
+            <b>NanoGPT</b>: pay for what you use, or a monthly subscription that costs the same however much you play. The subscription covers open AIs, enough
+            for about 200 Turns a day, plus some pictures. Sign up at {site("https://nano-gpt.com", "nano-gpt.com")}, add a balance or subscribe, then{" "}
+            {site("https://nano-gpt.com/api", "make a key")}.
+          </li>
+          <li>
+            <b>Google AI Studio</b>: a free key, good for trying Ink & Thread out. Sign in at {site("https://aistudio.google.com", "aistudio.google.com")} with
+            a Google account and {site("https://aistudio.google.com/apikey", "get a key")}, then choose a model the free tier covers. It limits how many Turns a
+            day you get, doesn't include pictures, and Google may use what you send, your story among it, to improve its products.
           </li>
         </ul>
         <h3>How the AIs compare</h3>
         <p>
-          Ink & Thread's makers play the same stories on each AI and judge how well it tells them: whether Choices matter, the hidden plots surprise, people
-          stay true to themselves, and more. Each dot is one AI, set higher when it told the stories better and further left when it cost less a Turn. Pick a
-          score or a story to see where each one is strong, and press {tool(FullScreenIcon, "Full screen")} to see it larger. Every story was played with the
-          same setup otherwise, pictures drawn on ComfyUI.
+          We play the same stories on each AI and judge how well it tells them. Each dot is one AI: <b>higher</b> tells a better story, and <b>further left</b>{" "}
+          costs less a Turn. Its label names the AI that wrote the story, then the Scribe that kept its record. The ones here cost from about half a cent to two
+          cents a Turn, before pictures. If you're not sure, start with one on the left: you can switch at any time, even in the middle of a story.
         </p>
+        <p>Pick a score or a story above the chart to see where each AI is strong, or press {tool(FullScreenIcon, "Full screen")} to see it larger.</p>
         <BenchChart />
-        <h3>A command as your AI</h3>
+        <h3>Pictures</h3>
         <p>
-          Instead of a server, the story can run on a program you set up, such as a provider's own command-line tool. Ink & Thread sends it the prompt as text
-          and reads its reply. In <b>Settings → Text</b>, choose <b>Command</b> as the <b>Text provider</b> and type the program and its arguments, such as{" "}
-          <code>claude -p --output-format text</code>, quoting any argument with spaces. The program runs with no shell, in an empty folder, and must print its
-          reply and nothing else. As it runs a program on your computer, only Settings opened on that computer, at <code>127.0.0.1</code> or{" "}
-          <code>localhost</code>, can set or change it; on a phone or another computer it's shown but locked. An online AI as above is still the way we
-          recommend.
-        </p>
-        <CommandCaveats />
-        <h3>Pictures: your own ComfyUI is best</h3>
-        <p>
-          Ink & Thread draws a lot: the Cover, a portrait for each person, a scene picture whenever the scene changes, pictures you ask for and every redraw. On
-          a paid image service each one costs money; on your own ComfyUI they are free.
+          Ink & Thread draws the Cover, a portrait of each person, and the scene whenever it changes, so a story has a lot of pictures. There are two ways to
+          draw them:
         </p>
         <ul>
           <li>
-            <b>Local (ComfyUI)</b>: give ComfyUI's address and choose its models. In Simple Mode, FLUX.2 or Qwen Image keep faces the same from picture to
-            picture, as they can use the portraits; SD 1.5 and SDXL can't. If an AI on your own computer shares the graphics card, turn on{" "}
-            <b>Free GPU memory after each picture</b>.
+            <b>Online</b>: the easy way, and it works on any computer. Each picture costs a little. OpenRouter and NanoGPT use the same key as your story: try
+            Seedream 5.5, or Nano Banana 2.1 for a little better quality. Google AI Studio draws with Nano Banana, once you turn on billing there.{" "}
+            {site("https://wiro.ai", "Wiro")} works too, with its own key: set its project to <b>API key only</b>. NanoGPT says the services it sends pictures
+            to may keep the prompts and pictures.
           </li>
           <li>
-            <b>OpenRouter</b>: for when you have no graphics card for ComfyUI. Paste the same key you use for the story into <b>Image API key</b> and choose an
-            image AI: try Seedream 5.5, or Nano Banana 2.1 for a little better quality.
-          </li>
-          <li>
-            <b>Google AI Studio</b>: the same key as for the story draws with Nano Banana, but pictures aren't free, so turn on billing for it in AI Studio
-            first.
-          </li>
-          <li>
-            <b>NanoGPT</b>: the same key as for the story draws with any of its image AIs, Seedream and Nano Banana among them. NanoGPT says the services it
-            sends pictures to may keep the prompts and pictures.
-          </li>
-          <li>
-            <b>Wiro</b>: the same, with a key from{" "}
-            <a href="https://wiro.ai" target="_blank" rel="noreferrer">
-              wiro.ai
-            </a>
-            . Set its project to <b>API key only</b>, and choose an image AI from the list, such as bytedance/seedream-5-5.
+            <b>On your own computer</b>: free, and the best choice if you have a good graphics card. It uses ComfyUI, a separate program:{" "}
+            {site("https://www.comfy.org/download", "download ComfyUI")}, add an image AI to it and leave it running while you play. Then choose{" "}
+            <b>Local (ComfyUI)</b> as the <b>Image provider</b> and give its address. We recommend FLUX.2 or Qwen Image 2.1, which keep a person's face the same
+            from picture to picture; SD 1.5 and SDXL can't.
           </li>
         </ul>
         <p>
-          You can turn pictures off at any time with <b>Create new images</b>, and only draw the ones you ask for by turning off <b>Draw scene pictures</b>.
+          To spend less, turn off <b>Draw scene pictures</b> in <b>Settings → Images</b>, and only the scenes you ask for are drawn. Turn off{" "}
+          <b>Create new images</b> to stop them all.
         </p>
+        <h3>If replies turn odd</h3>
+        <p>
+          On OpenRouter, several companies may run the same AI, some better than others, and it can switch between them from one Turn to the next. If the
+          Narrator suddenly speaks for your character or loses track of the scene, choose one company under <b>Provider</b> in <b>Settings → Text</b>. Staying
+          on one can also make each Turn cheaper. On NanoGPT's subscription you can't choose.
+        </p>
+        <h3>Other ways to run the story</h3>
+        <p>You can skip these when you're starting out. An online AI, as above, is what we recommend.</p>
+        <h4>An AI on your own computer</h4>
+        <p>
+          The story stays on your computer, unless its pictures are drawn online, and it costs nothing to play. But a long story needs more memory than most
+          graphics cards have, so it suits short stories and trying things out. You need a program that runs AIs, such as Ollama or LM Studio.
+        </p>
+        <ul>
+          <li>
+            In <b>Settings → Text</b>, choose <b>Local / OpenAI server</b> and give the program's address: <code>http://localhost:11434/v1</code> for Ollama,{" "}
+            <code>http://localhost:1234/v1</code> for LM Studio.
+          </li>
+          <li>
+            A 10 GB graphics card fits an AI of about 12B, with a context of 16,000 tokens (how much it can read at once). Set the context length in the program
+            itself, as Ollama's is small to begin with and cuts off the start of the story without saying so.
+          </li>
+          <li>
+            Set <b>Longest reply, in tokens</b> to about 3000.
+          </li>
+          <li>
+            If ComfyUI shares the graphics card, turn on <b>Free GPU memory after each picture</b>.
+          </li>
+        </ul>
+        <h4>Another online service</h4>
+        <p>
+          Any service that says it's OpenAI-compatible works, such as DeepInfra. Choose <b>Local / OpenAI server</b>, give its address (for DeepInfra,{" "}
+          <code>https://api.deepinfra.com/v1/openai</code>), save, then choose the model and enter its key.
+        </p>
+        <h4>A command</h4>
+        <p>
+          The story can also run on a program you start by typing a command, such as a company's own command-line tool. Ink & Thread sends it the prompt as text
+          and reads its reply. In <b>Settings → Text</b>, choose <b>Command</b> as the <b>Text provider</b> and type the program and its arguments, such as{" "}
+          <code>claude -p --output-format text</code>, quoting any argument with spaces. The program runs with no shell, in an empty folder, and must print its
+          reply and nothing else. For safety, you can set or change it only on the computer Ink & Thread runs on, with Settings opened at <code>127.0.0.1</code>{" "}
+          or <code>localhost</code>. Before you choose it, know that:
+        </p>
+        <CommandCaveats />
       </>
     ),
   },

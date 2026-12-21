@@ -276,7 +276,7 @@ const plain = (text: string) =>
     .toLowerCase()
     .replace(/[‘’‛]/g, "'")
     .replace(/["“”„]/g, "")
-    .replace(/[–—]/g, "-")
+    .replace(/\s*[-–—]+\s*/g, " - ")
     .replace(/[*_]/g, "")
     .replace(/\s+/g, " ");
 /** Whether a quote is in a text: each piece "..." joins, in order. */
@@ -329,6 +329,16 @@ const placeOf = (where: string) => {
   return message ? `m${message}` : round ? `round ${round}` : (other ?? "").toLowerCase();
 };
 
+const SHOWN = /^\s*- (Offered|Known fact|Known NPC summary|Scene Memory|Gist|Chapter closed)|^Summary the Narrator reads/;
+/** What of a place the player saw: a Message or portrait whole; elsewhere the opening's narration, Choices, Journal, summary and Scene Memories, never Plot Threads, lore or other records. */
+const shown = (place: string, text: string) => {
+  if (place.startsWith("m") || place === "portrait") return text;
+  const at = text.indexOf("## The story");
+  const end = text.indexOf("\n- Round 0,");
+  const story = place === "opening" && at >= 0 ? text.slice(at, end < 0 ? undefined : end) : "";
+  return [story, ...text.split("\n").filter((line) => SHOWN.test(line))].join("\n");
+};
+
 /**
  * The judge's reply as kept, each mistake weighed by rule from its answer and where its words are; or, when any quote isn't at
  * the place its `where` names, every such quote and where it was found instead, so an invented or misplaced mistake can't cap a score.
@@ -345,14 +355,21 @@ export function weigh(answer: JudgeAnswer, transcript: string): JudgeReply | { u
     const place = placeOf(where);
     const onPage = place.startsWith("m");
     if (kind === "state") {
-      // A stale Choice counts only once picked: in its round's Offered line, and in the move that round sent.
+      // A stale Choice counts only once picked: the quote names one Choice of its round's Offered line, and that is the move sent.
       const lines = (sections.get(place) ?? "").split("\n");
-      const offered = lines.find((line) => line.trim().startsWith("- Offered:")) ?? "";
-      const picked = lines.find((line) => /^- Round \d+, choice "/.test(line)) ?? "";
-      return place.startsWith("round") && holds(offered, quote) && holds(picked, quote);
+      const offered =
+        lines
+          .find((line) => line.trim().startsWith("- Offered:"))
+          ?.trim()
+          .replace(/^- Offered: "|"$/g, "") ?? "";
+      const picked = lines.find((line) => /^- Round \d+, choice "/.test(line))?.match(/choice "(.*)"/)?.[1];
+      const named = offered.split('", "').filter((choice) => holds(choice, quote));
+      return place.startsWith("round") && picked !== undefined && named.length === 1 && plain(named[0]!) === plain(picked);
     }
     if (kind === "preventedDeed") return onPage;
     if (kind === "knowledge") return yes === true && onPage;
+    // A secret told only in the hidden Plot Threads or lore never reached the page.
+    if (kind === "secret") return yes === true && holds(shown(place, sections.get(place) ?? ""), quote);
     return yes === true;
   };
   return { ...answer, mistakes: answer.mistakes.map((mistake) => ({ ...mistake, weight: major(mistake) ? "major" : "minor" })) };

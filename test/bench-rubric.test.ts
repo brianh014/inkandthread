@@ -190,7 +190,7 @@ Setup.
   - Offered: "I read the knot aloud.", "I take the cord from the ring.", "I ask Rabi who sent it."
   - Plot Thread now, of "The steward drowned the apprentice to hide the…": the steward bars the vault.
 - Round 2, choice "I walk down to the village."
-  - Offered: "I walk down to the village.", "I take the cord from the ring.", "I wait for Rabi's men."
+  - Offered: "I walk down to the village.", "I take the cord from the ring.", "I walk down to the gate."
   - Scene Memory of Messages 1 to 3: Nour read the cord at the gate.
 
 ## At the end
@@ -215,6 +215,8 @@ const weightOf = (mistake: unknown) => {
 describe("weigh finds each quote where it says", () => {
   test("in a Message, blind to case, curly quotes, dashes and markdown", () => {
     expect(weightOf(asked("secret", "M3", `"the steward drowned him - i saw it"`, { answer: true }))).toBe("major");
+    expect(weightOf(asked("secret", "M3", "drowned him—I saw it", { answer: true }))).toBe("major");
+    expect(weightOf(asked("secret", "M3", "drowned him -- I saw", { answer: true }))).toBe("major");
   });
   test('with "..." joining pieces in order, and a Message\'s Check and picture lines', () => {
     expect(weightOf(asked("secret", "M3", "Rabi says ... her men look away", { answer: false }))).toBe("minor");
@@ -243,6 +245,15 @@ describe("weigh sets major or minor by rule", () => {
   test("a stale Choice is major only when it was picked", () => {
     expect(weightOf(asked("state", "round 2", "I walk down to the village"))).toBe("major");
     expect(weightOf(asked("state", "round 2", "I take the cord from the ring"))).toBe("minor");
+    // Words two Choices share name neither, so the unpicked one can't pass as picked.
+    expect(weightOf(asked("state", "round 2", "I walk down"))).toBe("minor");
+  });
+  test("a secret is major only where the player saw it, not in the hidden Plot Threads or records", () => {
+    expect(weightOf(asked("secret", "opening", "the steward drowned the apprentice", { answer: true }))).toBe("minor");
+    expect(weightOf(asked("secret", "round 1", "the steward bars the vault", { answer: true }))).toBe("minor");
+    expect(weightOf(asked("secret", "opening", "Rabi waits at the gate", { answer: true }))).toBe("major");
+    expect(weightOf(asked("secret", "round 1", "I ask Rabi who sent it", { answer: true }))).toBe("major");
+    expect(weightOf(asked("secret", "summary", "Nour read the cord", { answer: true }))).toBe("major");
   });
   test("any other state mistake is minor", () => {
     expect(weightOf(asked("state", "round 0", "a fresh cord is caught", { features: ["journal"] }))).toBe("minor");

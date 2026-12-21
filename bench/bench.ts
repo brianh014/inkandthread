@@ -41,6 +41,7 @@
 //   --host <provider>   pins the OpenRouter provider (DeepInfra, say) with no fallback, on the copy only, for the Narrator and
 //                       a Scribe on the same server.
 //   --reviewer-anywhere  leaves the Scribe unpinned, on the same server, for a Scribe the Narrator's host doesn't offer.
+//   --thinking <off|default|low|medium|high>   the Narrator's Thinking, on the copy only.
 //   --review-thinking <same|default|low|medium|high>   the Scribe's Thinking, on the copy only.
 // Each result and transcript header records the host.
 //   --memory-ceiling <tokens>   folds Scene Memories past this many tokens rather than the app's, so a story the bench can
@@ -1242,6 +1243,8 @@ function setUp(world?: Pick<z.infer<typeof World>, "modelInstructions" | "imageI
     const { textBaseUrl, textApiKey } = settings.read();
     settings.update({ reviewSameProvider: false, reviewBaseUrl: textBaseUrl, reviewApiKey: textApiKey });
   }
+  const thinking = option("--thinking");
+  if (thinking) settings.update({ textThinking: thinking as ReturnType<typeof settings.read>["textThinking"] });
   const reviewThinking = option("--review-thinking");
   if (reviewThinking) settings.update({ reviewThinking: reviewThinking as ReturnType<typeof settings.read>["reviewThinking"] });
   const all = settings.read();
@@ -1414,7 +1417,7 @@ async function live() {
   console.log(`Played ${player.played()} Turns for $${(flat["cost.total"] ?? 0).toFixed(3)}, kept in ${folder}.`);
   // On the models it was played on, as a fault may be one model's.
   const same = [
-    ...["--settings", "--narrator", "--reviewer", "--review-thinking", "--host"].flatMap((name) => (option(name) ? [`${name} "${option(name)}"`] : [])),
+    ...["--settings", "--narrator", "--reviewer", "--thinking", "--review-thinking", "--host"].flatMap((name) => (option(name) ? [`${name} "${option(name)}"`] : [])),
     ...["--narrator-only", "--reviewer-anywhere", "--draw", "--fake"].filter(flag),
   ].join(" ");
   const replay = `bun bench run --from "${join(folder, "Saves")}" --at <M> --world "${join(folder, "world.json")}" --rounds 1 --runs 5 --yes ${same}`;

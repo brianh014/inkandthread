@@ -1144,6 +1144,17 @@ export function saveStore(savesDir: string) {
       return row ? (JSON.parse(row.content) as State["storyTime"]) : null;
     },
 
+    /** Each different place the PC was in after the Messages from one to another, as the story named it. */
+    placesBetween(id: string, from: number, to: number) {
+      using db = open(id);
+      const rows = db
+        .query<{ content: string }, [number, number]>(
+          "SELECT DISTINCT s.content FROM snapshot_sections ss JOIN sections s ON s.id = ss.section_id WHERE ss.name = 'scene' AND ss.message_id BETWEEN ? AND ?",
+        )
+        .all(from, to);
+      return [...new Set(rows.map(({ content }) => (JSON.parse(content) as State["scene"]).location))];
+    },
+
     /**
      * The Story Time just before each of `messageIds`, read as the PC would, for those the story had one by then. Before,
      * as the Turn that wrote a Message may have moved time on, and a memory is dated from when its scene began.

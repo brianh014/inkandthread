@@ -10,6 +10,7 @@ import {
   takenBack,
   unknownWords,
   unreadIn,
+  withMovingOn,
   withoutLeftBehind,
   withoutTheDead,
   withoutUnread,
@@ -233,22 +234,35 @@ test("a Choice built on what the PC hasn't learned is dropped, not reworded, and
   expect(knownChoices(["Ask Jory what scares him.", "Ride on.", "Wait."], state, "", "")).toHaveLength(3);
 });
 
-test("Choices asked for alone see the player's earlier moves, and a nudge to move on once the story time has stood still", async () => {
+test("Choices asked for alone see the player's earlier moves, and one more that moves on once the PC has long been in one place", async () => {
+  const choices = ["Ask Jory.", "Search the well.", "Wait here."];
   const { textProvider, prompts } = scriptedTextProvider(
-    JSON.stringify({ choices: ["Ask Jory.", "Ride on now.", "Wait here."] }),
-    JSON.stringify({ choices: ["Ask Jory.", "Ride on now.", "Wait here."] }),
+    JSON.stringify({ choices, moves_on: "I ride for the salt road." }),
+    // Left out, as a provider without schemas may, which must never cost another ask.
+    JSON.stringify({ choices }),
+    JSON.stringify({ choices }),
   );
-  const ask = (still: boolean) =>
+  const ask = (settled: boolean) =>
     writeChoices(textProvider, "Jory looks away.", new AbortController().signal, "", "", {
       facts: [],
       looseEnds: [],
       moves: ["I wait by the well."],
-      still,
+      settled,
     });
-  await ask(true);
-  await ask(false);
-  expect(JSON.parse(prompts[0]!.at(-1)!.content)).toMatchObject({ earlier_moves: ["I wait by the well."], time_still: true });
-  expect(JSON.parse(prompts[1]!.at(-1)!.content)).not.toHaveProperty("time_still");
+  const offered = await ask(true);
+  expect(offered!.slice(0, 3)).toContain("I ride for the salt road.");
+  expect(offered!.filter((choice) => choice !== "I ride for the salt road.")).toEqual(choices);
+  expect(await ask(true)).toEqual(choices);
+  expect(await ask(false)).toEqual(choices);
+  expect(JSON.parse(prompts[0]!.at(-1)!.content)).toMatchObject({ earlier_moves: ["I wait by the well."] });
+  expect(prompts.map(([system]) => system!.content.includes("moves_on"))).toEqual([true, true, false]);
+});
+
+test("a Choice that moves on is left out when it is too long, empty or says what another does", () => {
+  const choices = ["I ask Jory about the well.", "I search the well.", "I wait here."];
+  for (const movesOn of [undefined, "", "...", "I search the well.", `I leave ${"and ride ".repeat(30)}`])
+    expect(withMovingOn(choices, movesOn, "")).toEqual(choices);
+  expect(withMovingOn(choices, 'I ride for the salt road."],', "ab")).toEqual([...choices.slice(0, 2), "I ride for the salt road.", choices[2]!]);
 });
 
 test("Choices asked for alone get no date the clock has passed midnight beyond, only the time of day", async () => {

@@ -1707,7 +1707,8 @@ async function narrate(
         return kept;
       };
       // Side by side, as neither needs the other, so a slow reviewer holds the Choices back once, not twice. The Choices asked first, as
-      // a local server that answers one call at a time would keep them behind Upkeep's thinking past their limit.
+      // a local server that answers one call at a time would keep them behind Upkeep's thinking past their limit, and Upkeep a moment
+      // later, as its request, with less to look up first, could still leave before theirs.
       let upkeptSummary: string | undefined;
       const [offered, upkept] = await Promise.all([
         // Always asked for alone, in a call that sees no secret, as the Narrator's own named its secrets in everyday words.
@@ -1727,28 +1728,34 @@ async function narrate(
         followUp(
           "upkeep",
           upkeep
-            ? upkeepOperations(
-                { ...upkeep, traits: pcTraits },
-                pcName,
-                narrated.next,
-                check,
-                upkeepReads?.previous ?? previous,
-                upkeepReads?.narration ?? narration,
-                signal,
-                timed,
-                before.storyTime,
-                before.scene.location,
-              ).then((result) => {
-                if (!result) return result;
-                upkeptSummary = result.recentSummary;
-                const ops = result.operations;
-                // An opening by what Upkeep is told one is, as an Edit of one gives no opening's move.
-                const opening = !(upkeepReads?.previous ?? previous);
-                // Secrets first, as a fact reworded and then dropped for one had already taken another note's place.
-                const open = seen ? journalRead(ops, narrated.next, read) : ops;
-                const told = groundedNotes(open, { ...narrated.next, npcKnows: before.npcKnows }, read, opening);
-                return withoutRelearned(told, state_operations, narrated.next);
-              })
+            ? new Promise((done) => setTimeout(done))
+                .then(() => {
+                  // A Stop in that moment is over before Upkeep could hear it.
+                  signal.throwIfAborted();
+                  return upkeepOperations(
+                    { ...upkeep, traits: pcTraits },
+                    pcName,
+                    narrated.next,
+                    check,
+                    upkeepReads?.previous ?? previous,
+                    upkeepReads?.narration ?? narration,
+                    signal,
+                    timed,
+                    before.storyTime,
+                    before.scene.location,
+                  );
+                })
+                .then((result) => {
+                  if (!result) return result;
+                  upkeptSummary = result.recentSummary;
+                  const ops = result.operations;
+                  // An opening by what Upkeep is told one is, as an Edit of one gives no opening's move.
+                  const opening = !(upkeepReads?.previous ?? previous);
+                  // Secrets first, as a fact reworded and then dropped for one had already taken another note's place.
+                  const open = seen ? journalRead(ops, narrated.next, read) : ops;
+                  const told = groundedNotes(open, { ...narrated.next, npcKnows: before.npcKnows }, read, opening);
+                  return withoutRelearned(told, state_operations, narrated.next);
+                })
             : undefined,
         ),
       ]);

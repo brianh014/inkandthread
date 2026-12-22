@@ -1706,9 +1706,24 @@ async function narrate(
         }
         return kept;
       };
-      // Side by side, as neither needs the other, so a slow reviewer holds the Choices back once, not twice.
+      // Side by side, as neither needs the other, so a slow reviewer holds the Choices back once, not twice. The Choices asked first, as
+      // a local server that answers one call at a time would keep them behind Upkeep's thinking past their limit.
       let upkeptSummary: string | undefined;
-      const [upkept, offered] = await Promise.all([
+      const [offered, upkept] = await Promise.all([
+        // Always asked for alone, in a call that sees no secret, as the Narrator's own named its secrets in everyday words.
+        followUp(
+          "choices",
+          // Every Turn, whether or not the player shows them, so turning Choices on never leaves a reply without them.
+          offerChoices
+            ? refilled([]).then((kept) => {
+                log.info("turn", "Choices written apart from the reply", { kept: kept.length });
+                const shown = forThePc(kept, pcName);
+                // Sent now, so the player can pick one while State Upkeep finishes; the move waits for the Turn to save.
+                if (shown) emit("choices", { choices: shown });
+                return shown;
+              })
+            : undefined,
+        ),
         followUp(
           "upkeep",
           upkeep
@@ -1733,20 +1748,6 @@ async function narrate(
                 const open = seen ? journalRead(ops, narrated.next, read) : ops;
                 const told = groundedNotes(open, { ...narrated.next, npcKnows: before.npcKnows }, read, opening);
                 return withoutRelearned(told, state_operations, narrated.next);
-              })
-            : undefined,
-        ),
-        // Always asked for alone, in a call that sees no secret, as the Narrator's own named its secrets in everyday words.
-        followUp(
-          "choices",
-          // Every Turn, whether or not the player shows them, so turning Choices on never leaves a reply without them.
-          offerChoices
-            ? refilled([]).then((kept) => {
-                log.info("turn", "Choices written apart from the reply", { kept: kept.length });
-                const shown = forThePc(kept, pcName);
-                // Sent now, so the player can pick one while State Upkeep finishes; the move waits for the Turn to save.
-                if (shown) emit("choices", { choices: shown });
-                return shown;
               })
             : undefined,
         ),

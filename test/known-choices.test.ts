@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
-import { UPKEEP_LIMIT } from "../src/state-upkeep";
 import {
   askedOfDead,
   CHOICES_BUSY_WAIT,
+  CHOICES_LIMIT_MS,
   knownChoices,
   leftBehind,
   leftSent,
@@ -274,7 +274,7 @@ test("the Choices are asked thinking off from the first try, so the player never
   expect(sent.thinkingOff).toBe(true);
   // Kept for a host that takes thinking off and thinks anyway, so it still has time to be asked again.
   expect(sent.thinkingBudget).toBe(1000);
-  expect(sent.thinkingMs).toBeLessThan(UPKEEP_LIMIT.ms / 2);
+  expect(sent.thinkingMs).toBeLessThan(CHOICES_LIMIT_MS / 2);
 });
 
 test("the Choices are told who the PC is and the theme, ahead of the journal, where there are any", async () => {

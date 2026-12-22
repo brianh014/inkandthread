@@ -110,7 +110,7 @@ test("State Upkeep records what the reply showed and the Narrator missed, after 
   expect(log).toContain('"upkeepRefused":1');
   expect(log).not.toContain("Ash's flat");
   // Sent its thinking budget.
-  expect(upkeep.budgets[0]).toBe(1000);
+  expect(upkeep.budgets[0]).toBe(3000);
 });
 
 test("a failed State Upkeep keeps the Narrator's state, and the Turn is saved", async () => {

@@ -186,8 +186,8 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
         </p>
         <p>
           Each dot is one AI: <b>higher</b> writes better, and <b>further left</b> costs less. The line through it runs from its worst play to its best, so a
-          small gap between two AIs can be chance. A Turn costs from about half a cent to three cents here, before pictures. If you're not sure, start with one
-          on the left: you can switch at any time, even in the middle of a story. Press {tool(FullScreenIcon, "Full screen")} to see it larger.
+          small gap between two AIs can be chance. A Turn costs from about a third of a cent to three cents here, before pictures. If you're not sure, start
+          with one on the left: you can switch at any time, even in the middle of a story. Press {tool(FullScreenIcon, "Full screen")} to see it larger.
         </p>
         <BenchChart />
         <h3>Pictures</h3>

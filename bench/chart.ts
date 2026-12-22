@@ -9,6 +9,8 @@ export type ChartResult = {
   mode?: string;
   world?: string;
   thinking: string;
+  /** The level the Narrator's replies went at, which for an AI that must think isn't the Off it was asked for. */
+  thought?: string;
   models: { narrator: string; reviewer: string };
   judge: { plays: { scores: Record<string, { score: number }> }[] } | null;
   plays: Record<string, number>[];
@@ -34,6 +36,8 @@ export type Point = {
   cost: number;
   turnMs: number;
   plays: number;
+  /** Asked to play with thinking off, which it can't turn off. */
+  mustThink?: boolean;
 };
 
 /** What the Narrator writes. Left out: pictures, and the Choices and the state's record, which are the Scribe's. */
@@ -66,11 +70,11 @@ export function charted<R extends ChartResult>(results: R[], rounds: number): R[
  * shortcut: every story's plays are pooled too, so chart Narrators only once they have played the same stories.
  */
 export function points(runs: ChartResult[]): Point[] {
-  const groups = new Map<string, { model: string; setup: string; plays: { score: number; cost: number; turnMs: number }[] }>();
-  for (const { models, thinking, judge, plays } of runs) {
+  const groups = new Map<string, { model: string; setup: string; mustThink: boolean; plays: { score: number; cost: number; turnMs: number }[] }>();
+  for (const { models, thinking, thought = thinking, judge, plays } of runs) {
     const setup = `Thinking ${thinking}, with ${short(models.reviewer)} as the Scribe`;
     const key = `${models.narrator}|${setup}`;
-    const group = groups.get(key) ?? { model: models.narrator, setup, plays: [] };
+    const group = groups.get(key) ?? { model: models.narrator, setup, mustThink: thinking === "off" && thought !== "off", plays: [] };
     groups.set(key, group);
     plays.forEach((flat, at) => {
       const scores = judge?.plays[at]?.scores ?? {};
@@ -81,9 +85,10 @@ export function points(runs: ChartResult[]): Point[] {
   }
   return [...groups.values()]
     .filter(({ plays }) => plays.length)
-    .map(({ model, setup, plays }) => ({
+    .map(({ model, setup, mustThink, plays }) => ({
       model,
       setup,
+      ...(mustThink && { mustThink }),
       score: mean(plays.map((p) => p.score)),
       low: Math.min(...plays.map((p) => p.score)),
       high: Math.max(...plays.map((p) => p.score)),
@@ -102,6 +107,8 @@ const M = { top: 20, right: 30, bottom: 50, left: 56 };
 
 const html = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const seconds = (ms: number) => `${(ms / 1000).toFixed(0)}s`;
+const MUST_THINK = "* Can't turn thinking off, so it was asked to think as little as it can.";
+const starred = (name: string, { mustThink }: Point) => (mustThink ? `${name}*` : name);
 const cents = (cost: number) => `${Number((cost * 100).toPrecision(2))}¢`;
 
 type Box = { left: number; right: number; top: number; bottom: number };
@@ -141,11 +148,11 @@ ${yTicks.map((tick) => `<line class="grid" x1="${M.left}" x2="${W - M.right}" y1
 <text class="axis" transform="translate(16 ${(M.top + H - M.bottom) / 2}) rotate(-90)" text-anchor="middle">Writing, out of 10</text>
 ${all
   .map((p) => {
-    const tip = `${p.model}\nWriting ${p.score.toFixed(1)} (${p.low.toFixed(1)} to ${p.high.toFixed(1)} over ${p.plays} plays)\n${cents(p.cost)} and ${seconds(p.turnMs)} a Turn\n${p.setup}`;
+    const tip = `${p.model}\nWriting ${p.score.toFixed(1)} (${p.low.toFixed(1)} to ${p.high.toFixed(1)} over ${p.plays} plays)\n${cents(p.cost)} and ${seconds(p.turnMs)} a Turn\n${p.setup}${p.mustThink ? `\n${MUST_THINK}` : ""}`;
     return `<g><title>${html(tip)}</title><line class="range" x1="${x(p.cost)}" x2="${x(p.cost)}" y1="${y(p.low)}" y2="${y(p.high)}"/><circle class="dot" cx="${x(p.cost)}" cy="${y(p.score)}" r="7"/><circle class="hit" cx="${x(p.cost)}" cy="${y(p.score)}" r="14"/></g>`;
   })
   .join("\n")}
-${labels(all.map((p) => ({ x: x(p.cost), y: y(p.score), name: short(p.model) }))).join("\n")}
+${labels(all.map((p) => ({ x: x(p.cost), y: y(p.score), name: starred(short(p.model), p) }))).join("\n")}
 </svg>`;
 }
 
@@ -155,7 +162,7 @@ export function chartPage(all: Point[], rounds: number, stories: string[]) {
   const priced = all.filter((p) => p.cost > 0);
   const rows = all.map(
     (p) =>
-      `<tr><td>${html(p.model)}</td><td>${p.score.toFixed(1)}</td><td>${p.low.toFixed(1)} to ${p.high.toFixed(1)}</td><td>${p.cost > 0 ? cents(p.cost) : "unknown"}</td><td>${seconds(p.turnMs)}</td></tr>`,
+      `<tr><td>${html(starred(p.model, p))}</td><td>${p.score.toFixed(1)}</td><td>${p.low.toFixed(1)} to ${p.high.toFixed(1)}</td><td>${p.cost > 0 ? cents(p.cost) : "unknown"}</td><td>${seconds(p.turnMs)}</td></tr>`,
   );
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -178,7 +185,7 @@ ${
     ? `<p>Each AI told ${html(stories.length === 1 ? `the same story (${stories[0]})` : `the same stories (${stories.join(", ")})`)}, ${rounds} Turns long. Higher writes better, further left costs less.</p>
 ${priced.length ? chart(priced) : ""}
 <table><thead><tr><th>AI</th><th>Writing</th><th>Worst to best play</th><th>Cost a Turn</th><th>Time a Turn</th></tr></thead><tbody>${rows.join("")}</tbody></table>
-<p>${html([...new Set(all.map((p) => p.setup))].join("; "))}.</p>`
+<p>${html([...new Set(all.map((p) => p.setup))].join("; "))}.${all.some((p) => p.mustThink) ? ` ${html(MUST_THINK)}` : ""}</p>`
     : "<p>No AI has been compared yet.</p>"
 }
 </body></html>

@@ -259,6 +259,8 @@ type Result = {
   /** Whether the pictures were drawn (--draw), so judged as pictures, or judged from their prompts alone. Absent on older runs. */
   drawn?: boolean;
   thinking: string;
+  /** The level the Narrator's replies really went at, from the log when the run is kept, as an AI that must think refuses Off. */
+  thought?: string;
   seed: number;
   rounds: number;
   runs: number;
@@ -1764,6 +1766,9 @@ ${judgeRules(world)}
 function keep() {
   const folder = args[1];
   const result = readRun(folder);
+  const played = readLogged(join(folder!, "play-1", "inkandthread.log"))("Text reply");
+  const thought = played.find(({ call, model, failed }) => call === "turn" && model === result.models.narrator && !failed)?.thinking;
+  if (typeof thought === "string") result.thought = thought;
   const target = join(RESULTS, result.provider, safe(result.models.narrator), `${basename(folder!)}.json`);
   mkdirSync(dirname(target), { recursive: true });
   // The numbers only: a transcript and log hold the story and stay in the run's folder.

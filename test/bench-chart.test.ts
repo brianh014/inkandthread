@@ -19,6 +19,20 @@ test("a Narrator's runs pool their plays into one point, the best writer first",
   expect(found[0]!.cost).toBeCloseTo(0.04 / 3);
 });
 
+test("an AI that thought though asked not to is starred, and one that didn't is not", () => {
+  const found = points([
+    run("x/must", [7], 0.01, { thinking: "off", thought: "low" }),
+    run("x/can", [6], 0.02, { thinking: "off", thought: "off" }),
+    run("x/old", [5], 0.03),
+  ]);
+  expect(found.map(({ mustThink }) => mustThink)).toEqual([true, undefined, undefined]);
+  const page = chartPage(found, 60, ["Mystery"]);
+  expect(page).toContain("<td>x/must*</td>");
+  expect(page).toContain("<td>x/can</td>");
+  expect(page).toContain("* Can't turn thinking off");
+  expect(chartPage(found.slice(1), 60, ["Mystery"])).not.toContain("turn thinking off");
+});
+
 test("the writing score leaves out pictures, and the Choices and state the Scribe writes", () => {
   const judged = run("x/mimo", [7], 0.01);
   for (const item of ["pictures", "choices", "state"]) judged.judge!.plays[0]!.scores[item] = { score: 1 };

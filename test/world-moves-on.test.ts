@@ -582,6 +582,39 @@ test("a thread whose question play has answered is removed in place of its rewri
   expect(log).toContain('"rewritten":0,"added":1,"removed":1');
 });
 
+test.each([
+  ["names someone of the secrets the player never read of", "He told Lord Varga of the clerk, so he serves him still.", "", true],
+  ["names them once the player has", "He told Lord Varga of the clerk, so he serves him still.", " Lord Varga nods to him.", false],
+  ["only asks the question again", "Whether Pell will go on serving his master.", "", true],
+  ["says part of it is still to come", "Pell has shown his hand, but has not yet chosen.", "", true],
+])("an answer that %s: the thread stays open is %p", async (_, answer, shown, stays) => {
+  const PELL = "Mr Pell burns mills for Lord Varga.";
+  // Four, so a close would leave three and nothing else holds it.
+  const others = ["The tide is wrong.", "The gulls are omens.", "The bells ring wrong."];
+  play(
+    narration(`Ash sees Mr Pell at the quay.${shown}`, { op: "set_scene", location: "The quay", visible_cast: [] }, nextDay()),
+    JSON.stringify({ left: [{ thread: PELL, answer }], plot_threads: [] }),
+    narration("Ash goes home."),
+  );
+  const id = store().create({
+    worldBrief: "A drowned city",
+    pc: { name: "Ash" },
+    opening: {
+      inventory: { wearing: [], carrying: [] },
+      scene: { location: "The library", visibleCast: [] },
+      summary: "",
+      worldRules: [],
+      plotThreads: [PELL, ...others],
+      threadsQuestion: { [PELL]: "Whether Pell goes on serving his master." },
+      worldBible: [{ title: "The miller", keywords: ["Mr Pell"], content: "", alwaysOn: false }],
+    },
+  });
+
+  for (const input of ["I walk to the quay.", "I go home."]) expect((await turn(id, input)).ok).toBe(true);
+
+  expect(store().latestState(id).plotThreads).toEqual(stays ? [PELL, ...others] : others);
+});
+
 test("a null now for a thread the same move's left calls unanswered keeps the thread", async () => {
   const PELL = "Mr Pell means to burn the mill.";
   const [TIDE, GULLS] = ["The tide is wrong.", "The gulls are omens."];

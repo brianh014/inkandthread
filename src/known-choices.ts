@@ -232,16 +232,12 @@ const journalText = (operation: StateOperation) =>
  */
 export function withoutUnread<Operation extends StateOperation>(operations: Operation[], state: State, read: string) {
   const unread = { ...state, summary: "", pcKnown: { facts: [], npcs: [] } };
-  // Loose Ends by the Choices' test, copied runs and the secrets' long words too, as the Choices are built on them and two
-  // copied a thread's plan in names the page had read. shortcut: names and keywords only for facts and summaries, so a secret
-  // in plain words reaches those; match meanings if leaks show there.
-  const leaking = new Set(
-    [true, false].flatMap((journal) => {
-      const notes = operations.filter(({ op }) => JOURNAL.includes(op) && (op === "add_loose_end") !== journal);
-      const leaks = unknownWords(notes.map(journalText), unread, read, journal);
-      return notes.filter((_, index) => leaks[index]!.length > 0);
-    }),
-  );
+  // By names and keywords alone, Loose Ends too: State Upkeep, which writes them, is sent no thread or lore, and the Choices' test of
+  // the secrets' long words dropped "who altered the clause", a mystery's main question, where the page said "changed".
+  // shortcut: a secret in plain words from what people know is left to groundedNotes; match meanings if leaks show there.
+  const notes = operations.filter(({ op }) => JOURNAL.includes(op));
+  const leaks = unknownWords(notes.map(journalText), unread, read, true);
+  const leaking = new Set(notes.filter((_, index) => leaks[index]!.length > 0));
   return operations.filter((operation) => !leaking.has(operation));
 }
 

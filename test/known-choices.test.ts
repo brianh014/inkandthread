@@ -127,16 +127,13 @@ test("a known fact is never dropped for a long word only the secrets hold, as th
   expect(withoutUnread(operations, secret, "Jory says he saw a light down in the crypt. Ossery? Tamsin says: my father.")).toEqual(operations);
 });
 
-test("a Loose End copying a thread's plan in names the page has read is dropped, and one in the page's or the move's words kept", () => {
-  const secret = { ...state, plotThreads: ["Captain Vane suspects Tamsin and means to arrest her at the well tomorrow; she hides a letter in her saddle."] };
+test("a Loose End is dropped for a name only the secrets hold, never for a word of theirs, as State Upkeep is sent no secret", () => {
+  const secret = { ...state, plotThreads: ["Ossery altered the will, and hides the ledger under the well."] };
   const operations = [
-    { op: "add_loose_end", loose_end: "Vane means to arrest Tamsin at the well tomorrow." },
-    { op: "add_loose_end", loose_end: "Tamsin is carrying something in her saddle." },
-    { op: "add_loose_end", loose_end: "Why does Captain Vane watch Tamsin?" },
-    { op: "add_loose_end", loose_end: "What did Tamsin bury by the well?" },
+    { op: "add_loose_end", loose_end: "Learn who altered the will." },
+    { op: "add_loose_end", loose_end: "Ask Ossery about the will." },
   ] as Parameters<typeof withoutUnread>[0];
-  const read = "Captain Vane watches Tamsin at the well.\nI ask Tamsin what she buried.";
-  expect(withoutUnread(operations, secret, read)).toEqual(operations.slice(2));
+  expect(withoutUnread(operations, secret, "Someone changed the will after it was signed.")).toEqual(operations.slice(0, 1));
 });
 
 test("a Journal entry naming a many-word name or keyword is kept when the player has read the word that tells it apart", () => {

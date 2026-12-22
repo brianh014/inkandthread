@@ -36,8 +36,9 @@ export const MOVE_EVERY = 5;
 // alone let rewrites grow each move until most of a run's moves were refused.
 const THREAD_WORDS = 64;
 // An answer that says it is none: opening so, saying so anywhere, or only a word for nothing, as "Nothing was taken" is an answer.
+// The question asked again and one answered in part are none too, as 24 of 110 threads closed in kept plays were by such answers.
 const NO_ANSWER =
-  /^(?:not yet|not answered|unanswered|still open|still unanswered|open|no answer|undecided|unresolved|pending|unknown|unclear)\b|\b(?:yet to (?:be )?answer|has yet to|remains? (?:open|unanswered|unsettled)|(?:has|have) not (?:yet )?been (?:answered|settled)|not (?:yet )?(?:answered|settled))\b|^(?:none|nothing|null|n\/a)\W*$/i;
+  /^(?:not yet|not answered|unanswered|still open|still unanswered|open|no answer|undecided|unresolved|pending|unknown|unclear)\b|\b(?:yet to (?:be )?answer|has yet to|remains? (?:open|unanswered|unsettled)|(?:has|have) not (?:yet )?been (?:answered|settled)|not yet|not (?:answered|settled)|(?:partly|half) answered)\b|^(?:whether|partly)\b|\?\W*$|^(?:none|nothing|null|n\/a)\W*$/i;
 // A move adds a thread only while fewer than this many are open.
 const OPEN_THREADS = 3;
 // It runs while the player reads; past this, the next Turn stops waiting and the world stays where it was.
@@ -697,12 +698,26 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     // An answer that says it is none is null, as one written "Not yet answered" would close the thread.
     answer: z.preprocess((answer) => (typeof answer === "string" && NO_ANSWER.test(answer.trim()) ? null : (answer ?? null)), z.string().trim().nullable()),
   });
+  // Whether an answer names someone or somewhere of the secrets the player has read no name of, so what settled it was never on the
+  // page: a mystery's forger lost his thread while he talked with the PC, for a report to his master the player had never heard of.
+  // By a name's last two words, as a title or a read family name ("Chancellor Lu Chengming", "Nie Yuzhen") tells nothing alone.
+  const offPage = (answer: string) =>
+    [...answer.matchAll(new RegExp(NAME_RUN, "gu"))].some(([name]) =>
+      name
+        .split(/\s+/)
+        .slice(-2)
+        .every((word) => mentions(secrets, word, "u") && !mentions(pcKnew, word, "u")),
+    );
   let answersUntaken = 0;
   let answersHeld = 0;
+  let answersOffPage = 0;
   const heldBefore = heldOnce.get(id) ?? new Set<string>();
   let heldNow: string[] = [];
   let heldAgain = 0;
-  const movesOf = ({ left, plot_threads }: { left: z.infer<typeof Answered>[]; plot_threads: ThreadMove[] }) => {
+  const movesOf = ({ left: given, plot_threads }: { left: z.infer<typeof Answered>[]; plot_threads: ThreadMove[] }) => {
+    const left = given.map((entry) => (entry.answer && offPage(entry.answer) ? { ...entry, answer: null } : entry));
+    // The last reply's count, as answersHeld is.
+    answersOffPage = left.filter(({ answer }, index) => answer !== given[index]!.answer).length;
     // Never a thread with no question yet, as one was closed by an answer to nothing.
     const answered = [
       ...new Set(left.map(({ thread, answer }) => (answer && closestThread(plotThreads, thread)) || "").filter((thread) => threadsQuestion[thread])),
@@ -1278,6 +1293,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       ...(overthought && { overthought }),
       ...(answersUntaken > 0 && { answersUntaken }),
       ...(answersHeld > 0 && { answersHeld }),
+      ...(answersOffPage > 0 && { answersOffPage }),
       // Answers closing a thread an earlier move held open for its deed.
       ...(holds.again > 0 && { heldOnce: holds.again }),
       ...(kept.some(({ thread, truth }) => thread !== null && truth !== null) && {

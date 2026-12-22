@@ -50,7 +50,7 @@ import {
 } from "./state-applier";
 import { duePlan, nearPc, offeredEarlier, PAST_HOURS, planOffered, replyBefore } from "./due-plans";
 import { countWords, withinLimit } from "./limits";
-import { knownChoices, leftSent, secretWords, unreadIn, withoutLeftBehind, withoutTheDead, withoutUnread, writeChoices } from "./known-choices";
+import { EVERYDAY, knownChoices, leftSent, secretWords, unreadIn, withoutLeftBehind, withoutTheDead, withoutUnread, writeChoices } from "./known-choices";
 import { estimateTokens, wholeWord } from "./lore-activation";
 import { type Upkeep, upkeepOperations } from "./state-upkeep";
 import { keepSummary, summaryDue } from "./story-summary";
@@ -2119,16 +2119,18 @@ export function groundedNotes<Operation extends StateOperation>(
     add_loose_end: looseEnds.filter((end) => !gone.has(end)),
   };
   // Someone or somewhere a fact names that the one held doesn't, as "Pei Yuan brought the struck sheet" was dropped as a repeat of
-  // "the sheet came already struck". Not the PC, whom facts name at will, and a sentence's first word only if it is someone's name.
-  // Facts only, as about half the Loose Ends this would keep were repeats.
-  const people = npcs.flatMap(({ name }) => name.split(/\s+/));
-  const namesNew = (fact: string, other: string) =>
-    [...fact.matchAll(/(?<!\p{L})\p{Lu}\p{L}+/gu)].some(
-      ({ 0: word, index }) =>
-        !TITLES.has(word.toLowerCase()) &&
-        !wholeWord(word, "iu").test(`${other} ${pcName}`) &&
-        (people.includes(word) || !/(?:^|[.!?:]\s+)["“‘']?$/u.test(fact.slice(0, index))),
-    );
+  // "the sheet came already struck". Someone met by any name that is theirs alone, and any other capitalised word but one opening a
+  // sentence, a day or a month. Never the PC, whom facts name at will. Facts only, as about half the Loose Ends this kept were repeats.
+  const people = npcs.map(({ name }) => nameForms(name).filter((form) => findNamed(npcs, form)?.name === name));
+  const met = [pcName, ...npcs.map(({ name }) => name)].join(" ");
+  const namesNew = (fact: string, other: string) => {
+    const holds = (text: string, word: string, flags = "iu") => wholeWord(word, flags).test(text);
+    if (people.some((names) => names.some((name) => holds(fact, name, "u")) && !names.some((name) => holds(other, name)))) return true;
+    // Without the stop of "Mr.", which would have the name after it open a sentence.
+    const untitled = fact.replace(/(\p{L}+)\.(?=\s)/gu, (stopped, word: string) => (TITLES.has(word.toLowerCase()) ? word : stopped));
+    const words = untitled.match(/(?<!\p{L}|[.!?:;"“”‘(]\s*|^[\s"“‘]*)\p{Lu}\p{L}+/gu) ?? [];
+    return words.some((word) => !TITLES.has(word.toLowerCase()) && !EVERYDAY.has(word.toLowerCase()) && !holds(`${other} ${met}`, word));
+  };
   const added = { add_known_fact: 0, add_loose_end: 0 };
   const dropped = { secret: upkept.length - told.length, repeated: 0, overMost: 0 };
   let redated = 0;

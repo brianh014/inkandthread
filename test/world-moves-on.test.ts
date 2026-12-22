@@ -588,6 +588,7 @@ test.each([
   ["names the player's own word for a thing the secrets open on", "Both saw it: Pell is hanged.", " They both saw Pell hanged.", false],
   ["only asks the question again", "Whether Pell will go on serving his master.", "", true],
   ["ends by saying it is unanswered", "Pell named the buyer; whether he will go further is unanswered.", "", true],
+  ["tells of something else unanswered", "Pell was hanged after his letters went unanswered.", "", false],
   ["says part of it is still to come", "Pell has shown his hand, but has not yet chosen.", "", true],
   ["tells what someone else does not yet know", "Pell was hanged, though his wife does not yet know.", "", false],
 ])("an answer that %s: the thread stays open is %p", async (_, answer, shown, stays) => {
@@ -1166,6 +1167,27 @@ test("a thread whose own plan falls due isn't removed by a null now in the same 
     expect((await turn(id, "I wait on.")).ok).toBe(true);
   }, "info");
 
+  expect(store().latestState(id).plotThreads).toContain(THIEF);
+});
+
+test("a thread held open once for a rewrite is still held when its own deed falls due", async () => {
+  const left = [{ thread: THIEF, answer: "The thief robbed the library stacks for the ledger." }];
+  const rewrite = { ...change(THIEF, "The thief oils his lantern."), plan: null, plan_in_hours: null };
+  play(
+    narration("Ash waits.", hoursOn(4, "noon")),
+    JSON.stringify({ left, plot_threads: [rewrite] }),
+    narration("Ash waits on.", hoursOn(6, "dusk")),
+    JSON.stringify({ left, plot_threads: [change(THIEF, null)] }),
+    narration("Ash waits still."),
+  );
+  const id = planned(14, undefined, { threadsQuestion: { [THIEF]: "Whether the thief gets the ledger." } });
+
+  const log = await logOf(async () => {
+    for (const input of ["I wait.", "I wait on.", "I wait still."]) expect((await turn(id, input)).ok).toBe(true);
+  }, "info");
+
+  expect(log).toContain('"answersRewritten":1');
+  expect(log).toContain('"answersHeld":1');
   expect(store().latestState(id).plotThreads).toContain(THIEF);
 });
 

@@ -39,7 +39,7 @@ const THREAD_WORDS = 64;
 // An answer that says it is none: opening so, saying so anywhere, or only a word for nothing, as "Nothing was taken" is an answer.
 // The question asked again and one answered in part are none too, as 24 of 110 threads closed in kept plays were by such answers.
 const NO_ANSWER =
-  /^(?:not yet|not answered|still open|open|no answer|undecided|unresolved|pending|unknown|unclear)\b|\b(?:yet to (?:be )?answer|has yet to|remains? (?:open|unsettled)|unanswered|(?:has|have) not (?:yet )?been (?:answered|settled)|(?:has|have) not yet|not (?:yet )?(?:answered|settled)|(?:partly|half) answered)\b|^whether\b(?! or not)|^partly\W*[.:,;—]|\?\W*$|^(?:none|nothing|null|n\/a)\W*$/i;
+  /^(?:not yet|not answered|unanswered|still open|open|no answer|undecided|unresolved|pending|unknown|unclear)\b|\b(?:yet to (?:be )?answer|has yet to|remains? (?:open|unsettled)|(?:is|are|still|left|remains?) unanswered|(?:has|have) not (?:yet )?been (?:answered|settled)|(?:has|have) not yet|not (?:yet )?(?:answered|settled)|(?:partly|half) answered)\b|^whether\b(?! or not)|^partly\W*[.:,;—]|\?\W*$|^(?:none|nothing|null|n\/a)\W*$/i;
 // A move adds a thread only while fewer than this many are open.
 const OPEN_THREADS = 3;
 // It runs while the player reads; past this, the next Turn stops waiting and the world stays where it was.
@@ -77,12 +77,14 @@ const repliesSince = new Map<string, number>();
 const unread = new Map<string, number>();
 
 /**
- * The threads each Save's moves have held open once, for a due deed or a rewrite, so an answer to one closes it at the next. Never cleared, as
+ * The threads each Save's moves have held open once for a due deed, and apart from those once for a rewrite (asRewritten), so an
+ * answer to one closes it at the next, and one held for a rewrite is still held when its deed falls due. Never cleared, as
  * a move that held none (one overthought) would let the next hold again, and a thread held each move stayed open 31 rounds.
  * shortcut: in memory like movedAt, so after a restart, or a truth a Turn amended, a thread is held once more, and
  * after a Revert past a hold it isn't held again; store it if that shows.
  */
 const heldOnce = new Map<string, Set<string>>();
+const asRewritten = (thread: string) => `rewritten: ${thread}`;
 
 /** A Revert or a replaced response drops what a failed move left unread, which may be gone or read since. */
 export const forgetUnread = (id: string) => unread.delete(id);
@@ -734,7 +736,7 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     // Nor, once, one the same reply gives a new now, as it means the thread to go on: of 19 such answers in kept plays, 11 told of a
     // thread still open ("Play has answered nothing of it"), a mystery's forger among them. One truly answered closes at the next.
     const rewritten = (thread: string) =>
-      !heldBefore.has(thread) &&
+      !heldBefore.has(asRewritten(thread)) &&
       plot_threads.some(
         ({ thread: of, truth, now }) => now?.trim() && now.trim() !== threadsNow[thread]?.trim() && closestThread(plotThreads, of ?? truth ?? "") === thread,
       );
@@ -744,8 +746,8 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     // shortcut: the last reply's count, as answersUntaken is, which a re-ask whose first reply's moves are kept can miss; take it from the kept reply if it misleads.
     answersHeld = held.filter(fellNow).length;
     answersRewritten = held.length - answersHeld;
-    heldNow = held;
-    heldAgain = closed.filter((thread) => heldBefore.has(thread)).length;
+    heldNow = held.flatMap((thread) => [...(fellNow(thread) ? [thread] : []), ...(rewritten(thread) ? [asRewritten(thread)] : [])]);
+    heldAgain = closed.filter((thread) => heldBefore.has(thread) || heldBefore.has(asRewritten(thread))).length;
     // Not a null now for a thread the same reply's left says play has yet to answer, as MiMo wrote null for threads it left unchanged and two were lost.
     const unanswered = left.filter(({ answer }) => !answer).map(({ thread }) => closestThread(plotThreads, thread));
     // Nor a null now for a held thread, which would remove it in the same move all the same.

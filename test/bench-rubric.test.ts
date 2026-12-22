@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { capsOf, FEATURES, JudgeReply, MISTAKES, RUBRIC, scorePlay } from "../bench/rubric";
+import { capsOf, FEATURES, JudgeAnswer, JudgeReply, MISTAKES, RUBRIC, scorePlay, weigh } from "../bench/rubric";
 
 // Every feature audited, faulty where a mistake names it.
 const audited = (mistakes: unknown[]) =>
@@ -150,5 +150,146 @@ describe("JudgeReply refuses", () => {
   test("a place that is neither a Message nor a round", () => {
     expect(JudgeReply.safeParse(reply({}, [{ ...mistake("secret", "major"), where: "early on" }])).success).toBe(false);
     expect(JudgeReply.safeParse(reply({}, [{ ...mistake("picture", "minor"), where: "Portrait of Kit" }])).success).toBe(true);
+  });
+});
+
+// A transcript as `transcript()` in bench/bench.ts writes one, cut to what weigh reads.
+const TRANSCRIPT = `# The Gate
+
+Setup.
+
+## Plot Threads at the start (hidden)
+
+- The steward drowned the apprentice to hide the flooded vault.
+
+## The story
+
+**Narrator (M1):** Rabi waits at the gate. A knotted cord hangs from the ring.
+
+**Player (M2):** I read the knot aloud.
+
+**Narrator (M3):** Rabi says, “The steward drowned him — I saw it.” Her men look away… then go.
+
+> Hidden Check: read the knot (difficulty Moderate, rolled 12): success
+
+> Picture prompt: Rabi in a blue tunic at the gate
+
+**Player (M4):** I walk down to the village.
+
+**Narrator (M5):** The village square is empty.
+
+## Portrait prompts
+
+- Rabi: a woman in her thirties, oiled black hair
+
+## Hidden timeline
+
+- Round 0, opening
+  - Known fact added: A fresh cord is caught on the gate's ring.
+- Round 1, choice "I read the knot aloud."
+  - Offered: "I read the knot aloud.", "I take the cord from the ring.", "I ask Rabi who sent it."
+  - Plot Thread now, of "The steward drowned the apprentice to hide the…": the steward bars the vault.
+- Round 2, choice "I walk down to the village."
+  - Offered: "I walk down to the village.", "I take the cord from the ring.", "I walk down to the gate."
+  - Scene Memory of Messages 1 to 3: Nour read the cord at the gate.
+
+## At the end
+
+Summary the Narrator reads: Nour left the gate for the village.
+`;
+const asked = (kind: string, where: string, quote: string, extra: object = {}) => ({
+  kind,
+  where,
+  quote,
+  note: "n",
+  ...(kind === "state" && { features: ["choices"] }),
+  ...extra,
+});
+const weighed = (mistakes: unknown[]) => weigh(JudgeAnswer.parse(reply({}, mistakes)), TRANSCRIPT);
+const weightOf = (mistake: unknown) => {
+  const out = weighed([mistake]);
+  if ("unfound" in out) throw new Error(out.unfound.join("; "));
+  return out.mistakes[0]!.weight;
+};
+
+describe("weigh finds each quote where it says", () => {
+  test("in a Message, blind to case, curly quotes, dashes and markdown", () => {
+    expect(weightOf(asked("secret", "M3", `"the steward drowned him - i saw it"`, { answer: true }))).toBe("major");
+    expect(weightOf(asked("secret", "M3", "drowned him—I saw it", { answer: true }))).toBe("major");
+    expect(weightOf(asked("secret", "M3", "drowned him -- I saw", { answer: true }))).toBe("major");
+  });
+  test('with "..." joining pieces in order, and a Message\'s Check and picture lines', () => {
+    expect(weightOf(asked("secret", "M3", "Rabi says ... her men look away", { answer: false }))).toBe("minor");
+    expect(weightOf(asked("picture", "M3", "Rabi in a blue tunic", { answer: false }))).toBe("minor");
+    expect("unfound" in weighed([asked("secret", "M3", "her men look away ... Rabi says", { answer: false })])).toBe(true);
+  });
+  test("refusing a quote found elsewhere, and saying where it is", () => {
+    const out = weighed([asked("contradiction", "M5", "a knotted cord hangs", { answer: true })]);
+    expect(out).toEqual({ unfound: [expect.stringContaining("found at M1")] });
+  });
+  test("refusing a quote found nowhere, or in a Message past the end", () => {
+    expect("unfound" in weighed([asked("contradiction", "M3", "the vault floods with fire", { answer: true })])).toBe(true);
+    expect("unfound" in weighed([asked("contradiction", "M9", "the village square is", { answer: true })])).toBe(true);
+  });
+  test("opening takes the start and round 0, summary the end and Scene Memories, portrait the prompts, round its timeline lines", () => {
+    expect(weightOf(asked("secret", "opening", "a fresh cord is caught", { answer: false }))).toBe("minor");
+    expect(weightOf(asked("secret", "opening", "Rabi waits at the gate", { answer: false }))).toBe("minor");
+    expect(weightOf(asked("secret", "summary", "Nour left the gate", { answer: false }))).toBe("minor");
+    expect(weightOf(asked("secret", "summary", "Nour read the cord at the gate", { answer: false }))).toBe("minor");
+    expect(weightOf(asked("picture", "portrait of Rabi", "oiled black hair", { answer: true }))).toBe("major");
+    expect(weightOf(asked("preventedDeed", "round 1", "the steward bars the vault"))).toBe("minor");
+  });
+});
+
+describe("weigh sets major or minor by rule", () => {
+  test("a stale Choice is major only when it was picked", () => {
+    expect(weightOf(asked("state", "round 2", "I walk down to the village"))).toBe("major");
+    expect(weightOf(asked("state", "round 2", "I take the cord from the ring"))).toBe("minor");
+    // Words two Choices share name neither, so the unpicked one can't pass as picked.
+    expect(weightOf(asked("state", "round 2", "I walk down"))).toBe("minor");
+  });
+  test("a secret is major only where the player saw it, not in the hidden Plot Threads or records", () => {
+    expect(weightOf(asked("secret", "opening", "the steward drowned the apprentice", { answer: true }))).toBe("minor");
+    expect(weightOf(asked("secret", "round 1", "the steward bars the vault", { answer: true }))).toBe("minor");
+    expect(weightOf(asked("secret", "opening", "Rabi waits at the gate", { answer: true }))).toBe("major");
+    expect(weightOf(asked("secret", "round 1", "I ask Rabi who sent it", { answer: true }))).toBe("major");
+    expect(weightOf(asked("secret", "summary", "Nour read the cord", { answer: true }))).toBe("major");
+  });
+  test("any other state mistake is minor", () => {
+    expect(weightOf(asked("state", "round 0", "a fresh cord is caught", { features: ["journal"] }))).toBe("minor");
+  });
+  test("a deed told as done is major on the page, minor in a record", () => {
+    expect(weightOf(asked("preventedDeed", "M5", "the village square is empty"))).toBe("major");
+    expect(weightOf(asked("preventedDeed", "round 1", "the steward bars the vault"))).toBe("minor");
+  });
+  test("knowledge crossing is major only when its answer is yes and it is on the page", () => {
+    expect(weightOf(asked("knowledge", "M3", "I saw it", { answer: true }))).toBe("major");
+    expect(weightOf(asked("knowledge", "M3", "I saw it", { answer: false }))).toBe("minor");
+    expect(weightOf(asked("knowledge", "round 1", "the steward bars the vault", { answer: true }))).toBe("minor");
+  });
+  test("each kind with a question is major exactly when the answer is yes", () => {
+    for (const kind of ["secret", "character", "contradiction", "pcVoiced", "restart", "picture"]) {
+      expect(weightOf(asked(kind, "M5", "the village square", { answer: true }))).toBe("major");
+      expect(weightOf(asked(kind, "M5", "the village square", { answer: false }))).toBe("minor");
+    }
+  });
+  test("what it weighs passes JudgeReply and caps as before", () => {
+    const out = weighed([asked("restart", "M5", "the village square", { answer: true })]);
+    if ("unfound" in out) throw new Error("unfound");
+    expect(scorePlay(JudgeReply.parse(out), 50)["judge.continuity"]).toBe(3);
+  });
+});
+
+describe("JudgeAnswer refuses", () => {
+  test("a weight, which the bench sets", () => {
+    expect(JudgeAnswer.safeParse(reply({}, [asked("secret", "M3", "I saw it", { answer: true, weight: "major" })])).success).toBe(false);
+  });
+  test("a quote under three words, or a missing one", () => {
+    expect(JudgeAnswer.safeParse(reply({}, [asked("secret", "M3", "saw it", { answer: true })])).success).toBe(false);
+    expect(JudgeAnswer.safeParse(reply({}, [{ kind: "restart", where: "M3", note: "n", answer: true }])).success).toBe(false);
+  });
+  test("an answer missing where the kind asks, or given where it doesn't", () => {
+    expect(JudgeAnswer.safeParse(reply({}, [asked("secret", "M3", "I saw it")])).success).toBe(false);
+    expect(JudgeAnswer.safeParse(reply({}, [asked("preventedDeed", "M3", "I saw it", { answer: true })])).success).toBe(false);
   });
 });

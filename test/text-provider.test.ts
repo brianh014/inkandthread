@@ -362,6 +362,36 @@ test.each([
   expect(provider.requests[0]!.body.provider).toEqual(expected);
 });
 
+// Every other test's request, on a fresh install's Settings, is the proof flex is off unless chosen.
+test("flex is asked for only when chosen, keeps to a named host, and goes at the usual tier when refused", async () => {
+  const full = () => new Response(JSON.stringify({ error: { code: 429, message: "No flex capacity" } }), { status: 429 });
+  play([narrated("Rain."), narrated("Rain."), full(), narrated("Rain.")], schemaModel, scriptedDice(), true);
+  const settings = settingsStore(join(folder.path, "settings.json"));
+  const ask = () => textProvider(settings)([{ role: "user", content: "Hello" }], { signal: new AbortController().signal, onText: () => {} });
+
+  await ask();
+  settings.update({ textHost: "xiaomi", textHostFallback: false, textFlex: true });
+  await ask();
+  await ask();
+
+  expect(provider.requests.map(({ body }) => [body.service_tier, body.provider])).toEqual([
+    [undefined, {}],
+    ["flex", { only: ["xiaomi"] }],
+    ["flex", { only: ["xiaomi"] }],
+    [undefined, { order: ["xiaomi"], allow_fallbacks: false }],
+  ]);
+});
+
+test("NanoGPT is asked for flex, and a server that may not know the field never is", async () => {
+  play([narrated("Rain."), narrated("Rain.")]);
+  const settings = settingsStore(join(folder.path, "settings.json"));
+  for (const textBaseUrl of [provider.nanoGptUrl, provider.baseUrl]) {
+    settings.update({ textBaseUrl, textModel: "fake/model", textFlex: true });
+    await textProvider(settings)([{ role: "user", content: "Hello" }], { signal: new AbortController().signal, onText: () => {} });
+  }
+  expect(provider.requests.map(({ body }) => body.service_tier)).toEqual(["flex", undefined]);
+});
+
 test("a server with no schema mode isn't sent routing it may not know", async () => {
   play([narrated("Rain.")], { data: [{ id: "fake/model" }] });
   const id = await app.createSave();
@@ -545,9 +575,10 @@ test("every reply is sent with the token limit from Settings", async () => {
   expect(provider.requests.map(({ body }) => body.max_tokens)).toEqual([16_000, 4000]);
 });
 
-test("OpenRouter is sent the Thinking level only once the player picks one, and only for a model that takes it", async () => {
+test("OpenRouter is sent no Thinking level at The model's own, only once the player picks one, and only for a model that takes it", async () => {
   const thinking = { data: [{ id: "fake/model", supported_parameters: ["structured_outputs", "reasoning"] }] };
   play([narrated("Rain."), narrated("Sleet.")], thinking, scriptedDice(), true);
+  settingsStore(join(folder.path, "settings.json")).update({ textThinking: "default" });
   const id = await app.createSave();
   await app.post(`/saves/${id}/turns`, { input: "I wait." });
   settingsStore(join(folder.path, "settings.json")).update({ textThinking: "low" });
@@ -564,6 +595,30 @@ test("the player's Thinking Off asks the Narrator's model to think not at all", 
   await app.post(`/saves/${id}/turns`, { input: "I wait." });
 
   expect(provider.requests.map(({ body }) => body.reasoning)).toEqual([{ enabled: false }]);
+});
+
+test("at Off, a model that must think is asked for the least it takes, not left to its own default, which can be its most", async () => {
+  const thinking = { data: [{ id: "fake/model", supported_parameters: ["reasoning"] }] };
+  const said = [delta("Hello."), "data: [DONE]\n\n"];
+  const refused = () => new Response(JSON.stringify({ error: { message: "Reasoning is mandatory" } }), { status: 400 });
+  play([refused(), said, said, refused(), refused(), said], thinking, scriptedDice(), true);
+  const settings = settingsStore(join(folder.path, "settings.json"));
+  settings.update({ textThinking: "off" });
+  const send = (provide: TextProvider) => provide([{ role: "user", content: "Hi" }], { onText: () => {}, signal: new AbortController().signal });
+  const provide = textProvider(settings);
+  await send(provide);
+  await send(provide);
+  // A model that won't take Low either.
+  await send(textProvider(settings));
+
+  expect(provider.requests.map(({ body }) => body.reasoning)).toEqual([
+    { enabled: false },
+    { effort: "low" },
+    { effort: "low" },
+    { enabled: false },
+    { effort: "low" },
+    { effort: "medium" },
+  ]);
 });
 
 test("an OpenRouter model list that doesn't answer is asked again, so the Thinking level isn't lost until a restart", async () => {

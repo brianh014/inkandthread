@@ -225,6 +225,11 @@ test("the reviewer uses its own model, Thinking, and its own server and key only
   expect(reviewerSettings(store).read()).toMatchObject({ textRouting: "latency" });
   store.update({ reviewRouting: "price" });
   expect(reviewerSettings(store).read()).toMatchObject({ textRouting: "price" });
+  // Its flex is its own, as the Narrator's is no choice for another model.
+  store.update({ textFlex: true });
+  expect(reviewerSettings(store).read().textFlex).toBe(false);
+  store.update({ reviewFlex: true, textFlex: false });
+  expect(reviewerSettings(store).read().textFlex).toBe(true);
   store.update({ reviewHost: "", reviewSameProvider: false, reviewBaseUrl: "https://nano-gpt.com/api/v1", reviewApiKey: "review-key" });
   expect(reviewerSettings(store).read()).toMatchObject({ textBaseUrl: "https://nano-gpt.com/api/v1", textApiKey: "review-key", textHost: "" });
   store.update({ reviewBaseUrl: "https://openrouter.ai/api/v1", reviewHost: "z-ai", reviewHostFallback: false });

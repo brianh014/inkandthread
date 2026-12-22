@@ -24,8 +24,8 @@
 //   bun bench counts <run, play or Saves folder> [--phrase "I'll not"]...   what code counts on each play's page (repeats,
 //                                      word limits, speech, Checks...) overall and by thirds, from a copy of its Save, with the
 //                                      words its replies lean on; a run records the same numbers in result.json as text.*
-//   bun bench chart [--rounds N]       the kept, judged, drawn Choices runs of one length (120) as charts, with a pick of bench
-//                                      version, score and story, to bench/charts/bench-chart.html
+//   bun bench chart [--rounds N]       how well each Narrator writes against what a Turn costs, from the kept, judged Choices runs of
+//                                      one length (60) and bench version, to bench/charts/bench-chart.html and the app's copy
 //   bun bench live --label <name> --turns N [--world <file> | --random [--theme <name>] | --from <Saves folder> --world <its world>] [--draw] [--yes]
 //                                opens one story for an agent to play Turn by Turn, steering it by what it reads (bench/LIVE.md);
 //                                kept in bench/live, graded apart, and never in the table or charts
@@ -41,7 +41,9 @@
 //   --host <provider>   pins the OpenRouter provider (DeepInfra, say) with no fallback, on the copy only, for the Narrator and
 //                       a Scribe on the same server.
 //   --reviewer-anywhere  leaves the Scribe unpinned, on the same server, for a Scribe the Narrator's host doesn't offer.
-//   --review-thinking <same|default|low|medium|high>   the Scribe's Thinking, on the copy only.
+//   --reviewer-host <provider>   pins the Scribe to a provider of its own with no fallback, where the Narrator's doesn't offer it.
+//   --thinking <off|default|low|medium|high>   the Narrator's Thinking, on the copy only.
+//   --review-thinking <same|off|default|low|medium|high>   the Scribe's Thinking, on the copy only.
 // Each result and transcript header records the host.
 //   --memory-ceiling <tokens>   folds Scene Memories past this many tokens rather than the app's, so a story the bench can
 //                               afford folds (ticket 130); --memory-drop, its control, drops them rather than folding them.
@@ -81,12 +83,12 @@ import { askForJson, type TextProvider, worldMoved } from "../src/turn-engine";
 import { factsChecked } from "../src/loose-ends-check";
 import { gistDue, nextGist } from "../src/memory-gists";
 import { ageOf, CallbackSet, callbackTable, flips, type Played, passes, reachOf, strings, tally, toJudge, Verdicts } from "./callbacks";
-import { chartPage } from "./chart";
+import { charted, chartPage, points } from "./chart";
 import { liveFile, livePlay, randomStory, sendAction } from "./live";
 import { pictures } from "./pictures";
 import { upkeepSet } from "./upkeep-set";
 import { resultFiles } from "./result-files";
-import { capsOf, GENRES, type GenreKey, JUDGE_RULES, JudgeReply, MISTAKES, RUBRIC, RUBRIC_VERSION, scorePlay } from "./rubric";
+import { capsOf, GENRES, type GenreKey, JUDGE_RULES, JudgeAnswer, type JudgeReply, MISTAKES, RUBRIC, RUBRIC_VERSION, scorePlay, weigh } from "./rubric";
 import { keptBeside, pastRunFor } from "./estimate";
 import { knowsChanges, stateFaults } from "./state-checks";
 import { NEAR_MISS, difficultyRank, leanWords, phraseRate, readLogged, textCounts } from "./text-counts";
@@ -98,10 +100,10 @@ const BENCH = import.meta.dir;
 const DEFAULT_WORLD = "adventure.json";
 // The app's version, then the iteration on it: bump the iteration whenever the prompts, the rubric, a world or how a Turn is
 // checked and retried change, and start it again at 1 when the app's version changes. A chart compares only runs of one version.
-const BENCH_ITERATION = 35;
+const BENCH_ITERATION = 36;
 const BENCH_VERSION = `${VERSION}.${BENCH_ITERATION}`;
-// The length a chart compares, as a longer story scores differently; runs of another length are left out.
-const CHART_ROUNDS = 120;
+// The length the chart compares, the shortest that ranks Narrators by craft (3 plays each, ticket 282); runs of another length are left out.
+const CHART_ROUNDS = 60;
 // --fake plays on the stand-in models, free and offline, to try the bench itself; its numbers say nothing of a real Narrator.
 const fake = process.argv.includes("--fake");
 // --draw draws on local ComfyUI, which costs nothing per picture; a paid image API is never drawn on.
@@ -246,6 +248,8 @@ type Result = {
   /** The OpenRouter provider the Narrator's calls were pinned to (--host or the Settings copy's own), with no fallback when `hostFallback` is false. Absent when unpinned. */
   host?: string;
   hostFallback?: boolean;
+  /** The Scribe's own pinned provider (--reviewer-host), with no fallback. */
+  reviewerHost?: string;
   /** Seeded Choices, or typed moves from a moves file, which runs compare only within. */
   mode?: string;
   /** Plays that failed and were left out, when any did; `runs` then counts only those kept. */
@@ -255,6 +259,8 @@ type Result = {
   /** Whether the pictures were drawn (--draw), so judged as pictures, or judged from their prompts alone. Absent on older runs. */
   drawn?: boolean;
   thinking: string;
+  /** The level the Narrator's replies really went at, from the log when the run is kept, as an AI that must think refuses Off. */
+  thought?: string;
   seed: number;
   rounds: number;
   runs: number;
@@ -1124,11 +1130,24 @@ const judgeRules = (world = readWorld()) => {
     : "";
   return [JUDGE_RULES, required, world.judge].filter(Boolean).join("\n");
 };
-/** The judge's reply for a world, with its genres' scores required. */
-const judgeReplyFor = (world: z.infer<typeof World>) => {
+/** The judge's reply for a world, with its genres' scores required; given the play's transcript, with every quote where it says. */
+const judgeAnswerFor = (world: z.infer<typeof World>, transcript?: string) => {
   const genres = genresOf(world);
-  return JudgeReply.refine((reply) => genres.every((key) => reply[key]), `every play of this world needs ${genres.join(" and ")}`);
+  const answer = JudgeAnswer.refine((reply) => genres.every((key) => reply[key]), `every play of this world needs ${genres.join(" and ")}`);
+  return transcript === undefined
+    ? answer
+    : answer.superRefine((reply, context) => {
+        const weighed = weigh(reply, transcript);
+        if ("unfound" in weighed) context.addIssue({ code: "custom", message: weighed.unfound.join("; ") });
+      });
 };
+/** Each play's reply weighed against its transcript, or the command stops naming every quote not where it says, in every play. */
+function weighAll(answers: JudgeAnswer[], transcripts: string[], plays: string[]) {
+  const weighed = answers.map((answer, at) => weigh(answer, transcripts[at]!));
+  const unfound = weighed.flatMap((out, at) => ("unfound" in out ? out.unfound.map((line) => `${plays[at]}: ${line}`) : []));
+  if (unfound.length) fail(`Every mistake's quote must be at the place its where names. Fix these and save again:\n${unfound.join("\n")}`);
+  return weighed as JudgeReply[];
+}
 
 /** One play, in a process of its own, as the log is one file per process. Started only by `run`, which reads its play.json. */
 async function playOne() {
@@ -1218,8 +1237,8 @@ function setUp(world?: Pick<z.infer<typeof World>, "modelInstructions" | "imageI
   if (chosen.narrator) settings.update({ textModel: chosen.narrator });
   if (flag("--narrator-only")) settings.update({ reviewOtherModel: false });
   if (chosen.reviewer) settings.update({ reviewOtherModel: true, reviewModel: chosen.reviewer });
-  // The Scribe follows the Narrator's host and routing, as --host and the result record only that one, and a host saved for another model may not serve it.
-  settings.update({ reviewHost: "", reviewRouting: "same" });
+  // The Scribe follows the Narrator's host and routing unless given its own here, as a host saved for another model may not serve it.
+  settings.update({ reviewHost: option("--reviewer-host") ?? "", reviewHostFallback: false, reviewRouting: "same" });
   if (fake) settings.update({ textBaseUrl: "http://127.0.0.1:9/v1", textModel: "fake-narrator" });
   // Last, as the host is kept per server address and a change of address above loads that server's own.
   const host = option("--host");
@@ -1229,6 +1248,8 @@ function setUp(world?: Pick<z.infer<typeof World>, "modelInstructions" | "imageI
     const { textBaseUrl, textApiKey } = settings.read();
     settings.update({ reviewSameProvider: false, reviewBaseUrl: textBaseUrl, reviewApiKey: textApiKey });
   }
+  const thinking = option("--thinking");
+  if (thinking) settings.update({ textThinking: thinking as ReturnType<typeof settings.read>["textThinking"] });
   const reviewThinking = option("--review-thinking");
   if (reviewThinking) settings.update({ reviewThinking: reviewThinking as ReturnType<typeof settings.read>["reviewThinking"] });
   const all = settings.read();
@@ -1401,7 +1422,9 @@ async function live() {
   console.log(`Played ${player.played()} Turns for $${(flat["cost.total"] ?? 0).toFixed(3)}, kept in ${folder}.`);
   // On the models it was played on, as a fault may be one model's.
   const same = [
-    ...["--settings", "--narrator", "--reviewer", "--review-thinking", "--host"].flatMap((name) => (option(name) ? [`${name} "${option(name)}"`] : [])),
+    ...["--settings", "--narrator", "--reviewer", "--thinking", "--review-thinking", "--host", "--reviewer-host"].flatMap((name) =>
+      option(name) ? [`${name} "${option(name)}"`] : [],
+    ),
     ...["--narrator-only", "--reviewer-anywhere", "--draw", "--fake"].filter(flag),
   ].join(" ");
   const replay = `bun bench run --from "${join(folder, "Saves")}" --at <M> --world "${join(folder, "world.json")}" --rounds 1 --runs 5 --yes ${same}`;
@@ -1462,6 +1485,7 @@ async function run() {
     provider,
     models,
     ...(all.textHost && { host: all.textHost, hostFallback: all.textHostFallback }),
+    ...(all.reviewHost && { reviewerHost: all.reviewHost }),
     mode: callbacksFile ? `callbacks: ${basename(callbacksFile)}` : movesFile ? `free text: ${basename(movesFile)}` : "choices",
     world: basename(worldFile),
     drawn: draw && !fake,
@@ -1529,19 +1553,19 @@ async function run() {
     const plays: JudgeReply[] = [];
     for (const index of kept) {
       const story = readFileSync(join(folder, `play-${index}`, "transcript.md"), "utf8");
-      plays.push(
-        await askForJson(
-          judgeWith,
-          [
-            { role: "system", content: judgeRules() },
-            { role: "user", content: story },
-          ],
-          judgeReplyFor(readWorld()),
-          "The Narrator refused to judge the story.",
-          new AbortController().signal,
-          { call: "judge" },
-        ),
+      const answer = await askForJson(
+        judgeWith,
+        [
+          { role: "system", content: judgeRules() },
+          { role: "user", content: story },
+        ],
+        // A quote not where it says is asked again like any refused reply, resending the whole transcript, which is paid.
+        judgeAnswerFor(readWorld(), story),
+        "The Narrator refused to judge the story.",
+        new AbortController().signal,
+        { call: "judge" },
       );
+      plays.push(...weighAll([answer], [story], [`Play ${index}`]));
     }
     await Bun.sleep(3000);
     judged(result, models.narrator, plays);
@@ -1685,15 +1709,20 @@ function judgeRun() {
   const by = option("--by");
   const scores = option("--scores");
   if (!by || !scores) fail("Give --by <model> and --scores <file>.");
-  const plays = z
-    .array(judgeReplyFor(worldNamed(result.world ?? DEFAULT_WORLD)))
+  const answers = z
+    .array(judgeAnswerFor(worldNamed(result.world ?? DEFAULT_WORLD)))
     .length(result.runs)
     .parse(JSON.parse(readFileSync(scores, "utf8")));
-  plays.forEach(({ mistakes }, at) => {
-    const last = result.plays[at]?.messages;
-    const past = mistakes.filter(({ where }) => last && Number(where.match(/^M(\d+)/i)?.[1] ?? 0) > last);
-    if (past.length) fail(`Play ${at + 1} has mistakes placed past its last Message, M${last}: ${past.map(({ where }) => where).join(", ")}.`);
-  });
+  // The folders of the plays that finished, which the replies follow in order.
+  const indexes = Array.from({ length: result.runs + (result.failedPlays?.length ?? 0) }, (_, at) => at + 1).filter(
+    (index) => !result.failedPlays?.includes(index),
+  );
+  const transcripts = indexes.map((index) => readFileSync(join(folder!, `play-${index}`, "transcript.md"), "utf8"));
+  const plays = weighAll(
+    answers,
+    transcripts,
+    indexes.map((index) => `Play ${index}`),
+  );
   judged(result, by, plays);
   writeFileSync(join(folder!, "result.json"), JSON.stringify(result, null, 2));
   report(result);
@@ -1725,11 +1754,9 @@ ${judgeRules(world)}
     return console.log(`The rules are in ${join(folder, "judge.md")}.`);
   }
   const by = option("--by") ?? fail("Give --by <model>.");
-  const play = judgeReplyFor(world).parse(JSON.parse(readFileSync(scores, "utf8")));
+  const answer = judgeAnswerFor(world).parse(JSON.parse(readFileSync(scores, "utf8")));
+  const play = weighAll([answer], [readFileSync(join(folder, "transcript.md"), "utf8")], ["The play"])[0]!;
   const played = JSON.parse(readFileSync(join(folder, "counts.json"), "utf8")) as { counts: Flat };
-  const last = played.counts.messages;
-  const past = play.mistakes.filter(({ where }) => last && Number(where.match(/^M(\d+)/i)?.[1] ?? 0) > last);
-  if (past.length) fail(`Mistakes are placed past the play's last Message, M${last}: ${past.map(({ where }) => where).join(", ")}.`);
   const scored = scorePlay(play, played.counts.turns ?? 0);
   writeFileSync(join(folder, "counts.json"), JSON.stringify({ ...played, rubric: RUBRIC_VERSION, judge: { by, play, scored } }, null, 2));
   for (const [key, value] of Object.entries(scored))
@@ -1739,6 +1766,9 @@ ${judgeRules(world)}
 function keep() {
   const folder = args[1];
   const result = readRun(folder);
+  const played = readLogged(join(folder!, "play-1", "inkandthread.log"))("Text reply");
+  const thought = played.find(({ call, model, failed }) => call === "turn" && model === result.models.narrator && !failed)?.thinking;
+  if (typeof thought === "string") result.thought = thought;
   const target = join(RESULTS, result.provider, safe(result.models.narrator), `${basename(folder!)}.json`);
   mkdirSync(dirname(target), { recursive: true });
   // The numbers only: a transcript and log hold the story and stay in the run's folder.
@@ -1860,55 +1890,20 @@ function sharedWorlds() {
 }
 
 function chart() {
-  const kept = allResults().filter(({ path }) => path.startsWith(RESULTS));
   const rounds = option("--rounds") ? count("--rounds") : CHART_ROUNDS;
   const titles = sharedWorlds();
-  // Every score the bench asks, so the chart offers each one before any kept run has it.
-  const scores = [...Object.keys(RUBRIC), ...Object.keys(GENRES)];
-  // Only the numbers the chart reads, of the shared worlds, as the app ships this file for players to compare models.
-  const results = kept
-    .map(({ result }) => result)
-    .filter((result) => (result.world ?? DEFAULT_WORLD) in titles)
-    .map(({ version, setup, rounds, mode, world, drawn, provider, thinking, models, judge, plays, rubric }) => ({
-      version,
-      setup,
-      rounds,
-      mode,
-      world,
-      drawn,
-      provider,
-      thinking,
-      models,
-      ...(rubric && { rubric }),
-      judge: judge && {
-        // From the second rubric on, the scores after caps and the overall after the penalty, as the bench reports them.
-        plays: judge.plays.map((play, at) => {
-          const flat = rubric ? plays[at]! : undefined;
-          const capped = (key: string, score: number) => ({ score: flat?.[`judge.${key}`] ?? score });
-          return {
-            scores: Object.fromEntries(Object.entries(play.scores).map(([key, { score }]) => [key, capped(key, score)])),
-            genres: Object.fromEntries((Object.keys(GENRES) as GenreKey[]).flatMap((key) => (play[key] ? [[key, capped(key, play[key].score)]] : []))),
-            ...(flat && { overall: flat["judge.overall"] }),
-          };
-        }),
-      },
-      plays: plays.map((flat) => ({
-        "cost.total": flat["cost.total"] ?? 0,
-        turns: flat.turns ?? 0,
-        "timing.turn.median": flat["timing.turn.median"] ?? 0,
-        "timing.firstText.median": flat["timing.firstText.median"] ?? 0,
-      })),
-    }));
-  writeFileSync(
-    join(BENCH, "..", "src", "web", "bench-results.json"),
-    `${JSON.stringify({ rounds, titles, scores, results })}
-`,
-  );
+  const worldOf = (result: Result) => result.world ?? DEFAULT_WORLD;
+  // Shared worlds only, as the app ships this file for players to compare models.
+  const kept = allResults().flatMap(({ path, result }) => (path.startsWith(RESULTS) && worldOf(result) in titles ? [result] : []));
+  const runs = charted(kept, rounds);
+  const stories = [...new Set(runs.map((result) => titles[worldOf(result)]!))].toSorted();
+  const found = points(runs);
+  writeFileSync(join(BENCH, "..", "src", "web", "bench-results.json"), `${JSON.stringify({ rounds, stories, points: found }, null, 2)}\n`);
   const folder = join(BENCH, "charts");
   mkdirSync(folder, { recursive: true });
   const target = join(folder, "bench-chart.html");
-  writeFileSync(target, chartPage(results, rounds, { titles, scores }));
-  console.log(`Kept runs of ${rounds} rounds, every bench version and story, charted in ${relative(process.cwd(), target)} and src/web/bench-results.json.`);
+  writeFileSync(target, chartPage(found, rounds, stories));
+  console.log(`${found.length} Narrators over ${rounds} rounds charted in ${relative(process.cwd(), target)} and src/web/bench-results.json.`);
 }
 
 const command = args[0];

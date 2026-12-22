@@ -15,12 +15,12 @@ Start a session with: "Run the bench loop in `bench/LOOP.md`", adding any change
 
 | | |
 |---|---|
-| World | `bench/worlds/mystery.json`, 45 rounds, 1 run per round |
-| Pairings, alternating | GLM narrates and DeepSeek reviews: `--narrator z-ai/glm-5.3-flash --reviewer deepseek/deepseek-v4.1-flash-1017`. Then DeepSeek narrates and GLM reviews: the two swapped. Pass models by flag only. |
+| World | `bench/worlds/mystery.json`, 60 rounds, 1 run per round |
+| Pairings, alternating | GLM narrates and DeepSeek reviews: `--narrator z-ai/glm-5.3-flash --reviewer deepseek/deepseek-v4.1-flash-1214`. Then DeepSeek narrates and GLM reviews: the two swapped. Pass models by flag only. |
 | Judge | A blind Fable 5.2 subagent at high effort. Self-judging ran about a point generous. |
 | Fixer | An Opus subagent, test-first |
 | Pictures | `--draw` on local ComfyUI; without it if ComfyUI is down, noted in the ledger |
-| Stop | Each pairing's last two runs are within 0.3 of its own best craft and no more than two majors a play above its own fewest, and the judge finds no app bug. Then one 45-round check each on the other genre worlds (adventure, romance, horror), fixing only app bugs they show. |
+| Stop | Each pairing's last two runs are within 0.3 of its own best craft and no more than two majors a play above its own fewest, and the judge finds no app bug. Then one 60-round check each on the other genre worlds (adventure, romance, horror), fixing only app bugs they show. |
 
 The first run of each pairing is its baseline: runs with other models, or before a rubric change, don't compare.
 
@@ -30,8 +30,8 @@ The first run of each pairing is its baseline: runs with other models, or before
 - **Allowed:** any change to code, prompts, retries, thinking levels or which call does what, within `CLAUDE.md`'s product rules.
 - **Memory changes** (Scene Memories, gists, the Story Summary, recalling old Messages) are measured by the callback set (the `bench` skill → Memory), on main and on the change, as a 45-round story seldom calls back far enough to show them. Count the callbacks that flipped (`--against`), not the totals alone.
 - **Not allowed:** stats or visible Checks, a setting the player must touch, changing the models in `bench/settings.json`, editing bench worlds, or changing the rubric. A rubric problem goes in the ledger for a human.
-- **Prompts stay general** (`CLAUDE.md` → Model prompts). A rule written for one kind of story is kept only if it helps across genres. It must hold on a second world (one 45-round run scoring no lower there than its last), and is marked "specific" in the ledger.
-- **Noise:** read craft (the judge's own scores) before the overall. One play moves about a quarter point. Judged twice with one brief, a play's craft moved 0.1, but one call of major or minor moved its overall about 0.8, and the judges listed about 20 to 25 mistakes whatever the play held, so minors are no true count. When a decision is close, judge twice: average craft, and merge the two lists of mistakes.
+- **Prompts stay general** (`CLAUDE.md` → Model prompts). A rule written for one kind of story is kept only if it helps across genres. It must hold on a second world (one 60-round run scoring no lower there than its last), and is marked "specific" in the ledger.
+- **Noise:** read craft (the judge's own scores) before the overall. One play moves about a quarter point. Judged twice with one brief, a play's craft moved 0.1, but one call of major or minor moved its overall about 0.8 (rubric 6; from rubric 7 code makes that call from a quote and one yes-or-no answer, ticket 282), and the judges listed about 20 to 25 mistakes whatever the play held, so minors are no true count. When a decision is close, judge twice: average craft, and merge the two lists of mistakes.
   - The text counts (`text.*` in `result.json`, or `bun bench counts <run folder>`) are free of judge noise but are not quality: read them beside the judge, never as a pass mark, and a third of one play (about 40 replies) moves by a few counts by chance.
   - Check outcomes are luck: read `checks.expectedFailShare` (what the difficulties asked would fail on fair dice) beside `checks.failedShare`. Since #263 a play's dice mix in its world, so plays of different worlds at one `--seed` roll differently, and runs from before it don't replay roll for roll (a `--from` replay never did, as it starts the dice fresh). Two Narrators on one world still meet the same rolls; to pool `failedShare` across plays of one world, vary `--seed`. Since #292 a choices play's picks mix in its world the same way, so runs from before it don't pick the same Choices at the same flags (callback and `--moves` plays send fixed moves and are unchanged).
   - Bug fixes stay whatever the score does.
@@ -43,7 +43,7 @@ The first run of each pairing is its baseline: runs with other models, or before
 The main session only coordinates and keeps the ledger, so its context stays small. The run, the judging and the fixing each happen outside it.
 
 1. **Run** in the background:
-   `bun bench run --world <world> --rounds 45 --runs 1 --judge self --label <pairing>-<iteration> --draw --yes <pairing flags>`
+   `bun bench run --world <world> --rounds 60 --runs 1 --judge self --label <pairing>-<iteration> --draw --yes <pairing flags>`
    with `--runs 2` when trialling a radical change. On the notification, read only its summary lines: `grep -vE "play [0-9]+ round|judge\.|^\s*$"` on the output.
 2. **Judge** with a general-purpose subagent, model Fable, high effort, given the brief below word for word, only its folder filled in: judgings made with different briefs don't compare. Once its scores are recorded, send it the follow-up (SendMessage), which names what the round changed.
 3. **Decide** which findings to fix, after a targeted grep of the log or code confirms each bug. Don't read the transcript in full.

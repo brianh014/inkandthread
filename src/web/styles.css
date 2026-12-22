@@ -3028,6 +3028,14 @@ dialog blockquote {
   margin: 1.4em 0 0.4em;
 }
 
+.guide h4 {
+  margin: 1.2em 0 0.3em;
+}
+
+.guide h4 + p {
+  margin-top: 0;
+}
+
 .bench-chart {
   display: block;
   width: 100%;

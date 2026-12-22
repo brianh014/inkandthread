@@ -39,6 +39,8 @@ export const SettingsUpdate = z
     textRouting: z.enum(["price", "throughput", "latency", "default"]),
     textHost: z.string(),
     textHostFallback: z.boolean(),
+    // OpenRouter and NanoGPT only: asks for the flex tier, cheaper spare capacity that is slower and may be full.
+    textFlex: z.boolean(),
     modelInstructions: z.string(),
     // Reach only image prompts, as Model Instructions reach only story text.
     imageInstructions: z.string(),
@@ -60,11 +62,15 @@ export const SettingsUpdate = z
     reviewHostFallback: z.boolean(),
     // The Scribe's OpenRouter routing when no provider is pinned for it. Same follows the Narrator's Routing.
     reviewRouting: z.enum(["same", "price", "throughput", "latency", "default"]),
+    // The Scribe's own flex, once it runs on another model.
+    reviewFlex: z.boolean(),
     reviewSameProvider: z.boolean(),
     reviewBaseUrl: z.url({ protocol: /^https?$/ }),
     reviewApiKey: z.string(),
     // Its own, so reviews can think harder than Turns. Same follows the Narrator's Thinking.
-    reviewThinking: z.enum(["same", "default", "low", "medium", "high"]),
+    // shortcut: "off" is for the bench's --review-thinking only and the Settings don't offer it, as #381 found a Scribe without
+    // thinking misses fixes; offer it there only if a bench shows otherwise.
+    reviewThinking: z.enum(["same", "off", "default", "low", "medium", "high"]),
     // Recent Messages sent in full each Turn. Older ones reach the Narrator as Scene Memories, written in batches of 20, so it can't go below two batches.
     textRecentMessages: z.number().int().min(40).max(400),
     // A Question's answer over this many words is retried. Not below the 80 the prompt asks for.
@@ -136,6 +142,7 @@ const TextProfile = SettingsUpdate.pick({
   textRouting: true,
   textHost: true,
   textHostFallback: true,
+  textFlex: true,
   textMaxTokens: true,
   textReplyMinutes: true,
   textThinking: true,
@@ -174,13 +181,15 @@ const defaults = {
   textRouting: "default",
   textHost: "",
   textHostFallback: true,
+  textFlex: false,
   modelInstructions: "",
   imageInstructions: "",
   // Over twice the longest real reply, reasoning included, so only a runaway reaches it.
   textMaxTokens: 16_000,
   // The slowest real reply so far took five.
   textReplyMinutes: 8,
-  textThinking: "default",
+  // Off, as on the bench thinking made the story slower and more expensive and no better; the Scribe still thinks, at Low then.
+  textThinking: "off",
   // Above the longest thinking of a kept reply in play: about 7,000 on a Turn and 13,000 on a picture prompt.
   textThinkingTokens: 10_000,
   pictureThinkingTokens: 14_000,
@@ -189,6 +198,7 @@ const defaults = {
   reviewHost: "",
   reviewHostFallback: true,
   reviewRouting: "same",
+  reviewFlex: false,
   reviewSameProvider: true,
   reviewBaseUrl: "https://openrouter.ai/api/v1",
   reviewApiKey: "",
@@ -256,7 +266,7 @@ export const reviewerSettings = (settings: TextSettings): TextSettings => ({
     const textHost = all.reviewHost || (all.reviewSameProvider ? all.textHost : "");
     const textHostFallback = all.reviewHost ? all.reviewHostFallback : all.textHostFallback;
     const textRouting = all.reviewRouting === "same" ? all.textRouting : all.reviewRouting;
-    return { ...all, ...server, ...thinking, textModel: all.reviewModel, textHost, textHostFallback, textRouting };
+    return { ...all, ...server, ...thinking, textModel: all.reviewModel, textHost, textHostFallback, textRouting, textFlex: all.reviewFlex };
   },
 });
 

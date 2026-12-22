@@ -913,6 +913,24 @@ export const CommandField = ({ line, onLine }: { line: string; onLine: (line: st
   </>
 );
 
+/** Whether a provider sells some models at a flex price. */
+const sellsFlex = (choice: TextChoice) => choice === "openrouter" || choice === "nanogpt";
+
+function FlexToggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <>
+      <label className="toggle">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+        {label}
+      </label>
+      <p className="muted">
+        A lower price for running on spare capacity, so replies can take longer to start. When there's no room, or the model has no flex price, the usual price
+        is paid.
+      </p>
+    </>
+  );
+}
+
 /** The Scribe: keeps the story's record after every reply and reviews the world and World Changes. The Narrator's model, or another one, on any provider. */
 export function ReviewSettings({
   draft,
@@ -970,16 +988,16 @@ export function ReviewSettings({
       <legend>Scribe</legend>
       <p className="muted">
         After every reply, the Scribe keeps the story's record straight: where you are, who's there, what you wear and carry, what people learn, and the time,
-        and every few replies it writes the Story Summary. It also reviews a new world, and any change to it, for contradictions and plot holes. Its calls are
-        small, so a smart model costs little.
+        and every few replies it writes the Story Summary. It also reviews a new world, and any change to it, for contradictions and plot holes.
       </p>
       <label className="toggle">
         <input type="checkbox" checked={draft.reviewOtherModel} onChange={(e) => set({ reviewOtherModel: e.target.checked })} />
         Use another model as the Scribe
       </label>
       <p className="muted">
-        We recommend one from a different family than the Narrator's, at least as smart, on Medium thinking, as it catches what the Narrator misses. Off, the
-        Narrator's model is the Scribe.
+        Off, the Narrator's model is the Scribe, which works well with a low-cost one. With a more expensive Narrator, use a cheaper model here to save money,
+        as it keeps the record about as well. We recommend Low thinking and a fast provider, as work that takes too long is skipped.{" "}
+        <a href="#/guide/models">How the AIs compare</a> shows what each costs.
       </p>
       {draft.reviewOtherModel && (
         <>
@@ -995,7 +1013,12 @@ export function ReviewSettings({
                 choices={textChoices(saved)}
                 onChange={(provider) => {
                   setReviewKey("");
-                  set({ reviewBaseUrl: provider === "local" ? "http://localhost:1234/v1" : TEXT_PROVIDERS[provider], reviewModel: "", reviewHost: "" });
+                  set({
+                    reviewBaseUrl: provider === "local" ? "http://localhost:1234/v1" : TEXT_PROVIDERS[provider],
+                    reviewModel: "",
+                    reviewHost: "",
+                    reviewFlex: false,
+                  });
                 }}
               />
               {choice === "local" && (
@@ -1069,6 +1092,9 @@ export function ReviewSettings({
                   ]}
                   onChange={(reviewRouting) => set({ reviewRouting })}
                 />
+              )}
+              {sellsFlex(own ? choice : textChoiceOf(draft.textBaseUrl)) && (
+                <FlexToggle label="Use flex prices for the Scribe" checked={draft.reviewFlex} onChange={(reviewFlex) => set({ reviewFlex })} />
               )}
             </>
           )}
@@ -1171,7 +1197,7 @@ function InstallSettings({
     set({
       textBaseUrl,
       textCommand: [],
-      ...(saved.textProfiles[textBaseUrl] ?? { textModel: "", textHost: "" }),
+      ...(saved.textProfiles[textBaseUrl] ?? { textModel: "", textHost: "", textFlex: false }),
       ...(draft.reviewSameProvider && { reviewModel: "", reviewHost: "" }),
     });
   };
@@ -1284,7 +1310,7 @@ function InstallSettings({
                   onChange={chooseModel}
                 />
                 <p className="muted">
-                  <a href="#/guide/models">How the AIs compare</a> on Ink & Thread's own stories.
+                  <a href="#/guide/models">How the AIs compare</a> shows how well each writes and what a Turn costs.
                 </p>
                 {local && !addressSaved && <p className="muted">Save the address to choose from this server's models.</p>}
                 {textChoice === "google" && (
@@ -1309,9 +1335,10 @@ function InstallSettings({
                       onChange={(textThinking) => set({ textThinking })}
                     />
                     <p className="muted">
-                      How long a model that thinks before it writes may think. Less is quicker and cheaper, and some models write the story better Off. The
-                      Scribe and State Upkeep still think, at Low when this is Off. A model that doesn't take it is sent nothing. On High, some models think
-                      past Longest thinking, and the reply is then stopped and asked again, which can fail every try. Use Medium, or raise Longest thinking.
+                      How long a model that thinks before it writes may think. We recommend Off: in our tests thinking made the story slower and more expensive,
+                      and no better. The Scribe and State Upkeep still think, at Low when this is Off, as they keep the record worse without it. A model that
+                      doesn't take it is sent nothing. On High, some models think past Longest thinking, and the reply is then stopped and asked again, which
+                      can fail every try. Use Medium, or raise Longest thinking.
                     </p>
                   </>
                 )}
@@ -1349,6 +1376,7 @@ function InstallSettings({
                     <p className="muted">Staying on one provider keeps its prompt cache, which can cut the cost of a Turn.</p>
                   </>
                 )}
+                {sellsFlex(textChoice) && <FlexToggle label="Use flex prices" checked={draft.textFlex} onChange={(textFlex) => set({ textFlex })} />}
               </>
             )}
           </>

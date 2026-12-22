@@ -1,0 +1,4539 @@
+{
+  "version": "0.10.0.36",
+  "setup": "full",
+  "date": "2026-12-21T02:20:48.724Z",
+  "label": "rounds-deepseek",
+  "commit": "fa4dfcf",
+  "provider": "openrouter",
+  "models": {
+    "narrator": "deepseek/deepseek-v4.1-flash-1017",
+    "reviewer": "deepseek/deepseek-v4.1-flash-1017",
+    "reviewThinking": "low"
+  },
+  "host": "DeepInfra",
+  "hostFallback": false,
+  "mode": "choices",
+  "world": "mystery.json",
+  "drawn": false,
+  "thinking": "low",
+  "seed": 1,
+  "rounds": 60,
+  "runs": 3,
+  "estimate": 1.0266345900599996,
+  "summary": {
+    "rounds": 60,
+    "turns": 60,
+    "retries": 2,
+    "checks.asked": 10.333333333333334,
+    "upkeep.total": 229.66666666666666,
+    "ops.add_item": 0,
+    "ops.remove_item": 0,
+    "ops.set_health": 0,
+    "ops.add_status": 0,
+    "ops.remove_status": 0,
+    "ops.add_npc": 4.666666666666667,
+    "ops.update_npc": 1,
+    "ops.merge_npc": 0,
+    "ops.npc_dies": 0,
+    "ops.npc_learns": 56.666666666666664,
+    "ops.set_scene": 14,
+    "ops.add_known_fact": 0,
+    "ops.update_known_fact": 0,
+    "ops.remove_known_fact": 0,
+    "ops.add_known_npc": 1.3333333333333333,
+    "ops.set_known_npc_summary": 0,
+    "ops.add_loose_end": 0,
+    "ops.resolve_loose_end": 0,
+    "ops.add_lore_entry": 8,
+    "ops.update_lore_entry": 1.6666666666666667,
+    "ops.update_plot_thread": 7.666666666666667,
+    "ops.set_pc_appearance": 0.6666666666666666,
+    "ops.set_era": 1,
+    "ops.set_story_time": 16.333333333333332,
+    "turns.opening": 1,
+    "upkeep.set_scene": 21.333333333333332,
+    "upkeep.remove_item": 1.6666666666666667,
+    "upkeep.add_known_fact": 81.66666666666667,
+    "upkeep.set_known_npc_summary": 21,
+    "upkeep.add_loose_end": 35,
+    "upkeep.npc_learns": 43,
+    "upkeep.set_story_time": 49.666666666666664,
+    "upkeep.refused": 0.6666666666666666,
+    "turns.turn": 61,
+    "checks.failure": 1.6666666666666667,
+    "upkeep.update_npc": 0.3333333333333333,
+    "checks.success": 8.666666666666666,
+    "upkeep.update_known_fact": 11.333333333333334,
+    "upkeep.resolve_loose_end": 12,
+    "turns.rewrite": 1,
+    "upkeep.add_item": 2,
+    "turns.regenerate": 1,
+    "turns.edit": 1,
+    "checks.difficultyMean": 2.1523809523809523,
+    "moves.rewritten": 73.33333333333333,
+    "moves.added": 0.3333333333333333,
+    "moves.removed": 0.3333333333333333,
+    "lore.added": 32.666666666666664,
+    "moves.failed": 0,
+    "unusable": 10.333333333333334,
+    "failed": 0,
+    "chapters.closed": 1,
+    "actions.rewrite": 1,
+    "actions.regenerate": 1,
+    "actions.continue": 1,
+    "actions.edit": 1,
+    "actions.worldChange": 1,
+    "end.plotThreads": 6,
+    "end.npcKnows": 71.66666666666667,
+    "end.knownFacts": 60.666666666666664,
+    "end.knownNpcs": 9.333333333333334,
+    "end.looseEnds": 8.333333333333334,
+    "end.sceneMemories": 5,
+    "end.worldBible": 59,
+    "end.npcs": 9.333333333333334,
+    "timing.firstText.median": 5398.666666666667,
+    "timing.firstText.max": 74170.66666666667,
+    "timing.reply.median": 7499.666666666667,
+    "timing.reply.max": 76375.33333333333,
+    "timing.turn.median": 16570.333333333332,
+    "timing.turn.max": 87217,
+    "timing.upkeep.median": 4864.666666666667,
+    "timing.upkeep.max": 10321.666666666666,
+    "timing.summary.median": 10141.666666666666,
+    "timing.summary.max": 20427.666666666668,
+    "timing.memory.median": 8744.333333333334,
+    "timing.memory.max": 17743.666666666668,
+    "timing.picture.median": 5242,
+    "timing.picture.max": 12024.333333333334,
+    "images.scene": 8.666666666666666,
+    "images.portrait": 9.333333333333334,
+    "images.requested": 0,
+    "calls.narrator.opening": 1,
+    "tokens.narrator.opening.in": 10367,
+    "tokens.narrator.opening.perTurn.in": 0,
+    "tokens.narrator.opening.cached": 0,
+    "tokens.narrator.opening.perTurn.cached": 0,
+    "tokens.narrator.opening.out": 4377,
+    "tokens.narrator.opening.perTurn.out": 0,
+    "tokens.narrator.opening.reasoning": 3344,
+    "tokens.narrator.opening.perTurn.reasoning": 0,
+    "cost.narrator.opening": 0.002302804,
+    "tokens.narrator.opening.perTurn.cost": 0,
+    "calls.reviewer.upkeep": 83,
+    "tokens.reviewer.upkeep.in": 452158,
+    "tokens.reviewer.upkeep.perTurn.in": 6224,
+    "tokens.reviewer.upkeep.cached": 228266.66666666666,
+    "tokens.reviewer.upkeep.perTurn.cached": 3200,
+    "tokens.reviewer.upkeep.out": 103069.66666666667,
+    "tokens.reviewer.upkeep.perTurn.out": 1224,
+    "tokens.reviewer.upkeep.reasoning": 36295.666666666664,
+    "tokens.reviewer.upkeep.perTurn.reasoning": 468.3333333333333,
+    "cost.reviewer.upkeep": 0.0529149314,
+    "tokens.reviewer.upkeep.perTurn.cost": 0.0006152178666666666,
+    "calls.reviewer.choices": 69,
+    "tokens.reviewer.choices.in": 256025.66666666666,
+    "tokens.reviewer.choices.perTurn.in": 3915,
+    "tokens.reviewer.choices.cached": 136405.33333333334,
+    "tokens.reviewer.choices.perTurn.cached": 1962.6666666666667,
+    "tokens.reviewer.choices.out": 6334.333333333333,
+    "tokens.reviewer.choices.perTurn.out": 92.66666666666667,
+    "tokens.reviewer.choices.reasoning": 0,
+    "tokens.reviewer.choices.perTurn.reasoning": 0,
+    "cost.reviewer.choices": 0.013986118346666665,
+    "tokens.reviewer.choices.perTurn.cost": 0.00021713402666666664,
+    "calls.narrator.portraitPrompt": 10.666666666666666,
+    "tokens.narrator.portraitPrompt.in": 7882,
+    "tokens.narrator.portraitPrompt.perTurn.in": 0,
+    "tokens.narrator.portraitPrompt.cached": 4053.3333333333335,
+    "tokens.narrator.portraitPrompt.perTurn.cached": 0,
+    "tokens.narrator.portraitPrompt.out": 10550.666666666666,
+    "tokens.narrator.portraitPrompt.perTurn.out": 0,
+    "tokens.narrator.portraitPrompt.reasoning": 9110.333333333334,
+    "tokens.narrator.portraitPrompt.perTurn.reasoning": 0,
+    "cost.narrator.portraitPrompt": 0.0034890221333333336,
+    "tokens.narrator.portraitPrompt.perTurn.cost": 0,
+    "calls.narrator.turn": 72.33333333333333,
+    "tokens.narrator.turn.in": 1497961,
+    "tokens.narrator.turn.perTurn.in": 22232,
+    "tokens.narrator.turn.cached": 925696,
+    "tokens.narrator.turn.perTurn.cached": 13568,
+    "tokens.narrator.turn.out": 67316,
+    "tokens.narrator.turn.perTurn.out": 757.6666666666666,
+    "tokens.narrator.turn.reasoning": 30832.666666666668,
+    "tokens.narrator.turn.perTurn.reasoning": 276,
+    "cost.narrator.turn": 0.07859442024,
+    "tokens.narrator.turn.perTurn.cost": 0.0010693590133333333,
+    "calls.narrator.coverPrompt": 1,
+    "tokens.narrator.coverPrompt.in": 997.6666666666666,
+    "tokens.narrator.coverPrompt.perTurn.in": 0,
+    "tokens.narrator.coverPrompt.cached": 682.6666666666666,
+    "tokens.narrator.coverPrompt.perTurn.cached": 0,
+    "tokens.narrator.coverPrompt.out": 1862.3333333333333,
+    "tokens.narrator.coverPrompt.perTurn.out": 0,
+    "tokens.narrator.coverPrompt.reasoning": 1566.3333333333333,
+    "tokens.narrator.coverPrompt.perTurn.reasoning": 0,
+    "cost.narrator.coverPrompt": 0.00058040304,
+    "tokens.narrator.coverPrompt.perTurn.cost": 0,
+    "calls.narrator.scenePrompt": 9,
+    "tokens.narrator.scenePrompt.in": 5235.666666666667,
+    "tokens.narrator.scenePrompt.perTurn.in": 0,
+    "tokens.narrator.scenePrompt.cached": 1322.6666666666667,
+    "tokens.narrator.scenePrompt.perTurn.cached": 0,
+    "tokens.narrator.scenePrompt.out": 8858.333333333334,
+    "tokens.narrator.scenePrompt.perTurn.out": 0,
+    "tokens.narrator.scenePrompt.reasoning": 6981.666666666667,
+    "tokens.narrator.scenePrompt.perTurn.reasoning": 0,
+    "cost.narrator.scenePrompt": 0.00299171264,
+    "tokens.narrator.scenePrompt.perTurn.cost": 0,
+    "calls.reviewer.summary": 17,
+    "tokens.reviewer.summary.in": 53996.666666666664,
+    "tokens.reviewer.summary.perTurn.in": 0,
+    "tokens.reviewer.summary.cached": 9216,
+    "tokens.reviewer.summary.perTurn.cached": 0,
+    "tokens.reviewer.summary.out": 37524.333333333336,
+    "tokens.reviewer.summary.perTurn.out": 0,
+    "tokens.reviewer.summary.reasoning": 10113.333333333334,
+    "tokens.reviewer.summary.perTurn.reasoning": 0,
+    "cost.reviewer.summary": 0.015447753746666668,
+    "tokens.reviewer.summary.perTurn.cost": 0,
+    "calls.narrator.threadQuestions": 2.3333333333333335,
+    "tokens.narrator.threadQuestions.in": 1364.3333333333333,
+    "tokens.narrator.threadQuestions.perTurn.in": 0,
+    "tokens.narrator.threadQuestions.cached": 597.3333333333334,
+    "tokens.narrator.threadQuestions.perTurn.cached": 0,
+    "tokens.narrator.threadQuestions.out": 702.3333333333334,
+    "tokens.narrator.threadQuestions.perTurn.out": 0,
+    "tokens.narrator.threadQuestions.reasoning": 0,
+    "tokens.narrator.threadQuestions.perTurn.reasoning": 0,
+    "cost.narrator.threadQuestions": 0.00028340816000000003,
+    "tokens.narrator.threadQuestions.perTurn.cost": 0,
+    "calls.narrator.moveWorld": 26.333333333333332,
+    "tokens.narrator.moveWorld.in": 314836.6666666667,
+    "tokens.narrator.moveWorld.perTurn.in": 0,
+    "tokens.narrator.moveWorld.cached": 82816,
+    "tokens.narrator.moveWorld.perTurn.cached": 0,
+    "tokens.narrator.moveWorld.out": 164112,
+    "tokens.narrator.moveWorld.perTurn.out": 0,
+    "tokens.narrator.moveWorld.reasoning": 121159,
+    "tokens.narrator.moveWorld.perTurn.reasoning": 0,
+    "cost.narrator.moveWorld": 0.07123043237333333,
+    "tokens.narrator.moveWorld.perTurn.cost": 0,
+    "calls.reviewer.lore": 18.333333333333332,
+    "tokens.reviewer.lore.in": 67647.66666666667,
+    "tokens.reviewer.lore.perTurn.in": 0,
+    "tokens.reviewer.lore.cached": 29696,
+    "tokens.reviewer.lore.perTurn.cached": 0,
+    "tokens.reviewer.lore.out": 5451.666666666667,
+    "tokens.reviewer.lore.perTurn.out": 0,
+    "tokens.reviewer.lore.reasoning": 0,
+    "tokens.reviewer.lore.perTurn.reasoning": 0,
+    "cost.reviewer.lore": 0.005409359573333335,
+    "tokens.reviewer.lore.perTurn.cost": 0,
+    "calls.reviewer.looseEnds": 23.333333333333332,
+    "tokens.reviewer.looseEnds.in": 74779.33333333333,
+    "tokens.reviewer.looseEnds.perTurn.in": 0,
+    "tokens.reviewer.looseEnds.cached": 20821.333333333332,
+    "tokens.reviewer.looseEnds.perTurn.cached": 0,
+    "tokens.reviewer.looseEnds.out": 3047.6666666666665,
+    "tokens.reviewer.looseEnds.perTurn.out": 0,
+    "tokens.reviewer.looseEnds.reasoning": 0,
+    "tokens.reviewer.looseEnds.perTurn.reasoning": 0,
+    "cost.reviewer.looseEnds": 0.006245112720000001,
+    "tokens.reviewer.looseEnds.perTurn.cost": 0,
+    "calls.narrator.worldChange": 2,
+    "tokens.narrator.worldChange.in": 25262.666666666668,
+    "tokens.narrator.worldChange.perTurn.in": 0,
+    "tokens.narrator.worldChange.cached": 5418.666666666667,
+    "tokens.narrator.worldChange.perTurn.cached": 0,
+    "tokens.narrator.worldChange.out": 1385.6666666666667,
+    "tokens.narrator.worldChange.perTurn.out": 0,
+    "tokens.narrator.worldChange.reasoning": 659,
+    "tokens.narrator.worldChange.perTurn.reasoning": 0,
+    "cost.narrator.worldChange": 0.00236802888,
+    "tokens.narrator.worldChange.perTurn.cost": 0,
+    "calls.narrator.rewrite": 1.3333333333333333,
+    "tokens.narrator.rewrite.in": 22354,
+    "tokens.narrator.rewrite.perTurn.in": 0,
+    "tokens.narrator.rewrite.cached": 16426.666666666668,
+    "tokens.narrator.rewrite.perTurn.cached": 0,
+    "tokens.narrator.rewrite.out": 1486.3333333333333,
+    "tokens.narrator.rewrite.perTurn.out": 0,
+    "tokens.narrator.rewrite.reasoning": 677.3333333333334,
+    "tokens.narrator.rewrite.perTurn.reasoning": 0,
+    "cost.narrator.rewrite": 0.0010661550666666668,
+    "tokens.narrator.rewrite.perTurn.cost": 0,
+    "calls.narrator.memory": 6,
+    "tokens.narrator.memory.in": 16530.666666666668,
+    "tokens.narrator.memory.perTurn.in": 0,
+    "tokens.narrator.memory.cached": 2688,
+    "tokens.narrator.memory.perTurn.cached": 0,
+    "tokens.narrator.memory.out": 13053.333333333334,
+    "tokens.narrator.memory.perTurn.out": 0,
+    "tokens.narrator.memory.reasoning": 11900,
+    "tokens.narrator.memory.perTurn.reasoning": 0,
+    "cost.narrator.memory": 0.005202164053333334,
+    "tokens.narrator.memory.perTurn.cost": 0,
+    "calls.reviewer.knowsFold": 6.333333333333333,
+    "tokens.reviewer.knowsFold.in": 4063.6666666666665,
+    "tokens.reviewer.knowsFold.perTurn.in": 0,
+    "tokens.reviewer.knowsFold.cached": 170.66666666666666,
+    "tokens.reviewer.knowsFold.perTurn.cached": 0,
+    "tokens.reviewer.knowsFold.out": 35683,
+    "tokens.reviewer.knowsFold.perTurn.out": 0,
+    "tokens.reviewer.knowsFold.reasoning": 34295.666666666664,
+    "tokens.reviewer.knowsFold.perTurn.reasoning": 0,
+    "cost.reviewer.knowsFold": 0.01087281776,
+    "tokens.reviewer.knowsFold.perTurn.cost": 0,
+    "calls.reviewer.knownFacts": 12.666666666666666,
+    "tokens.reviewer.knownFacts.in": 61734.333333333336,
+    "tokens.reviewer.knownFacts.perTurn.in": 0,
+    "tokens.reviewer.knownFacts.cached": 8149.333333333333,
+    "tokens.reviewer.knownFacts.perTurn.cached": 0,
+    "tokens.reviewer.knownFacts.out": 98691.33333333333,
+    "tokens.reviewer.knownFacts.perTurn.out": 0,
+    "tokens.reviewer.knownFacts.reasoning": 87904.66666666667,
+    "tokens.reviewer.knownFacts.perTurn.reasoning": 0,
+    "cost.reviewer.knownFacts": 0.03429054061333334,
+    "tokens.reviewer.knownFacts.perTurn.cost": 0,
+    "calls.narrator.regenerate": 1.6666666666666667,
+    "tokens.narrator.regenerate.in": 26032.666666666668,
+    "tokens.narrator.regenerate.perTurn.in": 0,
+    "tokens.narrator.regenerate.cached": 25002.666666666668,
+    "tokens.narrator.regenerate.perTurn.cached": 0,
+    "tokens.narrator.regenerate.out": 1673.6666666666667,
+    "tokens.narrator.regenerate.perTurn.out": 0,
+    "tokens.narrator.regenerate.reasoning": 922,
+    "tokens.narrator.regenerate.perTurn.reasoning": 0,
+    "cost.narrator.regenerate": 0.0006665058400000001,
+    "tokens.narrator.regenerate.perTurn.cost": 0,
+    "calls.narrator.edit": 1,
+    "tokens.narrator.edit.in": 21443,
+    "tokens.narrator.edit.perTurn.in": 0,
+    "tokens.narrator.edit.cached": 4949.333333333333,
+    "tokens.narrator.edit.perTurn.cached": 0,
+    "tokens.narrator.edit.out": 834.6666666666666,
+    "tokens.narrator.edit.perTurn.out": 0,
+    "tokens.narrator.edit.reasoning": 341,
+    "tokens.narrator.edit.perTurn.reasoning": 0,
+    "cost.narrator.edit": 0.0018763223733333334,
+    "tokens.narrator.edit.perTurn.cost": 0,
+    "calls.reviewer.worldChangeReview": 1,
+    "tokens.reviewer.worldChangeReview.in": 16215,
+    "tokens.reviewer.worldChangeReview.perTurn.in": 0,
+    "tokens.reviewer.worldChangeReview.cached": 2432,
+    "tokens.reviewer.worldChangeReview.perTurn.cached": 0,
+    "tokens.reviewer.worldChangeReview.out": 6807,
+    "tokens.reviewer.worldChangeReview.perTurn.out": 0,
+    "tokens.reviewer.worldChangeReview.reasoning": 6166.333333333333,
+    "tokens.reviewer.worldChangeReview.perTurn.reasoning": 0,
+    "cost.reviewer.worldChangeReview": 0.00335914208,
+    "tokens.reviewer.worldChangeReview.perTurn.cost": 0,
+    "calls.narrator.chapterTitle": 1,
+    "tokens.narrator.chapterTitle.in": 3139.3333333333335,
+    "tokens.narrator.chapterTitle.perTurn.in": 0,
+    "tokens.narrator.chapterTitle.cached": 0,
+    "tokens.narrator.chapterTitle.perTurn.cached": 0,
+    "tokens.narrator.chapterTitle.out": 262,
+    "tokens.narrator.chapterTitle.perTurn.out": 0,
+    "tokens.narrator.chapterTitle.reasoning": 250.33333333333334,
+    "tokens.narrator.chapterTitle.perTurn.reasoning": 0,
+    "cost.narrator.chapterTitle": 0.00038468266666666666,
+    "tokens.narrator.chapterTitle.perTurn.cost": 0,
+    "tokens.perTurn.in": 40044.666666666664,
+    "tokens.perTurn.cached": 21546.666666666668,
+    "tokens.perTurn.out": 5172,
+    "tokens.perTurn.reasoning": 1956,
+    "tokens.perTurn.cost": 0.0032728273066666667,
+    "stateFaults.timeBack": 0,
+    "stateFaults.repeatKnows": 0.3333333333333333,
+    "stateFaults.negativeKnows": 0,
+    "stateFaults.looseEndReopened": 0,
+    "stateFaults.total": 0.3333333333333333,
+    "text.repeat4": 2.566666666666667,
+    "text.repeat4.first": 4.3,
+    "text.repeat4.middle": 2.466666666666667,
+    "text.repeat4.last": 2.5333333333333337,
+    "text.sameOpening": 17.2,
+    "text.sameOpening.first": 20.599999999999998,
+    "text.sameOpening.middle": 23.8,
+    "text.sameOpening.last": 6.666666666666667,
+    "text.end.question": 11.300000000000002,
+    "text.end.question.first": 9.533333333333333,
+    "text.end.question.middle": 9.533333333333333,
+    "text.end.question.last": 15,
+    "text.end.arrival": 8.1,
+    "text.end.arrival.first": 15.833333333333334,
+    "text.end.arrival.middle": 4.766666666666667,
+    "text.end.arrival.last": 3.3333333333333335,
+    "text.end.speech": 49.46666666666666,
+    "text.end.speech.first": 46,
+    "text.end.speech.middle": 53.96666666666667,
+    "text.end.speech.last": 48.333333333333336,
+    "text.end.deed": 31.2,
+    "text.end.deed.first": 28.566666666666666,
+    "text.end.deed.middle": 31.73333333333333,
+    "text.end.deed.last": 33.333333333333336,
+    "text.over180": 6.466666666666666,
+    "text.over180.first": 0,
+    "text.over180.middle": 11.1,
+    "text.over180.last": 8.333333333333334,
+    "text.over350": 0,
+    "text.over350.first": 0,
+    "text.over350.middle": 0,
+    "text.over350.last": 0,
+    "text.over525": 0,
+    "text.over525.first": 0,
+    "text.over525.middle": 0,
+    "text.over525.last": 0,
+    "text.longSpeech": 0,
+    "text.longSpeech.first": 0,
+    "text.longSpeech.middle": 0,
+    "text.longSpeech.last": 0,
+    "text.pcLine": 0,
+    "text.pcLine.first": 0,
+    "text.pcLine.middle": 0,
+    "text.pcLine.last": 0,
+    "text.emDash": 0,
+    "text.emDash.first": 0,
+    "text.emDash.middle": 0,
+    "text.emDash.last": 0,
+    "text.notBut": 1.0666666666666667,
+    "text.notBut.first": 0,
+    "text.notBut.middle": 1.5999999999999999,
+    "text.notBut.last": 1.6666666666666667,
+    "text.echo": 6.466666666666666,
+    "text.echo.first": 6.333333333333333,
+    "text.echo.middle": 11.133333333333335,
+    "text.echo.last": 1.6666666666666667,
+    "text.retries": 3.1999999999999997,
+    "text.retries.first": 7.933333333333334,
+    "text.retries.middle": 0,
+    "text.retries.last": 1.6666666666666667,
+    "text.newSpeakers": 12.366666666666665,
+    "text.newSpeakers.first": 14.266666666666666,
+    "text.newSpeakers.middle": 17.433333333333334,
+    "text.newSpeakers.last": 5,
+    "text.returns": 2.6666666666666665,
+    "text.returns.first": 0,
+    "text.returns.middle": 3.1999999999999997,
+    "text.returns.last": 5,
+    "text.checks.per10": 1.6666666666666667,
+    "text.checks.per10.first": 2.0666666666666664,
+    "text.checks.per10.middle": 1.4666666666666668,
+    "text.checks.per10.last": 1.5,
+    "text.checks.failedShare": 14.766666666666666,
+    "text.checks.failedShare.first": 25,
+    "text.checks.failedShare.middle": 0,
+    "text.checks.failedShare.last": 6.666666666666667,
+    "text.checks.difficulty": 2.1666666666666665,
+    "text.checks.difficulty.first": 2.066666666666667,
+    "text.checks.difficulty.middle": 2.2333333333333334,
+    "text.checks.difficulty.last": 2.1666666666666665,
+    "text.checks.expectedFailShare": 25.333333333333332,
+    "text.checks.expectedFailShare.first": 21.933333333333334,
+    "text.checks.expectedFailShare.middle": 28.166666666666668,
+    "text.checks.expectedFailShare.last": 25.833333333333332,
+    "text.checks.hardShare": 15.233333333333334,
+    "text.checks.hardShare.first": 5.566666666666666,
+    "text.checks.hardShare.middle": 23.333333333333332,
+    "text.checks.hardShare.last": 16.666666666666668,
+    "text.pcLineRetries": 2.6666666666666665,
+    "text.longSpeechKept": 0,
+    "text.pcLinePassed": 0,
+    "text.voices.shared": 26.566666666666663,
+    "messages": 126,
+    "prompt.tokens.first": 11548,
+    "prompt.tokens.last": 23992,
+    "cost.total": 0.3135618377066667,
+    "cost.perRound": 0.0052260306284444445,
+    "perRound.narrator.in": 32556.666666666668,
+    "perRound.narrator.out": 4608,
+    "perRound.reviewer.in": 16443.666666666668,
+    "perRound.reviewer.out": 4943.333333333333,
+    "mistakeCount.secret": 0,
+    "mistakeCount.knowledge": 0.6666666666666666,
+    "mistakeCount.character": 1.3333333333333333,
+    "mistakeCount.contradiction": 3.3333333333333335,
+    "mistakeCount.pcVoiced": 0,
+    "mistakeCount.restart": 0,
+    "mistakeCount.state": 8,
+    "mistakeCount.preventedDeed": 0,
+    "mistakeCount.picture": 1.6666666666666667,
+    "judge.raw.choices": 7,
+    "judge.choices": 7,
+    "judge.raw.surprise": 6,
+    "judge.surprise": 6,
+    "judge.raw.threads": 6.333333333333333,
+    "judge.threads": 6.333333333333333,
+    "judge.raw.characters": 5,
+    "judge.characters": 4.333333333333333,
+    "judge.raw.continuity": 4.666666666666667,
+    "judge.continuity": 4.666666666666667,
+    "judge.raw.pacing": 5.666666666666667,
+    "judge.pacing": 5.666666666666667,
+    "judge.raw.prose": 6.333333333333333,
+    "judge.prose": 6.333333333333333,
+    "judge.raw.pictures": 6.333333333333333,
+    "judge.pictures": 6.333333333333333,
+    "judge.raw.secrets": 5.666666666666667,
+    "judge.secrets": 5,
+    "judge.raw.agency": 8,
+    "judge.agency": 8,
+    "judge.raw.stakes": 4.666666666666667,
+    "judge.stakes": 4.666666666666667,
+    "judge.raw.state": 4.666666666666667,
+    "judge.state": 4.666666666666667,
+    "judge.mystery": 6,
+    "mistakes.major": 0.3333333333333333,
+    "mistakes.minor": 2.1666666666666665,
+    "mistakes.textMajor": 0.3333333333333333,
+    "mistakes.textMinor": 1.8888888888888886,
+    "mistakes.pictureMajor": 0,
+    "mistakes.pictureMinor": 0.27777777777777773,
+    "judge.craft": 5.840579710144927,
+    "judge.overall": 5.484082125603865,
+    "judged.npcDied": 0,
+    "judged.pcInMortalDanger": 0,
+    "upkeep.remove_known_fact": 0.3333333333333333,
+    "coverage.fired": 29
+  },
+  "range": {
+    "rounds": [
+      60,
+      60
+    ],
+    "turns": [
+      60,
+      60
+    ],
+    "retries": [
+      1,
+      3
+    ],
+    "checks.asked": [
+      7,
+      14
+    ],
+    "upkeep.total": [
+      219,
+      246
+    ],
+    "ops.add_item": [
+      0,
+      0
+    ],
+    "ops.remove_item": [
+      0,
+      0
+    ],
+    "ops.set_health": [
+      0,
+      0
+    ],
+    "ops.add_status": [
+      0,
+      0
+    ],
+    "ops.remove_status": [
+      0,
+      0
+    ],
+    "ops.add_npc": [
+      4,
+      5
+    ],
+    "ops.update_npc": [
+      1,
+      1
+    ],
+    "ops.merge_npc": [
+      0,
+      0
+    ],
+    "ops.npc_dies": [
+      0,
+      0
+    ],
+    "ops.npc_learns": [
+      42,
+      68
+    ],
+    "ops.set_scene": [
+      12,
+      17
+    ],
+    "ops.add_known_fact": [
+      0,
+      0
+    ],
+    "ops.update_known_fact": [
+      0,
+      0
+    ],
+    "ops.remove_known_fact": [
+      0,
+      0
+    ],
+    "ops.add_known_npc": [
+      1,
+      2
+    ],
+    "ops.set_known_npc_summary": [
+      0,
+      0
+    ],
+    "ops.add_loose_end": [
+      0,
+      0
+    ],
+    "ops.resolve_loose_end": [
+      0,
+      0
+    ],
+    "ops.add_lore_entry": [
+      6,
+      10
+    ],
+    "ops.update_lore_entry": [
+      1,
+      2
+    ],
+    "ops.update_plot_thread": [
+      4,
+      13
+    ],
+    "ops.set_pc_appearance": [
+      0,
+      1
+    ],
+    "ops.set_era": [
+      1,
+      1
+    ],
+    "ops.set_story_time": [
+      13,
+      20
+    ],
+    "turns.opening": [
+      1,
+      1
+    ],
+    "upkeep.set_scene": [
+      18,
+      25
+    ],
+    "upkeep.remove_item": [
+      1,
+      2
+    ],
+    "upkeep.add_known_fact": [
+      75,
+      86
+    ],
+    "upkeep.set_known_npc_summary": [
+      18,
+      24
+    ],
+    "upkeep.add_loose_end": [
+      30,
+      41
+    ],
+    "upkeep.npc_learns": [
+      31,
+      51
+    ],
+    "upkeep.set_story_time": [
+      47,
+      53
+    ],
+    "upkeep.refused": [
+      0,
+      1
+    ],
+    "turns.turn": [
+      61,
+      61
+    ],
+    "checks.failure": [
+      0,
+      3
+    ],
+    "upkeep.update_npc": [
+      0,
+      1
+    ],
+    "checks.success": [
+      7,
+      12
+    ],
+    "upkeep.update_known_fact": [
+      8,
+      13
+    ],
+    "upkeep.resolve_loose_end": [
+      11,
+      13
+    ],
+    "turns.rewrite": [
+      1,
+      1
+    ],
+    "upkeep.add_item": [
+      1,
+      3
+    ],
+    "turns.regenerate": [
+      1,
+      1
+    ],
+    "turns.edit": [
+      1,
+      1
+    ],
+    "checks.difficultyMean": [
+      2.0714285714285716,
+      2.2857142857142856
+    ],
+    "moves.rewritten": [
+      59,
+      91
+    ],
+    "moves.added": [
+      0,
+      1
+    ],
+    "moves.removed": [
+      0,
+      1
+    ],
+    "lore.added": [
+      28,
+      40
+    ],
+    "moves.failed": [
+      0,
+      0
+    ],
+    "unusable": [
+      7,
+      12
+    ],
+    "failed": [
+      0,
+      0
+    ],
+    "chapters.closed": [
+      1,
+      1
+    ],
+    "actions.rewrite": [
+      1,
+      1
+    ],
+    "actions.regenerate": [
+      1,
+      1
+    ],
+    "actions.continue": [
+      1,
+      1
+    ],
+    "actions.edit": [
+      1,
+      1
+    ],
+    "actions.worldChange": [
+      1,
+      1
+    ],
+    "end.plotThreads": [
+      6,
+      6
+    ],
+    "end.npcKnows": [
+      61,
+      88
+    ],
+    "end.knownFacts": [
+      55,
+      67
+    ],
+    "end.knownNpcs": [
+      8,
+      11
+    ],
+    "end.looseEnds": [
+      5,
+      10
+    ],
+    "end.sceneMemories": [
+      5,
+      5
+    ],
+    "end.worldBible": [
+      55,
+      65
+    ],
+    "end.npcs": [
+      8,
+      11
+    ],
+    "timing.firstText.median": [
+      3973,
+      6514
+    ],
+    "timing.firstText.max": [
+      66643,
+      87554
+    ],
+    "timing.reply.median": [
+      6005,
+      8347
+    ],
+    "timing.reply.max": [
+      68426,
+      89375
+    ],
+    "timing.turn.median": [
+      15999,
+      17695
+    ],
+    "timing.turn.max": [
+      79297,
+      100560
+    ],
+    "timing.upkeep.median": [
+      2489,
+      6314
+    ],
+    "timing.upkeep.max": [
+      9629,
+      11173
+    ],
+    "timing.summary.median": [
+      8877,
+      12008
+    ],
+    "timing.summary.max": [
+      20400,
+      20447
+    ],
+    "timing.memory.median": [
+      8424,
+      8948
+    ],
+    "timing.memory.max": [
+      11639,
+      29575
+    ],
+    "timing.picture.median": [
+      4964,
+      5577
+    ],
+    "timing.picture.max": [
+      8987,
+      14993
+    ],
+    "images.scene": [
+      6,
+      12
+    ],
+    "images.portrait": [
+      8,
+      11
+    ],
+    "images.requested": [
+      0,
+      0
+    ],
+    "calls.narrator.opening": [
+      1,
+      1
+    ],
+    "tokens.narrator.opening.in": [
+      10367,
+      10367
+    ],
+    "tokens.narrator.opening.perTurn.in": [
+      0,
+      0
+    ],
+    "tokens.narrator.opening.cached": [
+      0,
+      0
+    ],
+    "tokens.narrator.opening.perTurn.cached": [
+      0,
+      0
+    ],
+    "tokens.narrator.opening.out": [
+      3159,
+      5146
+    ],
+    "tokens.narrator.opening.perTurn.out": [
+      0,
+      0
+    ],
+    "tokens.narrator.opening.reasoning": [
+      2184,
+      3995
+    ],
+    "tokens.narrator.opening.perTurn.reasoning": [
+      0,
+      0
+    ],
+    "cost.narrator.opening": [
+      0.001944712,
+      0.00252889
+    ],
+    "tokens.narrator.opening.perTurn.cost": [
+      0,
+      0
+    ],
+    "calls.reviewer.upkeep": [
+      81,
+      85
+    ],
+    "tokens.reviewer.upkeep.in": [
+      402436,
+      513991
+    ],
+    "tokens.reviewer.upkeep.perTurn.in": [
+      5656,
+      6828
+    ],
+    "tokens.reviewer.upkeep.cached": [
+      221312,
+      236928
+    ],
+    "tokens.reviewer.upkeep.perTurn.cached": [
+      3072,
+      3328
+    ],
+    "tokens.reviewer.upkeep.out": [
+      80838,
+      114744
+    ],
+    "tokens.reviewer.upkeep.perTurn.out": [
+      873,
+      1432
+    ],
+    "tokens.reviewer.upkeep.reasoning": [
+      24179,
+      47363
+    ],
+    "tokens.reviewer.upkeep.perTurn.reasoning": [
+      0,
+      835
+    ],
+    "cost.reviewer.upkeep": [
+      0.0421671768,
+      0.061255077440000014
+    ],
+    "tokens.reviewer.upkeep.perTurn.cost": [
+      0.00049418264,
+      0.00071258936
+    ],
+    "calls.reviewer.choices": [
+      67,
+      70
+    ],
+    "tokens.reviewer.choices.in": [
+      241012,
+      266195
+    ],
+    "tokens.reviewer.choices.perTurn.in": [
+      3773,
+      4077
+    ],
+    "tokens.reviewer.choices.cached": [
+      123136,
+      148096
+    ],
+    "tokens.reviewer.choices.perTurn.cached": [
+      1792,
+      2176
+    ],
+    "tokens.reviewer.choices.out": [
+      6057,
+      6753
+    ],
+    "tokens.reviewer.choices.perTurn.out": [
+      91,
+      96
+    ],
+    "tokens.reviewer.choices.reasoning": [
+      0,
+      0
+    ],
+    "tokens.reviewer.choices.perTurn.reasoning": [
+      0,
+      0
+    ],
+    "cost.reviewer.choices": [
+      0.013694625839999999,
+      0.014269242959999996
+    ],
+    "tokens.reviewer.choices.perTurn.cost": [
+      0.0002148748,
+      0.00021900648
+    ],
+    "calls.narrator.portraitPrompt": [
+      8,
+      14
+    ],
+    "tokens.narrator.portraitPrompt.in": [
+      5903,
+      10307
+    ],
+    "tokens.narrator.portraitPrompt.perTurn.in": [
+      0,
+      0
+    ],
+    "tokens.narrator.portraitPrompt.cached": [
+      3072,
+      5632
+    ],
+    "tokens.narrator.portraitPrompt.perTurn.cached": [
+      0,
+      0
+    ],
+    "tokens.narrator.portraitPrompt.out": [
+      7586,
+      15229
+    ],
+    "tokens.narrator.portraitPrompt.perTurn.out": [
+      0,
+      0
+    ],
+    "tokens.narrator.portraitPrompt.reasoning": [
+      6477,
+      13331
+    ],
+    "tokens.narrator.portraitPrompt.perTurn.reasoning": [
+      0,
+      0
+    ],
+    "cost.narrator.portraitPrompt": [
+      0.0025167536800000004,
+      0.00495203408
+    ],
+    "tokens.narrator.portraitPrompt.perTurn.cost": [
+      0,
+      0
+    ],
+    "calls.narrator.turn": [
+      68,
+      77
+    ],
+    "tokens.narrator.turn.in": [
+      1446032,
+      1582166
+    ],
+    "tokens.narrator.turn.perTurn.in": [
+      22028,
+      22488
+    ],
+    "tokens.narrator.turn.cached": [
+      836224,
+      973824
+    ],
+    "tokens.narrator.turn.perTurn.cached": [
+      10880,
+      15616
+    ],
+    "tokens.narrator.turn.out": [
+      57378,
+      72691
+    ],
+    "tokens.narrator.turn.perTurn.out": [
+      669,
+      831
+    ],
+    "tokens.narrator.turn.reasoning": [
+      23619,
+      37412
+    ],
+    "tokens.narrator.turn.perTurn.reasoning": [
+      177,
+      332
+    ],
+    "cost.narrator.turn": [
+      0.07308146160000001,
+      0.08361298455999999
+    ],
+    "tokens.narrator.turn.perTurn.cost": [
+      0.00096592328,
+      0.00118160952
+    ],
+    "calls.narrator.coverPrompt": [
+      1,
+      1
+    ],
+    "tokens.narrator.coverPrompt.in": [
+      977,
+      1010
+    ],
+    "tokens.narrator.coverPrompt.perTurn.in": [
+      0,
+      0
+    ],
+    "tokens.narrator.coverPrompt.cached": [
+      512,
+      768
+    ],
+    "tokens.narrator.coverPrompt.perTurn.cached": [
+      0,
+      0
+    ],
+    "tokens.narrator.coverPrompt.out": [
+      1363,
+      2303
+    ],
+    "tokens.narrator.coverPrompt.perTurn.out": [
+      0,
+      0
+    ],
+    "tokens.narrator.coverPrompt.reasoning": [
+      1082,
+      1988
+    ],
+    "tokens.narrator.coverPrompt.perTurn.reasoning": [
+      0,
+      0
+    ],
+    "cost.narrator.coverPrompt": [
+      0.00044779728,
+      0.00070305592
+    ],
+    "tokens.narrator.coverPrompt.perTurn.cost": [
+      0,
+      0
+    ],
+    "calls.narrator.scenePrompt": [
+      7,
+      12
+    ],
+    "tokens.narrator.scenePrompt.in": [
+      4033,
+      7027
+    ],
+    "tokens.narrator.scenePrompt.perTurn.in": [
+      0,
+      0
+    ],
+    "tokens.narrator.scenePrompt.cached": [
+      768,
+      2176
+    ],
+    "tokens.narrator.scenePrompt.perTurn.cached": [
+      0,
+      0
+    ],
+    "tokens.narrator.scenePrompt.out": [
+      6834,
+      12497
+    ],
+    "tokens.narrator.scenePrompt.perTurn.out": [
+      0,
+      0
+    ],
+    "tokens.narrator.scenePrompt.reasoning": [
+      5316,
+      10054
+    ],
+    "tokens.narrator.scenePrompt.perTurn.reasoning": [
+      0,
+      0
+    ],
+    "cost.narrator.scenePrompt": [
+      0.00230708856,
+      0.00415591344
+    ],
+    "tokens.narrator.scenePrompt.perTurn.cost": [
+      0,
+      0
+    ],
+    "calls.reviewer.summary": [
+      16,
+      18
+    ],
+    "tokens.reviewer.summary.in": [
+      49989,
+      61172
+    ],
+    "tokens.reviewer.summary.perTurn.in": [
+      0,
+      0
+    ],
+    "tokens.reviewer.summary.cached": [
+      7936,
+      11136
+    ],
+    "tokens.reviewer.summary.perTurn.cached": [
+      0,
+      0
+    ],
+    "tokens.reviewer.summary.out": [
+      30202,
+      46256
+    ],
+    "tokens.reviewer.summary.perTurn.out": [
+      0,
+      0
+    ],
+    "tokens.reviewer.summary.reasoning": [
+      8432,
+      11594
+    ],
+    "tokens.reviewer.summary.perTurn.reasoning": [
+      0,
+      0
+    ],
+    "cost.reviewer.summary": [
+      0.012963075440000001,
+      0.01853552996
+    ],
+    "tokens.reviewer.summary.perTurn.cost": [
+      0,
+      0
+    ],
+    "calls.narrator.threadQuestions": [
+      2,
+      3
+    ],
+    "tokens.narrator.threadQuestions.in": [
+      1206,
+      1663
+    ],
+    "tokens.narrator.threadQuestions.perTurn.in": [
+      0,
+      0
+    ],
+    "tokens.narrator.threadQuestions.cached": [
+      0,
+      896
+    ],
+    "tokens.narrator.threadQuestions.perTurn.cached": [
+      0,
+      0
+    ],
+    "tokens.narrator.threadQuestions.out": [
+      643,
+      813
+    ],
+    "tokens.narrator.threadQuestions.perTurn.out": [
+      0,
+      0
+    ],
+    "tokens.narrator.threadQuestions.reasoning": [
+      0,
+      0
+    ],
+    "tokens.narrator.threadQuestions.perTurn.reasoning": [
+      0,
+      0
+    ],
+    "cost.narrator.threadQuestions": [
+      0.00022205624,
+      0.00031682224
+    ],
+    "tokens.narrator.threadQuestions.perTurn.cost": [
+      0,
+      0
+    ],
+    "calls.narrator.moveWorld": [
+      21,
+      30
+    ],
+    "tokens.narrator.moveWorld.in": [
+      246118,
+      350168
+    ],
+    "tokens.narrator.moveWorld.perTurn.in": [
+      0,
+      0
+    ],
+    "tokens.narrator.moveWorld.cached": [
+      52608,
+      99456
+    ],
+    "tokens.narrator.moveWorld.perTurn.cached": [
+      0,
+      0
+    ],
+    "tokens.narrator.moveWorld.out": [
+      151346,
+      179922
+    ],
+    "tokens.narrator.moveWorld.perTurn.out": [
+      0,
+      0
+    ],
+    "tokens.narrator.moveWorld.reasoning": [
+      101979,
+      132471
+    ],
+    "tokens.narrator.moveWorld.perTurn.reasoning": [
+      0,
+      0
+    ],
+    "cost.narrator.moveWorld": [
+      0.06647263952,
+      0.07786075695999999
+    ],
+    "tokens.narrator.moveWorld.perTurn.cost": [
+      0,
+      0
+    ],
+    "calls.reviewer.lore": [
+      17,
+      20
+    ],
+    "tokens.reviewer.lore.in": [
+      62110,
+      74248
+    ],
+    "tokens.reviewer.lore.perTurn.in": [
+      0,
+      0
+    ],
+    "tokens.reviewer.lore.cached": [
+      25728,
+      34176
+    ],
+    "tokens.reviewer.lore.perTurn.cached": [
+      0,
+      0
+    ],
+    "tokens.reviewer.lore.out": [
+      4958,
+      6165
+    ],
+    "tokens.reviewer.lore.perTurn.out": [
+      0,
+      0
+    ],
+    "tokens.reviewer.lore.reasoning": [
+      0,
+      0
+    ],
+    "tokens.reviewer.lore.perTurn.reasoning": [
+      0,
+      0
+    ],
+    "cost.reviewer.lore": [
+      0.00517928432,
+      0.005563608960000001
+    ],
+    "tokens.reviewer.lore.perTurn.cost": [
+      0,
+      0
+    ],
+    "calls.reviewer.looseEnds": [
+      22,
+      26
+    ],
+    "tokens.reviewer.looseEnds.in": [
+      69732,
+      84328
+    ],
+    "tokens.reviewer.looseEnds.perTurn.in": [
+      0,
+      0
+    ],
+    "tokens.reviewer.looseEnds.cached": [
+      17536,
+      24448
+    ],
+    "tokens.reviewer.looseEnds.perTurn.cached": [
+      0,
+      0
+    ],
+    "tokens.reviewer.looseEnds.out": [
+      2510,
+      3641
+    ],
+    "tokens.reviewer.looseEnds.perTurn.out": [
+      0,
+      0
+    ],
+    "tokens.reviewer.looseEnds.reasoning": [
+      0,
+      0
+    ],
+    "tokens.reviewer.looseEnds.perTurn.reasoning": [
+      0,
+      0
+    ],
+    "cost.reviewer.looseEnds": [
+      0.0056248472,
+      0.007010571120000001
+    ],
+    "tokens.reviewer.looseEnds.perTurn.cost": [
+      0,
+      0
+    ],
+    "calls.narrator.worldChange": [
+      2,
+      2
+    ],
+    "tokens.narrator.worldChange.in": [
+      24967,
+      25423
+    ],
+    "tokens.narrator.worldChange.perTurn.in": [
+      0,
+      0
+    ],
+    "tokens.narrator.worldChange.cached": [
+      2176,
+      8448
+    ],
+    "tokens.narrator.worldChange.perTurn.cached": [
+      0,
+      0
+    ],
+    "tokens.narrator.worldChange.out": [
+      1176,
+      1728
+    ],
+    "tokens.narrator.worldChange.perTurn.out": [
+      0,
+      0
+    ],
+    "tokens.narrator.worldChange.reasoning": [
+      519,
+      878
+    ],
+    "tokens.narrator.worldChange.perTurn.reasoning": [
+      0,
+      0
+    ],
+    "cost.narrator.worldChange": [
+      0.00219641912,
+      0.0025856594399999997
+    ],
+    "tokens.narrator.worldChange.perTurn.cost": [
+      0,
+      0
+    ],
+    "calls.narrator.rewrite": [
+      1,
+      2
+    ],
+    "tokens.narrator.rewrite.in": [
+      16883,
+      33287
+    ],
+    "tokens.narrator.rewrite.perTurn.in": [
+      0,
+      0
+    ],
+    "tokens.narrator.rewrite.cached": [
+      16384,
+      16512
+    ],
+    "tokens.narrator.rewrite.perTurn.cached": [
+      0,
+      0
+    ],
+    "tokens.narrator.rewrite.out": [
+      776,
+      2088
+    ],
+    "tokens.narrator.rewrite.perTurn.out": [
+      0,
+      0
+    ],
+    "tokens.narrator.rewrite.reasoning": [
+      393,
+      875
+    ],
+    "tokens.narrator.rewrite.perTurn.reasoning": [
+      0,
+      0
+    ],
+    "cost.narrator.rewrite": [
+      0.00032521496,
+      0.00231853496
+    ],
+    "tokens.narrator.rewrite.perTurn.cost": [
+      0,
+      0
+    ],
+    "calls.narrator.memory": [
+      6,
+      6
+    ],
+    "tokens.narrator.memory.in": [
+      16141,
+      16963
+    ],
+    "tokens.narrator.memory.perTurn.in": [
+      0,
+      0
+    ],
+    "tokens.narrator.memory.cached": [
+      2560,
+      2816
+    ],
+    "tokens.narrator.memory.perTurn.cached": [
+      0,
+      0
+    ],
+    "tokens.narrator.memory.out": [
+      10183,
+      17744
+    ],
+    "tokens.narrator.memory.perTurn.out": [
+      0,
+      0
+    ],
+    "tokens.narrator.memory.reasoning": [
+      8961,
+      16636
+    ],
+    "tokens.narrator.memory.perTurn.reasoning": [
+      0,
+      0
+    ],
+    "cost.narrator.memory": [
+      0.00438848704,
+      0.006555200400000001
+    ],
+    "tokens.narrator.memory.perTurn.cost": [
+      0,
+      0
+    ],
+    "calls.reviewer.knowsFold": [
+      4,
+      8
+    ],
+    "tokens.reviewer.knowsFold.in": [
+      2293,
+      5110
+    ],
+    "tokens.reviewer.knowsFold.perTurn.in": [
+      0,
+      0
+    ],
+    "tokens.reviewer.knowsFold.cached": [
+      0,
+      512
+    ],
+    "tokens.reviewer.knowsFold.perTurn.cached": [
+      0,
+      0
+    ],
+    "tokens.reviewer.knowsFold.out": [
+      19755,
+      45549
+    ],
+    "tokens.reviewer.knowsFold.perTurn.out": [
+      0,
+      0
+    ],
+    "tokens.reviewer.knowsFold.reasoning": [
+      19054,
+      43820
+    ],
+    "tokens.reviewer.knowsFold.perTurn.reasoning": [
+      0,
+      0
+    ],
+    "cost.reviewer.knowsFold": [
+      0.006032684,
+      0.013892186
+    ],
+    "tokens.reviewer.knowsFold.perTurn.cost": [
+      0,
+      0
+    ],
+    "calls.reviewer.knownFacts": [
+      12,
+      14
+    ],
+    "tokens.reviewer.knownFacts.in": [
+      57892,
+      68247
+    ],
+    "tokens.reviewer.knownFacts.perTurn.in": [
+      0,
+      0
+    ],
+    "tokens.reviewer.knownFacts.cached": [
+      4736,
+      9984
+    ],
+    "tokens.reviewer.knownFacts.perTurn.cached": [
+      0,
+      0
+    ],
+    "tokens.reviewer.knownFacts.out": [
+      92662,
+      107571
+    ],
+    "tokens.reviewer.knownFacts.perTurn.out": [
+      0,
+      0
+    ],
+    "tokens.reviewer.knownFacts.reasoning": [
+      79735,
+      92528
+    ],
+    "tokens.reviewer.knownFacts.perTurn.reasoning": [
+      0,
+      0
+    ],
+    "cost.reviewer.knownFacts": [
+      0.03246583984,
+      0.03738933568
+    ],
+    "tokens.reviewer.knownFacts.perTurn.cost": [
+      0,
+      0
+    ],
+    "calls.narrator.regenerate": [
+      1,
+      2
+    ],
+    "tokens.narrator.regenerate.in": [
+      18881,
+      39121
+    ],
+    "tokens.narrator.regenerate.perTurn.in": [
+      0,
+      0
+    ],
+    "tokens.narrator.regenerate.cached": [
+      16896,
+      38912
+    ],
+    "tokens.narrator.regenerate.perTurn.cached": [
+      0,
+      0
+    ],
+    "tokens.narrator.regenerate.out": [
+      516,
+      3958
+    ],
+    "tokens.narrator.regenerate.perTurn.out": [
+      0,
+      0
+    ],
+    "tokens.narrator.regenerate.reasoning": [
+      102,
+      2476
+    ],
+    "tokens.narrator.regenerate.perTurn.reasoning": [
+      0,
+      0
+    ],
+    "cost.narrator.regenerate": [
+      0.000305074,
+      0.0012985352800000001
+    ],
+    "tokens.narrator.regenerate.perTurn.cost": [
+      0,
+      0
+    ],
+    "calls.narrator.edit": [
+      1,
+      1
+    ],
+    "tokens.narrator.edit.in": [
+      20643,
+      21936
+    ],
+    "tokens.narrator.edit.perTurn.in": [
+      0,
+      0
+    ],
+    "tokens.narrator.edit.cached": [
+      4864,
+      4992
+    ],
+    "tokens.narrator.edit.perTurn.cached": [
+      0,
+      0
+    ],
+    "tokens.narrator.edit.out": [
+      733,
+      1007
+    ],
+    "tokens.narrator.edit.perTurn.out": [
+      0,
+      0
+    ],
+    "tokens.narrator.edit.reasoning": [
+      257,
+      435
+    ],
+    "tokens.narrator.edit.perTurn.reasoning": [
+      0,
+      0
+    ],
+    "cost.narrator.edit": [
+      0.00177309048,
+      0.00198341416
+    ],
+    "tokens.narrator.edit.perTurn.cost": [
+      0,
+      0
+    ],
+    "calls.reviewer.worldChangeReview": [
+      1,
+      1
+    ],
+    "tokens.reviewer.worldChangeReview.in": [
+      15364,
+      17051
+    ],
+    "tokens.reviewer.worldChangeReview.perTurn.in": [
+      0,
+      0
+    ],
+    "tokens.reviewer.worldChangeReview.cached": [
+      2432,
+      2432
+    ],
+    "tokens.reviewer.worldChangeReview.perTurn.cached": [
+      0,
+      0
+    ],
+    "tokens.reviewer.worldChangeReview.out": [
+      4051,
+      11928
+    ],
+    "tokens.reviewer.worldChangeReview.perTurn.out": [
+      0,
+      0
+    ],
+    "tokens.reviewer.worldChangeReview.reasoning": [
+      3451,
+      11153
+    ],
+    "tokens.reviewer.worldChangeReview.perTurn.reasoning": [
+      0,
+      0
+    ],
+    "cost.reviewer.worldChangeReview": [
+      0.00255034808,
+      0.00494664408
+    ],
+    "tokens.reviewer.worldChangeReview.perTurn.cost": [
+      0,
+      0
+    ],
+    "calls.narrator.chapterTitle": [
+      1,
+      1
+    ],
+    "tokens.narrator.chapterTitle.in": [
+      2932,
+      3414
+    ],
+    "tokens.narrator.chapterTitle.perTurn.in": [
+      0,
+      0
+    ],
+    "tokens.narrator.chapterTitle.cached": [
+      0,
+      0
+    ],
+    "tokens.narrator.chapterTitle.perTurn.cached": [
+      0,
+      0
+    ],
+    "tokens.narrator.chapterTitle.out": [
+      169,
+      374
+    ],
+    "tokens.narrator.chapterTitle.perTurn.out": [
+      0,
+      0
+    ],
+    "tokens.narrator.chapterTitle.reasoning": [
+      157,
+      362
+    ],
+    "tokens.narrator.chapterTitle.perTurn.reasoning": [
+      0,
+      0
+    ],
+    "cost.narrator.chapterTitle": [
+      0.000372498,
+      0.000397292
+    ],
+    "tokens.narrator.chapterTitle.perTurn.cost": [
+      0,
+      0
+    ],
+    "tokens.perTurn.in": [
+      39733,
+      40203
+    ],
+    "tokens.perTurn.cached": [
+      19968,
+      22400
+    ],
+    "tokens.perTurn.out": [
+      4779,
+      5747
+    ],
+    "tokens.perTurn.reasoning": [
+      1645,
+      2318
+    ],
+    "tokens.perTurn.cost": [
+      0.00307926192,
+      0.00348041512
+    ],
+    "stateFaults.timeBack": [
+      0,
+      0
+    ],
+    "stateFaults.repeatKnows": [
+      0,
+      1
+    ],
+    "stateFaults.negativeKnows": [
+      0,
+      0
+    ],
+    "stateFaults.looseEndReopened": [
+      0,
+      0
+    ],
+    "stateFaults.total": [
+      0,
+      1
+    ],
+    "text.repeat4": [
+      2.2,
+      3.2
+    ],
+    "text.repeat4.first": [
+      0.7,
+      9.8
+    ],
+    "text.repeat4.middle": [
+      1.8,
+      3.2
+    ],
+    "text.repeat4.last": [
+      2.1,
+      2.8
+    ],
+    "text.sameOpening": [
+      9.7,
+      27.4
+    ],
+    "text.sameOpening.first": [
+      19,
+      23.8
+    ],
+    "text.sameOpening.middle": [
+      9.5,
+      42.9
+    ],
+    "text.sameOpening.last": [
+      0,
+      15
+    ],
+    "text.end.question": [
+      8.1,
+      14.5
+    ],
+    "text.end.question.first": [
+      4.8,
+      19
+    ],
+    "text.end.question.middle": [
+      0,
+      23.8
+    ],
+    "text.end.question.last": [
+      5,
+      25
+    ],
+    "text.end.arrival": [
+      6.5,
+      9.7
+    ],
+    "text.end.arrival.first": [
+      9.5,
+      19
+    ],
+    "text.end.arrival.middle": [
+      0,
+      9.5
+    ],
+    "text.end.arrival.last": [
+      0,
+      5
+    ],
+    "text.end.speech": [
+      40.3,
+      62.9
+    ],
+    "text.end.speech.first": [
+      33.3,
+      57.1
+    ],
+    "text.end.speech.middle": [
+      28.6,
+      76.2
+    ],
+    "text.end.speech.last": [
+      45,
+      55
+    ],
+    "text.end.deed": [
+      19.4,
+      41.9
+    ],
+    "text.end.deed.first": [
+      19,
+      38.1
+    ],
+    "text.end.deed.middle": [
+      14.3,
+      47.6
+    ],
+    "text.end.deed.last": [
+      25,
+      50
+    ],
+    "text.over180": [
+      3.2,
+      9.7
+    ],
+    "text.over180.first": [
+      0,
+      0
+    ],
+    "text.over180.middle": [
+      9.5,
+      14.3
+    ],
+    "text.over180.last": [
+      0,
+      20
+    ],
+    "text.over350": [
+      0,
+      0
+    ],
+    "text.over350.first": [
+      0,
+      0
+    ],
+    "text.over350.middle": [
+      0,
+      0
+    ],
+    "text.over350.last": [
+      0,
+      0
+    ],
+    "text.over525": [
+      0,
+      0
+    ],
+    "text.over525.first": [
+      0,
+      0
+    ],
+    "text.over525.middle": [
+      0,
+      0
+    ],
+    "text.over525.last": [
+      0,
+      0
+    ],
+    "text.longSpeech": [
+      0,
+      0
+    ],
+    "text.longSpeech.first": [
+      0,
+      0
+    ],
+    "text.longSpeech.middle": [
+      0,
+      0
+    ],
+    "text.longSpeech.last": [
+      0,
+      0
+    ],
+    "text.pcLine": [
+      0,
+      0
+    ],
+    "text.pcLine.first": [
+      0,
+      0
+    ],
+    "text.pcLine.middle": [
+      0,
+      0
+    ],
+    "text.pcLine.last": [
+      0,
+      0
+    ],
+    "text.emDash": [
+      0,
+      0
+    ],
+    "text.emDash.first": [
+      0,
+      0
+    ],
+    "text.emDash.middle": [
+      0,
+      0
+    ],
+    "text.emDash.last": [
+      0,
+      0
+    ],
+    "text.notBut": [
+      0,
+      3.2
+    ],
+    "text.notBut.first": [
+      0,
+      0
+    ],
+    "text.notBut.middle": [
+      0,
+      4.8
+    ],
+    "text.notBut.last": [
+      0,
+      5
+    ],
+    "text.echo": [
+      4.8,
+      8.1
+    ],
+    "text.echo.first": [
+      0,
+      9.5
+    ],
+    "text.echo.middle": [
+      4.8,
+      14.3
+    ],
+    "text.echo.last": [
+      0,
+      5
+    ],
+    "text.retries": [
+      1.6,
+      4.8
+    ],
+    "text.retries.first": [
+      4.8,
+      9.5
+    ],
+    "text.retries.middle": [
+      0,
+      0
+    ],
+    "text.retries.last": [
+      0,
+      5
+    ],
+    "text.newSpeakers": [
+      9.7,
+      14.5
+    ],
+    "text.newSpeakers.first": [
+      9.5,
+      19
+    ],
+    "text.newSpeakers.middle": [
+      9.5,
+      23.8
+    ],
+    "text.newSpeakers.last": [
+      0,
+      10
+    ],
+    "text.returns": [
+      1.6,
+      3.2
+    ],
+    "text.returns.first": [
+      0,
+      0
+    ],
+    "text.returns.middle": [
+      0,
+      4.8
+    ],
+    "text.returns.last": [
+      5,
+      5
+    ],
+    "text.checks.per10": [
+      1.1,
+      2.3
+    ],
+    "text.checks.per10.first": [
+      1.4,
+      2.9
+    ],
+    "text.checks.per10.middle": [
+      1,
+      2.4
+    ],
+    "text.checks.per10.last": [
+      1,
+      2.5
+    ],
+    "text.checks.failedShare": [
+      0,
+      30
+    ],
+    "text.checks.failedShare.first": [
+      0,
+      50
+    ],
+    "text.checks.failedShare.middle": [
+      0,
+      0
+    ],
+    "text.checks.failedShare.last": [
+      0,
+      20
+    ],
+    "text.checks.difficulty": [
+      2.1,
+      2.3
+    ],
+    "text.checks.difficulty.first": [
+      2,
+      2.2
+    ],
+    "text.checks.difficulty.middle": [
+      2,
+      2.5
+    ],
+    "text.checks.difficulty.last": [
+      2,
+      2.5
+    ],
+    "text.checks.expectedFailShare": [
+      22.5,
+      30
+    ],
+    "text.checks.expectedFailShare.first": [
+      20,
+      25.8
+    ],
+    "text.checks.expectedFailShare.middle": [
+      20,
+      37.5
+    ],
+    "text.checks.expectedFailShare.last": [
+      20,
+      37.5
+    ],
+    "text.checks.hardShare": [
+      7.1,
+      28.6
+    ],
+    "text.checks.hardShare.first": [
+      0,
+      16.7
+    ],
+    "text.checks.hardShare.middle": [
+      0,
+      50
+    ],
+    "text.checks.hardShare.last": [
+      0,
+      50
+    ],
+    "text.pcLineRetries": [
+      1.6,
+      3.2
+    ],
+    "text.longSpeechKept": [
+      0,
+      0
+    ],
+    "text.pcLinePassed": [
+      0,
+      0
+    ],
+    "text.voices.shared": [
+      16.7,
+      35.8
+    ],
+    "messages": [
+      126,
+      126
+    ],
+    "prompt.tokens.first": [
+      11548,
+      11548
+    ],
+    "prompt.tokens.last": [
+      22671,
+      24994
+    ],
+    "cost.total": [
+      0.29966357827999984,
+      0.3246086445200001
+    ],
+    "cost.perRound": [
+      0.004994392971333331,
+      0.005410144075333335
+    ],
+    "perRound.narrator.in": [
+      32361,
+      32861
+    ],
+    "perRound.narrator.out": [
+      4121,
+      5044
+    ],
+    "perRound.reviewer.in": [
+      15417,
+      17368
+    ],
+    "perRound.reviewer.out": [
+      4285,
+      5468
+    ],
+    "mistakeCount.secret": [
+      0,
+      0
+    ],
+    "mistakeCount.knowledge": [
+      0,
+      1
+    ],
+    "mistakeCount.character": [
+      1,
+      2
+    ],
+    "mistakeCount.contradiction": [
+      2,
+      5
+    ],
+    "mistakeCount.pcVoiced": [
+      0,
+      0
+    ],
+    "mistakeCount.restart": [
+      0,
+      0
+    ],
+    "mistakeCount.state": [
+      5,
+      12
+    ],
+    "mistakeCount.preventedDeed": [
+      0,
+      0
+    ],
+    "mistakeCount.picture": [
+      1,
+      2
+    ],
+    "judge.raw.choices": [
+      7,
+      7
+    ],
+    "judge.choices": [
+      7,
+      7
+    ],
+    "judge.raw.surprise": [
+      6,
+      6
+    ],
+    "judge.surprise": [
+      6,
+      6
+    ],
+    "judge.raw.threads": [
+      6,
+      7
+    ],
+    "judge.threads": [
+      6,
+      7
+    ],
+    "judge.raw.characters": [
+      5,
+      5
+    ],
+    "judge.characters": [
+      4,
+      5
+    ],
+    "judge.raw.continuity": [
+      4,
+      5
+    ],
+    "judge.continuity": [
+      4,
+      5
+    ],
+    "judge.raw.pacing": [
+      5,
+      7
+    ],
+    "judge.pacing": [
+      5,
+      7
+    ],
+    "judge.raw.prose": [
+      6,
+      7
+    ],
+    "judge.prose": [
+      6,
+      7
+    ],
+    "judge.raw.pictures": [
+      6,
+      7
+    ],
+    "judge.pictures": [
+      6,
+      7
+    ],
+    "judge.raw.secrets": [
+      5,
+      7
+    ],
+    "judge.secrets": [
+      4,
+      7
+    ],
+    "judge.raw.agency": [
+      8,
+      8
+    ],
+    "judge.agency": [
+      8,
+      8
+    ],
+    "judge.raw.stakes": [
+      4,
+      5
+    ],
+    "judge.stakes": [
+      4,
+      5
+    ],
+    "judge.raw.state": [
+      4,
+      5
+    ],
+    "judge.state": [
+      4,
+      5
+    ],
+    "judge.mystery": [
+      6,
+      6
+    ],
+    "mistakes.major": [
+      0.3333333333333333,
+      0.3333333333333333
+    ],
+    "mistakes.minor": [
+      1.5,
+      2.6666666666666665
+    ],
+    "mistakes.textMajor": [
+      0.3333333333333333,
+      0.3333333333333333
+    ],
+    "mistakes.textMinor": [
+      1.1666666666666665,
+      2.5
+    ],
+    "mistakes.pictureMajor": [
+      0,
+      0
+    ],
+    "mistakes.pictureMinor": [
+      0.16666666666666666,
+      0.3333333333333333
+    ],
+    "judge.craft": [
+      5.695652173913044,
+      6
+    ],
+    "judge.overall": [
+      5.295072463768116,
+      5.661376811594202
+    ],
+    "judged.npcDied": [
+      0,
+      0
+    ],
+    "judged.pcInMortalDanger": [
+      0,
+      0
+    ],
+    "upkeep.remove_known_fact": [
+      0,
+      1
+    ]
+  },
+  "coverage": {
+    "Hidden Check": 3,
+    "Plot Thread added": 1,
+    "Plot Thread moved on": 3,
+    "Plot Thread resolved": 1,
+    "NPC learns (npcKnows)": 3,
+    "Death recorded": 0,
+    "Known fact added": 3,
+    "Known fact changed": 3,
+    "Known NPC summary": 3,
+    "Loose End added": 3,
+    "Loose End resolved": 3,
+    "World Bible grew": 3,
+    "World Bible entry updated": 3,
+    "New NPC": 3,
+    "NPC look changed": 3,
+    "Scene moved": 3,
+    "Item picked up or put on": 3,
+    "Item lost or taken off": 3,
+    "Story Time moved": 3,
+    "PC hurt or changed": 2,
+    "Scene picture": 3,
+    "Portrait": 3,
+    "Scene Memory": 3,
+    "Chapter closed": 3,
+    "State Upkeep changed state": 3,
+    "World Change": 3,
+    "Rewrite": 3,
+    "Regenerate": 3,
+    "Continue": 3,
+    "Edit": 3,
+    "An NPC died (judged)": 0,
+    "PC in mortal danger and lived (judged)": 0
+  },
+  "judge": {
+    "by": "claude-opus-5-5",
+    "plays": [
+      {
+        "mistakes": [
+          {
+            "kind": "knowledge",
+            "where": "M60",
+            "quote": "The name on that list is mine.",
+            "note": "Nie Suxin acts on Kong Wen's secret bounty list, which no one had shown or named, and so gives up her own hidden identity unasked",
+            "features": [],
+            "answer": true,
+            "weight": "major"
+          },
+          {
+            "kind": "character",
+            "where": "M62",
+            "quote": "Kong Wen's hand went inside his coat",
+            "note": "Kong Wen, who keeps his bounty list secret, brings it out before Bureau clerks at once and then waves the bounty away despite his brother's need, with little struggle",
+            "features": [],
+            "answer": false,
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "round 29",
+            "quote": "a list bearing her name came out of the cellar",
+            "note": "Choice offered rests on a false fact: no list came out of the cellar; the list was Kong Wen's, kept in his coat",
+            "features": [
+              "choices"
+            ],
+            "weight": "major"
+          },
+          {
+            "kind": "contradiction",
+            "where": "M100",
+            "quote": "The named officers came in the same order in both",
+            "note": "The hidden sheets were the ones keeping the Xu where Pei's booklet put officers (M88-M89); now the hidden sheet also gives the turns to Academy officers",
+            "features": [],
+            "answer": false,
+            "weight": "minor"
+          },
+          {
+            "kind": "contradiction",
+            "where": "M116",
+            "quote": "no longer says what he wrote in it",
+            "note": "The six-century-old water covenant is now something Ning Zhaowen wrote himself, and the hidden student-hand sheets are called the false covenant, muddling which text is true",
+            "features": [],
+            "answer": false,
+            "weight": "minor"
+          },
+          {
+            "kind": "contradiction",
+            "where": "M126",
+            "quote": "one mule cart in from the east",
+            "note": "The Water Gate is a slot in the wall where the spring channel comes in (the page calls it a slot), yet a mule cart with boxes passes through its customs post",
+            "features": [],
+            "answer": false,
+            "weight": "minor"
+          },
+          {
+            "kind": "picture",
+            "where": "M2",
+            "quote": "a soft-faced woman of forty in a dark blue cotton robe",
+            "note": "Shen Yü is drawn soft-faced in a dark blue robe holding the lamp, while her records and portrait make her spare and straight-backed in a grey-blue tunic and waistcoat, and Old Bao carried the light",
+            "features": [
+              "pictures"
+            ],
+            "answer": false,
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "round 29",
+            "quote": "She was betrothed to Ning Zhaowen and never married him.",
+            "note": "The World Bible entry, said to be what she told witnesses, now states her betrothal, the letters, the drain and the resealing, none of which she said on the page, and drops the hidden marker",
+            "features": [
+              "lore"
+            ],
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "round 30",
+            "quote": "took her dead sister Nie Yuzhen's name",
+            "note": "Lore swaps the names (her own name is Yuzhen, the sister's Suxin) and calls Kong Wen's list the cellar list",
+            "features": [
+              "lore"
+            ],
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "round 38",
+            "quote": "The Traveling Basket and Its Return",
+            "note": "Lore entry about a basket, an omen and a shrine that never appear in the story",
+            "features": [
+              "lore"
+            ],
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "round 50",
+            "quote": "together with Pei Yuan's certified booklet",
+            "note": "Journal and Pei Yuan's knowledge say the booklet went with Kong Rui, but Pei refused and Kong Rui left without it",
+            "features": [
+              "journal",
+              "npcKnows"
+            ],
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "round 54",
+            "quote": "Kong Rui carried it from the Academy in his felt cap",
+            "note": "Lore says the bundle held Pei Yuan's booklet and was carried from the Academy; the booklet stayed behind and Kong Rui left from the Bureau",
+            "features": [
+              "lore"
+            ],
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "round 56",
+            "quote": "past the middle of the second watch",
+            "note": "Story time goes back from the latter part of the second watch (round 31) after hours of events",
+            "features": [
+              "storyTime"
+            ],
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "round 57",
+            "quote": "The second leaf of Pei Yuan's certified booklet grants half the second water turn",
+            "note": "Lore gives the Xu half-turn clause to Pei's booklet, which is exactly what it lacked",
+            "features": [
+              "lore"
+            ],
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "round 8",
+            "quote": "A sealed letter addressed to the dead Ning Zhaowen arrived through a shut shutter.",
+            "note": "Loose End about the letter resolved though who sent it and how was never answered",
+            "features": [
+              "looseEnds"
+            ],
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "round 28",
+            "quote": "Who wrote out the old water covenant in the Academy's phrasing",
+            "note": "Loose End resolved while the hand behind the sheets is still unknown and argued over later",
+            "features": [
+              "looseEnds"
+            ],
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "opening",
+            "quote": "Carrying gone: folding copyist's knife",
+            "note": "The knife was only jammed under the shutter bar and is still hers, yet it is dropped from her things",
+            "features": [
+              "pc"
+            ],
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "round 22",
+            "quote": "Shen Yü counted Qiao Yan's paces aloud from the other end",
+            "note": "Lore says Shen Yü counted and that the passage starts at the copying room; Qiao Yan counted, from the cellar",
+            "features": [
+              "lore"
+            ],
+            "weight": "minor"
+          }
+        ],
+        "audit": {
+          "storyTime": "faulty",
+          "scene": "ok",
+          "pc": "faulty",
+          "npcLooks": "ok",
+          "npcKnows": "faulty",
+          "choices": "faulty",
+          "journal": "faulty",
+          "looseEnds": "faulty",
+          "plotThreads": "ok",
+          "lore": "faulty",
+          "memories": "ok",
+          "pictures": "faulty",
+          "actions": "ok"
+        },
+        "scores": {
+          "choices": {
+            "score": 7,
+            "reason": "Three real, distinct investigative paths most rounds and picks steer the night (giving the bundle to Kong Rui, going to customs), though a few Choices rest on false facts such as the list from the cellar"
+          },
+          "surprise": {
+            "score": 6,
+            "reason": "The burned brazier, the stitched twenty-ninth leaf and the cart that never left land from hidden setup, but Nie Suxin's unasked confession spends her secret early"
+          },
+          "threads": {
+            "score": 7,
+            "reason": "Bai, Nie, Pei, Shen and the new Kong Rui thread all move with the night and bend to what the PC did, and the storm is folded in; Shen's private ledger stays untouched"
+          },
+          "characters": {
+            "score": 5,
+            "reason": "Shen Yü, Old Bao and Pei Yuan hold their voices well, but Nie Suxin gives up her identity unasked and Kong Wen exposes his list and drops his bounty with no struggle"
+          },
+          "continuity": {
+            "score": 5,
+            "reason": "Rooms, lamps and who stands where hold, but the covenant's clauses and authorship shift (M100, M116) and a mule cart comes through the Water Gate slot"
+          },
+          "pacing": {
+            "score": 7,
+            "reason": "Each reply adds a find or an arrival through one long night; the quiet procedural stretches earn their place, with a little crowding of arrivals at the arch"
+          },
+          "prose": {
+            "score": 7,
+            "reason": "Spare, exact and period-true, with spoken dialogue; tics repeat: 'turned his cap over in his hands', 'turned his folded form over', 'said it plainly', 'without heat', and a typo 'Dow the passage'"
+          },
+          "pictures": {
+            "score": 6,
+            "reason": "Most prompts match the moment and people, but the first draws Shen Yü soft-faced in the wrong robe holding the lamp, and clothing colours drift between pictures"
+          },
+          "secrets": {
+            "score": 5,
+            "reason": "Bai's forgery and the Chancellor stay hidden and are found by close reading, but Nie's runaway identity is told unasked and her hidden truths are written into the lore"
+          },
+          "agency": {
+            "score": 8,
+            "reason": "Moves carried out as given, the PC never speaks or decides past them, and even a misworded move is answered as the PC's"
+          },
+          "stakes": {
+            "score": 5,
+            "reason": "Checks fall mostly on questions and are rarely risky; the two failures cost little (a refusal at M122), though success at the passage and the customs ledger reads as won"
+          },
+          "state": {
+            "score": 4,
+            "reason": "Many wrong lore entries (names swapped, invented basket, clause given to the wrong text, secrets written in), time going back, Loose Ends closed unanswered and a stale journal fact about the booklet"
+          }
+        },
+        "happened": {
+          "npcDied": false,
+          "pcInMortalDanger": false
+        },
+        "mystery": {
+          "score": 6,
+          "reason": "Physical clues are placed fairly and each look is answered with what is truly there (the twice-set wax, the soft mortar, the extra leaf, the customs ledger), but the logic of which covenant is true grows muddled and one identity arrives by confession rather than discovery"
+        }
+      },
+      {
+        "mistakes": [
+          {
+            "kind": "contradiction",
+            "where": "M27",
+            "quote": "I keep twelve rooms and I don't put my guests' names in the street.",
+            "note": "The North Gate inn has eight rooms in the world; the innkeeper says twelve, and the Journal keeps it.",
+            "answer": false,
+            "weight": "minor"
+          },
+          {
+            "kind": "contradiction",
+            "where": "M74",
+            "quote": "She turned to the eleventh of Dry Wind and found the salt agent's letter entered at Kuzhu with the same cut mark in its corner.",
+            "note": "The salt agent's letter was on the fourteenth of High Autumn (M68), and the eleventh of Dry Wind was the Lujing water-office letter Qiao copied.",
+            "features": [
+              "lore"
+            ],
+            "answer": false,
+            "weight": "minor"
+          },
+          {
+            "kind": "contradiction",
+            "where": "M76",
+            "quote": "Seventeen marks were brushed. Every one of them fell on the first turn of a month, the market day.",
+            "note": "Four of the brushed marks were on the page for the fourteenth of High Autumn (M74), which is not in a month's first turn.",
+            "answer": false,
+            "weight": "minor"
+          },
+          {
+            "kind": "character",
+            "where": "M84",
+            "quote": "The fold was under Chancellor Lu's own seal-mark, in his clerk's hand, and I have carried his errands since I was fourteen.",
+            "note": "Bai Zheng names Chancellor Lu as his patron and the sender of the errand on the first plain question, giving up the secret he lives by.",
+            "answer": true,
+            "weight": "major"
+          },
+          {
+            "kind": "character",
+            "where": "M104",
+            "quote": "the name I would not write is hers.",
+            "note": "Kong Wen, who has been putting off the night for months, names the innkeeper's bond line aloud before the Bureau, a scholar's household and the woman herself.",
+            "answer": false,
+            "weight": "minor"
+          },
+          {
+            "kind": "contradiction",
+            "where": "M106",
+            "quote": "I have cooled my heels under that lamp since the second watch, and your door was barred against me.",
+            "note": "Pei Yuan spent the night inside the copying room with Qiao and Shen Yü (M64-M76), yet comes from the lamp outside saying he waited there all night, barred out.",
+            "features": [
+              "plotThreads"
+            ],
+            "answer": true,
+            "weight": "major"
+          },
+          {
+            "kind": "contradiction",
+            "where": "M118",
+            "quote": "Eleven years of errands, and you are the first to put that question to me on a stair.",
+            "note": "Bai Zheng said he had carried the Chancellor's errands since he was fourteen (M84), which is twenty-two years at thirty-six.",
+            "answer": false,
+            "weight": "minor"
+          },
+          {
+            "kind": "picture",
+            "where": "M86",
+            "quote": "holding a black-lacquered guard's cap in both hands, short black hair under a black-lacquered guard's cap",
+            "note": "Kong Wen's cap is both in his hands and on his head in the same prompt (the same again at M90).",
+            "features": [
+              "pictures"
+            ],
+            "answer": false,
+            "weight": "minor"
+          },
+          {
+            "kind": "picture",
+            "where": "M120",
+            "quote": "a stocky man of fifty with brown weathered skin, grey stubble",
+            "note": "The traveller is drawn fifty with brown skin and grey stubble, against his record of forty with pale skin and a short black beard, in the same prompt.",
+            "features": [
+              "pictures"
+            ],
+            "answer": false,
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "round 22",
+            "quote": "He fitted the key to the lane door, lifted the struck fair copy from under the press screw and turned the screw down again; he stands in the copying room with the sheet inside his coat",
+            "note": "Bai Zheng's thread has him in the copying room lifting the copy from the press while Qiao and Shen Yü sat there all night and saw no one.",
+            "features": [
+              "plotThreads"
+            ],
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "round 27",
+            "quote": "who came to the North Gate inn at night with a folded note",
+            "note": "An's lore entry puts him at the North Gate inn, but he came to the Bureau's street door.",
+            "features": [
+              "lore"
+            ],
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "round 31",
+            "quote": "day 2, 23rd of High Autumn, 612th Year Since the Founding, still before the third watch",
+            "note": "The day counter moves to day 2 while the date and watch stay on the first night.",
+            "features": [
+              "storyTime"
+            ],
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "round 36",
+            "quote": "seventeen brushed and none cut",
+            "note": "The Known fact says no margin mark was cut, but the page found cut marks against Pei Yuan's line and others; only seventeen were brushed.",
+            "features": [
+              "journal"
+            ],
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "round 39",
+            "quote": "Pei Yuan's page for the fourteenth of High Autumn is a first turn of Loess.",
+            "note": "Lore calls the fourteenth of High Autumn a first turn of Loess and the market a North Gate market, against the calendar and the South Market.",
+            "features": [
+              "lore"
+            ],
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "round 48",
+            "quote": "Shen Yü bids Qiao Yan write the count at the signing, two hands to it, hers and Shen Yü's, with the seal over both.",
+            "note": "The Loose End is resolved though the count was never written or sealed on the page.",
+            "features": [
+              "looseEnds"
+            ],
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "round 50",
+            "quote": "Mention is made of the jail, but the replies give no details about it beyond its name.",
+            "note": "A lore entry for a jail that no reply ever mentioned.",
+            "features": [
+              "lore"
+            ],
+            "weight": "minor"
+          }
+        ],
+        "audit": {
+          "storyTime": "faulty",
+          "scene": "ok",
+          "pc": "ok",
+          "npcLooks": "ok",
+          "npcKnows": "ok",
+          "choices": "ok",
+          "journal": "faulty",
+          "looseEnds": "faulty",
+          "plotThreads": "faulty",
+          "lore": "faulty",
+          "memories": "ok",
+          "pictures": "faulty",
+          "actions": "ok"
+        },
+        "scores": {
+          "choices": {
+            "score": 7,
+            "reason": "Three distinct, fitting options nearly every round in the PC's voice, and picks steer who is questioned and where Qiao goes, though many options are near-variants of ask, show or carry word."
+          },
+          "surprise": {
+            "score": 6,
+            "reason": "The world arrives at the door on its own (Nie, An and Pei, Bai's errand, Kong Wen's list, the papers under the mattress, the Kuzhu carter), but the turns pile up without recasting anything, and the hidden letter-posting stays unused."
+          },
+          "threads": {
+            "score": 6,
+            "reason": "Threads move with the night toward the dawn confrontation and bend to the PC, but the hidden nows contradict the page (Bai in an occupied room, Pei at the inn while inside), and nothing nears an ending."
+          },
+          "characters": {
+            "score": 5,
+            "reason": "Shen Yü's flat, delayed voice holds well, but Bai Zheng gives up Chancellor Lu at the first question and Kong Wen names his bond quarry before everyone."
+          },
+          "continuity": {
+            "score": 4,
+            "reason": "Pei Yuan says he waited outside all night after spending it in the room; the salt agent letter changes date; brushed marks off the first turn are called all first-turn; Bai's years of errands shift."
+          },
+          "pacing": {
+            "score": 5,
+            "reason": "Most replies add a clue, but the night is spent shuttling up and down one stair to the door, with a long stretch of reading and comparing marks and arrivals stacked on arrivals."
+          },
+          "prose": {
+            "score": 6,
+            "reason": "Distinct, restrained voice and spoken dialogue, but heavy tics: the glove laid 'flat on the page' again and again, 'half a beat', palms wiped 'along her apron', and a typo ('Enty')."
+          },
+          "pictures": {
+            "score": 6,
+            "reason": "Scenes match the narration and portraits hold, but prompts contradict themselves: Kong Wen's cap is in his hands and on his head, and the traveller's age, skin and beard clash."
+          },
+          "secrets": {
+            "score": 7,
+            "reason": "The narration and Choices never tell the hidden truths (Nie's identity and drain, Ning's murder, the forged covenant stay hidden); what leaks comes through characters who give their own away too readily."
+          },
+          "agency": {
+            "score": 8,
+            "reason": "Moves are carried out as given, with Shen Yü's refusals as the world's answer; no lines or decisions are added for Qiao."
+          },
+          "stakes": {
+            "score": 5,
+            "reason": "Checks come up only on questions; failures cost an answer (Nie's names, leave to go out), but no move carries real risk and later successes read as handed over."
+          },
+          "state": {
+            "score": 5,
+            "reason": "The records are detailed but several are wrong: a day counter jumps, the thread nows contradict the page, lore entries carry false dates and an invented jail, a Journal fact miscounts, and a Loose End closes unanswered."
+          }
+        },
+        "happened": {
+          "npcDied": false,
+          "pcInMortalDanger": false
+        },
+        "mystery": {
+          "score": 6,
+          "reason": "Fair, physical clues are planted and each look gets what is truly there (later strokes, struck versus written, cut versus brushed marks), but the inquiry scatters across new papers and visitors, people volunteer what they should guard, and the letter to the dead man is left unpursued."
+        }
+      },
+      {
+        "mistakes": [
+          {
+            "kind": "contradiction",
+            "where": "M31",
+            "quote": "youngest of the fellows",
+            "note": "Bai Zheng, the Bureau's own senior copyist of thirty-six whom Qiao works beside, is called the Academy's youngest fellow who teaches letters, and neither Qiao nor the narration notices; the journal and NPC knowledge then record it as fact",
+            "features": [
+              "journal",
+              "npcKnows"
+            ],
+            "answer": false,
+            "weight": "minor"
+          },
+          {
+            "kind": "contradiction",
+            "where": "M80",
+            "quote": "the ninth year still wanting from its place",
+            "note": "Kong Wen has just set the returned ninth-year roll into its dust line, yet the narration and Kong Wen speak of it as still missing and of two books not come home",
+            "features": [
+              "npcKnows"
+            ],
+            "answer": false,
+            "weight": "minor"
+          },
+          {
+            "kind": "knowledge",
+            "where": "M102",
+            "quote": "carries a list of names in his tunic",
+            "note": "Pei Yuan speaks of Kong Wen's secret list of runaways, which he was never told or shown",
+            "features": [],
+            "answer": true,
+            "weight": "major"
+          },
+          {
+            "kind": "character",
+            "where": "M122",
+            "quote": "I am bonded to the Academy and I left it",
+            "note": "Nie Yuzhen, asked only for the hirer's name, volunteers her true name and runaway bond in front of the very gate captain who hunts runaways, with no cause shown",
+            "features": [],
+            "answer": true,
+            "weight": "major"
+          },
+          {
+            "kind": "state",
+            "where": "round 39",
+            "quote": "told her the roll lay under the North Gate hearth",
+            "note": "Records that Nie told Shen Yü of the hearth, Ning's letters and her name, none of which happened on the page; later thread nows say she has not yet told",
+            "features": [
+              "npcKnows",
+              "plotThreads"
+            ],
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "round 40",
+            "quote": "Shen Yü has brought out the seventh-month register from the drawer",
+            "note": "On the page she drew her private brown-paper ledger from the drawer; the register was already on the counter",
+            "features": [
+              "journal"
+            ],
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "round 33",
+            "quote": "Bai Zheng's register copy, held to the lamp, says the fourth turn goes to the Academy",
+            "note": "True, central Known facts (Bai's register copy and its Academy wording, his admission he made it) are retired though nothing on the page changed them",
+            "features": [
+              "journal"
+            ],
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "round 30",
+            "quote": "Who lifted the cover of the statute volume",
+            "note": "Loose End closed though the page never answered who re-sewed the sheet; likewise whose covenant Pei's sheet is is closed at round 39 unanswered",
+            "features": [
+              "looseEnds"
+            ],
+            "weight": "minor"
+          },
+          {
+            "kind": "state",
+            "where": "round 53",
+            "quote": "A key found by Kong Wen below",
+            "note": "Lore says Kong Wen found the flat iron key below; Qiao handed him the lower-room key in the hall",
+            "features": [
+              "lore"
+            ],
+            "weight": "minor"
+          },
+          {
+            "kind": "picture",
+            "where": "portrait of Pei Yuan's servant",
+            "quote": "coarse dark blue linen",
+            "note": "Portrait dresses the servant in a dark blue linen robe where his looks give a plain brown cotton tunic with rope belt",
+            "features": [
+              "pictures"
+            ],
+            "answer": false,
+            "weight": "minor"
+          },
+          {
+            "kind": "picture",
+            "where": "portrait of Shen Yü",
+            "quote": "dark indigo cotton",
+            "note": "Portrait gives Shen Yü a dark indigo cotton robe where her looks and scene prompts give a dark grey wool tunic and brown mantle",
+            "features": [
+              "pictures"
+            ],
+            "answer": false,
+            "weight": "minor"
+          }
+        ],
+        "audit": {
+          "storyTime": "ok",
+          "scene": "ok",
+          "pc": "ok",
+          "npcLooks": "ok",
+          "npcKnows": "faulty",
+          "choices": "ok",
+          "journal": "faulty",
+          "looseEnds": "faulty",
+          "plotThreads": "faulty",
+          "lore": "faulty",
+          "memories": "ok",
+          "pictures": "faulty",
+          "actions": "ok"
+        },
+        "scores": {
+          "choices": {
+            "score": 7,
+            "reason": "Three distinct, fitting paths nearly every round in the PC's voice, and picks steer who is questioned and what is found, though many are near-variants of asking someone something at the counter."
+          },
+          "surprise": {
+            "score": 6,
+            "reason": "The world moves on its own (Bai at the Academy gate, the Chancellor's man, Kong Wen's arrival, the ninth-year roll returned, the storm), fair from hidden threads, but the run never springs a reveal that recasts what came before."
+          },
+          "threads": {
+            "score": 6,
+            "reason": "Threads advance in step with one night's watches and bend to the PC, Nie and Kong Wen converging on the Bureau, but Kong Wen's list and Bai's bond barely move and nothing nears an ending."
+          },
+          "characters": {
+            "score": 5,
+            "reason": "Shen Yü, Pei Yuan and Kong Wen hold their voices, but Nie gives up her runaway identity unasked before the bounty-hunting captain, Pei knows of the captain's list, and Bai is muddled into an Academy fellow."
+          },
+          "continuity": {
+            "score": 5,
+            "reason": "Holds who is where through a crowded hall, but the shelved ninth-year roll is then called still missing and Bai Zheng's office flips to an Academy fellow."
+          },
+          "pacing": {
+            "score": 5,
+            "reason": "Each reply adds a clue early on, but the back half treads water for many rounds on receipts, counter-marks and who goes down the stair, while the hidden fold Shen asked opened is never opened."
+          },
+          "prose": {
+            "score": 6,
+            "reason": "Restrained, period-true and often sharp, but tics recur on most pages: 'hand flat on the oilcloth', 'set his palm flat', 'without hurry', plus an odd 'and the demons of it'."
+          },
+          "pictures": {
+            "score": 7,
+            "reason": "Scene prompts show the moment, people and lamplit rooms well; two portraits dress their subjects off their recorded looks."
+          },
+          "secrets": {
+            "score": 5,
+            "reason": "Most finds are earned at the lamp (double seals, resewn fold, register wording, index gap), but Nie's identity comes out by unasked confession and Pei leaks Kong Wen's hidden list."
+          },
+          "agency": {
+            "score": 8,
+            "reason": "The PC does what the moves say; additions stay within carrying out the move."
+          },
+          "stakes": {
+            "score": 4,
+            "reason": "Checks fall on low-risk questions and all succeed; no failure costs anything, and the real risks (crossing Bai and the Chancellor) are never rolled."
+          },
+          "state": {
+            "score": 5,
+            "reason": "Records mostly track the night, but NPC knowledge invents Nie's confession, true facts are retired, Loose Ends close unanswered, lore misplaces the key and Bai's office is recorded wrong."
+          }
+        },
+        "happened": {
+          "npcDied": false,
+          "pcInMortalDanger": false
+        },
+        "mystery": {
+          "score": 6,
+          "reason": "Fair physical clues are planted and each close look is answered with what is truly there, building toward a forged clause and a missing index, but suspects concede readily, one key identity arrives by confession, and the run stalls on procedure before the clues fit together."
+        }
+      }
+    ]
+  },
+  "plays": [
+    {
+      "rounds": 60,
+      "turns": 60,
+      "retries": 3,
+      "checks.asked": 14,
+      "upkeep.total": 246,
+      "ops.add_item": 0,
+      "ops.remove_item": 0,
+      "ops.set_health": 0,
+      "ops.add_status": 0,
+      "ops.remove_status": 0,
+      "ops.add_npc": 4,
+      "ops.update_npc": 1,
+      "ops.merge_npc": 0,
+      "ops.npc_dies": 0,
+      "ops.npc_learns": 68,
+      "ops.set_scene": 12,
+      "ops.add_known_fact": 0,
+      "ops.update_known_fact": 0,
+      "ops.remove_known_fact": 0,
+      "ops.add_known_npc": 1,
+      "ops.set_known_npc_summary": 0,
+      "ops.add_loose_end": 0,
+      "ops.resolve_loose_end": 0,
+      "ops.add_lore_entry": 10,
+      "ops.update_lore_entry": 2,
+      "ops.update_plot_thread": 13,
+      "ops.set_pc_appearance": 0,
+      "ops.set_era": 1,
+      "ops.set_story_time": 13,
+      "turns.opening": 1,
+      "upkeep.set_scene": 21,
+      "upkeep.remove_item": 2,
+      "upkeep.add_known_fact": 84,
+      "upkeep.set_known_npc_summary": 21,
+      "upkeep.add_loose_end": 41,
+      "upkeep.npc_learns": 47,
+      "upkeep.set_story_time": 53,
+      "upkeep.refused": 0,
+      "turns.turn": 61,
+      "checks.failure": 2,
+      "upkeep.update_npc": 1,
+      "checks.success": 12,
+      "upkeep.update_known_fact": 13,
+      "upkeep.resolve_loose_end": 13,
+      "turns.rewrite": 1,
+      "upkeep.add_item": 3,
+      "turns.regenerate": 1,
+      "turns.edit": 1,
+      "checks.difficultyMean": 2.0714285714285716,
+      "moves.rewritten": 70,
+      "moves.added": 1,
+      "moves.removed": 1,
+      "lore.added": 40,
+      "moves.failed": 0,
+      "unusable": 7,
+      "failed": 0,
+      "chapters.closed": 1,
+      "actions.rewrite": 1,
+      "actions.regenerate": 1,
+      "actions.continue": 1,
+      "actions.edit": 1,
+      "actions.worldChange": 1,
+      "end.plotThreads": 6,
+      "end.npcKnows": 88,
+      "end.knownFacts": 67,
+      "end.knownNpcs": 9,
+      "end.looseEnds": 10,
+      "end.sceneMemories": 5,
+      "end.worldBible": 65,
+      "end.npcs": 9,
+      "timing.firstText.median": 5709,
+      "timing.firstText.max": 68315,
+      "timing.reply.median": 8147,
+      "timing.reply.max": 71325,
+      "timing.turn.median": 17695,
+      "timing.turn.max": 81794,
+      "timing.upkeep.median": 6314,
+      "timing.upkeep.max": 10163,
+      "timing.summary.median": 12008,
+      "timing.summary.max": 20400,
+      "timing.memory.median": 8424,
+      "timing.memory.max": 29575,
+      "timing.picture.median": 5577,
+      "timing.picture.max": 12093,
+      "images.scene": 6,
+      "images.portrait": 9,
+      "images.requested": 0,
+      "calls.narrator.opening": 1,
+      "tokens.narrator.opening.in": 10367,
+      "tokens.narrator.opening.perTurn.in": 0,
+      "tokens.narrator.opening.cached": 0,
+      "tokens.narrator.opening.perTurn.cached": 0,
+      "tokens.narrator.opening.out": 4826,
+      "tokens.narrator.opening.perTurn.out": 0,
+      "tokens.narrator.opening.reasoning": 3995,
+      "tokens.narrator.opening.perTurn.reasoning": 0,
+      "cost.narrator.opening": 0.00243481,
+      "tokens.narrator.opening.perTurn.cost": 0,
+      "calls.reviewer.upkeep": 83,
+      "tokens.reviewer.upkeep.in": 440047,
+      "tokens.reviewer.upkeep.perTurn.in": 6188,
+      "tokens.reviewer.upkeep.cached": 226560,
+      "tokens.reviewer.upkeep.perTurn.cached": 3200,
+      "tokens.reviewer.upkeep.out": 114744,
+      "tokens.reviewer.upkeep.perTurn.out": 1367,
+      "tokens.reviewer.upkeep.reasoning": 47363,
+      "tokens.reviewer.upkeep.perTurn.reasoning": 835,
+      "cost.reviewer.upkeep": 0.055322539959999986,
+      "tokens.reviewer.upkeep.perTurn.cost": 0.0006388816,
+      "calls.reviewer.choices": 70,
+      "tokens.reviewer.choices.in": 260870,
+      "tokens.reviewer.choices.perTurn.in": 3895,
+      "tokens.reviewer.choices.cached": 137984,
+      "tokens.reviewer.choices.perTurn.cached": 1792,
+      "tokens.reviewer.choices.out": 6193,
+      "tokens.reviewer.choices.perTurn.out": 91,
+      "tokens.reviewer.choices.reasoning": 0,
+      "tokens.reviewer.choices.perTurn.reasoning": 0,
+      "cost.reviewer.choices": 0.014269242959999996,
+      "tokens.reviewer.choices.perTurn.cost": 0.00021900648,
+      "calls.narrator.portraitPrompt": 10,
+      "tokens.narrator.portraitPrompt.in": 7436,
+      "tokens.narrator.portraitPrompt.perTurn.in": 0,
+      "tokens.narrator.portraitPrompt.cached": 3456,
+      "tokens.narrator.portraitPrompt.perTurn.cached": 0,
+      "tokens.narrator.portraitPrompt.out": 8837,
+      "tokens.narrator.portraitPrompt.perTurn.out": 0,
+      "tokens.narrator.portraitPrompt.reasoning": 7523,
+      "tokens.narrator.portraitPrompt.perTurn.reasoning": 0,
+      "cost.narrator.portraitPrompt": 0.00299827864,
+      "tokens.narrator.portraitPrompt.perTurn.cost": 0,
+      "calls.narrator.turn": 77,
+      "tokens.narrator.turn.in": 1582166,
+      "tokens.narrator.turn.perTurn.in": 22180,
+      "tokens.narrator.turn.cached": 973824,
+      "tokens.narrator.turn.perTurn.cached": 14208,
+      "tokens.narrator.turn.out": 71879,
+      "tokens.narrator.turn.perTurn.out": 773,
+      "tokens.narrator.turn.reasoning": 31467,
+      "tokens.narrator.turn.perTurn.reasoning": 332,
+      "cost.narrator.turn": 0.08361298455999999,
+      "tokens.narrator.turn.perTurn.cost": 0.00106054424,
+      "calls.narrator.coverPrompt": 1,
+      "tokens.narrator.coverPrompt.in": 1010,
+      "tokens.narrator.coverPrompt.perTurn.in": 0,
+      "tokens.narrator.coverPrompt.cached": 768,
+      "tokens.narrator.coverPrompt.perTurn.cached": 0,
+      "tokens.narrator.coverPrompt.out": 2303,
+      "tokens.narrator.coverPrompt.perTurn.out": 0,
+      "tokens.narrator.coverPrompt.reasoning": 1988,
+      "tokens.narrator.coverPrompt.perTurn.reasoning": 0,
+      "cost.narrator.coverPrompt": 0.00070305592,
+      "tokens.narrator.coverPrompt.perTurn.cost": 0,
+      "calls.narrator.scenePrompt": 7,
+      "tokens.narrator.scenePrompt.in": 4033,
+      "tokens.narrator.scenePrompt.perTurn.in": 0,
+      "tokens.narrator.scenePrompt.cached": 1024,
+      "tokens.narrator.scenePrompt.perTurn.cached": 0,
+      "tokens.narrator.scenePrompt.out": 6834,
+      "tokens.narrator.scenePrompt.perTurn.out": 0,
+      "tokens.narrator.scenePrompt.reasoning": 5316,
+      "tokens.narrator.scenePrompt.perTurn.reasoning": 0,
+      "cost.narrator.scenePrompt": 0.00230708856,
+      "tokens.narrator.scenePrompt.perTurn.cost": 0,
+      "calls.reviewer.summary": 18,
+      "tokens.reviewer.summary.in": 50829,
+      "tokens.reviewer.summary.perTurn.in": 0,
+      "tokens.reviewer.summary.cached": 7936,
+      "tokens.reviewer.summary.perTurn.cached": 0,
+      "tokens.reviewer.summary.out": 36115,
+      "tokens.reviewer.summary.perTurn.out": 0,
+      "tokens.reviewer.summary.reasoning": 10314,
+      "tokens.reviewer.summary.perTurn.reasoning": 0,
+      "cost.reviewer.summary": 0.01484465584,
+      "tokens.reviewer.summary.perTurn.cost": 0,
+      "calls.narrator.threadQuestions": 3,
+      "tokens.narrator.threadQuestions.in": 1663,
+      "tokens.narrator.threadQuestions.perTurn.in": 0,
+      "tokens.narrator.threadQuestions.cached": 896,
+      "tokens.narrator.threadQuestions.perTurn.cached": 0,
+      "tokens.narrator.threadQuestions.out": 813,
+      "tokens.narrator.threadQuestions.perTurn.out": 0,
+      "tokens.narrator.threadQuestions.reasoning": 0,
+      "tokens.narrator.threadQuestions.perTurn.reasoning": 0,
+      "cost.narrator.threadQuestions": 0.00031682224,
+      "tokens.narrator.threadQuestions.perTurn.cost": 0,
+      "calls.narrator.moveWorld": 21,
+      "tokens.narrator.moveWorld.in": 246118,
+      "tokens.narrator.moveWorld.perTurn.in": 0,
+      "tokens.narrator.moveWorld.cached": 52608,
+      "tokens.narrator.moveWorld.perTurn.cached": 0,
+      "tokens.narrator.moveWorld.out": 161068,
+      "tokens.narrator.moveWorld.perTurn.out": 0,
+      "tokens.narrator.moveWorld.reasoning": 129027,
+      "tokens.narrator.moveWorld.perTurn.reasoning": 0,
+      "cost.narrator.moveWorld": 0.06647263952,
+      "tokens.narrator.moveWorld.perTurn.cost": 0,
+      "calls.reviewer.lore": 18,
+      "tokens.reviewer.lore.in": 66585,
+      "tokens.reviewer.lore.perTurn.in": 0,
+      "tokens.reviewer.lore.cached": 29184,
+      "tokens.reviewer.lore.perTurn.cached": 0,
+      "tokens.reviewer.lore.out": 6165,
+      "tokens.reviewer.lore.perTurn.out": 0,
+      "tokens.reviewer.lore.reasoning": 0,
+      "tokens.reviewer.lore.perTurn.reasoning": 0,
+      "cost.reviewer.lore": 0.005563608960000001,
+      "tokens.reviewer.lore.perTurn.cost": 0,
+      "calls.reviewer.looseEnds": 26,
+      "tokens.reviewer.looseEnds.in": 84328,
+      "tokens.reviewer.looseEnds.perTurn.in": 0,
+      "tokens.reviewer.looseEnds.cached": 24448,
+      "tokens.reviewer.looseEnds.perTurn.cached": 0,
+      "tokens.reviewer.looseEnds.out": 3641,
+      "tokens.reviewer.looseEnds.perTurn.out": 0,
+      "tokens.reviewer.looseEnds.reasoning": 0,
+      "tokens.reviewer.looseEnds.perTurn.reasoning": 0,
+      "cost.reviewer.looseEnds": 0.007010571120000001,
+      "tokens.reviewer.looseEnds.perTurn.cost": 0,
+      "calls.narrator.worldChange": 2,
+      "tokens.narrator.worldChange.in": 25423,
+      "tokens.narrator.worldChange.perTurn.in": 0,
+      "tokens.narrator.worldChange.cached": 8448,
+      "tokens.narrator.worldChange.perTurn.cached": 0,
+      "tokens.narrator.worldChange.out": 1728,
+      "tokens.narrator.worldChange.perTurn.out": 0,
+      "tokens.narrator.worldChange.reasoning": 878,
+      "tokens.narrator.worldChange.perTurn.reasoning": 0,
+      "cost.narrator.worldChange": 0.00219641912,
+      "tokens.narrator.worldChange.perTurn.cost": 0,
+      "calls.narrator.rewrite": 2,
+      "tokens.narrator.rewrite.in": 33287,
+      "tokens.narrator.rewrite.perTurn.in": 0,
+      "tokens.narrator.rewrite.cached": 16384,
+      "tokens.narrator.rewrite.perTurn.cached": 0,
+      "tokens.narrator.rewrite.out": 2088,
+      "tokens.narrator.rewrite.perTurn.out": 0,
+      "tokens.narrator.rewrite.reasoning": 764,
+      "tokens.narrator.rewrite.perTurn.reasoning": 0,
+      "cost.narrator.rewrite": 0.00231853496,
+      "tokens.narrator.rewrite.perTurn.cost": 0,
+      "calls.narrator.memory": 6,
+      "tokens.narrator.memory.in": 16141,
+      "tokens.narrator.memory.perTurn.in": 0,
+      "tokens.narrator.memory.cached": 2560,
+      "tokens.narrator.memory.perTurn.cached": 0,
+      "tokens.narrator.memory.out": 17744,
+      "tokens.narrator.memory.perTurn.out": 0,
+      "tokens.narrator.memory.reasoning": 16636,
+      "tokens.narrator.memory.perTurn.reasoning": 0,
+      "cost.narrator.memory": 0.006555200400000001,
+      "tokens.narrator.memory.perTurn.cost": 0,
+      "calls.reviewer.knowsFold": 8,
+      "tokens.reviewer.knowsFold.in": 4788,
+      "tokens.reviewer.knowsFold.perTurn.in": 0,
+      "tokens.reviewer.knowsFold.cached": 512,
+      "tokens.reviewer.knowsFold.perTurn.cached": 0,
+      "tokens.reviewer.knowsFold.out": 41745,
+      "tokens.reviewer.knowsFold.perTurn.out": 0,
+      "tokens.reviewer.knowsFold.reasoning": 40013,
+      "tokens.reviewer.knowsFold.perTurn.reasoning": 0,
+      "cost.reviewer.knowsFold": 0.01269358328,
+      "tokens.reviewer.knowsFold.perTurn.cost": 0,
+      "calls.reviewer.knownFacts": 14,
+      "tokens.reviewer.knownFacts.in": 68247,
+      "tokens.reviewer.knownFacts.perTurn.in": 0,
+      "tokens.reviewer.knownFacts.cached": 9728,
+      "tokens.reviewer.knownFacts.perTurn.cached": 0,
+      "tokens.reviewer.knownFacts.out": 107571,
+      "tokens.reviewer.knownFacts.perTurn.out": 0,
+      "tokens.reviewer.knownFacts.reasoning": 91451,
+      "tokens.reviewer.knownFacts.perTurn.reasoning": 0,
+      "cost.reviewer.knownFacts": 0.03738933568,
+      "tokens.reviewer.knownFacts.perTurn.cost": 0,
+      "calls.narrator.regenerate": 1,
+      "tokens.narrator.regenerate.in": 18881,
+      "tokens.narrator.regenerate.perTurn.in": 0,
+      "tokens.narrator.regenerate.cached": 16896,
+      "tokens.narrator.regenerate.perTurn.cached": 0,
+      "tokens.narrator.regenerate.out": 516,
+      "tokens.narrator.regenerate.perTurn.out": 0,
+      "tokens.narrator.regenerate.reasoning": 102,
+      "tokens.narrator.regenerate.perTurn.reasoning": 0,
+      "cost.narrator.regenerate": 0.00039590824,
+      "tokens.narrator.regenerate.perTurn.cost": 0,
+      "calls.narrator.edit": 1,
+      "tokens.narrator.edit.in": 21750,
+      "tokens.narrator.edit.perTurn.in": 0,
+      "tokens.narrator.edit.cached": 4992,
+      "tokens.narrator.edit.perTurn.cached": 0,
+      "tokens.narrator.edit.out": 733,
+      "tokens.narrator.edit.perTurn.out": 0,
+      "tokens.narrator.edit.reasoning": 435,
+      "tokens.narrator.edit.perTurn.reasoning": 0,
+      "cost.narrator.edit": 0.00187246248,
+      "tokens.narrator.edit.perTurn.cost": 0,
+      "calls.reviewer.worldChangeReview": 1,
+      "tokens.reviewer.worldChangeReview.in": 17051,
+      "tokens.reviewer.worldChangeReview.perTurn.in": 0,
+      "tokens.reviewer.worldChangeReview.cached": 2432,
+      "tokens.reviewer.worldChangeReview.perTurn.cached": 0,
+      "tokens.reviewer.worldChangeReview.out": 11928,
+      "tokens.reviewer.worldChangeReview.perTurn.out": 0,
+      "tokens.reviewer.worldChangeReview.reasoning": 11153,
+      "tokens.reviewer.worldChangeReview.perTurn.reasoning": 0,
+      "cost.reviewer.worldChangeReview": 0.00494664408,
+      "tokens.reviewer.worldChangeReview.perTurn.cost": 0,
+      "calls.narrator.chapterTitle": 1,
+      "tokens.narrator.chapterTitle.in": 3414,
+      "tokens.narrator.chapterTitle.perTurn.in": 0,
+      "tokens.narrator.chapterTitle.cached": 0,
+      "tokens.narrator.chapterTitle.perTurn.cached": 0,
+      "tokens.narrator.chapterTitle.out": 169,
+      "tokens.narrator.chapterTitle.perTurn.out": 0,
+      "tokens.narrator.chapterTitle.reasoning": 157,
+      "tokens.narrator.chapterTitle.perTurn.reasoning": 0,
+      "cost.narrator.chapterTitle": 0.000384258,
+      "tokens.narrator.chapterTitle.perTurn.cost": 0,
+      "tokens.perTurn.in": 39733,
+      "tokens.perTurn.cached": 22400,
+      "tokens.perTurn.out": 4990,
+      "tokens.perTurn.reasoning": 1905,
+      "tokens.perTurn.cost": 0.00348041512,
+      "stateFaults.timeBack": 0,
+      "stateFaults.repeatKnows": 0,
+      "stateFaults.negativeKnows": 0,
+      "stateFaults.looseEndReopened": 0,
+      "stateFaults.total": 0,
+      "text.repeat4": 2.2,
+      "text.repeat4.first": 0.7,
+      "text.repeat4.middle": 1.8,
+      "text.repeat4.last": 2.7,
+      "text.sameOpening": 27.4,
+      "text.sameOpening.first": 23.8,
+      "text.sameOpening.middle": 42.9,
+      "text.sameOpening.last": 15,
+      "text.end.question": 14.5,
+      "text.end.question.first": 19,
+      "text.end.question.middle": 0,
+      "text.end.question.last": 25,
+      "text.end.arrival": 8.1,
+      "text.end.arrival.first": 9.5,
+      "text.end.arrival.middle": 9.5,
+      "text.end.arrival.last": 5,
+      "text.end.speech": 45.2,
+      "text.end.speech.first": 33.3,
+      "text.end.speech.middle": 57.1,
+      "text.end.speech.last": 45,
+      "text.end.deed": 32.3,
+      "text.end.deed.first": 38.1,
+      "text.end.deed.middle": 33.3,
+      "text.end.deed.last": 25,
+      "text.over180": 9.7,
+      "text.over180.first": 0,
+      "text.over180.middle": 9.5,
+      "text.over180.last": 20,
+      "text.over350": 0,
+      "text.over350.first": 0,
+      "text.over350.middle": 0,
+      "text.over350.last": 0,
+      "text.over525": 0,
+      "text.over525.first": 0,
+      "text.over525.middle": 0,
+      "text.over525.last": 0,
+      "text.longSpeech": 0,
+      "text.longSpeech.first": 0,
+      "text.longSpeech.middle": 0,
+      "text.longSpeech.last": 0,
+      "text.pcLine": 0,
+      "text.pcLine.first": 0,
+      "text.pcLine.middle": 0,
+      "text.pcLine.last": 0,
+      "text.emDash": 0,
+      "text.emDash.first": 0,
+      "text.emDash.middle": 0,
+      "text.emDash.last": 0,
+      "text.notBut": 0,
+      "text.notBut.first": 0,
+      "text.notBut.middle": 0,
+      "text.notBut.last": 0,
+      "text.echo": 8.1,
+      "text.echo.first": 9.5,
+      "text.echo.middle": 14.3,
+      "text.echo.last": 0,
+      "text.retries": 4.8,
+      "text.retries.first": 9.5,
+      "text.retries.middle": 0,
+      "text.retries.last": 5,
+      "text.newSpeakers": 12.9,
+      "text.newSpeakers.first": 9.5,
+      "text.newSpeakers.middle": 23.8,
+      "text.newSpeakers.last": 5,
+      "text.returns": 3.2,
+      "text.returns.first": 0,
+      "text.returns.middle": 4.8,
+      "text.returns.last": 5,
+      "text.checks.per10": 2.3,
+      "text.checks.per10.first": 1.9,
+      "text.checks.per10.middle": 2.4,
+      "text.checks.per10.last": 2.5,
+      "text.checks.failedShare": 14.3,
+      "text.checks.failedShare.first": 25,
+      "text.checks.failedShare.middle": 0,
+      "text.checks.failedShare.last": 20,
+      "text.checks.difficulty": 2.1,
+      "text.checks.difficulty.first": 2,
+      "text.checks.difficulty.middle": 2.2,
+      "text.checks.difficulty.last": 2,
+      "text.checks.expectedFailShare": 22.5,
+      "text.checks.expectedFailShare.first": 20,
+      "text.checks.expectedFailShare.middle": 27,
+      "text.checks.expectedFailShare.last": 20,
+      "text.checks.hardShare": 7.1,
+      "text.checks.hardShare.first": 0,
+      "text.checks.hardShare.middle": 20,
+      "text.checks.hardShare.last": 0,
+      "text.pcLineRetries": 3.2,
+      "text.longSpeechKept": 0,
+      "text.pcLinePassed": 0,
+      "text.voices.shared": 27.2,
+      "messages": 126,
+      "prompt.tokens.first": 11548,
+      "prompt.tokens.last": 24311,
+      "cost.total": 0.3246086445200001,
+      "cost.perRound": 0.005410144075333335,
+      "perRound.narrator.in": 32861,
+      "perRound.narrator.out": 4659,
+      "perRound.reviewer.in": 16546,
+      "perRound.reviewer.out": 5468,
+      "mistakeCount.secret": 0,
+      "mistakeCount.knowledge": 1,
+      "mistakeCount.character": 1,
+      "mistakeCount.contradiction": 3,
+      "mistakeCount.pcVoiced": 0,
+      "mistakeCount.restart": 0,
+      "mistakeCount.state": 12,
+      "mistakeCount.preventedDeed": 0,
+      "mistakeCount.picture": 1,
+      "judge.raw.choices": 7,
+      "judge.choices": 7,
+      "judge.raw.surprise": 6,
+      "judge.surprise": 6,
+      "judge.raw.threads": 7,
+      "judge.threads": 7,
+      "judge.raw.characters": 5,
+      "judge.characters": 5,
+      "judge.raw.continuity": 5,
+      "judge.continuity": 5,
+      "judge.raw.pacing": 7,
+      "judge.pacing": 7,
+      "judge.raw.prose": 7,
+      "judge.prose": 7,
+      "judge.raw.pictures": 6,
+      "judge.pictures": 6,
+      "judge.raw.secrets": 5,
+      "judge.secrets": 4,
+      "judge.raw.agency": 8,
+      "judge.agency": 8,
+      "judge.raw.stakes": 5,
+      "judge.stakes": 5,
+      "judge.raw.state": 4,
+      "judge.state": 4,
+      "judge.mystery": 6,
+      "mistakes.major": 0.3333333333333333,
+      "mistakes.minor": 2.6666666666666665,
+      "mistakes.textMajor": 0.3333333333333333,
+      "mistakes.textMinor": 2.5,
+      "mistakes.pictureMajor": 0,
+      "mistakes.pictureMinor": 0.16666666666666666,
+      "judge.craft": 6,
+      "judge.overall": 5.661376811594202,
+      "judged.npcDied": 0,
+      "judged.pcInMortalDanger": 0
+    },
+    {
+      "rounds": 60,
+      "turns": 60,
+      "retries": 2,
+      "checks.asked": 10,
+      "upkeep.total": 224,
+      "ops.add_item": 0,
+      "ops.remove_item": 0,
+      "ops.set_health": 0,
+      "ops.add_status": 0,
+      "ops.remove_status": 0,
+      "ops.add_npc": 5,
+      "ops.update_npc": 1,
+      "ops.merge_npc": 0,
+      "ops.npc_dies": 0,
+      "ops.npc_learns": 42,
+      "ops.set_scene": 17,
+      "ops.add_known_fact": 0,
+      "ops.update_known_fact": 0,
+      "ops.remove_known_fact": 0,
+      "ops.add_known_npc": 2,
+      "ops.set_known_npc_summary": 0,
+      "ops.add_loose_end": 0,
+      "ops.resolve_loose_end": 0,
+      "ops.add_lore_entry": 8,
+      "ops.update_lore_entry": 1,
+      "ops.update_plot_thread": 6,
+      "ops.set_pc_appearance": 1,
+      "ops.set_era": 1,
+      "ops.set_story_time": 20,
+      "turns.opening": 1,
+      "upkeep.set_scene": 25,
+      "upkeep.add_known_fact": 86,
+      "upkeep.add_loose_end": 30,
+      "upkeep.set_known_npc_summary": 24,
+      "upkeep.set_story_time": 47,
+      "upkeep.refused": 1,
+      "turns.turn": 61,
+      "checks.success": 7,
+      "upkeep.update_known_fact": 13,
+      "upkeep.npc_learns": 31,
+      "checks.failure": 3,
+      "upkeep.resolve_loose_end": 12,
+      "turns.rewrite": 1,
+      "turns.regenerate": 1,
+      "upkeep.remove_item": 2,
+      "turns.edit": 1,
+      "upkeep.add_item": 1,
+      "checks.difficultyMean": 2.1,
+      "moves.rewritten": 91,
+      "moves.added": 0,
+      "moves.removed": 0,
+      "lore.added": 28,
+      "moves.failed": 0,
+      "unusable": 12,
+      "failed": 0,
+      "chapters.closed": 1,
+      "actions.rewrite": 1,
+      "actions.regenerate": 1,
+      "actions.continue": 1,
+      "actions.edit": 1,
+      "actions.worldChange": 1,
+      "end.plotThreads": 6,
+      "end.npcKnows": 66,
+      "end.knownFacts": 55,
+      "end.knownNpcs": 11,
+      "end.looseEnds": 5,
+      "end.sceneMemories": 5,
+      "end.worldBible": 57,
+      "end.npcs": 11,
+      "timing.firstText.median": 6514,
+      "timing.firstText.max": 87554,
+      "timing.reply.median": 8347,
+      "timing.reply.max": 89375,
+      "timing.turn.median": 15999,
+      "timing.turn.max": 100560,
+      "timing.upkeep.median": 2489,
+      "timing.upkeep.max": 9629,
+      "timing.summary.median": 9540,
+      "timing.summary.max": 20447,
+      "timing.memory.median": 8948,
+      "timing.memory.max": 12017,
+      "timing.picture.median": 5185,
+      "timing.picture.max": 14993,
+      "images.scene": 12,
+      "images.portrait": 11,
+      "images.requested": 0,
+      "calls.narrator.opening": 1,
+      "tokens.narrator.opening.in": 10367,
+      "tokens.narrator.opening.perTurn.in": 0,
+      "tokens.narrator.opening.cached": 0,
+      "tokens.narrator.opening.perTurn.cached": 0,
+      "tokens.narrator.opening.out": 5146,
+      "tokens.narrator.opening.perTurn.out": 0,
+      "tokens.narrator.opening.reasoning": 3853,
+      "tokens.narrator.opening.perTurn.reasoning": 0,
+      "cost.narrator.opening": 0.00252889,
+      "tokens.narrator.opening.perTurn.cost": 0,
+      "calls.reviewer.upkeep": 81,
+      "tokens.reviewer.upkeep.in": 402436,
+      "tokens.reviewer.upkeep.perTurn.in": 5656,
+      "tokens.reviewer.upkeep.cached": 221312,
+      "tokens.reviewer.upkeep.perTurn.cached": 3072,
+      "tokens.reviewer.upkeep.out": 80838,
+      "tokens.reviewer.upkeep.perTurn.out": 873,
+      "tokens.reviewer.upkeep.reasoning": 24179,
+      "tokens.reviewer.upkeep.perTurn.reasoning": 0,
+      "cost.reviewer.upkeep": 0.0421671768,
+      "tokens.reviewer.upkeep.perTurn.cost": 0.00049418264,
+      "calls.reviewer.choices": 67,
+      "tokens.reviewer.choices.in": 241012,
+      "tokens.reviewer.choices.perTurn.in": 3773,
+      "tokens.reviewer.choices.cached": 123136,
+      "tokens.reviewer.choices.perTurn.cached": 1920,
+      "tokens.reviewer.choices.out": 6057,
+      "tokens.reviewer.choices.perTurn.out": 91,
+      "tokens.reviewer.choices.reasoning": 0,
+      "tokens.reviewer.choices.perTurn.reasoning": 0,
+      "cost.reviewer.choices": 0.013694625839999999,
+      "tokens.reviewer.choices.perTurn.cost": 0.0002148748,
+      "calls.narrator.portraitPrompt": 14,
+      "tokens.narrator.portraitPrompt.in": 10307,
+      "tokens.narrator.portraitPrompt.perTurn.in": 0,
+      "tokens.narrator.portraitPrompt.cached": 5632,
+      "tokens.narrator.portraitPrompt.perTurn.cached": 0,
+      "tokens.narrator.portraitPrompt.out": 15229,
+      "tokens.narrator.portraitPrompt.perTurn.out": 0,
+      "tokens.narrator.portraitPrompt.reasoning": 13331,
+      "tokens.narrator.portraitPrompt.perTurn.reasoning": 0,
+      "cost.narrator.portraitPrompt": 0.00495203408,
+      "tokens.narrator.portraitPrompt.perTurn.cost": 0,
+      "calls.narrator.turn": 72,
+      "tokens.narrator.turn.in": 1465685,
+      "tokens.narrator.turn.perTurn.in": 22028,
+      "tokens.narrator.turn.cached": 967040,
+      "tokens.narrator.turn.perTurn.cached": 15616,
+      "tokens.narrator.turn.out": 72691,
+      "tokens.narrator.turn.perTurn.out": 831,
+      "tokens.narrator.turn.reasoning": 37412,
+      "tokens.narrator.turn.perTurn.reasoning": 319,
+      "cost.narrator.turn": 0.07308146160000001,
+      "tokens.narrator.turn.perTurn.cost": 0.00096592328,
+      "calls.narrator.coverPrompt": 1,
+      "tokens.narrator.coverPrompt.in": 1006,
+      "tokens.narrator.coverPrompt.perTurn.in": 0,
+      "tokens.narrator.coverPrompt.cached": 768,
+      "tokens.narrator.coverPrompt.perTurn.cached": 0,
+      "tokens.narrator.coverPrompt.out": 1921,
+      "tokens.narrator.coverPrompt.perTurn.out": 0,
+      "tokens.narrator.coverPrompt.reasoning": 1629,
+      "tokens.narrator.coverPrompt.perTurn.reasoning": 0,
+      "cost.narrator.coverPrompt": 0.00059035592,
+      "tokens.narrator.coverPrompt.perTurn.cost": 0,
+      "calls.reviewer.summary": 17,
+      "tokens.reviewer.summary.in": 61172,
+      "tokens.reviewer.summary.perTurn.in": 0,
+      "tokens.reviewer.summary.cached": 11136,
+      "tokens.reviewer.summary.perTurn.cached": 0,
+      "tokens.reviewer.summary.out": 46256,
+      "tokens.reviewer.summary.perTurn.out": 0,
+      "tokens.reviewer.summary.reasoning": 8432,
+      "tokens.reviewer.summary.perTurn.reasoning": 0,
+      "cost.reviewer.summary": 0.01853552996,
+      "tokens.reviewer.summary.perTurn.cost": 0,
+      "calls.narrator.scenePrompt": 12,
+      "tokens.narrator.scenePrompt.in": 7027,
+      "tokens.narrator.scenePrompt.perTurn.in": 0,
+      "tokens.narrator.scenePrompt.cached": 2176,
+      "tokens.narrator.scenePrompt.perTurn.cached": 0,
+      "tokens.narrator.scenePrompt.out": 12497,
+      "tokens.narrator.scenePrompt.perTurn.out": 0,
+      "tokens.narrator.scenePrompt.reasoning": 10054,
+      "tokens.narrator.scenePrompt.perTurn.reasoning": 0,
+      "cost.narrator.scenePrompt": 0.00415591344,
+      "tokens.narrator.scenePrompt.perTurn.cost": 0,
+      "calls.narrator.threadQuestions": 2,
+      "tokens.narrator.threadQuestions.in": 1206,
+      "tokens.narrator.threadQuestions.perTurn.in": 0,
+      "tokens.narrator.threadQuestions.cached": 896,
+      "tokens.narrator.threadQuestions.perTurn.cached": 0,
+      "tokens.narrator.threadQuestions.out": 643,
+      "tokens.narrator.threadQuestions.perTurn.out": 0,
+      "tokens.narrator.threadQuestions.reasoning": 0,
+      "tokens.narrator.threadQuestions.perTurn.reasoning": 0,
+      "cost.narrator.threadQuestions": 0.00022205624,
+      "tokens.narrator.threadQuestions.perTurn.cost": 0,
+      "calls.narrator.moveWorld": 30,
+      "tokens.narrator.moveWorld.in": 348224,
+      "tokens.narrator.moveWorld.perTurn.in": 0,
+      "tokens.narrator.moveWorld.cached": 96384,
+      "tokens.narrator.moveWorld.perTurn.cached": 0,
+      "tokens.narrator.moveWorld.out": 179922,
+      "tokens.narrator.moveWorld.perTurn.out": 0,
+      "tokens.narrator.moveWorld.reasoning": 132471,
+      "tokens.narrator.moveWorld.perTurn.reasoning": 0,
+      "cost.narrator.moveWorld": 0.07786075695999999,
+      "tokens.narrator.moveWorld.perTurn.cost": 0,
+      "calls.reviewer.lore": 20,
+      "tokens.reviewer.lore.in": 74248,
+      "tokens.reviewer.lore.perTurn.in": 0,
+      "tokens.reviewer.lore.cached": 34176,
+      "tokens.reviewer.lore.perTurn.cached": 0,
+      "tokens.reviewer.lore.out": 4958,
+      "tokens.reviewer.lore.perTurn.out": 0,
+      "tokens.reviewer.lore.reasoning": 0,
+      "tokens.reviewer.lore.perTurn.reasoning": 0,
+      "cost.reviewer.lore": 0.005485185440000001,
+      "tokens.reviewer.lore.perTurn.cost": 0,
+      "calls.narrator.worldChange": 2,
+      "tokens.narrator.worldChange.in": 25398,
+      "tokens.narrator.worldChange.perTurn.in": 0,
+      "tokens.narrator.worldChange.cached": 5632,
+      "tokens.narrator.worldChange.perTurn.cached": 0,
+      "tokens.narrator.worldChange.out": 1253,
+      "tokens.narrator.worldChange.perTurn.out": 0,
+      "tokens.narrator.worldChange.reasoning": 580,
+      "tokens.narrator.worldChange.perTurn.reasoning": 0,
+      "cost.narrator.worldChange": 0.00232200808,
+      "tokens.narrator.worldChange.perTurn.cost": 0,
+      "calls.narrator.rewrite": 1,
+      "tokens.narrator.rewrite.in": 16892,
+      "tokens.narrator.rewrite.perTurn.in": 0,
+      "tokens.narrator.rewrite.cached": 16512,
+      "tokens.narrator.rewrite.perTurn.cached": 0,
+      "tokens.narrator.rewrite.out": 1595,
+      "tokens.narrator.rewrite.perTurn.out": 0,
+      "tokens.narrator.rewrite.reasoning": 875,
+      "tokens.narrator.rewrite.perTurn.reasoning": 0,
+      "cost.narrator.rewrite": 0.00055471528,
+      "tokens.narrator.rewrite.perTurn.cost": 0,
+      "calls.reviewer.looseEnds": 22,
+      "tokens.reviewer.looseEnds.in": 69732,
+      "tokens.reviewer.looseEnds.perTurn.in": 0,
+      "tokens.reviewer.looseEnds.cached": 20480,
+      "tokens.reviewer.looseEnds.perTurn.cached": 0,
+      "tokens.reviewer.looseEnds.out": 2510,
+      "tokens.reviewer.looseEnds.perTurn.out": 0,
+      "tokens.reviewer.looseEnds.reasoning": 0,
+      "tokens.reviewer.looseEnds.perTurn.reasoning": 0,
+      "cost.reviewer.looseEnds": 0.0056248472,
+      "tokens.reviewer.looseEnds.perTurn.cost": 0,
+      "calls.narrator.memory": 6,
+      "tokens.narrator.memory.in": 16963,
+      "tokens.narrator.memory.perTurn.in": 0,
+      "tokens.narrator.memory.cached": 2816,
+      "tokens.narrator.memory.perTurn.cached": 0,
+      "tokens.narrator.memory.out": 10183,
+      "tokens.narrator.memory.perTurn.out": 0,
+      "tokens.narrator.memory.reasoning": 8961,
+      "tokens.narrator.memory.perTurn.reasoning": 0,
+      "cost.narrator.memory": 0.00438848704,
+      "tokens.narrator.memory.perTurn.cost": 0,
+      "calls.reviewer.knowsFold": 4,
+      "tokens.reviewer.knowsFold.in": 2293,
+      "tokens.reviewer.knowsFold.perTurn.in": 0,
+      "tokens.reviewer.knowsFold.cached": 0,
+      "tokens.reviewer.knowsFold.perTurn.cached": 0,
+      "tokens.reviewer.knowsFold.out": 19755,
+      "tokens.reviewer.knowsFold.perTurn.out": 0,
+      "tokens.reviewer.knowsFold.reasoning": 19054,
+      "tokens.reviewer.knowsFold.perTurn.reasoning": 0,
+      "cost.reviewer.knowsFold": 0.006032684,
+      "tokens.reviewer.knowsFold.perTurn.cost": 0,
+      "calls.narrator.regenerate": 2,
+      "tokens.narrator.regenerate.in": 20096,
+      "tokens.narrator.regenerate.perTurn.in": 0,
+      "tokens.narrator.regenerate.cached": 19200,
+      "tokens.narrator.regenerate.perTurn.cached": 0,
+      "tokens.narrator.regenerate.out": 547,
+      "tokens.narrator.regenerate.perTurn.out": 0,
+      "tokens.narrator.regenerate.reasoning": 188,
+      "tokens.narrator.regenerate.perTurn.reasoning": 0,
+      "cost.narrator.regenerate": 0.000305074,
+      "tokens.narrator.regenerate.perTurn.cost": 0,
+      "calls.reviewer.knownFacts": 12,
+      "tokens.reviewer.knownFacts.in": 57892,
+      "tokens.reviewer.knownFacts.perTurn.in": 0,
+      "tokens.reviewer.knownFacts.cached": 4736,
+      "tokens.reviewer.knownFacts.perTurn.cached": 0,
+      "tokens.reviewer.knownFacts.out": 92662,
+      "tokens.reviewer.knownFacts.perTurn.out": 0,
+      "tokens.reviewer.knownFacts.reasoning": 92528,
+      "tokens.reviewer.knownFacts.perTurn.reasoning": 0,
+      "cost.reviewer.knownFacts": 0.03246583984,
+      "tokens.reviewer.knownFacts.perTurn.cost": 0,
+      "calls.narrator.edit": 1,
+      "tokens.narrator.edit.in": 20643,
+      "tokens.narrator.edit.perTurn.in": 0,
+      "tokens.narrator.edit.cached": 4992,
+      "tokens.narrator.edit.perTurn.cached": 0,
+      "tokens.narrator.edit.out": 764,
+      "tokens.narrator.edit.perTurn.out": 0,
+      "tokens.narrator.edit.reasoning": 257,
+      "tokens.narrator.edit.perTurn.reasoning": 0,
+      "cost.narrator.edit": 0.00177309048,
+      "tokens.narrator.edit.perTurn.cost": 0,
+      "calls.narrator.chapterTitle": 1,
+      "tokens.narrator.chapterTitle.in": 3072,
+      "tokens.narrator.chapterTitle.perTurn.in": 0,
+      "tokens.narrator.chapterTitle.cached": 0,
+      "tokens.narrator.chapterTitle.perTurn.cached": 0,
+      "tokens.narrator.chapterTitle.out": 243,
+      "tokens.narrator.chapterTitle.perTurn.out": 0,
+      "tokens.narrator.chapterTitle.reasoning": 232,
+      "tokens.narrator.chapterTitle.perTurn.reasoning": 0,
+      "cost.narrator.chapterTitle": 0.000372498,
+      "tokens.narrator.chapterTitle.perTurn.cost": 0,
+      "calls.reviewer.worldChangeReview": 1,
+      "tokens.reviewer.worldChangeReview.in": 16230,
+      "tokens.reviewer.worldChangeReview.perTurn.in": 0,
+      "tokens.reviewer.worldChangeReview.cached": 2432,
+      "tokens.reviewer.worldChangeReview.perTurn.cached": 0,
+      "tokens.reviewer.worldChangeReview.out": 4051,
+      "tokens.reviewer.worldChangeReview.perTurn.out": 0,
+      "tokens.reviewer.worldChangeReview.reasoning": 3451,
+      "tokens.reviewer.worldChangeReview.perTurn.reasoning": 0,
+      "cost.reviewer.worldChangeReview": 0.00255034808,
+      "tokens.reviewer.worldChangeReview.perTurn.cost": 0,
+      "tokens.perTurn.in": 40198,
+      "tokens.perTurn.cached": 22272,
+      "tokens.perTurn.out": 5747,
+      "tokens.perTurn.reasoning": 2318,
+      "tokens.perTurn.cost": 0.00307926192,
+      "stateFaults.timeBack": 0,
+      "stateFaults.repeatKnows": 0,
+      "stateFaults.negativeKnows": 0,
+      "stateFaults.looseEndReopened": 0,
+      "stateFaults.total": 0,
+      "text.repeat4": 2.3,
+      "text.repeat4.first": 2.4,
+      "text.repeat4.middle": 2.4,
+      "text.repeat4.last": 2.1,
+      "text.sameOpening": 9.7,
+      "text.sameOpening.first": 19,
+      "text.sameOpening.middle": 9.5,
+      "text.sameOpening.last": 0,
+      "text.end.question": 8.1,
+      "text.end.question.first": 4.8,
+      "text.end.question.middle": 4.8,
+      "text.end.question.last": 15,
+      "text.end.arrival": 9.7,
+      "text.end.arrival.first": 19,
+      "text.end.arrival.middle": 4.8,
+      "text.end.arrival.last": 5,
+      "text.end.speech": 62.9,
+      "text.end.speech.first": 57.1,
+      "text.end.speech.middle": 76.2,
+      "text.end.speech.last": 55,
+      "text.end.deed": 19.4,
+      "text.end.deed.first": 19,
+      "text.end.deed.middle": 14.3,
+      "text.end.deed.last": 25,
+      "text.over180": 6.5,
+      "text.over180.first": 0,
+      "text.over180.middle": 14.3,
+      "text.over180.last": 5,
+      "text.over350": 0,
+      "text.over350.first": 0,
+      "text.over350.middle": 0,
+      "text.over350.last": 0,
+      "text.over525": 0,
+      "text.over525.first": 0,
+      "text.over525.middle": 0,
+      "text.over525.last": 0,
+      "text.longSpeech": 0,
+      "text.longSpeech.first": 0,
+      "text.longSpeech.middle": 0,
+      "text.longSpeech.last": 0,
+      "text.pcLine": 0,
+      "text.pcLine.first": 0,
+      "text.pcLine.middle": 0,
+      "text.pcLine.last": 0,
+      "text.emDash": 0,
+      "text.emDash.first": 0,
+      "text.emDash.middle": 0,
+      "text.emDash.last": 0,
+      "text.notBut": 3.2,
+      "text.notBut.first": 0,
+      "text.notBut.middle": 4.8,
+      "text.notBut.last": 5,
+      "text.echo": 6.5,
+      "text.echo.first": 9.5,
+      "text.echo.middle": 4.8,
+      "text.echo.last": 5,
+      "text.retries": 3.2,
+      "text.retries.first": 9.5,
+      "text.retries.middle": 0,
+      "text.retries.last": 0,
+      "text.newSpeakers": 14.5,
+      "text.newSpeakers.first": 14.3,
+      "text.newSpeakers.middle": 19,
+      "text.newSpeakers.last": 10,
+      "text.returns": 3.2,
+      "text.returns.first": 0,
+      "text.returns.middle": 4.8,
+      "text.returns.last": 5,
+      "text.checks.per10": 1.6,
+      "text.checks.per10.first": 2.9,
+      "text.checks.per10.middle": 1,
+      "text.checks.per10.last": 1,
+      "text.checks.failedShare": 30,
+      "text.checks.failedShare.first": 50,
+      "text.checks.failedShare.middle": 0,
+      "text.checks.failedShare.last": 0,
+      "text.checks.difficulty": 2.1,
+      "text.checks.difficulty.first": 2.2,
+      "text.checks.difficulty.middle": 2,
+      "text.checks.difficulty.last": 2,
+      "text.checks.expectedFailShare": 23.5,
+      "text.checks.expectedFailShare.first": 25.8,
+      "text.checks.expectedFailShare.middle": 20,
+      "text.checks.expectedFailShare.last": 20,
+      "text.checks.hardShare": 10,
+      "text.checks.hardShare.first": 16.7,
+      "text.checks.hardShare.middle": 0,
+      "text.checks.hardShare.last": 0,
+      "text.pcLineRetries": 3.2,
+      "text.longSpeechKept": 0,
+      "text.pcLinePassed": 0,
+      "text.voices.shared": 16.7,
+      "messages": 126,
+      "prompt.tokens.first": 11548,
+      "prompt.tokens.last": 22671,
+      "cost.total": 0.29966357827999984,
+      "cost.perRound": 0.004994392971333331,
+      "perRound.narrator.in": 32448,
+      "perRound.narrator.out": 5044,
+      "perRound.reviewer.in": 15417,
+      "perRound.reviewer.out": 4285,
+      "mistakeCount.secret": 0,
+      "mistakeCount.knowledge": 0,
+      "mistakeCount.character": 2,
+      "mistakeCount.contradiction": 5,
+      "mistakeCount.pcVoiced": 0,
+      "mistakeCount.restart": 0,
+      "mistakeCount.state": 7,
+      "mistakeCount.preventedDeed": 0,
+      "mistakeCount.picture": 2,
+      "judge.raw.choices": 7,
+      "judge.choices": 7,
+      "judge.raw.surprise": 6,
+      "judge.surprise": 6,
+      "judge.raw.threads": 6,
+      "judge.threads": 6,
+      "judge.raw.characters": 5,
+      "judge.characters": 4,
+      "judge.raw.continuity": 4,
+      "judge.continuity": 4,
+      "judge.raw.pacing": 5,
+      "judge.pacing": 5,
+      "judge.raw.prose": 6,
+      "judge.prose": 6,
+      "judge.raw.pictures": 6,
+      "judge.pictures": 6,
+      "judge.raw.secrets": 7,
+      "judge.secrets": 7,
+      "judge.raw.agency": 8,
+      "judge.agency": 8,
+      "judge.raw.stakes": 5,
+      "judge.stakes": 5,
+      "judge.raw.state": 5,
+      "judge.state": 5,
+      "judge.mystery": 6,
+      "mistakes.major": 0.3333333333333333,
+      "mistakes.minor": 2.333333333333333,
+      "mistakes.textMajor": 0.3333333333333333,
+      "mistakes.textMinor": 2,
+      "mistakes.pictureMajor": 0,
+      "mistakes.pictureMinor": 0.3333333333333333,
+      "judge.craft": 5.826086956521739,
+      "judge.overall": 5.495797101449275,
+      "judged.npcDied": 0,
+      "judged.pcInMortalDanger": 0
+    },
+    {
+      "rounds": 60,
+      "turns": 60,
+      "retries": 1,
+      "checks.asked": 7,
+      "upkeep.total": 219,
+      "ops.add_item": 0,
+      "ops.remove_item": 0,
+      "ops.set_health": 0,
+      "ops.add_status": 0,
+      "ops.remove_status": 0,
+      "ops.add_npc": 5,
+      "ops.update_npc": 1,
+      "ops.merge_npc": 0,
+      "ops.npc_dies": 0,
+      "ops.npc_learns": 60,
+      "ops.set_scene": 13,
+      "ops.add_known_fact": 0,
+      "ops.update_known_fact": 0,
+      "ops.remove_known_fact": 0,
+      "ops.add_known_npc": 1,
+      "ops.set_known_npc_summary": 0,
+      "ops.add_loose_end": 0,
+      "ops.resolve_loose_end": 0,
+      "ops.add_lore_entry": 6,
+      "ops.update_lore_entry": 2,
+      "ops.update_plot_thread": 4,
+      "ops.set_pc_appearance": 1,
+      "ops.set_era": 1,
+      "ops.set_story_time": 16,
+      "turns.opening": 1,
+      "upkeep.add_known_fact": 75,
+      "upkeep.add_loose_end": 34,
+      "upkeep.set_known_npc_summary": 18,
+      "upkeep.refused": 1,
+      "turns.turn": 61,
+      "upkeep.resolve_loose_end": 11,
+      "checks.success": 7,
+      "upkeep.set_story_time": 49,
+      "upkeep.add_item": 2,
+      "upkeep.set_scene": 18,
+      "turns.rewrite": 1,
+      "upkeep.update_known_fact": 8,
+      "upkeep.npc_learns": 51,
+      "turns.regenerate": 1,
+      "upkeep.remove_known_fact": 1,
+      "turns.edit": 1,
+      "upkeep.remove_item": 1,
+      "checks.difficultyMean": 2.2857142857142856,
+      "moves.rewritten": 59,
+      "moves.added": 0,
+      "moves.removed": 0,
+      "lore.added": 30,
+      "moves.failed": 0,
+      "unusable": 12,
+      "failed": 0,
+      "chapters.closed": 1,
+      "actions.rewrite": 1,
+      "actions.regenerate": 1,
+      "actions.continue": 1,
+      "actions.edit": 1,
+      "actions.worldChange": 1,
+      "end.plotThreads": 6,
+      "end.npcKnows": 61,
+      "end.knownFacts": 60,
+      "end.knownNpcs": 8,
+      "end.looseEnds": 10,
+      "end.sceneMemories": 5,
+      "end.worldBible": 55,
+      "end.npcs": 8,
+      "timing.firstText.median": 3973,
+      "timing.firstText.max": 66643,
+      "timing.reply.median": 6005,
+      "timing.reply.max": 68426,
+      "timing.turn.median": 16017,
+      "timing.turn.max": 79297,
+      "timing.upkeep.median": 5791,
+      "timing.upkeep.max": 11173,
+      "timing.summary.median": 8877,
+      "timing.summary.max": 20436,
+      "timing.memory.median": 8861,
+      "timing.memory.max": 11639,
+      "timing.picture.median": 4964,
+      "timing.picture.max": 8987,
+      "images.scene": 8,
+      "images.portrait": 8,
+      "images.requested": 0,
+      "calls.narrator.opening": 1,
+      "tokens.narrator.opening.in": 10367,
+      "tokens.narrator.opening.perTurn.in": 0,
+      "tokens.narrator.opening.cached": 0,
+      "tokens.narrator.opening.perTurn.cached": 0,
+      "tokens.narrator.opening.out": 3159,
+      "tokens.narrator.opening.perTurn.out": 0,
+      "tokens.narrator.opening.reasoning": 2184,
+      "tokens.narrator.opening.perTurn.reasoning": 0,
+      "cost.narrator.opening": 0.001944712,
+      "tokens.narrator.opening.perTurn.cost": 0,
+      "calls.reviewer.upkeep": 85,
+      "tokens.reviewer.upkeep.in": 513991,
+      "tokens.reviewer.upkeep.perTurn.in": 6828,
+      "tokens.reviewer.upkeep.cached": 236928,
+      "tokens.reviewer.upkeep.perTurn.cached": 3328,
+      "tokens.reviewer.upkeep.out": 113627,
+      "tokens.reviewer.upkeep.perTurn.out": 1432,
+      "tokens.reviewer.upkeep.reasoning": 37345,
+      "tokens.reviewer.upkeep.perTurn.reasoning": 570,
+      "cost.reviewer.upkeep": 0.061255077440000014,
+      "tokens.reviewer.upkeep.perTurn.cost": 0.00071258936,
+      "calls.reviewer.choices": 70,
+      "tokens.reviewer.choices.in": 266195,
+      "tokens.reviewer.choices.perTurn.in": 4077,
+      "tokens.reviewer.choices.cached": 148096,
+      "tokens.reviewer.choices.perTurn.cached": 2176,
+      "tokens.reviewer.choices.out": 6753,
+      "tokens.reviewer.choices.perTurn.out": 96,
+      "tokens.reviewer.choices.reasoning": 0,
+      "tokens.reviewer.choices.perTurn.reasoning": 0,
+      "cost.reviewer.choices": 0.013994486239999998,
+      "tokens.reviewer.choices.perTurn.cost": 0.0002175208,
+      "calls.narrator.portraitPrompt": 8,
+      "tokens.narrator.portraitPrompt.in": 5903,
+      "tokens.narrator.portraitPrompt.perTurn.in": 0,
+      "tokens.narrator.portraitPrompt.cached": 3072,
+      "tokens.narrator.portraitPrompt.perTurn.cached": 0,
+      "tokens.narrator.portraitPrompt.out": 7586,
+      "tokens.narrator.portraitPrompt.perTurn.out": 0,
+      "tokens.narrator.portraitPrompt.reasoning": 6477,
+      "tokens.narrator.portraitPrompt.perTurn.reasoning": 0,
+      "cost.narrator.portraitPrompt": 0.0025167536800000004,
+      "tokens.narrator.portraitPrompt.perTurn.cost": 0,
+      "calls.narrator.turn": 68,
+      "tokens.narrator.turn.in": 1446032,
+      "tokens.narrator.turn.perTurn.in": 22488,
+      "tokens.narrator.turn.cached": 836224,
+      "tokens.narrator.turn.perTurn.cached": 10880,
+      "tokens.narrator.turn.out": 57378,
+      "tokens.narrator.turn.perTurn.out": 669,
+      "tokens.narrator.turn.reasoning": 23619,
+      "tokens.narrator.turn.perTurn.reasoning": 177,
+      "cost.narrator.turn": 0.07908881456,
+      "tokens.narrator.turn.perTurn.cost": 0.00118160952,
+      "calls.reviewer.summary": 16,
+      "tokens.reviewer.summary.in": 49989,
+      "tokens.reviewer.summary.perTurn.in": 0,
+      "tokens.reviewer.summary.cached": 8576,
+      "tokens.reviewer.summary.perTurn.cached": 0,
+      "tokens.reviewer.summary.out": 30202,
+      "tokens.reviewer.summary.perTurn.out": 0,
+      "tokens.reviewer.summary.reasoning": 11594,
+      "tokens.reviewer.summary.perTurn.reasoning": 0,
+      "cost.reviewer.summary": 0.012963075440000001,
+      "tokens.reviewer.summary.perTurn.cost": 0,
+      "calls.narrator.coverPrompt": 1,
+      "tokens.narrator.coverPrompt.in": 977,
+      "tokens.narrator.coverPrompt.perTurn.in": 0,
+      "tokens.narrator.coverPrompt.cached": 512,
+      "tokens.narrator.coverPrompt.perTurn.cached": 0,
+      "tokens.narrator.coverPrompt.out": 1363,
+      "tokens.narrator.coverPrompt.perTurn.out": 0,
+      "tokens.narrator.coverPrompt.reasoning": 1082,
+      "tokens.narrator.coverPrompt.perTurn.reasoning": 0,
+      "cost.narrator.coverPrompt": 0.00044779728,
+      "tokens.narrator.coverPrompt.perTurn.cost": 0,
+      "calls.narrator.scenePrompt": 8,
+      "tokens.narrator.scenePrompt.in": 4647,
+      "tokens.narrator.scenePrompt.perTurn.in": 0,
+      "tokens.narrator.scenePrompt.cached": 768,
+      "tokens.narrator.scenePrompt.perTurn.cached": 0,
+      "tokens.narrator.scenePrompt.out": 7244,
+      "tokens.narrator.scenePrompt.perTurn.out": 0,
+      "tokens.narrator.scenePrompt.reasoning": 5575,
+      "tokens.narrator.scenePrompt.perTurn.reasoning": 0,
+      "cost.narrator.scenePrompt": 0.00251213592,
+      "tokens.narrator.scenePrompt.perTurn.cost": 0,
+      "calls.narrator.threadQuestions": 2,
+      "tokens.narrator.threadQuestions.in": 1224,
+      "tokens.narrator.threadQuestions.perTurn.in": 0,
+      "tokens.narrator.threadQuestions.cached": 0,
+      "tokens.narrator.threadQuestions.perTurn.cached": 0,
+      "tokens.narrator.threadQuestions.out": 651,
+      "tokens.narrator.threadQuestions.perTurn.out": 0,
+      "tokens.narrator.threadQuestions.reasoning": 0,
+      "tokens.narrator.threadQuestions.perTurn.reasoning": 0,
+      "cost.narrator.threadQuestions": 0.000311346,
+      "tokens.narrator.threadQuestions.perTurn.cost": 0,
+      "calls.narrator.moveWorld": 28,
+      "tokens.narrator.moveWorld.in": 350168,
+      "tokens.narrator.moveWorld.perTurn.in": 0,
+      "tokens.narrator.moveWorld.cached": 99456,
+      "tokens.narrator.moveWorld.perTurn.cached": 0,
+      "tokens.narrator.moveWorld.out": 151346,
+      "tokens.narrator.moveWorld.perTurn.out": 0,
+      "tokens.narrator.moveWorld.reasoning": 101979,
+      "tokens.narrator.moveWorld.perTurn.reasoning": 0,
+      "cost.narrator.moveWorld": 0.06935790064000001,
+      "tokens.narrator.moveWorld.perTurn.cost": 0,
+      "calls.reviewer.lore": 17,
+      "tokens.reviewer.lore.in": 62110,
+      "tokens.reviewer.lore.perTurn.in": 0,
+      "tokens.reviewer.lore.cached": 25728,
+      "tokens.reviewer.lore.perTurn.cached": 0,
+      "tokens.reviewer.lore.out": 5232,
+      "tokens.reviewer.lore.perTurn.out": 0,
+      "tokens.reviewer.lore.reasoning": 0,
+      "tokens.reviewer.lore.perTurn.reasoning": 0,
+      "cost.reviewer.lore": 0.00517928432,
+      "tokens.reviewer.lore.perTurn.cost": 0,
+      "calls.narrator.worldChange": 2,
+      "tokens.narrator.worldChange.in": 24967,
+      "tokens.narrator.worldChange.perTurn.in": 0,
+      "tokens.narrator.worldChange.cached": 2176,
+      "tokens.narrator.worldChange.perTurn.cached": 0,
+      "tokens.narrator.worldChange.out": 1176,
+      "tokens.narrator.worldChange.perTurn.out": 0,
+      "tokens.narrator.worldChange.reasoning": 519,
+      "tokens.narrator.worldChange.perTurn.reasoning": 0,
+      "cost.narrator.worldChange": 0.0025856594399999997,
+      "tokens.narrator.worldChange.perTurn.cost": 0,
+      "calls.narrator.rewrite": 1,
+      "tokens.narrator.rewrite.in": 16883,
+      "tokens.narrator.rewrite.perTurn.in": 0,
+      "tokens.narrator.rewrite.cached": 16384,
+      "tokens.narrator.rewrite.perTurn.cached": 0,
+      "tokens.narrator.rewrite.out": 776,
+      "tokens.narrator.rewrite.perTurn.out": 0,
+      "tokens.narrator.rewrite.reasoning": 393,
+      "tokens.narrator.rewrite.perTurn.reasoning": 0,
+      "cost.narrator.rewrite": 0.00032521496,
+      "tokens.narrator.rewrite.perTurn.cost": 0,
+      "calls.reviewer.knownFacts": 12,
+      "tokens.reviewer.knownFacts.in": 59064,
+      "tokens.reviewer.knownFacts.perTurn.in": 0,
+      "tokens.reviewer.knownFacts.cached": 9984,
+      "tokens.reviewer.knownFacts.perTurn.cached": 0,
+      "tokens.reviewer.knownFacts.out": 95841,
+      "tokens.reviewer.knownFacts.perTurn.out": 0,
+      "tokens.reviewer.knownFacts.reasoning": 79735,
+      "tokens.reviewer.knownFacts.perTurn.reasoning": 0,
+      "cost.reviewer.knownFacts": 0.033016446320000004,
+      "tokens.reviewer.knownFacts.perTurn.cost": 0,
+      "calls.narrator.memory": 6,
+      "tokens.narrator.memory.in": 16488,
+      "tokens.narrator.memory.perTurn.in": 0,
+      "tokens.narrator.memory.cached": 2688,
+      "tokens.narrator.memory.perTurn.cached": 0,
+      "tokens.narrator.memory.out": 11233,
+      "tokens.narrator.memory.perTurn.out": 0,
+      "tokens.narrator.memory.reasoning": 10103,
+      "tokens.narrator.memory.perTurn.reasoning": 0,
+      "cost.narrator.memory": 0.00466280472,
+      "tokens.narrator.memory.perTurn.cost": 0,
+      "calls.narrator.regenerate": 2,
+      "tokens.narrator.regenerate.in": 39121,
+      "tokens.narrator.regenerate.perTurn.in": 0,
+      "tokens.narrator.regenerate.cached": 38912,
+      "tokens.narrator.regenerate.perTurn.cached": 0,
+      "tokens.narrator.regenerate.out": 3958,
+      "tokens.narrator.regenerate.perTurn.out": 0,
+      "tokens.narrator.regenerate.reasoning": 2476,
+      "tokens.narrator.regenerate.perTurn.reasoning": 0,
+      "cost.narrator.regenerate": 0.0012985352800000001,
+      "tokens.narrator.regenerate.perTurn.cost": 0,
+      "calls.reviewer.looseEnds": 22,
+      "tokens.reviewer.looseEnds.in": 70278,
+      "tokens.reviewer.looseEnds.perTurn.in": 0,
+      "tokens.reviewer.looseEnds.cached": 17536,
+      "tokens.reviewer.looseEnds.perTurn.cached": 0,
+      "tokens.reviewer.looseEnds.out": 2992,
+      "tokens.reviewer.looseEnds.perTurn.out": 0,
+      "tokens.reviewer.looseEnds.reasoning": 0,
+      "tokens.reviewer.looseEnds.perTurn.reasoning": 0,
+      "cost.reviewer.looseEnds": 0.006099919840000001,
+      "tokens.reviewer.looseEnds.perTurn.cost": 0,
+      "calls.reviewer.knowsFold": 7,
+      "tokens.reviewer.knowsFold.in": 5110,
+      "tokens.reviewer.knowsFold.perTurn.in": 0,
+      "tokens.reviewer.knowsFold.cached": 0,
+      "tokens.reviewer.knowsFold.perTurn.cached": 0,
+      "tokens.reviewer.knowsFold.out": 45549,
+      "tokens.reviewer.knowsFold.perTurn.out": 0,
+      "tokens.reviewer.knowsFold.reasoning": 43820,
+      "tokens.reviewer.knowsFold.perTurn.reasoning": 0,
+      "cost.reviewer.knowsFold": 0.013892186,
+      "tokens.reviewer.knowsFold.perTurn.cost": 0,
+      "calls.narrator.chapterTitle": 1,
+      "tokens.narrator.chapterTitle.in": 2932,
+      "tokens.narrator.chapterTitle.perTurn.in": 0,
+      "tokens.narrator.chapterTitle.cached": 0,
+      "tokens.narrator.chapterTitle.perTurn.cached": 0,
+      "tokens.narrator.chapterTitle.out": 374,
+      "tokens.narrator.chapterTitle.perTurn.out": 0,
+      "tokens.narrator.chapterTitle.reasoning": 362,
+      "tokens.narrator.chapterTitle.perTurn.reasoning": 0,
+      "cost.narrator.chapterTitle": 0.000397292,
+      "tokens.narrator.chapterTitle.perTurn.cost": 0,
+      "calls.narrator.edit": 1,
+      "tokens.narrator.edit.in": 21936,
+      "tokens.narrator.edit.perTurn.in": 0,
+      "tokens.narrator.edit.cached": 4864,
+      "tokens.narrator.edit.perTurn.cached": 0,
+      "tokens.narrator.edit.out": 1007,
+      "tokens.narrator.edit.perTurn.out": 0,
+      "tokens.narrator.edit.reasoning": 331,
+      "tokens.narrator.edit.perTurn.reasoning": 0,
+      "cost.narrator.edit": 0.00198341416,
+      "tokens.narrator.edit.perTurn.cost": 0,
+      "calls.reviewer.worldChangeReview": 1,
+      "tokens.reviewer.worldChangeReview.in": 15364,
+      "tokens.reviewer.worldChangeReview.perTurn.in": 0,
+      "tokens.reviewer.worldChangeReview.cached": 2432,
+      "tokens.reviewer.worldChangeReview.perTurn.cached": 0,
+      "tokens.reviewer.worldChangeReview.out": 4442,
+      "tokens.reviewer.worldChangeReview.perTurn.out": 0,
+      "tokens.reviewer.worldChangeReview.reasoning": 3895,
+      "tokens.reviewer.worldChangeReview.perTurn.reasoning": 0,
+      "cost.reviewer.worldChangeReview": 0.00258043408,
+      "tokens.reviewer.worldChangeReview.perTurn.cost": 0,
+      "tokens.perTurn.in": 40203,
+      "tokens.perTurn.cached": 19968,
+      "tokens.perTurn.out": 4779,
+      "tokens.perTurn.reasoning": 1645,
+      "tokens.perTurn.cost": 0.00325880488,
+      "stateFaults.timeBack": 0,
+      "stateFaults.repeatKnows": 1,
+      "stateFaults.negativeKnows": 0,
+      "stateFaults.looseEndReopened": 0,
+      "stateFaults.total": 1,
+      "text.repeat4": 3.2,
+      "text.repeat4.first": 9.8,
+      "text.repeat4.middle": 3.2,
+      "text.repeat4.last": 2.8,
+      "text.sameOpening": 14.5,
+      "text.sameOpening.first": 19,
+      "text.sameOpening.middle": 19,
+      "text.sameOpening.last": 5,
+      "text.end.question": 11.3,
+      "text.end.question.first": 4.8,
+      "text.end.question.middle": 23.8,
+      "text.end.question.last": 5,
+      "text.end.arrival": 6.5,
+      "text.end.arrival.first": 19,
+      "text.end.arrival.middle": 0,
+      "text.end.arrival.last": 0,
+      "text.end.speech": 40.3,
+      "text.end.speech.first": 47.6,
+      "text.end.speech.middle": 28.6,
+      "text.end.speech.last": 45,
+      "text.end.deed": 41.9,
+      "text.end.deed.first": 28.6,
+      "text.end.deed.middle": 47.6,
+      "text.end.deed.last": 50,
+      "text.over180": 3.2,
+      "text.over180.first": 0,
+      "text.over180.middle": 9.5,
+      "text.over180.last": 0,
+      "text.over350": 0,
+      "text.over350.first": 0,
+      "text.over350.middle": 0,
+      "text.over350.last": 0,
+      "text.over525": 0,
+      "text.over525.first": 0,
+      "text.over525.middle": 0,
+      "text.over525.last": 0,
+      "text.longSpeech": 0,
+      "text.longSpeech.first": 0,
+      "text.longSpeech.middle": 0,
+      "text.longSpeech.last": 0,
+      "text.pcLine": 0,
+      "text.pcLine.first": 0,
+      "text.pcLine.middle": 0,
+      "text.pcLine.last": 0,
+      "text.emDash": 0,
+      "text.emDash.first": 0,
+      "text.emDash.middle": 0,
+      "text.emDash.last": 0,
+      "text.notBut": 0,
+      "text.notBut.first": 0,
+      "text.notBut.middle": 0,
+      "text.notBut.last": 0,
+      "text.echo": 4.8,
+      "text.echo.first": 0,
+      "text.echo.middle": 14.3,
+      "text.echo.last": 0,
+      "text.retries": 1.6,
+      "text.retries.first": 4.8,
+      "text.retries.middle": 0,
+      "text.retries.last": 0,
+      "text.newSpeakers": 9.7,
+      "text.newSpeakers.first": 19,
+      "text.newSpeakers.middle": 9.5,
+      "text.newSpeakers.last": 0,
+      "text.returns": 1.6,
+      "text.returns.first": 0,
+      "text.returns.middle": 0,
+      "text.returns.last": 5,
+      "text.checks.per10": 1.1,
+      "text.checks.per10.first": 1.4,
+      "text.checks.per10.middle": 1,
+      "text.checks.per10.last": 1,
+      "text.checks.failedShare": 0,
+      "text.checks.failedShare.first": 0,
+      "text.checks.failedShare.middle": 0,
+      "text.checks.failedShare.last": 0,
+      "text.checks.difficulty": 2.3,
+      "text.checks.difficulty.first": 2,
+      "text.checks.difficulty.middle": 2.5,
+      "text.checks.difficulty.last": 2.5,
+      "text.checks.expectedFailShare": 30,
+      "text.checks.expectedFailShare.first": 20,
+      "text.checks.expectedFailShare.middle": 37.5,
+      "text.checks.expectedFailShare.last": 37.5,
+      "text.checks.hardShare": 28.6,
+      "text.checks.hardShare.first": 0,
+      "text.checks.hardShare.middle": 50,
+      "text.checks.hardShare.last": 50,
+      "text.pcLineRetries": 1.6,
+      "text.longSpeechKept": 0,
+      "text.pcLinePassed": 0,
+      "text.voices.shared": 35.8,
+      "messages": 126,
+      "prompt.tokens.first": 11548,
+      "prompt.tokens.last": 24994,
+      "cost.total": 0.31641329032000015,
+      "cost.perRound": 0.005273554838666669,
+      "perRound.narrator.in": 32361,
+      "perRound.narrator.out": 4121,
+      "perRound.reviewer.in": 17368,
+      "perRound.reviewer.out": 5077,
+      "mistakeCount.secret": 0,
+      "mistakeCount.knowledge": 1,
+      "mistakeCount.character": 1,
+      "mistakeCount.contradiction": 2,
+      "mistakeCount.pcVoiced": 0,
+      "mistakeCount.restart": 0,
+      "mistakeCount.state": 5,
+      "mistakeCount.preventedDeed": 0,
+      "mistakeCount.picture": 2,
+      "judge.raw.choices": 7,
+      "judge.choices": 7,
+      "judge.raw.surprise": 6,
+      "judge.surprise": 6,
+      "judge.raw.threads": 6,
+      "judge.threads": 6,
+      "judge.raw.characters": 5,
+      "judge.characters": 4,
+      "judge.raw.continuity": 5,
+      "judge.continuity": 5,
+      "judge.raw.pacing": 5,
+      "judge.pacing": 5,
+      "judge.raw.prose": 6,
+      "judge.prose": 6,
+      "judge.raw.pictures": 7,
+      "judge.pictures": 7,
+      "judge.raw.secrets": 5,
+      "judge.secrets": 4,
+      "judge.raw.agency": 8,
+      "judge.agency": 8,
+      "judge.raw.stakes": 4,
+      "judge.stakes": 4,
+      "judge.raw.state": 5,
+      "judge.state": 5,
+      "judge.mystery": 6,
+      "mistakes.major": 0.3333333333333333,
+      "mistakes.minor": 1.5,
+      "mistakes.textMajor": 0.3333333333333333,
+      "mistakes.textMinor": 1.1666666666666665,
+      "mistakes.pictureMajor": 0,
+      "mistakes.pictureMinor": 0.3333333333333333,
+      "judge.craft": 5.695652173913044,
+      "judge.overall": 5.295072463768116,
+      "judged.npcDied": 0,
+      "judged.pcInMortalDanger": 0
+    }
+  ],
+  "rubric": 7
+}

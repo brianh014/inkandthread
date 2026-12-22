@@ -885,7 +885,7 @@ test("a reply stopped at a Check's rating frees its caller at once, and OpenRout
     yield* [delta(" unheard"), `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 900, prompt_tokens_details: { cached_tokens: 800 } } })}\n\n`];
     yield "data: [DONE]\n\n";
   };
-  play([rest, rest], undefined, undefined, true);
+  play([rest], undefined, undefined, true);
   const provide = textProvider(settingsStore(join(folder.path, "settings.json")));
   const stopped = async (reason: StoppedOnPurpose) => {
     const stop = new AbortController();
@@ -913,6 +913,14 @@ test("a reply stopped at a Check's rating frees its caller at once, and OpenRout
     usage: { prompt_tokens: 900, prompt_tokens_details: { cached_tokens: 800 } },
   });
   expect(provider.lookups()).toBe(0);
+  await app.stop();
+  provider.stop();
+  // One that runs on is cut off, as nothing else would stop it soon.
+  play([[delta("rated"), ...Array.from({ length: 30 }, () => delta("x".repeat(1000))), ...(await Array.fromAsync(rest()))]], undefined, undefined, true);
+  expect((await stopped(new StoppedOnPurpose("rated", true))).usage).toBeUndefined();
+  await app.stop();
+  provider.stop();
+  play([rest], undefined, undefined, true);
   // Any other stop still cuts it off.
   expect((await stopped(new StoppedOnPurpose("repeating itself"))).usage).toBeUndefined();
 });

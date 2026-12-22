@@ -558,6 +558,19 @@ test("a known fact may be reworded in the words it already has, and one refused 
   expect(groundedNotes([secret, note], state, "Bram carries something heavy to the quay.")).toEqual([note]);
 });
 
+test("a fact that names someone or somewhere the one held doesn't is no repeat of it, but one adding only the PC's name or a title is", () => {
+  const held = "The altered working sheet came down to the day room from the archive already struck.";
+  const state = { ...openingState, npcs: [{ name: "Bram Hale", appearance: "" }], pcKnown: { ...openingState.pcKnown, facts: [held] } };
+  const kept = (fact: string) => groundedNotes([{ op: "add_known_fact" as const, fact }], state, fact, false, "Ash Vell").length === 1;
+  expect(kept("Mr Pell brought the altered working sheet down to the day room already struck.")).toBe(true);
+  expect(kept("The altered working sheet came down to the day room from Port Sable already struck.")).toBe(true);
+  // Someone met, by a name that opens the sentence.
+  expect(kept("Bram brought the altered working sheet down to the day room already struck.")).toBe(true);
+  expect(kept("The altered working sheet that Ash saw came down to the day room already struck.")).toBe(false);
+  expect(kept("Already struck, the altered working sheet came to the day room from the Archive.")).toBe(false);
+  expect(kept("The altered working sheet came to the day room, the Captain says, already struck.")).toBe(false);
+});
+
 test("an Upkeep note that takes the place of a fact the same reply removes is no repeat of it", () => {
   const was = "The stolen ledger lies hidden inside the vicar's study desk.";
   const now = "The stolen ledger lies hidden inside the vicar's study chimney.";

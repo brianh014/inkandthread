@@ -45,6 +45,7 @@ import {
   type SceneMemory,
   type State,
   StateOperation,
+  TITLES,
   type WorldEdit,
 } from "./state-applier";
 import { duePlan, nearPc, offeredEarlier, PAST_HOURS, planOffered, replyBefore } from "./due-plans";
@@ -1756,7 +1757,7 @@ async function narrate(
                 const opening = !(upkeepReads?.previous ?? previous);
                 // Secrets first, as a fact reworded and then dropped for one had already taken another note's place.
                 const open = seen ? journalRead(ops, narrated.next, read) : ops;
-                const told = groundedNotes(open, { ...narrated.next, npcKnows: before.npcKnows }, read, opening);
+                const told = groundedNotes(open, { ...narrated.next, npcKnows: before.npcKnows }, read, opening, pcName);
                 return withoutRelearned(told, state_operations, narrated.next);
               })
             : undefined,
@@ -2084,7 +2085,13 @@ const MOST_NOTES = { add_known_fact: 2, add_loose_end: 1 } as const;
  * also reads what people know, and none that says again what the Journal holds once these operations are done. Never by whether its
  * reply has its words, which lost a third of them, nearly all true: what Upkeep is sent, no thread or lore, is what keeps them to the page.
  */
-export function groundedNotes<Operation extends StateOperation>(upkept: Operation[], { pcKnown, looseEnds, npcKnows }: State, read: string, opening = false) {
+export function groundedNotes<Operation extends StateOperation>(
+  upkept: Operation[],
+  { pcKnown, looseEnds, npcKnows, npcs }: State,
+  read: string,
+  opening = false,
+  pcName = "",
+) {
   const known = Object.values(npcKnows).flat().join("\n");
   const unread = unreadIn(read);
   const told = upkept.filter((each) => {
@@ -2111,6 +2118,17 @@ export function groundedNotes<Operation extends StateOperation>(upkept: Operatio
     ],
     add_loose_end: looseEnds.filter((end) => !gone.has(end)),
   };
+  // Someone or somewhere a fact names that the one held doesn't, as "Pei Yuan brought the struck sheet" was dropped as a repeat of
+  // "the sheet came already struck". Not the PC, whom facts name at will, and a sentence's first word only if it is someone's name.
+  // Facts only, as about half the Loose Ends this would keep were repeats.
+  const people = npcs.flatMap(({ name }) => name.split(/\s+/));
+  const namesNew = (fact: string, other: string) =>
+    [...fact.matchAll(/(?<!\p{L})\p{Lu}\p{L}+/gu)].some(
+      ({ 0: word, index }) =>
+        !TITLES.has(word.toLowerCase()) &&
+        !wholeWord(word, "iu").test(`${other} ${pcName}`) &&
+        (people.includes(word) || !/(?:^|[.!?:]\s+)["“‘']?$/u.test(fact.slice(0, index))),
+    );
   const added = { add_known_fact: 0, add_loose_end: 0 };
   const dropped = { secret: upkept.length - told.length, repeated: 0, overMost: 0 };
   let redated = 0;
@@ -2129,7 +2147,7 @@ export function groundedNotes<Operation extends StateOperation>(upkept: Operatio
       return true;
     }
     if (secretWords(note, known, read, unread).length > 0) dropped.secret++;
-    else if (held[op].some((other) => sameApproach(note, other))) dropped.repeated++;
+    else if (held[op].some((other) => sameApproach(note, other) && !(op === "add_known_fact" && namesNew(note, other)))) dropped.repeated++;
     else if (added[op] >= MOST_NOTES[op] * (opening ? 2 : 1) && !(dated && datedOver++ === 0)) dropped.overMost++;
     else {
       held[op].push(note);

@@ -546,7 +546,7 @@ test("a move removes a thread only when the replies show its people or a Turn as
   expect(told.prompts.some((prompt) => prompt.at(-1)!.content.includes("a remove leaves fewer than three threads and adds none"))).toBe(true);
 });
 
-test("a thread whose question play has answered is removed in place of its rewrite, and one missing from left stays", async () => {
+test("a thread whose question play has answered is removed, and one missing from left stays", async () => {
   const PELL = "Mr Pell means to burn the mill.";
   const [TIDE, GULLS] = ["The tide is wrong.", "The gulls are omens."];
   play(
@@ -556,7 +556,7 @@ test("a thread whose question play has answered is removed in place of its rewri
         { thread: PELL, answer: "He was hanged at the quay." },
         { thread: TIDE, answer: null, question: "Why the tide turns early." },
       ],
-      plot_threads: [change(PELL, "He waits."), change(null, "Soon.", "The mill burns anyway.")],
+      plot_threads: [change(null, "Soon.", "The mill burns anyway.")],
     }),
     narration("Ash goes home."),
   );
@@ -587,6 +587,7 @@ test.each([
   ["names them once the player has", "He told Lord Varga of the clerk, so he serves him still.", " Lord Varga nods to him.", false],
   ["names the player's own word for a thing the secrets open on", "Both saw it: Pell is hanged.", " They both saw Pell hanged.", false],
   ["only asks the question again", "Whether Pell will go on serving his master.", "", true],
+  ["ends by saying it is unanswered", "Pell named the buyer; whether he will go further is unanswered.", "", true],
   ["says part of it is still to come", "Pell has shown his hand, but has not yet chosen.", "", true],
   ["tells what someone else does not yet know", "Pell was hanged, though his wife does not yet know.", "", false],
 ])("an answer that %s: the thread stays open is %p", async (_, answer, shown, stays) => {
@@ -940,6 +941,42 @@ test("an answer that says play hasn't answered it yet leaves the thread open", a
   for (const input of ["I walk to the quay.", "I go home."]) expect((await turn(id, input)).ok).toBe(true);
 
   expect(store().latestState(id).plotThreads).toEqual([PELL, TIDE, GULLS, BELLS]);
+});
+
+test("a thread answered and rewritten in one reply stays open with its rewrite once, and closes when the next move answers it again", async () => {
+  const PELL = "Mr Pell means to burn the mill.";
+  // Four, so a close would leave three and nothing else holds it.
+  const others = ["The tide is wrong.", "The gulls are omens.", "The bells ring wrong."];
+  const move = (now: string) => JSON.stringify({ left: [{ thread: PELL, answer: "It still turns on what Mr Pell does." }], plot_threads: [change(PELL, now)] });
+  play(
+    narration("Ash sees Mr Pell at the quay.", { op: "set_scene", location: "The quay", visible_cast: [] }, nextDay()),
+    move("Mr Pell buys lamp oil."),
+    narration("Ash watches Mr Pell go.", nextDay("3rd of Thaw")),
+    move("Mr Pell hides the oil."),
+    narration("Ash goes home."),
+  );
+  const id = store().create({
+    worldBrief: "A drowned city",
+    pc: { name: "Ash" },
+    opening: {
+      inventory: { wearing: [], carrying: [] },
+      scene: { location: "The library", visibleCast: [] },
+      summary: "",
+      worldRules: [],
+      plotThreads: [PELL, ...others],
+      threadsQuestion: { [PELL]: "Whether the mill burns." },
+      worldBible: [{ title: "The miller", keywords: ["Mr Pell"], content: "", alwaysOn: false }],
+    },
+  });
+
+  const log = await logOf(async () => {
+    for (const input of ["I walk to the quay.", "I watch.", "I go home."]) expect((await turn(id, input)).ok).toBe(true);
+  }, "info");
+
+  expect(log).toContain('"rewritten":1,"added":0,"removed":0');
+  expect(log).toContain('"answersRewritten":1');
+  expect(log).toContain('"heldOnce":1');
+  expect(store().latestState(id).plotThreads).toEqual(others);
 });
 
 test("a plan on the PC whose hour a reply skipped past is held for the page, not told as done, and the next Turn brings it on", async () => {

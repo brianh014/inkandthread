@@ -91,13 +91,33 @@ test("each Turn's prompt starts with the last one's, up to its fresh tail, and a
   const sent = play(5, state);
   expect(sent[0]!.shown.full).toBe(true);
   for (let turn = 1; turn < sent.length; turn++) {
-    const before = sent[turn - 1]!.prompt;
-    // Up to the reply that passes the newest two, sent whole, which changes once to its narration alone.
-    const aging = before.findIndex(({ role, content }) => role === "assistant" && content.startsWith("{"));
-    expect(text(sent[turn]!.prompt).startsWith(text(before.slice(0, aging === -1 ? -2 : aging)))).toBe(true);
+    const before = sent[turn - 1]!.prompt.slice(0, -2);
+    expect(sent[turn]!.prompt.slice(0, before.length)).toEqual(before);
     expect(sent[turn]!.shown.full).toBeUndefined();
   }
   expect(sent.slice(1).map(({ shown }) => shown.parts)).toEqual([{}, {}, {}, {}]);
+});
+
+test("a reply keeps the form it was sent in until a segment starts, which shortens all but the newest two", () => {
+  // By a new Scene Memory at Turn 6, and by notes past their cap, which leaves the older start in the window.
+  const memories = (turn: number) => (turn >= 6 ? [{ firstMessage: 1, lastMessage: 2, text: "Ash arrived." }] : []);
+  const growing = (turn: number): State => ({ ...structuredClone(openingState), worldBible: [entry("Message", `${"x".repeat(4000)} ${turn}`)] });
+  for (const sent of [play(9, () => structuredClone(openingState), memories), play(12, growing)]) {
+    const starts = sent.flatMap(({ shown }, turn) => (shown.full && turn > 0 ? [turn] : []));
+    expect(starts.length).toBeGreaterThan(0);
+    const whole = (turn: number) => sent[turn]!.prompt.filter(({ role }) => role === "assistant").map(({ content }) => content.startsWith("{"));
+    for (const turn of starts) {
+      expect(whole(turn).slice(-2)).toEqual([true, true]);
+      expect(whole(turn).slice(0, -2)).not.toContain(true);
+      // The next Turn keeps them all and adds one.
+      if (turn + 1 < sent.length) expect(whole(turn + 1)).toEqual([...whole(turn), true]);
+    }
+    for (let turn = 1; turn < sent.length; turn++) {
+      if (sent[turn]!.shown.full) continue;
+      const before = sent[turn - 1]!.prompt.slice(0, -2);
+      expect(sent[turn]!.prompt.slice(0, before.length)).toEqual(before);
+    }
+  }
 });
 
 test("a rewritten Lore Entry is sent again, replacing the one above", () => {

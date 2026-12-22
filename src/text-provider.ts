@@ -605,12 +605,12 @@ export function textProvider(
       if (seen.usage) onUsage?.(seen.usage as TextUsage);
       else if (openRouter && onUsage && typeof seen.generation === "string")
         void generationUsage(url, seen.generation, headers, named).then((found) => found && onUsage(found));
-      if (chosen.storyInLog && reply) log.story("text", "Text reply text", { text: unkeyed(reply) });
+      if (chosen.storyInLog && reply) log.story("text", "Text reply text", { ...named, text: unkeyed(reply) });
     }
   };
   // Asked once more, as a hosted stream silent from its first byte twice failed a DeepSeek Turn at 125 s, and a fresh request
   // mostly isn't stuck. Never one that streamed something, which may be a model stuck mid-reply.
-  return async (prompt, request) => {
+  const ask: TextProvider = async (prompt, request) => {
     const started = Date.now();
     let id: string | undefined;
     try {
@@ -629,7 +629,41 @@ export function textProvider(
       return once(prompt, { ...request, firstByteMs: undefined }, false);
     }
   };
+  // A stop that lets the reply finish frees the caller at once, and the rest is read for its usage alone. In 10 test calls each of
+  // 4 replies cut at a Check's rating was billed its whole prompt fresh, and each of 4 like it left to finish had 99% cached.
+  // shortcut: the player's Stop no longer reaches a reply left so; it ends by itself, at the reply's own limits at the latest.
+  return async (prompt, request) => {
+    const { signal, onText } = request;
+    if (!settings.read().textBaseUrl.includes("openrouter.ai")) return ask(prompt, request);
+    signal.throwIfAborted();
+    const cut = new AbortController();
+    let left = false;
+    let unheard = 0;
+    return new Promise<string>((resolve, reject) => {
+      const stop = () => {
+        const { reason } = signal;
+        if (!(reason instanceof StoppedOnPurpose && reason.finish)) return cut.abort(reason);
+        left = true;
+        log.info("text", "Reply left to finish", { ...(request.call && { call: request.call }), why: reason.why });
+        reject(reason);
+      };
+      const heard = (text: string) => {
+        if (!left) onText(text);
+        else {
+          unheard += text.length;
+          if (unheard > LEFT_CHARS) cut.abort("ran on after its stop");
+        }
+      };
+      signal.addEventListener("abort", stop, { once: true });
+      ask(prompt, { ...request, signal: cut.signal, onText: heard })
+        .then(resolve, reject)
+        .finally(() => signal.removeEventListener("abort", stop));
+    });
+  };
 }
+
+/** The most characters read of a reply left to finish, in case it loops. In 183 finished replies of three plays the longest was 3,862. */
+const LEFT_CHARS = 12_000;
 
 type Generation = { total_cost?: number; native_tokens_prompt?: number; native_tokens_completion?: number; native_tokens_cached?: number };
 

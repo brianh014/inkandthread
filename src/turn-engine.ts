@@ -148,9 +148,15 @@ export class ThinkingBudgetReached extends ReplyCutOff {
 }
 class InvalidResponse extends Error {}
 
-/** An abort reason for a reply stopped on purpose, as it has given all that's needed: logged by its words, and never a failure. */
+/**
+ * An abort reason for a reply stopped on purpose, as it has given all that's needed: logged by its words, and never a failure.
+ * `finish` lets OpenRouter write the rest unheard, for a reply soon over, as it bills one cut off with nothing read from the cache.
+ */
 export class StoppedOnPurpose {
-  constructor(readonly why: string) {}
+  constructor(
+    readonly why: string,
+    readonly finish = false,
+  ) {}
 }
 
 const RAN_ON = "ran on far too long";
@@ -1493,9 +1499,9 @@ async function narrate(
         opened = openingCheck(visible);
         none = opened !== undefined && isNone(opened);
         if (opened !== undefined && !none && !check && rollCheck) {
-          // shortcut: OpenRouter's record gives a stopped call's usage; other providers' stopped rating calls go uncounted in Usage, add a lookup if one offers it.
+          // shortcut: OpenRouter gives a stopped call's usage; other providers' stopped rating calls go uncounted in Usage, add a lookup if one offers it.
           rated = CheckRequest.safeParse(opened).data;
-          if (rated) early.abort(new StoppedOnPurpose(RATED));
+          if (rated) early.abort(new StoppedOnPurpose(RATED, true));
         }
       }
       if (edited !== undefined || !none) return;

@@ -264,8 +264,10 @@ const MOVES_ON_RULE =
  * is. Without one that is unusable or says what another does.
  */
 export function withMovingOn(choices: string[], movesOn: string | undefined, reply: string) {
-  if (!movesOn || choices.some((choice) => sameApproach(choice, movesOn)) || !usableChoices([movesOn, ...choices.slice(0, 2)])) return choices;
-  return choices.toSpliced(reply.length % 3, 0, movesOn);
+  // As usableChoices cleans it, not as sent.
+  const onward = movesOn && usableChoices([movesOn, ...choices.slice(0, 2)])?.[0];
+  if (!onward || choices.some((choice) => sameApproach(choice, onward))) return choices;
+  return choices.toSpliced(reply.length % 3, 0, onward);
 }
 
 /**

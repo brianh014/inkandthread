@@ -262,7 +262,7 @@ test("a Choice that moves on is left out when it is too long, empty or says what
   const choices = ["I ask Jory about the well.", "I search the well.", "I wait here."];
   for (const movesOn of [undefined, "", "...", "I search the well.", `I leave ${"and ride ".repeat(30)}`])
     expect(withMovingOn(choices, movesOn, "")).toEqual(choices);
-  expect(withMovingOn(choices, "I ride for the salt road.", "ab")).toEqual([...choices.slice(0, 2), "I ride for the salt road.", choices[2]!]);
+  expect(withMovingOn(choices, 'I ride for the salt road."],', "ab")).toEqual([...choices.slice(0, 2), "I ride for the salt road.", choices[2]!]);
 });
 
 test("Choices asked for alone get no date the clock has passed midnight beyond, only the time of day", async () => {

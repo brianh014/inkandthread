@@ -567,7 +567,7 @@ export function forThePc(choices: string[] | undefined, pcName: string, others: 
   if (!choices || !pcName) return choices;
   const names = [pcName, ...pcName.split(" ").filter((part) => part.length > 2 && /^\p{Lu}/u.test(part))];
   const holds = (text: string, name: string) => wholeWord(name, "u").test(text);
-  const theirs = others.filter((name) => !holds(name, pcName) && !holds(pcName, name));
+  const theirs = others.filter((name) => !holds(name, pcName) && !holds(pcName, name) && names.some((part) => holds(name, part)));
   // A run of capitalised words, as "Widow Yan" of the title "Widow Yan of South Market" or "Master Yan Ru" round the name "Yan Ru".
   const withoutOthers = (choice: string) =>
     choice.replace(/\p{Lu}[\p{L}-]*(?:\s+\p{Lu}[\p{L}-]*)+/gu, (run) =>

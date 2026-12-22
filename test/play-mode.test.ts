@@ -142,7 +142,7 @@ test("a Choice where the PC says or sends word of their own name is kept, and on
 });
 
 test("a Choice naming someone who shares part of the PC's name is kept", () => {
-  const known = ["Yan Ru", "Widow Yan of South Market", "Qiao Shulan", "Qiao Yan's Mother", "The Knot Between Qiao and Marzuq"];
+  const known = ["Clerk", "Yan Ru", "Widow Yan of South Market", "Qiao Shulan", "Qiao Yan's Mother", "The Knot Between Qiao and Marzuq"];
   const own = [
     "I will knock at Yan Ru's door and ask for him.",
     "I'll thank Master Yan Ru and go.",

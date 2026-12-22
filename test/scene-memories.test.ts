@@ -292,8 +292,9 @@ test("what changes from Turn to Turn stays out of the prompt's start, so the pro
 
   const [before, after] = prompts;
   expect(after![0]).toEqual(before![0]!);
-  // Everything up to the last prompt's fresh tail and move, the replies included, as none changes form while the segment lasts.
-  expect(after!.slice(0, before!.length - 2)).toEqual(before!.slice(0, -2));
+  // The newest two replies are sent whole, so the one that passes them changes once, and only what comes before it stays the same.
+  expect(after!.slice(1, 4)).toEqual(before!.slice(1, 4));
+  expect(after![4]).toEqual({ role: "assistant", content: "Reply 1." });
   expect(before![0]!.content).not.toContain("Current state");
   expect(after!.at(-2)!.content).toContain("The ferry token");
 });

@@ -300,30 +300,6 @@ test("after three Upkeeps in a row stopped at their thinking budget, the next is
   expect(log.match(/Upkeep asks for thinking off/g)).toHaveLength(1);
 });
 
-test("after three Upkeeps in a row that think until the time limit, the next is sent thinking off", async () => {
-  const limit = UPKEEP_LIMIT.ms;
-  UPKEEP_LIMIT.ms = 20;
-  const sent: boolean[] = [];
-  // As a model so slow to start that the stop for thinking never came before the limit.
-  const reviewer: TextProvider = async (_prompt, { thinkingOff, signal }) => {
-    sent.push(!!thinkingOff);
-    if (thinkingOff) return upkept();
-    return new Promise<string>((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
-  };
-  try {
-    play(
-      Array.from({ length: 4 }, () => narration("Ash walks home.")),
-      [],
-      reviewer,
-    );
-    const id = createSave();
-    for (let at = 0; at < 4; at++) expect((await turn(id)).ok).toBe(true);
-    expect(sent).toEqual([false, false, false, true]);
-  } finally {
-    UPKEEP_LIMIT.ms = limit;
-  }
-});
-
 test("after five Upkeeps with thinking off, one thinks again: cut, it is off again; finished, it stays on", async () => {
   const sent: boolean[] = [];
   let thought = 0;

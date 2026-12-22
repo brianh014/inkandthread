@@ -49,18 +49,17 @@ export const plainMessage = ({ role, text }: Pick<Message, "role" | "text">) => 
 // A Continue is an instruction, and must never read as the PC's own words.
 const playerWords = (pc: string, text: string) => (isContinueInput(text) ? CONTINUE_INPUT : inCharacter(pc, text));
 
-// Replies sent whole where a segment starts, newest first, as the form a new reply copies. Each reply since goes whole too and stays so,
-// as one shortened once two newer ones came uncached everything after it, about 2.5k tokens every Turn.
+// Replies sent whole, newest first, as the form a new reply copies. Fixed, so each older one changes once, as it passes the last of them.
 const WHOLE_REPLIES = 2;
 
 const toPrompt =
-  (pc: string, npcs: State["npcs"]) =>
-  ({ role, text }: Message, whole: boolean): Prompt[number] =>
+  (pc: string, npcs: State["npcs"], whole: Set<number>) =>
+  ({ id, role, text }: Message): Prompt[number] =>
     role === "player"
       ? { role: "user", content: playerWords(pc, text) }
       : // Older ones as the narration alone, as the JSON around it, every field empty, was about 0.6k tokens a Turn (ticket 174).
         // Never one left empty, as some providers refuse an empty message.
-        !whole && text.trim()
+        !whole.has(id) && text.trim()
         ? { role: "assistant", content: text }
         : // The same key order as a new reply, because the Narrator copies what it sees and streaming needs check first.
           {
@@ -546,7 +545,7 @@ export const SEGMENT_NOTES_TOKENS = 6000;
  * what was shown since. With none in the window, one from before the latest Scene Memory, which changed the front and so the
  * cache anyway, or later notes past SEGMENT_NOTES_TOKENS, this Turn starts one: that also covers a Save from before segments.
  */
-function segment(recent: Message[], shownBefore: Map<number, Shown>, memories: number, toMessage: (message: Message, whole: boolean) => Prompt[number]) {
+function segment(recent: Message[], shownBefore: Map<number, Shown>, memories: number, toMessage: (message: Message) => Prompt[number]) {
   const latest = recent.findLastIndex(({ id, role }) => role === "player" && shownBefore.get(id)?.full);
   const started = latest !== -1 ? shownBefore.get(recent[latest]!.id)! : undefined;
   // Nor one that showed Lore as JSON, from before it went as lines, which would all be sent again beside it.
@@ -559,19 +558,13 @@ function segment(recent: Message[], shownBefore: Map<number, Shown>, memories: n
     }),
   );
   const added = [...notes.values()].filter(({ shown }) => !shown.full).reduce((sum, { note }) => sum + estimateTokens(note?.content ?? ""), 0);
-  const restarts = start === -1 || added > SEGMENT_NOTES_TOKENS;
-  // By where the segment starts, this Turn's own when it starts one, so no reply changes form while the segment lasts.
-  const startsAt = restarts ? recent.length : start;
-  const older = recent.slice(0, startsAt).filter(({ role }) => role === "narrator");
-  const shortened = new Set(older.slice(0, -WHOLE_REPLIES).map(({ id }) => id));
-  const sent = (message: Message) => toMessage(message, !shortened.has(message.id));
-  if (restarts) return { messages: recent.map(sent), seen: null };
+  if (start === -1 || added > SEGMENT_NOTES_TOKENS) return { messages: recent.map(toMessage), seen: null };
   const seen: Shown["parts"] = {};
   const messages = recent.flatMap((message) => {
     const kept = notes.get(message.id);
-    if (!kept) return [sent(message)];
+    if (!kept) return [toMessage(message)];
     fold(seen, kept.shown);
-    return kept.note ? [kept.note, sent(message)] : [sent(message)];
+    return kept.note ? [kept.note, toMessage(message)] : [toMessage(message)];
   });
   return { messages, seen };
 }
@@ -723,7 +716,21 @@ export function assembleTurn({
     npcs: Object.fromEntries(currentState.npcs.map(({ usual: _usual, ...npc }) => [npc.name, JSON.stringify(npc)])),
     knows: { ...Object.fromEntries(Object.entries(allKnows).map(([name, known]) => [name, JSON.stringify(known)])), ...view.knows },
   };
-  const { messages: story, seen } = segment(recent, shownBefore, sceneMemories.length, toPrompt(pc.name, currentState.npcs));
+  const { messages: story, seen } = segment(
+    recent,
+    shownBefore,
+    sceneMemories.length,
+    toPrompt(
+      pc.name,
+      currentState.npcs,
+      new Set(
+        recent
+          .filter(({ role }) => role === "narrator")
+          .slice(-WHOLE_REPLIES)
+          .map(({ id }) => id),
+      ),
+    ),
+  );
   // The Scribe's rewrites of the Story Summary wait for the next segment, as each was added whole beside the last, about 1.2k
   // tokens a Turn of copies (ticket 173), and what it adds since is in the Messages word for word. Not the first, nor one the
   // player wrote in the Journal, which the Narrator must follow at once.

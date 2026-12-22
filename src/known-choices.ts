@@ -4,6 +4,7 @@ import { errorFields, log } from "./logger";
 import { wholeWord } from "./lore-activation";
 import { type Prompt, withClock } from "./prompt-assembler";
 import { loreText, nameForms, type State, type StateOperation } from "./state-applier";
+import { UPKEEP_LIMIT } from "./state-upkeep";
 import { askForJson, CHOICES_RULE, jsonSchemaOf, ProviderBusy, type TextProvider, TurnFailed, usableChoices } from "./turn-engine";
 
 // A capitalised name only as written, so the name Mark isn't "mark the door"; a many-word keyword in any case.
@@ -247,8 +248,6 @@ export function withoutUnread<Operation extends StateOperation>(operations: Oper
 // Thinking tokens the Choices may spend where the provider takes a budget, and milliseconds where it doesn't.
 const CHOICES_THINKING = 1_000;
 const CHOICES_THINKING_MS = 6_000;
-/** The most the Choices may take, both asks. 25 s, as at 15 a slow provider (MiMo Flash at 18 tokens/s) ran out of time on 7 of 8. */
-export const CHOICES_LIMIT_MS = 25_000;
 // A request silent this long is asked once more, as one in eight on a slow host sent nothing in the 25 s Choices have.
 // Not sooner, as Gemini 4 Neon thinking off sent its first line at 10 to 12.4 s, so every first ask was cut at 8 s.
 const CHOICES_FIRST_BYTE_MS = 15_000;
@@ -331,7 +330,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     },
   ];
   // One limit for both asks, so waiting out a busy provider never holds the Turn past it.
-  const limit = AbortSignal.any([signal, AbortSignal.timeout(CHOICES_LIMIT_MS)]);
+  const limit = AbortSignal.any([signal, AbortSignal.timeout(UPKEEP_LIMIT.ms)]);
   const ask = () =>
     askForJson(
       provider,

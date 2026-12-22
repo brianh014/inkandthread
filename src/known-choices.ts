@@ -31,6 +31,8 @@ export function unknownWords(choices: string[], state: State, seen: string, jour
     ...state.pcKnown.facts,
     ...state.pcKnown.npcs,
     ...Object.values(state.pcKnown.summaries ?? {}),
+    // As the Journal shows them, so a Choice taking one up may use its words.
+    ...state.looseEnds,
     ...state.inventory.wearing,
     ...state.inventory.carrying,
   ].join("\n");
@@ -231,7 +233,7 @@ const journalText = (operation: StateOperation) =>
  * against what the player has read alone, not the PC's notes, as one leak there would let every later one through.
  */
 export function withoutUnread<Operation extends StateOperation>(operations: Operation[], state: State, read: string) {
-  const unread = { ...state, summary: "", pcKnown: { facts: [], npcs: [] } };
+  const unread = { ...state, summary: "", pcKnown: { facts: [], npcs: [] }, looseEnds: [] };
   // By names and keywords alone, Loose Ends too: State Upkeep, which writes them, is sent no thread or lore, and the Choices' test of
   // the secrets' long words dropped "who altered the clause", a mystery's main question, where the page said "changed".
   // shortcut: a secret in plain words from what people know is left to groundedNotes; match meanings if leaks show there.

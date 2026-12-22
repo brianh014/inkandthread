@@ -22,6 +22,7 @@ import {
   nameForms,
   type State,
   type StateOperation,
+  TITLES,
 } from "./state-applier";
 import { nearPc, PAST_HOURS, wasOffered } from "./due-plans";
 // shortcut: world-creation imports turn-engine, which imports this, a cycle that is safe while the Spark is drawn only at run time;
@@ -38,7 +39,7 @@ const THREAD_WORDS = 64;
 // An answer that says it is none: opening so, saying so anywhere, or only a word for nothing, as "Nothing was taken" is an answer.
 // The question asked again and one answered in part are none too, as 24 of 110 threads closed in kept plays were by such answers.
 const NO_ANSWER =
-  /^(?:not yet|not answered|unanswered|still open|still unanswered|open|no answer|undecided|unresolved|pending|unknown|unclear)\b|\b(?:yet to (?:be )?answer|has yet to|remains? (?:open|unanswered|unsettled)|(?:has|have) not (?:yet )?been (?:answered|settled)|not yet|not (?:answered|settled)|(?:partly|half) answered)\b|^(?:whether|partly)\b|\?\W*$|^(?:none|nothing|null|n\/a)\W*$/i;
+  /^(?:not yet|not answered|unanswered|still open|still unanswered|open|no answer|undecided|unresolved|pending|unknown|unclear)\b|\b(?:yet to (?:be )?answer|has yet to|remains? (?:open|unanswered|unsettled)|(?:has|have) not (?:yet )?been (?:answered|settled)|(?:has|have) not yet|not (?:yet )?(?:answered|settled)|(?:partly|half) answered)\b|^whether\b(?! or not)|^partly\W*[.:,;—]|\?\W*$|^(?:none|nothing|null|n\/a)\W*$/i;
 // A move adds a thread only while fewer than this many are open.
 const OPEN_THREADS = 3;
 // It runs while the player reads; past this, the next Turn stops waiting and the world stays where it was.
@@ -698,16 +699,16 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     // An answer that says it is none is null, as one written "Not yet answered" would close the thread.
     answer: z.preprocess((answer) => (typeof answer === "string" && NO_ANSWER.test(answer.trim()) ? null : (answer ?? null)), z.string().trim().nullable()),
   });
+  const everRead = [pcKnew, saves.read(id).startingHook ?? "", ...Object.values(pcSave)].join("\n");
   // Whether an answer names someone or somewhere of the secrets the player has read no name of, so what settled it was never on the
   // page: a mystery's forger lost his thread while he talked with the PC, for a report to his master the player had never heard of.
-  // By a name's last two words, as a title or a read family name ("Chancellor Lu Chengming", "Nie Yuzhen") tells nothing alone.
+  // By a name's last two words, as a read family name ("Nie Yuzhen") is known, and never a title or a word also used in lower case,
+  // as a sentence's first word is. Held each move while it is so, as such a thread still has someone to bring to the page.
   const offPage = (answer: string) =>
-    [...answer.matchAll(new RegExp(NAME_RUN, "gu"))].some(([name]) =>
-      name
-        .split(/\s+/)
-        .slice(-2)
-        .every((word) => mentions(secrets, word, "u") && !mentions(pcKnew, word, "u")),
-    );
+    [...answer.matchAll(new RegExp(NAME_RUN, "gu"))].some(([run]) => {
+      const name = run.split(/\s+/).filter((word) => !TITLES.has(word.toLowerCase()) && !mentions(`${secrets}\n${everRead}`, word.toLowerCase(), "u"));
+      return name.length > 0 && name.slice(-2).every((word) => mentions(secrets, word, "u") && !mentions(everRead, word, "u"));
+    });
   let answersUntaken = 0;
   let answersHeld = 0;
   let answersOffPage = 0;

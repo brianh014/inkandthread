@@ -585,14 +585,16 @@ test("a thread whose question play has answered is removed in place of its rewri
 test.each([
   ["names someone of the secrets the player never read of", "He told Lord Varga of the clerk, so he serves him still.", "", true],
   ["names them once the player has", "He told Lord Varga of the clerk, so he serves him still.", " Lord Varga nods to him.", false],
+  ["names the player's own word for a thing the secrets open on", "Both saw it: Pell is hanged.", " They both saw Pell hanged.", false],
   ["only asks the question again", "Whether Pell will go on serving his master.", "", true],
   ["says part of it is still to come", "Pell has shown his hand, but has not yet chosen.", "", true],
+  ["tells what someone else does not yet know", "Pell was hanged, though his wife does not yet know.", "", false],
 ])("an answer that %s: the thread stays open is %p", async (_, answer, shown, stays) => {
-  const PELL = "Mr Pell burns mills for Lord Varga.";
+  const PELL = "Mr Pell burns mills for Lord Varga. Both fear the law.";
   // Four, so a close would leave three and nothing else holds it.
   const others = ["The tide is wrong.", "The gulls are omens.", "The bells ring wrong."];
   play(
-    narration(`Ash sees Mr Pell at the quay.${shown}`, { op: "set_scene", location: "The quay", visible_cast: [] }, nextDay()),
+    narration(`Ash sees Mr Pell and Lord Dunmore at the quay.${shown}`, { op: "set_scene", location: "The quay", visible_cast: [] }, nextDay()),
     JSON.stringify({ left: [{ thread: PELL, answer }], plot_threads: [] }),
     narration("Ash goes home."),
   );

@@ -127,6 +127,13 @@ test("a known fact is never dropped for a long word only the secrets hold, as th
   expect(withoutUnread(operations, secret, "Jory says he saw a light down in the crypt. Ossery? Tamsin says: my father.")).toEqual(operations);
 });
 
+test("a Choice may use the words of an open Loose End, as the player reads it in the Journal", () => {
+  const secret = { ...state, plotThreads: ["Ossery altered the will."] };
+  const choices = ["Ask the clerk who altered the will."];
+  expect(unknownWords(choices, secret, "Someone changed the will.")).toEqual([["altered"]]);
+  expect(unknownWords(choices, { ...secret, looseEnds: ["Learn who altered the will."] }, "Someone changed the will.")).toEqual([[]]);
+});
+
 test("a Loose End is dropped for a name only the secrets hold, never for a word of theirs, as State Upkeep is sent no secret", () => {
   const secret = { ...state, plotThreads: ["Ossery altered the will, and hides the ledger under the well."] };
   const operations = [

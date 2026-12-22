@@ -8,12 +8,13 @@ import { applyOperations, introduce, openingState } from "../src/state-applier";
 import { textProvider } from "../src/text-provider";
 import {
   peopleLeftOut,
-  speechOutsideLines,
   SettingsFault,
+  speechOutsideLines,
   spokenLineFault,
+  StoppedOnPurpose,
+  type TextProvider,
   ThinkingBudgetReached,
   ThoughtTooLong,
-  type TextProvider,
   usableChoices,
   usableOperations,
   withKnownSpeakers,
@@ -875,6 +876,53 @@ test("a reply its caller cuts off before its usage logs the cost OpenRouter keep
   expect(lost.found).toBeUndefined();
   expect(lost.log).toContain("Reply usage not found");
   expect(lost.log).toContain('"why":"status 404"');
+});
+
+test("a reply stopped at a Check's rating frees its caller at once, and OpenRouter finishes it unheard for its usage", async () => {
+  const rest = async function* () {
+    yield delta("rated");
+    await Bun.sleep(100);
+    yield* [delta(" unheard"), `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 900, prompt_tokens_details: { cached_tokens: 800 } } })}\n\n`];
+    yield "data: [DONE]\n\n";
+  };
+  play([rest], undefined, undefined, true);
+  const provide = textProvider(settingsStore(join(folder.path, "settings.json")));
+  const stopped = async (reason: StoppedOnPurpose) => {
+    const stop = new AbortController();
+    const heard: string[] = [];
+    let usage: unknown;
+    const reply = provide([{ role: "user", content: "Hi" }], {
+      onText: (text) => {
+        heard.push(text);
+        stop.abort(reason);
+      },
+      onUsage: (found) => {
+        usage = found;
+      },
+      signal: stop.signal,
+    });
+    await expect(reply).rejects.toBe(reason);
+    const atStop = usage;
+    await Bun.sleep(250);
+    return { heard, atStop, usage };
+  };
+
+  expect(await stopped(new StoppedOnPurpose("rated", true))).toEqual({
+    heard: ["rated"],
+    atStop: undefined,
+    usage: { prompt_tokens: 900, prompt_tokens_details: { cached_tokens: 800 } },
+  });
+  expect(provider.lookups()).toBe(0);
+  await app.stop();
+  provider.stop();
+  // One that runs on is cut off, as nothing else would stop it soon.
+  play([[delta("rated"), ...Array.from({ length: 30 }, () => delta("x".repeat(1000))), ...(await Array.fromAsync(rest()))]], undefined, undefined, true);
+  expect((await stopped(new StoppedOnPurpose("rated", true))).usage).toBeUndefined();
+  await app.stop();
+  provider.stop();
+  play([rest], undefined, undefined, true);
+  // Any other stop still cuts it off.
+  expect((await stopped(new StoppedOnPurpose("repeating itself"))).usage).toBeUndefined();
 });
 
 test("a model that refuses Low is sent the next level up instead, and isn't sent Low again", async () => {

@@ -605,12 +605,12 @@ export function textProvider(
       if (seen.usage) onUsage?.(seen.usage as TextUsage);
       else if (openRouter && onUsage && typeof seen.generation === "string")
         void generationUsage(url, seen.generation, headers, named).then((found) => found && onUsage(found));
-      if (chosen.storyInLog && reply) log.story("text", "Text reply text", { text: unkeyed(reply) });
+      if (chosen.storyInLog && reply) log.story("text", "Text reply text", { ...named, text: unkeyed(reply) });
     }
   };
   // Asked once more, as a hosted stream silent from its first byte twice failed a DeepSeek Turn at 125 s, and a fresh request
   // mostly isn't stuck. Never one that streamed something, which may be a model stuck mid-reply.
-  return async (prompt, request) => {
+  const ask: TextProvider = async (prompt, request) => {
     const started = Date.now();
     let id: string | undefined;
     try {
@@ -628,6 +628,29 @@ export function textProvider(
       // Without the short wait, as the caller's own limit holds the time left, and never on flex, which may have been the wait.
       return once(prompt, { ...request, firstByteMs: undefined }, false);
     }
+  };
+  // A stop that lets the reply finish frees the caller at once, and the rest is read for its usage alone. In 10 test calls each of
+  // 4 replies cut at a Check's rating was billed its whole prompt fresh, and each of 4 like it left to finish had 99% cached.
+  // shortcut: the player's Stop no longer reaches a reply left so; it ends by itself, at the reply's own limits at the latest.
+  return async (prompt, request) => {
+    const { signal, onText } = request;
+    if (!settings.read().textBaseUrl.includes("openrouter.ai")) return ask(prompt, request);
+    signal.throwIfAborted();
+    const cut = new AbortController();
+    let left = false;
+    return new Promise<string>((resolve, reject) => {
+      const stop = () => {
+        const { reason } = signal;
+        if (!(reason instanceof StoppedOnPurpose && reason.finish)) return cut.abort(reason);
+        left = true;
+        log.info("text", "Reply left to finish", { ...(request.call && { call: request.call }), why: reason.why });
+        reject(reason);
+      };
+      signal.addEventListener("abort", stop, { once: true });
+      ask(prompt, { ...request, signal: cut.signal, onText: (text) => left || onText(text) })
+        .then(resolve, reject)
+        .finally(() => signal.removeEventListener("abort", stop));
+    });
   };
 }
 

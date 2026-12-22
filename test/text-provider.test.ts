@@ -597,6 +597,30 @@ test("the player's Thinking Off asks the Narrator's model to think not at all", 
   expect(provider.requests.map(({ body }) => body.reasoning)).toEqual([{ enabled: false }]);
 });
 
+test("at Off, a model that must think is asked for the least it takes, not left to its own default, which can be its most", async () => {
+  const thinking = { data: [{ id: "fake/model", supported_parameters: ["reasoning"] }] };
+  const said = [delta("Hello."), "data: [DONE]\n\n"];
+  const refused = () => new Response(JSON.stringify({ error: { message: "Reasoning is mandatory" } }), { status: 400 });
+  play([refused(), said, said, refused(), refused(), said], thinking, scriptedDice(), true);
+  const settings = settingsStore(join(folder.path, "settings.json"));
+  settings.update({ textThinking: "off" });
+  const send = (provide: TextProvider) => provide([{ role: "user", content: "Hi" }], { onText: () => {}, signal: new AbortController().signal });
+  const provide = textProvider(settings);
+  await send(provide);
+  await send(provide);
+  // A model that won't take Low either.
+  await send(textProvider(settings));
+
+  expect(provider.requests.map(({ body }) => body.reasoning)).toEqual([
+    { enabled: false },
+    { effort: "low" },
+    { effort: "low" },
+    { enabled: false },
+    { effort: "low" },
+    { effort: "medium" },
+  ]);
+});
+
 test("an OpenRouter model list that doesn't answer is asked again, so the Thinking level isn't lost until a restart", async () => {
   play([narrated("Rain."), narrated("Sleet.")], {}, scriptedDice(), true);
   settingsStore(join(folder.path, "settings.json")).update({ textThinking: "low" });

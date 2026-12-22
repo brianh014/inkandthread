@@ -313,9 +313,9 @@ export function textProvider(
     if (!textModel) throw new SettingsFault("No text model is set, so choose one in Settings");
     const url = textBaseUrl.replace(/\/$/, "");
     const modelKey = `${url} ${textModel}`;
-    // The player's Off is the model's own level asked for none, so a model that must think falls back to its own, not a level.
+    // A model that must think refuses the player's Off, and is asked for its least instead, as its own default can be its most.
     const playerOff = chosenThinking === "off";
-    const level = playerOff ? "default" : chosenThinking;
+    const level = playerOff ? LEVELS[0]! : chosenThinking;
     // A call with a time alone asked to think not at all is sent a level at Default too, as thinking off goes only with one, and a
     // model that won't take it off then thinks at that level. Not one with a budget, which at Default is stopped by time instead.
     const lowered = lessThinking || (thinkingOff && thinkingMs && !thinkingBudget) ? lowerThinking(level, lessThinking) : level;
@@ -468,8 +468,8 @@ export function textProvider(
       if (withThinking && refused()) {
         const status = response.status;
         const asked = textThinking;
-        // Sent no level at all a model thinks at its own length, so a lowered call first tries the levels above, up to the player's own.
-        const top = level === "default" ? 1 : LEVELS.indexOf(level);
+        // Sent no level at all a model thinks at its own length, so a lowered call first tries the levels above, up to the player's own, or any at Off.
+        const top = playerOff ? LEVELS.length - 1 : level === "default" ? 1 : LEVELS.indexOf(level);
         for (let at = LEVELS.indexOf(textThinking) + 1; refused() && at <= top; at++) {
           await response.body?.cancel();
           textThinking = LEVELS[at]!;

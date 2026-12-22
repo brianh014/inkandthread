@@ -41,6 +41,7 @@
 //   --host <provider>   pins the OpenRouter provider (DeepInfra, say) with no fallback, on the copy only, for the Narrator and
 //                       a Scribe on the same server.
 //   --reviewer-anywhere  leaves the Scribe unpinned, on the same server, for a Scribe the Narrator's host doesn't offer.
+//   --reviewer-host <provider>   pins the Scribe to a provider of its own with no fallback, where the Narrator's doesn't offer it.
 //   --thinking <off|default|low|medium|high>   the Narrator's Thinking, on the copy only.
 //   --review-thinking <same|off|default|low|medium|high>   the Scribe's Thinking, on the copy only.
 // Each result and transcript header records the host.
@@ -247,6 +248,8 @@ type Result = {
   /** The OpenRouter provider the Narrator's calls were pinned to (--host or the Settings copy's own), with no fallback when `hostFallback` is false. Absent when unpinned. */
   host?: string;
   hostFallback?: boolean;
+  /** The Scribe's own pinned provider (--reviewer-host), with no fallback. */
+  reviewerHost?: string;
   /** Seeded Choices, or typed moves from a moves file, which runs compare only within. */
   mode?: string;
   /** Plays that failed and were left out, when any did; `runs` then counts only those kept. */
@@ -1232,8 +1235,8 @@ function setUp(world?: Pick<z.infer<typeof World>, "modelInstructions" | "imageI
   if (chosen.narrator) settings.update({ textModel: chosen.narrator });
   if (flag("--narrator-only")) settings.update({ reviewOtherModel: false });
   if (chosen.reviewer) settings.update({ reviewOtherModel: true, reviewModel: chosen.reviewer });
-  // The Scribe follows the Narrator's host and routing, as --host and the result record only that one, and a host saved for another model may not serve it.
-  settings.update({ reviewHost: "", reviewRouting: "same" });
+  // The Scribe follows the Narrator's host and routing unless given its own here, as a host saved for another model may not serve it.
+  settings.update({ reviewHost: option("--reviewer-host") ?? "", reviewHostFallback: false, reviewRouting: "same" });
   if (fake) settings.update({ textBaseUrl: "http://127.0.0.1:9/v1", textModel: "fake-narrator" });
   // Last, as the host is kept per server address and a change of address above loads that server's own.
   const host = option("--host");
@@ -1417,7 +1420,7 @@ async function live() {
   console.log(`Played ${player.played()} Turns for $${(flat["cost.total"] ?? 0).toFixed(3)}, kept in ${folder}.`);
   // On the models it was played on, as a fault may be one model's.
   const same = [
-    ...["--settings", "--narrator", "--reviewer", "--thinking", "--review-thinking", "--host"].flatMap((name) =>
+    ...["--settings", "--narrator", "--reviewer", "--thinking", "--review-thinking", "--host", "--reviewer-host"].flatMap((name) =>
       option(name) ? [`${name} "${option(name)}"`] : [],
     ),
     ...["--narrator-only", "--reviewer-anywhere", "--draw", "--fake"].filter(flag),
@@ -1480,6 +1483,7 @@ async function run() {
     provider,
     models,
     ...(all.textHost && { host: all.textHost, hostFallback: all.textHostFallback }),
+    ...(all.reviewHost && { reviewerHost: all.reviewHost }),
     mode: callbacksFile ? `callbacks: ${basename(callbacksFile)}` : movesFile ? `free text: ${basename(movesFile)}` : "choices",
     world: basename(worldFile),
     drawn: draw && !fake,

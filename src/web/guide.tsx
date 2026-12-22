@@ -576,9 +576,9 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
           </li>
           <li>
             <b>Thinking</b> (OpenRouter, NanoGPT and Google AI Studio): how long an AI that thinks before it writes may think. We recommend <b>Off</b>, the
-            default: in our tests thinking made the story slower and more expensive, and no better, though some AIs think anyway. The Scribe still thinks, at
-            Low when this is Off, as it keeps the record worse without it. On High, some AIs think past <b>Longest thinking</b>, and the reply is then stopped
-            and asked again, which can fail every try: use Medium, or raise <b>Longest thinking</b>.
+            default: in our tests thinking made the story slower and more expensive, and no better. An AI that can't turn it off is asked to think as little as
+            it can. The Scribe still thinks, at Low when this is Off, as it keeps the record worse without it. On High, some AIs think past{" "}
+            <b>Longest thinking</b>, and the reply is then stopped and asked again, which can fail every try: use Medium, or raise <b>Longest thinking</b>.
           </li>
           <li>
             Each provider keeps its own key, model and settings, so switching back brings them back. Where a provider lists its models, choose{" "}

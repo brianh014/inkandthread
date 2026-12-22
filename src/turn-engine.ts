@@ -559,17 +559,27 @@ const SPOKEN = new RegExp(
  * shortcut: a "that" after a telling word is taken as what the PC tells, so "I tell Rhea that Nell is hurt and carry her" and
  * "tell Ash what that means for Nell" are kept, and "ask whether Nour goes" is still dropped; a single-word PC name in "I'm a
  * fool, Ash, forgive me" is kept too. Parse the clause if any of these costs fair Choices or lets bad ones through.
+ *
+ * `others` is every other name the story knows, people's and Lore titles, taken out where a Choice holds one, as a play whose PC
+ * was Qiao Yan lost 12 Choices to a Yan Ru. Only with a word beside the shared one, so "Nour" alone is still the PC.
  */
-export function forThePc(choices: string[] | undefined, pcName: string) {
+export function forThePc(choices: string[] | undefined, pcName: string, others: string[] = []) {
   if (!choices || !pcName) return choices;
   const names = [pcName, ...pcName.split(" ").filter((part) => part.length > 2 && /^\p{Lu}/u.test(part))];
+  const holds = (text: string, name: string) => wholeWord(name, "u").test(text);
+  const theirs = others.filter((name) => !holds(name, pcName) && !holds(pcName, name));
+  // A run of capitalised words, as "Widow Yan" of the title "Widow Yan of South Market" or "Master Yan Ru" round the name "Yan Ru".
+  const withoutOthers = (choice: string) =>
+    choice.replace(/\p{Lu}[\p{L}-]*(?:\s+\p{Lu}[\p{L}-]*)+/gu, (run) =>
+      !holds(run, pcName) && theirs.some((name) => holds(name, run) || holds(run, name)) ? "" : run,
+    );
   // "I am a candidate, Meghana Kulkarni" too, by the full name only, as "I'm a fool, Nour, forgive me" calls her by her given
   // name. No other words after "I'm", as "I'm going to drag Ash out" is written as someone else.
   const apposition = "(?: (?:a|an|the) [^,.;!?]{0,30},)?";
   const ownName = (name: string) =>
     new RegExp(`(?:\\bI(?:['’]m| am)${name === pcName ? apposition : ""}|\\bme|\\bname is|\\bname['’]s|\\bit['’]s) ${RegExp.escape(name)}`, "giu");
   // Every form of their own name taken out first, full name before its parts, so "I'm Sol Varga" isn't dropped for "Varga".
-  const unnamed = (choice: string) => names.reduce((text, name) => text.replace(ownName(name), ""), choice).replace(SPOKEN, "");
+  const unnamed = (choice: string) => names.reduce((text, name) => text.replace(ownName(name), ""), withoutOthers(choice)).replace(SPOKEN, "");
   const kept = choices.filter((choice) => !names.some((name) => wholeWord(name, "u").test(unnamed(choice))));
   if (kept.length < choices.length) log.info("turn", "Choices naming the PC dropped", { count: choices.length - kept.length });
   return kept.length > 0 ? kept : undefined;
@@ -771,8 +781,8 @@ type Narrated = {
   narration?: string;
   /** The Scene Memory this Turn adds, if one is due and came back, and an older memory's gist, if one is due and came back. */
   memory: Promise<Remembered>;
-  /** The clock's hours a few replies back, to tell whether the story time has stood still. */
-  clockBack?: number;
+  /** The place the PC has been in for many replies, if they have stayed in one. */
+  settledIn?: string;
   /** Whether the open Chapter is long enough that a new Scene suggests ending it, as most Narrators never end one in a story that stays in one place. */
   longChapter?: boolean;
   /**
@@ -904,7 +914,7 @@ function turnPrompt(
       nextMemory(textProvider, messages, state.sceneMemories, memoryStart, current.textRecentMessages, signal),
       nextGist(textProvider, id, messages, state.sceneMemories, saves.latestState(id).sceneMemories, signal),
     ),
-    clockBack: clockBack(saves, id, messages),
+    settledIn: settledIn(saves, id, messages),
     longChapter: openChapter(state, messages) >= LONG_CHAPTER_MESSAGES,
     // The player's moves before this one, so the Choices offer none again, as the same safe beat was offered three times in nine rounds.
     recentMoves: messages
@@ -925,18 +935,27 @@ function openChapter({ chapters }: Pick<State, "chapters">, messages: Pick<Messa
   return messages.filter(({ id }) => id > (last?.lastMessage ?? 0)).length;
 }
 
-// Replies and story hours below which the story time stands still, so the Choices offer one that moves on, as a 160-round play
-// passed three hours, a minute a reply, its seeded picks never offered a way to let time pass.
-const STILL_REPLIES = 6;
-const STILL_HOURS = 1;
+// Replies in one place after which the Choices are asked for one that moves on. By place and not by the clock, as an hour in
+// six replies was every long talk, half of all Turns, and the longer a play stayed in one place the fewer Choices left it.
+const SETTLED_REPLIES = 8;
 // Story hours a plan waits when its hour comes as its doer comes into view, and the most that may have passed since it came.
 const PUT_OFF_HOURS = 0.5;
 const RECENT_MOVES = 4;
-/** The clock's hours a few replies back, undefined in a short story or one from before the clock. */
-function clockBack(saves: SaveStore, id: string, messages: Message[]) {
-  const back = messages.filter(({ role }) => role === "narrator").at(-STILL_REPLIES);
-  return back && (saves.storyTimeBefore(id, back.id)?.hours ?? undefined);
+const samePlace = (one: string, other: string) => one.trim().toLowerCase() === other.trim().toLowerCase();
+/**
+ * The place every one of the last replies was in, undefined when the PC has moved or the story is short.
+ * shortcut: by the place's exact words, so one named another way counts as a move and only asks for less; compare the words if
+ * long stays are missed.
+ */
+function settledIn(saves: SaveStore, id: string, messages: Message[]) {
+  const recent = messages.filter(({ role }) => role === "narrator").slice(-SETTLED_REPLIES);
+  if (recent.length < SETTLED_REPLIES) return undefined;
+  const [place, ...others] = saves.placesBetween(id, recent[0]!.id, recent.at(-1)!.id);
+  return place && others.every((other) => samePlace(other, place)) ? place : undefined;
 }
+
+/** Every name the story knows, for `forThePc` to tell someone who shares the PC's from the PC. */
+const knownNames = ({ npcs, pcKnown, worldBible }: State) => [...npcs.map(({ name }) => name), ...pcKnown.npcs, ...worldBible.map(({ title }) => title)];
 
 const lastNarration = (messages: Message[]) => messages.findLast(({ role }) => role === "narrator")?.text ?? "";
 
@@ -1081,7 +1100,7 @@ export async function playTurn(
   const basedOn = saves.latestMessageId(id);
   const state = saves.latestState(id);
   const messages = saves.messages(id);
-  const { prompt, shown, due, memory, clockBack, longChapter, recentMoves } = turnPrompt(saves, settings, id, signal, textProvider, {
+  const { prompt, shown, due, memory, settledIn, longChapter, recentMoves } = turnPrompt(saves, settings, id, signal, textProvider, {
     state,
     messages,
     input,
@@ -1116,7 +1135,7 @@ export async function playTurn(
     memory,
     due,
     wasOffered: (plan) => offeredEarlier(id, plan, replyBefore(messages)),
-    clockBack,
+    settledIn,
     longChapter,
     recentMoves,
     // The PC attempts nothing in a Continue, so there is nothing to roll for.
@@ -1186,7 +1205,7 @@ export async function replaceResponse(
   const taken = saves.latestState(id);
   // The old picture goes with its response, so the new one always gets its own, whatever the Narrator decides.
   const hadPicture = !!sceneImage || images.sceneDrawing(id, messageId);
-  const { prompt, shown, due, memory, clockBack, longChapter, recentMoves } = turnPrompt(saves, settings, id, signal, textProvider, {
+  const { prompt, shown, due, memory, settledIn, longChapter, recentMoves } = turnPrompt(saves, settings, id, signal, textProvider, {
     state,
     messages,
     input,
@@ -1217,7 +1236,7 @@ export async function replaceResponse(
     memory,
     due,
     wasOffered: (plan) => offeredEarlier(id, plan, replyBefore(messages)),
-    clockBack,
+    settledIn,
     longChapter,
     recentMoves,
     rollCheck: mayRate ? (request) => resolveCheck(request, dice, nearMissMargin) : undefined,
@@ -1280,7 +1299,7 @@ export async function editResponse(
   const taken = saves.latestState(id);
   const state = added === undefined ? turn.state : taken;
   if (added !== undefined) log.info("turn", "Edit adds to the response", { save: id, message: messageId });
-  const { prompt, due, memory, clockBack, longChapter, recentMoves } = turnPrompt(saves, settings, id, signal, textProvider, {
+  const { prompt, due, memory, settledIn, longChapter, recentMoves } = turnPrompt(saves, settings, id, signal, textProvider, {
     state,
     messages,
     input,
@@ -1310,7 +1329,7 @@ export async function editResponse(
     memory,
     due,
     wasOffered: (plan) => offeredEarlier(id, plan, replyBefore(messages)),
-    clockBack,
+    settledIn,
     longChapter,
     recentMoves,
     ...(added !== undefined && { upkeepReads: { narration: added, previous: replaced } }),
@@ -1361,7 +1380,7 @@ export async function newChoices(
   const about = aboutPc(save);
   const earlier = messages.slice(0, -1);
   const move = earlier.findLast(({ role }) => role === "player");
-  const back = clockBack(saves, id, earlier);
+  const settled = settledIn(saves, id, earlier);
   const storyInLog = settings.read().storyInLog;
   const written = await writeChoices(
     reviewProvider ?? textProvider,
@@ -1383,7 +1402,7 @@ export async function newChoices(
         .filter(({ text }) => text !== OPENING_INPUT)
         .slice(-RECENT_MOVES)
         .map((message) => plainMessage(message).text),
-      still: back !== undefined && (state.storyTime?.hours ?? back) - back < STILL_HOURS,
+      settled: settled !== undefined && samePlace(settled, state.scene.location),
       pc: {
         name: save.pc.name,
         wearing: state.inventory.wearing,
@@ -1405,7 +1424,7 @@ export async function newChoices(
   const alive = written && withoutLeftBehind(withoutTheDead(written, state, storyInLog), state, reply.text, storyInLog);
   const seen = [save.startingHook ?? "", ...earlier.map(({ text }) => text), about.pc, about.theme].join("\n");
   // Unlike each other too, as five asked for can hold the same approach in other words.
-  const unlike = forThePc(alive && knownChoices(alive, state, seen, reply.text, storyInLog), save.pc.name)
+  const unlike = forThePc(alive && knownChoices(alive, state, seen, reply.text, storyInLog), save.pc.name, knownNames(state))
     ?.filter((choice) => !offered.some((other) => sameApproach(choice, other)))
     .filter((choice, at, all) => !all.slice(0, at).some((other) => sameApproach(choice, other)));
   const fresh = unlike?.slice(0, 3);
@@ -1450,7 +1469,7 @@ async function narrate(
     memory: pendingMemory,
     due,
     wasOffered,
-    clockBack,
+    settledIn,
     longChapter = false,
     recentMoves,
     upkeepReads,
@@ -1681,7 +1700,7 @@ async function narrate(
           recentSummary: narrated.next.recentSummary,
           storyTime: narrated.next.storyTime,
           moves: recentMoves,
-          still: clockBack !== undefined && (narrated.next.storyTime?.hours ?? clockBack) - clockBack < STILL_HOURS,
+          settled: settledIn !== undefined && samePlace(settledIn, narrated.next.scene.location),
           pc: {
             name: pcName,
             wearing: narrated.next.inventory.wearing,
@@ -1749,7 +1768,7 @@ async function narrate(
           offerChoices
             ? refilled([]).then((kept) => {
                 log.info("turn", "Choices written apart from the reply", { kept: kept.length });
-                const shown = forThePc(kept, pcName);
+                const shown = forThePc(kept, pcName, knownNames(narrated.next));
                 // Sent now, so the player can pick one while State Upkeep finishes; the move waits for the Turn to save.
                 if (shown) emit("choices", { choices: shown });
                 return shown;

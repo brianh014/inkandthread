@@ -141,6 +141,19 @@ test("a Choice where the PC says or sends word of their own name is kept, and on
   for (const choice of others) expect([choice, forThePc([choice, "I wait."], "Nour Kamari")]).toEqual([choice, ["I wait."]]);
 });
 
+test("a Choice naming someone who shares part of the PC's name is kept", () => {
+  const known = ["Yan Ru", "Widow Yan of South Market", "Qiao Shulan", "Qiao Yan's Mother", "The Knot Between Qiao and Marzuq"];
+  const own = [
+    "I will knock at Yan Ru's door and ask for him.",
+    "I'll thank Master Yan Ru and go.",
+    "Captain, I'll go to Widow Yan's vats myself.",
+    "I ask why the sheet bears the phrase beside Qiao Shulan's name.",
+  ];
+  expect(forThePc(own, "Qiao Yan", known)).toEqual(own);
+  for (const choice of ["I kneel beside Qiao.", "Clerk Qiao, tell me the hour.", "I help Qiao Yan up.", "Tell Qiao to wait."])
+    expect([choice, forThePc([choice, "I wait."], "Qiao Yan", known)]).toEqual([choice, ["I wait."]]);
+});
+
 test("the latest Choices stay with their reply, and the next Turn replaces them", async () => {
   const { id } = await choosing(narration("The wall holds."), chosen(["I climb.", "I wait.", "I shout."]));
 
@@ -310,4 +323,24 @@ test("the log names which Choice was picked by number, and only Story in log sho
   const told = await logOf(() => app!.post(`/saves/${id}/turns`, { input: "I shout at the tide." }), "info");
   expect(told).toContain('"choice":"own words"');
   expect(told).toContain(`Choices offered {"route":"/saves/:id/turns","save":"${id}","choices":${JSON.stringify(OTHERS)}}`);
+});
+
+test("after eight replies in one place the next Choices are asked for one that moves on, and three are still offered", async () => {
+  const inPlace = (location: string) => ({ op: "set_scene", location, visible_cast: [] });
+  const moving = JSON.stringify({ choices: CHOICES, moves_on: "I leave for the lighthouse." });
+  const stay = Array.from({ length: 8 }, (_, at) => [narration(`The hall is dim ${at}.`, ...(at === 0 ? [inPlace("Harbour hall")] : [])), chosen()]).flat();
+  const script = play(...stay, narration("A door shuts."), moving, narration("The sea is loud.", inPlace("Quay")), moving);
+  const id = await script.app.createSave();
+  const take = async (input: string) => {
+    await script.app.post(`/saves/${id}/turns`, { input });
+    return script.prompts.findLast(([system]) => system!.content.includes("You offer the player"))![0]!.content.includes("moves_on");
+  };
+
+  for (let at = 0; at < 8; at++) expect(await take(`I listen ${at}.`)).toBe(false);
+  expect(await take("I wait.")).toBe(true);
+  const offered = await latestChoices(id);
+  expect(offered).toHaveLength(3);
+  expect(offered).toContain("I leave for the lighthouse.");
+  // A reply that has moved the PC on asks for none.
+  expect(await take("I leave for the lighthouse.")).toBe(false);
 });

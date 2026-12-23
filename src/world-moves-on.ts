@@ -24,7 +24,7 @@ import {
   type StateOperation,
   TITLES,
 } from "./state-applier";
-import { nearPc, PAST_HOURS, wasOffered } from "./due-plans";
+import { forgetOffer, namesPc, nearPc, PAST_HOURS, wasOffered } from "./due-plans";
 // shortcut: world-creation imports turn-engine, which imports this, a cycle that is safe while the Spark is drawn only at run time;
 // move SPARKS to a module of its own if either ever uses the other while loading.
 import { drawSecretSpark } from "./world-creation";
@@ -958,9 +958,10 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     .slice(0, WAITS_ON);
   const notYet = bringable.filter((end) => (state.looseEndsDay[end] ?? 0) > today).length;
   // A model can't be prompted out of its own most average pick, so a thread added mid-story is handed one as world creation is.
-  // Every move, as any move may remove a thread and add one in its place.
   // shortcut: one a move, so two threads added together share it; draw one per add if plays show such pairs alike.
-  const spark = drawSecretSpark();
+  // Only where a remove would leave room for one by the rule, as with more open a third of moves wrote a whole new thread that the
+  // cap refused (ticket 294).
+  const spark = plotThreads.length > OPEN_THREADS ? undefined : drawSecretSpark();
   const prompt: Prompt = [
     {
       role: "system",
@@ -999,7 +1000,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
         ...(waitsOn.length > 0 && { pc_waits_on: waitsOn }),
         ...(outOfStory.length > 0 && { out_of_story: outOfStory }),
         // Last, and drawn once a move, so a re-ask sends the same.
-        new_thread_spark: spark,
+        ...(spark !== undefined && { new_thread_spark: spark }),
       }),
     },
   ];
@@ -1077,6 +1078,12 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       partsDropped += knows.length - sound.length;
       return { ...change, knows: sound };
     });
+    // And its plan, where the thread has none standing and the plan alone is sound, as half of the threads reverted in kept plays
+    // were left with nothing to happen until the next move (ticket 294).
+    // shortcut: a plan that builds on the reverted now's own deed passes; compare it with that now if plans start from what never happened.
+    const plansKept = partsKept.filter(
+      (change) => change.plan && !threadsPlan[change.thread!] && !doerIsOne(change.plan, state.dead) && !faulted({ ...change, now: "" }),
+    );
     // Which checks the reverted threads' old nows fail too, as both are wrong then and a thread may stand still move after move.
     // Against the scene now, so an old now from before the PC moved fails the place check more often than it was wrong.
     const oldFaults = countOf(reverted.flatMap(({ thread }) => nowFaults([oldOf(thread!)])));
@@ -1101,6 +1108,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
         ...countOf(nowFaults(reverted)),
         ...(Object.keys(oldFaults).length > 0 && { oldFaults }),
         ...(partsDropped > 0 && { partsDropped }),
+        ...(plansKept.length > 0 && { plansKept: plansKept.length }),
       });
     // A rewrite's truth is never used, as only play reveals a truth: World Moves On writes one only for a thread it adds.
     const plot_threads = kept.flatMap(({ thread, truth, now }): ListChange[] =>
@@ -1119,9 +1127,13 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     // shortcut: a deed put off that names the PC or their company anyway (its doer now in the scene, or "after Ash sleeps") keeps
     // its new hour; compare by meaning if moves slip through that way.
     const echoing = kept.filter(({ thread, plan }) => thread !== null && !!plan && fell.has(thread) && samePlan(threadsPlan[thread] ?? "", plan));
-    const putOff = new Set(echoing.filter(({ thread, plan }) => !(near(plan!) === 2 && near(threadsPlan[thread!]!) < 2)));
+    // Nor one the PC was to be part of, as it can't have happened without them, and a Turn that showed it took it away: 29 of 54
+    // visits missed because the PC was elsewhere, planned again for where they were, were dropped here (ticket 294).
+    // shortcut: one planned again and again and never played goes on so; cap it if "missedVisits" keeps counting one thread's.
+    const missed = echoing.filter(({ thread, plan }) => namesPc(threadsPlan[thread!]!, pcSave.name) && namesPc(plan!, pcSave.name));
+    const putOff = new Set(echoing.filter((change) => !missed.includes(change) && !(near(change.plan!) === 2 && near(threadsPlan[change.thread!]!) < 2)));
     const plan = Object.fromEntries(
-      kept.flatMap((change) =>
+      [...kept, ...plansKept].flatMap((change) =>
         change.now === null
           ? []
           : locked.has(change)
@@ -1131,7 +1143,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
               : [[change.thread ?? change.truth!, change.plan] as const],
       ),
     );
-    const followUps = echoing.filter((change) => !putOff.has(change) && plan[change.thread!] === change.plan).length;
+    const followUps = echoing.filter((change) => !putOff.has(change) && !missed.includes(change) && plan[change.thread!] === change.plan).length;
     const knows: Record<string, string[]> = {};
     // Nothing for someone with the PC, as they learn only on the page, which npc_learns records: a move gave the chief "Vik is
     // alive" in the very room where the PC saw him learn nothing, and a first part given there was told at once (ticket 113).
@@ -1173,7 +1185,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     if ((signal.reason as Error | undefined)?.name === "AbortError") signal.throwIfAborted();
     // On the clock, so the next move knows which plans are due, a time with no clock yet counting from its words (clockOf).
     const due = Object.fromEntries(
-      kept.flatMap((change) =>
+      [...kept, ...plansKept].flatMap((change) =>
         change.now === null
           ? []
           : locked.has(change)
@@ -1214,7 +1226,13 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       content,
       hidden: null,
     }));
-    if (kept.length > 0 || Object.keys(parts).length > 0 || Object.keys(unknowing).length > 0 || Object.keys(question).length > 0)
+    if (
+      kept.length > 0 ||
+      Object.keys(plan).length > 0 ||
+      Object.keys(parts).length > 0 ||
+      Object.keys(unknowing).length > 0 ||
+      Object.keys(question).length > 0
+    )
       saves.addWorldChange(id, basedOn, [
         {
           edit: "world",
@@ -1230,6 +1248,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
           moved: true,
         },
       ]);
+    for (const { plan: again } of missed) forgetOffer(id, again!);
     const holds = first ? firstHeld : { held: heldNow, again: heldAgain };
     if (holds.held.length > 0) heldOnce.set(id, new Set([...heldBefore, ...holds.held]));
     const withoutParts = partsMissing([...kept, ...partsKept]);
@@ -1291,6 +1310,8 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       // Marks on no place given, naming someone, or already held.
       ...(unmarked > 0 && { marksDropped: unmarked }),
       ...(putOff.size > 0 && { putOff: putOff.size }),
+      // Visits to the PC that were due and missed, kept with a new hour.
+      ...(missed.length > 0 && { missedVisits: missed.length }),
       // Plans echoing a due deed kept as word of it reaching the PC.
       ...(followUps > 0 && { followUps }),
       // Plans the move gave for threads whose plan stood, so were not taken.
@@ -1300,7 +1321,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       ...(withoutParts > 0 && { withoutPart: withoutParts }),
       ...(unknowingParts > 0 && { unknowingParts }),
       // The Spark the threads it added were handed, which is a fixed phrase, never story text.
-      ...(kept.some(adds) && { spark }),
+      ...(spark !== undefined && kept.some(adds) && { spark }),
       // A try thought past the limit, after which the next was asked to think not at all.
       ...(overthought && { overthought }),
       ...(answersUntaken > 0 && { answersUntaken }),

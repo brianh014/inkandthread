@@ -183,6 +183,8 @@ test("relatives who share a first word, as in names written family name first, b
 });
 
 test("a line for a relative who shares the PC's first word isn't the PC's", () => {
+  // What the PC reads is labelled too, and a page of the PC's own isn't the PC speaking.
+  for (const label of ["Nie Yuzhen's notebook", "Letter to Nie Yuzhen"]) expect(spokenLineFault(`[${label}]: "Hold."`, "Nie Yuzhen")).toBeUndefined();
   expect(spokenLineFault('[Nie An]: "Hold."', "Nie Yuzhen")).toBeUndefined();
   expect(spokenLineFault('[Elena Vasquez]: "Hold."', "Captain Elena Reyes")).toBeUndefined();
   for (const label of ["Nie Yuzhen", "Nie"]) expect(spokenLineFault(`[${label}]: "Hold."`, "Nie Yuzhen")).toBe("a spoken line for the PC");

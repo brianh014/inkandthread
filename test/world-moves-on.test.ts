@@ -1163,6 +1163,8 @@ test("a move is told the hours its plans should fall due within, and one set lat
   expect(JSON.parse(told.prompts[1]!.at(-1)!.content).plan_within_hours).toBe(0.5);
   expect(store().latestState(id).threadsDue[THIEF]).toBe(12 + 7);
   expect(log).toMatch(/"planWithin":0.5,"plansFar":1/);
+  // The Narrator is told the hour, as the plan's words may name none.
+  expect(JSON.stringify(told.prompts[2])).toContain('plan_by\\":\\"day 1, 19:00');
 });
 
 test("a deed whose time has come reaches the move as a due deed, and one given again as its plan loses that plan", async () => {
@@ -2255,7 +2257,7 @@ test("a move keeps what a thread's people have done apart from what they plan, a
   for (const input of ["I walk to the dock.", "I watch the barges.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
 
   const next = told.prompts[2]!.map(({ content }) => content).join("\n");
-  expect(next).toContain(JSON.stringify({ thread: "1", now: done, plan }));
+  expect(next).toContain(JSON.stringify({ thread: "1", now: done, plan, plan_by: "day 2, 07:00" }));
   expect(next).toContain("unless play has prevented it");
   // Its hour passed by the next move, which reads it as a deed whose time has come.
   expect(JSON.parse(told.prompts[3]!.at(-1)!.content).plot_threads).toEqual([{ label: "T1", truth: THIEF, now: done, due_deed: plan }]);

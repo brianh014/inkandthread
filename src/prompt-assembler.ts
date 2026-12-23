@@ -334,8 +334,11 @@ export const narratorReplies = (messages: Message[]) => messages.filter(({ role 
 export function withClock(storyTime: State["storyTime"]) {
   if (storyTime?.hours === undefined) return storyTime;
   const { hours, ...rest } = storyTime;
+  return { ...rest, clock: clockFace(hours) };
+}
+function clockFace(hours: number) {
   const minutes = Math.round((((hours % 24) + 24) % 24) * 60) % (24 * 60);
-  return { ...rest, clock: `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}` };
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
 /** The most dated Loose Ends sent with the days to go, the nearest first, so a story full of them costs little. */
@@ -581,13 +584,13 @@ export function assembleTurn({
     plotThreads: allThreads,
     threadsNow,
     threadsPlan,
+    threadsDue,
     // Only World Moves On's bookkeeping: the parts themselves are in npcKnows.
     threadParts: _parts,
     npcParts: _given,
     threadUnknowing: _unknowing,
-    // The clock's bookkeeping too: World Moves On reads them, and each repeats every thread's truth as its key.
+    // World Moves On's too, and it repeats every thread's truth as its key.
     threadsQuestion: _questions,
-    threadsDue: _due,
     summary,
     summaryReplies: _covered,
     recentSummary: _recent,
@@ -643,11 +646,15 @@ export function assembleTurn({
 }): { prompt: Prompt; shown: Shown } {
   // A Save from before the limit can hold far more, which would crowd the prompt.
   const truths = allThreads.slice(0, MAX_PLOT_THREADS);
+  // By storyTime's day and clock, as a plan's words name an hour only where its deed is bound to one (ticket 298).
+  const planBy = (due: number | undefined) =>
+    due !== undefined &&
+    currentState.storyTime?.hours !== undefined && { plan_by: `day ${Math.floor(Math.round(due * 60) / (24 * 60)) + 1}, ${clockFace(due)}` };
   // By label, never the truth, as people told what only the truth held (ticket 113): it comes only with a result that earns it.
   const plotThreads = truths.map((truth, at) => ({
     thread: threadLabel(at),
     now: threadsNow[truth] ?? "",
-    ...(threadsPlan[truth] && { plan: threadsPlan[truth] }),
+    ...(threadsPlan[truth] && { plan: threadsPlan[truth], ...planBy(threadsDue[truth]) }),
   }));
   const recent = messageWindow(messages, sceneMemories, memoryStart, windowMessages);
   const said = [input, recent.findLast(({ role }) => role === "narrator")?.text ?? ""].join("\n");
@@ -751,7 +758,7 @@ Put each spoken line of the narration on its own line as [Name]: “the words”
 looseEnds in the current state lists what the PC knows is still unresolved: unanswered questions, promises, plans, invitations and people still missing.
 In every finished Turn, list in people everyone the narration names, other than the PC, even someone only mentioned, by the name the state has for them, with an empty appearance for anyone already in the state's npcs and otherwise ${LOOKS}. Anyone listed joins the state and becomes known to the PC, with no need for add_npc or add_known_npc.
 Record each unnamed NPC the PC comes to know of through add_known_npc, using add_npc first only for an NPC not yet in the state, and never repeat one.
-The Lore Entries and Plot Threads are secret, except what the PC can plainly see, hear or feel where they are, such as how the people around them look, dress and act, which the narration always shows as the PC takes it in, from the first time they see it, even when its cause is a secret. Let the rest shape the story and reveal it only through play, a piece at a time and only as far as what the PC finds or does draws out: no one tells more than they were asked or knows more than their own part of a secret, and winning someone over gets only what they would give under that pressure, so someone with something to lose gives a part, a lie or a price, and admits only what the PC can already show. What lies behind a Plot Thread, and the rest of a Lore Entry marked secret, is kept from you until a Check earns it, so until then no one settles it or guesses it right, and pressing anyone on it, or searching where it may lie, is never None or Easy. When the narration establishes a place, group, custom or past that no Lore Entry covers, add one in that Turn with several keywords so that paraphrases still activate it. At a natural pause in the story, bring a Plot Thread forward or move one on, but never by cutting into a conversation the player is still having. A Plot Thread's now is what its people have done out of sight, and its plan what they mean to do and by when, which has not happened: once storyTime reaches that time it happens, unless play has prevented it, reaching the PC if it would, even when their move would pass over that time. Where the PC is somewhere a Plot Thread's now would show, it shows in passing, as it would look to someone who doesn't know its cause. Keep them true to the story, as what has happened in play beats any Lore Entry or Plot Thread: as soon as one is out of date, or disagrees with the narration or the known facts, fix it in that Turn with update_lore_entry, giving its title and its whole new keywords and content, or update_plot_thread, naming the thread by its label and giving its whole new now, with a new truth only when you were given its truth and play has revealed part of it, holding what play established and never a time or what anyone means to do, which are its now and plan.
+The Lore Entries and Plot Threads are secret, except what the PC can plainly see, hear or feel where they are, such as how the people around them look, dress and act, which the narration always shows as the PC takes it in, from the first time they see it, even when its cause is a secret. Let the rest shape the story and reveal it only through play, a piece at a time and only as far as what the PC finds or does draws out: no one tells more than they were asked or knows more than their own part of a secret, and winning someone over gets only what they would give under that pressure, so someone with something to lose gives a part, a lie or a price, and admits only what the PC can already show. What lies behind a Plot Thread, and the rest of a Lore Entry marked secret, is kept from you until a Check earns it, so until then no one settles it or guesses it right, and pressing anyone on it, or searching where it may lie, is never None or Easy. When the narration establishes a place, group, custom or past that no Lore Entry covers, add one in that Turn with several keywords so that paraphrases still activate it. At a natural pause in the story, bring a Plot Thread forward or move one on, but never by cutting into a conversation the player is still having. A Plot Thread's now is what its people have done out of sight, and its plan what they mean to do, and plan_by the day and clock they do it by, which has not happened: once storyTime reaches that time it happens, unless play has prevented it, reaching the PC if it would, even when their move would pass over that time. Where the PC is somewhere a Plot Thread's now would show, it shows in passing, as it would look to someone who doesn't know its cause. Keep them true to the story, as what has happened in play beats any Lore Entry or Plot Thread: as soon as one is out of date, or disagrees with the narration or the known facts, fix it in that Turn with update_lore_entry, giving its title and its whole new keywords and content, or update_plot_thread, naming the thread by its label and giving its whole new now, with a new truth only when you were given its truth and play has revealed part of it, holding what play established and never a time or what anyone means to do, which are its now and plan.
 Keep the scene in the state current. Whenever the PC reaches a new location or the NPCs they can see change, use set_scene with a short name for the location, repeated exactly while they stay there, and visible_cast listing the NPCs in view by their names in the state, using add_npc first for a new one. An NPC's appearance is used to paint them, so give it ${LOOKS}, and use update_npc whenever their looks change for longer than a moment: clothing, hair, scars, wounds, tattoos, makeup and the like, but never a passing expression, pose or position. The PC's physicalTraits are how they looked when the story began, and pcAppearance in the state, once set, is how they look now and replaces them. When the PC's body or face changes for longer than a moment in the same way, or the story first shows looks their description lacks, use set_pc_appearance with all of how their body and face look now, keeping what hasn't changed, in at most 40 words with no name and never clothing, which comes from what they wear. If two NPCs in the state turn out to be one person, such as a description and the name they later gave, use merge_npc with name for the one to drop and into for the one to keep, then use only the kept name. The player reads the location as a caption, so write it as the PC would, with no Lore Entry or Plot Thread secrets, and no dice, numbers or Checks.
 storyTime in the current state is the date and time of day the PC is living in, and its day counts the days since the story began. Keep it up to date: time passes as people talk, act and travel, a journey taking as long as the lore's distances allow, so whenever the time has moved on, use set_story_time in that Turn, without narrating the time passing. time_of_day is a few words, true to storyTime's clock, the 24-hour time it has reached, moved on by hours_passed, giving the hour as the PC would say it and only when they would know it. days_passed is how many days the narration moved past, usually 0, and passing midnight counts as one. hours_passed is how many hours it moved on since the last reply, such as 0.1 for a long talk or 8 for a night's sleep. date is needed whenever days_passed is above 0, worked out from the current date by the world's calendar, never earlier than it, and kept to a few words such as "3rd of Thaw, 1204", otherwise null. Whenever anyone names a time, day, date or how long ago something was, keep it true to storyTime and to days_to_go beside it, the days left until each thing set for a coming day, 0 for today, which comes no sooner, and for anything earlier to the date and time the Scene Memory of it opens with, never a guess, and if storyTime has fallen behind what the story shows, correct it in that Turn. In the summary and Plot Threads, say when something happens by its day or date, never counted from now, as "in two days" goes stale once time moves on. The player reads the date and time of day, so write them as the PC would reckon them, even vaguely if the PC has lost track, with no Lore Entry or Plot Thread secrets.
 ${END_RULES}

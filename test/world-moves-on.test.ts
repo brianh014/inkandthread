@@ -99,7 +99,7 @@ test("on a new day the world moves on out of sight, rewriting a thread's now and
 
   // The move was asked between the Turns, with the threads and the story so far.
   expect(told.prompts.length).toBe(3);
-  expect(JSON.parse(told.prompts[1]!.at(-1)!.content).plot_threads).toEqual([{ truth: THIEF, now: "" }]);
+  expect(JSON.parse(told.prompts[1]!.at(-1)!.content).plot_threads).toEqual([{ label: "T1", truth: THIEF, now: "" }]);
   // With the Lore Entries its threads name, so a move keeps who is behind each one true to the world.
   expect(told.prompts[1]!.at(-1)!.content).toContain("the librarian's own son");
   expect(told.prompts[1]!.at(-1)!.content).not.toContain("Gulls nest");
@@ -251,7 +251,7 @@ test("a move reads the Lore Entries the story names too, not only its threads', 
 
 test("a move is handed a secret Spark for any thread it adds, as world creation is, and logs it only when one was added", async () => {
   const told = play(narration("Ash climbs the dome.", nextDay()), moved(), narration("Ash looks out."));
-  const id = createSave([], undefined, [THIEF, "A smuggler pays the harbour watch.", "The mayor's seal is forged.", "A tide gauge was moved."]);
+  const id = createSave([], undefined, [THIEF, "A smuggler pays the harbour watch.", "The mayor's seal is forged."]);
   const log = await logOf(async () => {
     expect((await turn(id, "I climb to the dome.")).ok).toBe(true);
     expect((await turn(id, "I look out.")).ok).toBe(true);
@@ -260,6 +260,51 @@ test("a move is handed a secret Spark for any thread it adds, as world creation 
   expect(told.prompts[1]![0]!.content).toContain("its truth built on new_thread_spark");
   expect(log).toContain("World moved on");
   expect(log).not.toContain('"spark":');
+});
+
+test("a move names threads by label, a pasted truth still finds its thread, and a now of none of its thread's people is counted", async () => {
+  const seal = "Hale forged the mayor's seal.";
+  const watch = "Pike pays the harbour watch.";
+  const told = play(
+    narration(
+      "Ash climbs the dome.",
+      { op: "add_npc", name: "Hale", appearance: "a thin vicar" },
+      { op: "add_npc", name: "Pike", appearance: "a fishwife" },
+      nextDay(),
+    ),
+    JSON.stringify({
+      left: [{ thread: "T1", answer: null }],
+      plot_threads: [
+        // A rewrite sent as an add, as GLM sends them.
+        { ...change("T1", "The thief has left the library."), thread: null, truth: "T1" },
+        { ...change("Thread 2", "Pike has burned the seal."), knows: [{ name: "Hale", knows: "He forged it." }] },
+        { ...change(watch, "Pike has paid the watch."), knows: [{ name: "Pike", knows: "She pays them." }] },
+        change("T9", "Pike has fled."),
+      ],
+    }),
+    narration("Ash looks out."),
+  );
+  const id = createSave([], undefined, [THIEF, seal, watch]);
+  const log = await logOf(async () => {
+    for (const input of ["I climb to the dome.", "I look out."]) expect((await turn(id, input)).ok).toBe(true);
+  }, "info");
+  const [system, asked] = told.prompts[1]!.map(({ content }) => content);
+  expect(JSON.parse(asked!).plot_threads.map(({ label }: { label: string }) => label)).toEqual(["T1", "T2", "T3"]);
+  expect(system).not.toContain(THIEF);
+  expect(store().latestState(id).threadsNow).toMatchObject({
+    [THIEF]: "The thief has left the library.",
+    [seal]: "Pike has burned the seal.",
+    [watch]: "Pike has paid the watch.",
+  });
+  expect(log).toContain('"nowsOfStrangers":1');
+  expect(log).toContain('"a change misquotes a thread":1');
+});
+
+test("a move is handed no Spark with more than three threads open, as a thread added then is refused", async () => {
+  const told = play(narration("Ash climbs the dome.", nextDay()), moved(), narration("Ash looks out."));
+  const id = createSave([], undefined, [THIEF, "A smuggler pays the harbour watch.", "The mayor's seal is forged.", "A tide gauge was moved."]);
+  for (const input of ["I climb to the dome.", "I look out."]) expect((await turn(id, input)).ok).toBe(true);
+  expect(JSON.parse(told.prompts[1]!.at(-1)!.content)).not.toHaveProperty("new_thread_spark");
 });
 
 test("a move is told which of each thread's people are with the PC, so it never puts them elsewhere", async () => {
@@ -1132,6 +1177,74 @@ test.each([
   expect(log).toContain(putOff ? '"putOff":1' : '"followUps":1');
 });
 
+test("a visit to the PC that was offered and never shown keeps its place when planned again, and is offered again at its new hour", async () => {
+  const visit = "The thief will offer Ash the stolen ledger on the library steps.";
+  const told = play(
+    narration("Ash waits at the dock.", hoursOn(4, "noon")),
+    moved({ ...change(THIEF, "The thief waited in vain by the dock."), plan: visit, plan_in_hours: 0.1 }),
+    narration("Ash waits on."),
+  );
+  const id = planned(8.05, visit);
+
+  const log = await logOf(async () => {
+    expect((await turn(id, "I wait.")).ok).toBe(true);
+    expect((await turn(id, "I wait on.")).ok).toBe(true);
+  }, "info");
+
+  expect(JSON.parse(told.prompts[1]!.at(-1)!.content).plot_threads[0]).toMatchObject({ due_deed: visit });
+  expect(log).toContain('"missedVisits":1');
+  expect(log).not.toContain('"putOff"');
+  for (const at of [0, 2]) expect(JSON.stringify(told.prompts[at])).toContain("Due now, out of the PC's sight so far");
+});
+
+test("a due deed done at the PC's own place without them is dropped when put off, as no visit", async () => {
+  const theft = "The thief will steal the ledger from Ash's room.";
+  play(
+    narration("Ash waits at the dock.", hoursOn(4, "noon")),
+    moved({ ...change(THIEF, "The thief waited by the dock."), plan: theft, plan_in_hours: 2 }),
+    narration("Ash waits on."),
+  );
+  const id = planned(8.05, theft);
+
+  const log = await logOf(async () => {
+    expect((await turn(id, "I wait.")).ok).toBe(true);
+    expect((await turn(id, "I wait on.")).ok).toBe(true);
+  }, "info");
+
+  expect(log).toContain('"putOff":1');
+  expect(store().latestState(id).threadsPlan[THIEF]).toBeUndefined();
+});
+
+test.each([
+  ["sound is kept with its hour", "The sexton will bury the lantern behind the chapel.", true],
+  ["that waits on the PC goes with it", "If Ash asks, the sexton will bury the lantern.", false],
+  ["done by no one named goes with it", "Then he will bury the lantern behind the chapel.", false],
+])("a plan beside a reverted now of a thread with none that is %s", async (_, plan, keeps) => {
+  const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
+  play(
+    narration(
+      "Ash meets the sexton in the crypt.",
+      { op: "add_npc", name: "Silas Grout", appearance: "a huge man" },
+      { op: "set_scene", location: "The crypt", visible_cast: ["Silas Grout"] },
+      nextDay(),
+    ),
+    ...Array.from({ length: 2 }, () => moved({ ...change(drowned, "Grout is at the cottage, pulling at the stones."), plan, plan_in_hours: 2 })),
+    narration("Ash waits."),
+  );
+  const id = planned(0, "", { plotThreads: [drowned], threadsNow: { [drowned]: "The vicar keeps to the vicarage." }, threadsPlan: {}, threadsDue: {} });
+
+  const log = await logOf(async () => {
+    expect((await turn(id, "I meet him.")).ok).toBe(true);
+    expect((await turn(id, "I wait.")).ok).toBe(true);
+  }, "info");
+
+  const { threadsNow, threadsPlan, threadsDue } = store().latestState(id);
+  expect(threadsNow[drowned]).toBe("The vicar keeps to the vicarage.");
+  expect(threadsPlan[drowned]).toBe(keeps ? plan : undefined);
+  expect(threadsDue[drowned] === undefined).toBe(!keeps);
+  expect(log.includes('"plansKept":1')).toBe(keeps);
+});
+
 test("a thread whose own plan falls due in the move isn't closed by it, so word of the deed can reach the page first", async () => {
   play(
     narration("Ash waits.", hoursOn(4, "noon")),
@@ -1541,7 +1654,7 @@ test("the schemas a move and a Turn are sent name a thread only by an open truth
   const threadFields = (schema: unknown) => JSON.stringify(schema).match(/"thread":\{[^}]*\}/g) ?? [];
   told.schemas.forEach((schema, call) => {
     expect(threadFields(schema).length).toBeGreaterThan(0);
-    for (const field of threadFields(schema)) expect(field).toContain(call === 1 ? `"enum":[${JSON.stringify(THIEF)}]` : `"enum":["1"]`);
+    for (const field of threadFields(schema)) expect(field).toContain(call === 1 ? `"enum":["T1"]` : `"enum":["1"]`);
   });
 });
 
@@ -1615,10 +1728,10 @@ test("a move asks a part of each person a thread names who has none for it, thou
   }, "info");
 
   // Asked of Grout, though what he learned in play already sat in npc_knows.
-  expect(JSON.parse(told.prompts[1]!.at(-1)!.content).plot_threads).toEqual([{ truth: drowned, now: "", without_part: ["Silas Grout"] }]);
+  expect(JSON.parse(told.prompts[1]!.at(-1)!.content).plot_threads).toEqual([{ label: "T1", truth: drowned, now: "", without_part: ["Silas Grout"] }]);
   // The move that gave none was asked again, and the next move asks him no more.
   expect(told.prompts[2]!.at(-1)!.content).toContain("without_part");
-  expect(JSON.parse(told.prompts[4]!.at(-1)!.content).plot_threads).toEqual([{ truth: drowned, now: "Grout digs a grave." }]);
+  expect(JSON.parse(told.prompts[4]!.at(-1)!.content).plot_threads).toEqual([{ label: "T1", truth: drowned, now: "Grout digs a grave." }]);
   expect(store().latestState(id).npcKnows["Silas Grout"]).toEqual(["Ash asked who dug the grave.", part]);
   expect(log).not.toContain('"withoutPart"');
 });
@@ -1861,7 +1974,7 @@ test("a move asks no part of the dead, as a dead man was asked what he knew", as
 
   for (const input of ["I meet him.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
 
-  expect(JSON.parse(told.prompts[1]!.at(-1)!.content).plot_threads).toEqual([{ truth: drowned, now: "", without_part: ["Silas Grout"] }]);
+  expect(JSON.parse(told.prompts[1]!.at(-1)!.content).plot_threads).toEqual([{ label: "T1", truth: drowned, now: "", without_part: ["Silas Grout"] }]);
 });
 
 test("what a move gives someone to know is capped, so it never grows without bound", () => {
@@ -2115,7 +2228,7 @@ test("a move keeps what a thread's people have done apart from what they plan, a
   expect(next).toContain(JSON.stringify({ thread: "1", now: done, plan }));
   expect(next).toContain("unless play has prevented it");
   // Its hour passed by the next move, which reads it as a deed whose time has come.
-  expect(JSON.parse(told.prompts[3]!.at(-1)!.content).plot_threads).toEqual([{ truth: THIEF, now: done, due_deed: plan }]);
+  expect(JSON.parse(told.prompts[3]!.at(-1)!.content).plot_threads).toEqual([{ label: "T1", truth: THIEF, now: done, due_deed: plan }]);
   // A move that gives no plan leaves none, and an old now with none reads as done.
   expect(store().latestState(id).threadsNow).toEqual({ [THIEF]: "The thief sold the books at noon." });
   expect(store().latestState(id).threadsPlan).toEqual({});
@@ -2382,7 +2495,7 @@ test("a now that has the PC told a secret off the page is asked again, naming th
     for (const input of ["I walk.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
   }, "info");
 
-  expect(told.prompts[2]!.at(-1)!.content).toContain("the now of plot_threads[1]: a now has the PC told, or telling, what only a secret holds");
+  expect(told.prompts[2]!.at(-1)!.content).toContain("the now of T2: a now has the PC told, or telling, what only a secret holds");
   expect(log).toContain('"a now has the PC told, or telling, what only a secret holds, which the PC learns only on the page":1');
   expect(store().latestState(id).threadsNow[hidden]).toBe(FRESH_NOW);
 });
@@ -2413,7 +2526,7 @@ test("a now that has someone shown or told 'her' a secret, naming no one else, c
 
   for (const input of ["I walk.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
 
-  expect(told.prompts[2]!.at(-1)!.content).toContain("the now of plot_threads[1]: a now has the PC told, or telling, what only a secret holds");
+  expect(told.prompts[2]!.at(-1)!.content).toContain("the now of T2: a now has the PC told, or telling, what only a secret holds");
   expect(store().latestState(id).threadsNow[hidden]).toBe(FRESH_NOW);
 });
 
@@ -2479,7 +2592,7 @@ test("a met teller with a Lore Entry of their own who tells 'her' a secret, besi
 
   for (const input of ["I walk.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
 
-  expect(told.prompts[2]!.at(-1)!.content).toContain("the now of plot_threads[1]: a now has the PC told, or telling, what only a secret holds");
+  expect(told.prompts[2]!.at(-1)!.content).toContain("the now of T2: a now has the PC told, or telling, what only a secret holds");
 });
 
 test("a now that tells 'her' a secret naming someone the PC has yet to meet only after the telling still counts as the PC told it", async () => {
@@ -2512,7 +2625,7 @@ test("a now that tells 'her' a secret naming someone the PC has yet to meet only
 
   for (const input of ["I walk.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
 
-  expect(told.prompts[2]!.at(-1)!.content).toContain("the now of plot_threads[1]: a now has the PC told, or telling, what only a secret holds");
+  expect(told.prompts[2]!.at(-1)!.content).toContain("the now of T2: a now has the PC told, or telling, what only a secret holds");
 });
 
 test.each([
@@ -2575,7 +2688,7 @@ test("a now that tells 'her' a secret naming someone met only in what is told st
 
   for (const input of ["I walk.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
 
-  expect(told.prompts[2]!.at(-1)!.content).toContain("the now of plot_threads[1]: a now has the PC told, or telling, what only a secret holds");
+  expect(told.prompts[2]!.at(-1)!.content).toContain("the now of T2: a now has the PC told, or telling, what only a secret holds");
 });
 
 /** A harbour town whose ledger is a secret, with a met ferryman, a ward known only by her Lore Entry, and the PC `pc`. */

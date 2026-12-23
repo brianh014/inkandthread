@@ -6,7 +6,18 @@ import { saveStore } from "../src/save-store";
 import { settingsStore } from "../src/settings-store";
 import { applyEdit, applyOperations, MAX_NPC_KNOWS, openingState, type State, type WorldEdit } from "../src/state-applier";
 import { journalChange } from "../src/prompt-assembler";
-import { hoursPerReply, laterDeed, MOVE_EVERY, MOVE_LIMIT, moveDue, NOWS_REASK, sameDeed, samePlan, turnThreadChanges } from "../src/world-moves-on";
+import {
+  hoursPerReply,
+  laterDeed,
+  MOVE_EVERY,
+  MOVE_LIMIT,
+  moveDue,
+  NOWS_REASK,
+  planWithinHours,
+  sameDeed,
+  samePlan,
+  turnThreadChanges,
+} from "../src/world-moves-on";
 import { threadPeople } from "../src/thread-people";
 import { ThinkingBudgetReached, ThoughtTooLong } from "../src/turn-engine";
 import { logOf, narration, scriptedDice, scriptedImages, scriptedTextProvider, tempFolder } from "./support";
@@ -1134,6 +1145,25 @@ const planned = (due: number, plan = "The thief will rob the library stacks for 
     },
   });
 const hoursOn = (hours: number, time: string) => ({ op: "set_story_time", days_passed: 0, hours_passed: hours, time_of_day: time, date: null });
+
+test("a move is told the hours its plans should fall due within, and one set later stands but is counted", async () => {
+  expect([undefined, 0.05, 0.25, 6].map((pace) => planWithinHours(pace))).toEqual([0.5, 0.5, 1.25, 12]);
+  const told = play(
+    narration("Ash waits.", hoursOn(4, "noon")),
+    moved({ ...change(THIEF, "The thief robbed the stacks."), plan: "The thief will sell the ledger at the fish market.", plan_in_hours: 7 }),
+    narration("Ash waits on."),
+  );
+  const id = planned(11);
+
+  const log = await logOf(async () => {
+    expect((await turn(id, "I wait.")).ok).toBe(true);
+    expect((await turn(id, "I wait on.")).ok).toBe(true);
+  }, "info");
+
+  expect(JSON.parse(told.prompts[1]!.at(-1)!.content).plan_within_hours).toBe(0.5);
+  expect(store().latestState(id).threadsDue[THIEF]).toBe(12 + 7);
+  expect(log).toMatch(/"planWithin":0.5,"plansFar":1/);
+});
 
 test("a deed whose time has come reaches the move as a due deed, and one given again as its plan loses that plan", async () => {
   const told = play(

@@ -646,7 +646,7 @@ export function assembleTurn({
 }): { prompt: Prompt; shown: Shown } {
   // A Save from before the limit can hold far more, which would crowd the prompt.
   const truths = allThreads.slice(0, MAX_PLOT_THREADS);
-  // By storyTime's day and clock, as a plan's words name an hour only where its deed is bound to one (ticket 298).
+  // By storyTime's day and clock, as a plan's words name no hour: one due in half an hour that still said "at first light" was put off every move (ticket 298).
   const planBy = (due: number | undefined) =>
     due !== undefined &&
     currentState.storyTime?.hours !== undefined && { plan_by: `day ${Math.floor(Math.round(due * 60) / (24 * 60)) + 1}, ${clockFace(due)}` };

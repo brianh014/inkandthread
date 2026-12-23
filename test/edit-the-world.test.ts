@@ -724,6 +724,25 @@ test("a World Change can fix what the PC wears and carries, and their status, wh
   expect(prompts[0]![0]!.content).toContain('"inventory":{"wearing":[],"carrying":[]}');
 });
 
+test("a World Change's thing is listed once, not told as a fact too, while what a fact adds about it stays", async () => {
+  const ring = "Ash carries his mother's ring, which opens the old press.";
+  const facts = ["Ash carries a small copper mirror in his satchel.", "Ash is holding a lit lantern.", ring, "Hesper has a copper mirror."];
+  play(
+    update({
+      inventory: { wearing: ["oilskin coat"], carrying: ["small copper mirror", "satchel", "lit lantern", "his mother's ring"] },
+      facts: [...facts, "Ash has a sealed letter."].map((fact) => ({ old: null, new: fact })),
+    }),
+  );
+  const id = createSave();
+
+  const log = await logged(async () => expect((await change(id, "Ash has a mirror, a lantern and his mother's ring")).status).toBe(200));
+
+  const known = store().latestState(id).pcKnown.facts;
+  for (const fact of facts.slice(0, 2)) expect(known).not.toContain(fact);
+  for (const fact of [ring, "Hesper has a copper mirror.", "Ash has a sealed letter."]) expect(known).toContain(fact);
+  expect(log).toContain('"factsOfThings":2');
+});
+
 test("a World Change can rewrite an NPC's looks, which stay hidden, and one for someone not in the story is left out", async () => {
   play(
     update({

@@ -1615,7 +1615,9 @@ const smallWordless = (text: string) => (text.toLowerCase().match(/[\p{L}\p{N}]+
  */
 function onlyHas(fact: string, pcName: string, had: string[]) {
   const names = [pcName, ...pcName.split(/\s+/)].map((name) => RegExp.escape(name)).join("|");
-  const thing = fact.match(new RegExp(`^(?:${names}) (?:also |now )?(?:has|carries|wears|holds|is (?:carrying|wearing|holding)) (.+)$`, "isu"))?.[1];
+  const thing = fact.match(
+    new RegExp(`^(?:${names}) (?:also |now )?(?:has|keeps|carries|wears|holds|is (?:keeping|carrying|wearing|holding)) (.+)$`, "isu"),
+  )?.[1];
   const listed = new Set(had.flatMap(smallWordless));
   return thing !== undefined && smallWordless(thing).every((word) => listed.has(word));
 }

@@ -726,7 +726,7 @@ test("a World Change can fix what the PC wears and carries, and their status, wh
 
 test("a World Change's thing is listed once, not told as a fact too, while what a fact adds about it stays", async () => {
   const ring = "Ash carries his mother's ring, which opens the old press.";
-  const facts = ["Ash carries a small copper mirror in his satchel.", "Ash is holding a lit lantern.", ring, "Hesper has a copper mirror."];
+  const facts = ["Ash carries a small copper mirror in his satchel.", "Ash keeps a lit lantern.", ring, "Hesper has a copper mirror."];
   play(
     update({
       inventory: { wearing: ["oilskin coat"], carrying: ["small copper mirror", "satchel", "lit lantern", "his mother's ring"] },

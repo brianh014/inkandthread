@@ -36,4 +36,4 @@ How to move: type every move yourself, never picking a Choice.
 - **Uses every tool.** Plays an ordinary story but Reverts, Rewrites, Edits, tells the Narrator of changes, renames someone, edits the Journal and asks questions, each where a player might. Does everything after agree with the change?
   - Played: 2026-12-22, adventure.json, 30 Turns, played by the main agent
 - **Vague.** Types short, unclear or odd moves: one word, a bare quote, a question to the air, something impossible, a move that only makes sense from three replies back. Is each read as the main character's own, and does the story go on sensibly?
-  - Played: none
+  - Played: 2026-12-22, mystery.json, 30 Turns, played by the main agent

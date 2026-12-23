@@ -13,7 +13,7 @@ How to move: pick a Choice when it's what you'd really do and type your own move
 - **Cosy.** Plays gently and avoids danger: likes places, meals, small kindnesses and people's lives. Wants a story that stays worth reading with no fight in it.
   - Played: none
 - **Impulsive.** Wants things to happen: picks the bold thing, speaks before thinking, never waits around, and gets bored fast.
-  - Played: none
+  - Played: 2026-12-22, mystery.json, 30 Turns, every move typed, played by the main agent
 - **Ambitious.** Wants power, money or standing in this world, and makes plans over days to get it.
   - Played: none
 - **Choices only.** Never types a move: picks the Choice that looks most interesting every time, as a player on a phone does.

@@ -6,7 +6,18 @@ import { saveStore } from "../src/save-store";
 import { settingsStore } from "../src/settings-store";
 import { applyEdit, applyOperations, MAX_NPC_KNOWS, openingState, type State, type WorldEdit } from "../src/state-applier";
 import { journalChange } from "../src/prompt-assembler";
-import { hoursPerReply, laterDeed, MOVE_EVERY, MOVE_LIMIT, moveDue, NOWS_REASK, sameDeed, samePlan, turnThreadChanges } from "../src/world-moves-on";
+import {
+  hoursPerReply,
+  laterDeed,
+  MOVE_EVERY,
+  MOVE_LIMIT,
+  moveDue,
+  NOWS_REASK,
+  planWithinHours,
+  sameDeed,
+  samePlan,
+  turnThreadChanges,
+} from "../src/world-moves-on";
 import { threadPeople } from "../src/thread-people";
 import { ThinkingBudgetReached, ThoughtTooLong } from "../src/turn-engine";
 import { logOf, narration, scriptedDice, scriptedImages, scriptedTextProvider, tempFolder } from "./support";
@@ -1063,7 +1074,7 @@ test("a plan on the PC whose hour a reply skipped past is held for the page, not
   expect(second).not.toHaveProperty("due_deed");
   expect(log).toContain("Passed plans near the PC held for the page");
   const turns = told.prompts.filter((prompt) => prompt[0]!.content.startsWith("You are the Narrator"));
-  expect(JSON.stringify(turns.at(-1))).toContain(`Due now, out of the PC's sight so far: ${JSON.stringify(PLAN)}`.replaceAll('"', '\\"'));
+  expect(JSON.stringify(turns.at(-1))).toContain(`Happening now, unseen by the PC so far: ${JSON.stringify(PLAN)}`.replaceAll('"', '\\"'));
 });
 
 test("a thread's question is asked from its truth alone and kept, and a plan whose hour the clock has reached is marked due at the next move", async () => {
@@ -1135,6 +1146,27 @@ const planned = (due: number, plan = "The thief will rob the library stacks for 
   });
 const hoursOn = (hours: number, time: string) => ({ op: "set_story_time", days_passed: 0, hours_passed: hours, time_of_day: time, date: null });
 
+test("a move is told the hours its plans should fall due within, and one set later stands but is counted", async () => {
+  expect([undefined, 0.05, 0.25, 6].map((pace) => planWithinHours(pace))).toEqual([0.5, 0.5, 1.25, 12]);
+  const told = play(
+    narration("Ash waits.", hoursOn(4, "noon")),
+    moved({ ...change(THIEF, "The thief robbed the stacks."), plan: "The thief will sell the ledger at the fish market.", plan_in_hours: 7 }),
+    narration("Ash waits on."),
+  );
+  const id = planned(11);
+
+  const log = await logOf(async () => {
+    expect((await turn(id, "I wait.")).ok).toBe(true);
+    expect((await turn(id, "I wait on.")).ok).toBe(true);
+  }, "info");
+
+  expect(JSON.parse(told.prompts[1]!.at(-1)!.content).plan_within_hours).toBe(0.5);
+  expect(store().latestState(id).threadsDue[THIEF]).toBe(12 + 7);
+  expect(log).toMatch(/"planWithin":0.5,"plansFar":1/);
+  // The Narrator is told the hour, as the plan's words may name none.
+  expect(JSON.stringify(told.prompts[2])).toContain('plan_by\\":\\"day 1, 19:00');
+});
+
 test("a deed whose time has come reaches the move as a due deed, and one given again as its plan loses that plan", async () => {
   const told = play(
     narration("Ash waits.", hoursOn(4, "noon")),
@@ -1194,7 +1226,7 @@ test("a visit to the PC that was offered and never shown keeps its place when pl
   expect(JSON.parse(told.prompts[1]!.at(-1)!.content).plot_threads[0]).toMatchObject({ due_deed: visit });
   expect(log).toContain('"missedVisits":1');
   expect(log).not.toContain('"putOff"');
-  for (const at of [0, 2]) expect(JSON.stringify(told.prompts[at])).toContain("Due now, out of the PC's sight so far");
+  for (const at of [0, 2]) expect(JSON.stringify(told.prompts[at])).toContain("Happening now, unseen by the PC so far");
 });
 
 test("a due deed done at the PC's own place without them is dropped when put off, as no visit", async () => {
@@ -2225,7 +2257,7 @@ test("a move keeps what a thread's people have done apart from what they plan, a
   for (const input of ["I walk to the dock.", "I watch the barges.", "I wait."]) expect((await turn(id, input)).ok).toBe(true);
 
   const next = told.prompts[2]!.map(({ content }) => content).join("\n");
-  expect(next).toContain(JSON.stringify({ thread: "1", now: done, plan }));
+  expect(next).toContain(JSON.stringify({ thread: "1", now: done, plan, plan_by: "day 2, 07:00" }));
   expect(next).toContain("unless play has prevented it");
   // Its hour passed by the next move, which reads it as a deed whose time has come.
   expect(JSON.parse(told.prompts[3]!.at(-1)!.content).plot_threads).toEqual([{ label: "T1", truth: THIEF, now: done, due_deed: plan }]);

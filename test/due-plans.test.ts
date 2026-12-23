@@ -129,9 +129,9 @@ test("the Turn whose hour a near plan comes in is asked to bring it on, and a pl
   }, "info");
 
   const sent = (at: number) => script.prompts[at]!.map(({ content }) => content).join(" ");
-  expect(sent(0)).toContain(`Due now, out of the PC's sight so far: ${JSON.stringify(state.threadsPlan[DREM])}`);
+  expect(sent(0)).toContain(`Happening now, unseen by the PC so far: ${JSON.stringify(state.threadsPlan[DREM])}`);
   expect(sent(0)).toContain("never in place of it");
-  expect(sent(1)).not.toContain("Due now, out of the PC's sight");
+  expect(sent(1)).not.toContain("Happening now, unseen by the PC");
   expect(saves.latestState(id).threadsPlan).toEqual({ [OSSERY]: state.threadsPlan[OSSERY]! });
   expect(log).toContain("Due plan offered {");
   expect(log).toContain('"planOffered":1,"plansShown":1');

@@ -346,7 +346,7 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   const shown = latestReplies.join("\n");
   const played = [state.summary, ...earlierReplies, shown].join("\n");
   const pace = storyPace(saves, id, messages, clock);
-  const { named, mentions, withDoer, doerIsOne, sheIs } = threadPeople(state);
+  const { named, mentions, doer, withDoer, doerIsOne, sheIs } = threadPeople(state);
   const pcSave = saves.read(id).pc;
   const pcForms = nameForms(pcSave.name ?? "");
   const adds = ({ thread, truth, now }: ThreadMove) => thread === null && truth !== null && now !== null;
@@ -698,7 +698,10 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     const at = typeof given === "string" ? /^\W*(?:thread\s*)?T?(\d+)\W*$/i.exec(given)?.[1] : undefined;
     return (at && plotThreads[Number(at) - 1]) || given;
   };
-  const Move = plotThreads.length === 0 ? ThreadMove : ThreadMove.extend({ thread: z.preprocess(truthOf, Label.nullable()) });
+  const Move =
+    plotThreads.length === 0
+      ? ThreadMove
+      : ThreadMove.extend({ thread: z.preprocess(truthOf, Label.nullable()), truth: z.preprocess(truthOf, ThreadMove.shape.truth) });
   // What each thread turns on that play has yet to answer, asked of every thread, as left to a null now or a list of the settled
   // no move removed one in 58 bench moves, one answered at round 5. An answer is a remove, held by the same faults and once by a
   // rewrite of its thread in the same reply; a thread missing from it stays.
@@ -1092,8 +1095,11 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     // And its plan, where the thread has none standing and the plan alone is sound, as half of the threads reverted in kept plays
     // were left with nothing to happen until the next move (ticket 294).
     // shortcut: a plan that builds on the reverted now's own deed passes; compare it with that now if plans start from what never happened.
+    // Never one done by a bare "he" or "she", whom only the reverted now could name, so no check would know whose secrets it holds.
+    const nameless = (plan: string) => !doer(plan) && /\b(?:he|she) (?:will|means|intends|plans)\b/i.test(plan);
     const plansKept = partsKept.filter(
-      (change) => change.plan && !threadsPlan[change.thread!] && !doerIsOne(change.plan, state.dead) && !faulted({ ...change, now: "" }),
+      ({ plan, thread, ...change }) =>
+        plan && !threadsPlan[thread!] && !nameless(plan) && !doerIsOne(plan, state.dead) && !faulted({ ...change, plan, thread, now: "" }),
     );
     // Which checks the reverted threads' old nows fail too, as both are wrong then and a thread may stand still move after move.
     // Against the scene now, so an old now from before the PC moved fails the place check more often than it was wrong.
@@ -1141,7 +1147,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     // Nor one the PC was to be part of, as it can't have happened without them, and a Turn that showed it took it away: 29 of 54
     // visits missed because the PC was elsewhere, planned again for where they were, were dropped here (ticket 294).
     // shortcut: one planned again and again and never played goes on so; cap it if "missedVisits" keeps counting one thread's.
-    const missed = echoing.filter(({ thread, plan }) => namesPc(threadsPlan[thread!]!, pcSave.name) && namesPc(plan!, pcSave.name));
+    const missed = echoing.filter(({ thread, plan }) => near(threadsPlan[thread!]!) === 2 && namesPc(plan!, pcSave.name));
     const putOff = new Set(echoing.filter((change) => !missed.includes(change) && !(near(change.plan!) === 2 && near(threadsPlan[change.thread!]!) < 2)));
     const plan = Object.fromEntries(
       [...kept, ...plansKept].flatMap((change) =>

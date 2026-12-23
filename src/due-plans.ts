@@ -101,8 +101,9 @@ export function nearPc(state: State, pcName: string) {
   };
 }
 
-/** Whether a plan's deed names the PC, so it can't have happened without them. */
-export const namesPc = (plan: string, pcName: string) => pcName !== "" && names(plan.replace(PURPOSE, ""), pcName);
+/** Whether a plan's deed names the PC, so it can't have happened without them. Not as an owner, as one done in "Ash's room" can have. */
+export const namesPc = (plan: string, pcName: string) =>
+  pcName !== "" && names(plan.replace(PURPOSE, "").replace(/\p{Lu}\p{L}*(?: \p{Lu}\p{L}*)*['’]s?(?!\p{L})/gu, ""), pcName);
 
 /** Lets a plan given again in the same words, with a new hour, be offered again. */
 export const forgetOffer = (id: string, plan: string) => offered.get(id)?.delete(plan);

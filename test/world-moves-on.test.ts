@@ -275,7 +275,8 @@ test("a move names threads by label, a pasted truth still finds its thread, and 
     JSON.stringify({
       left: [{ thread: "T1", answer: null }],
       plot_threads: [
-        change("T1", "The thief has left the library."),
+        // A rewrite sent as an add, as GLM sends them.
+        { ...change("T1", "The thief has left the library."), thread: null, truth: "T1" },
         { ...change("Thread 2", "Pike has burned the seal."), knows: [{ name: "Hale", knows: "He forged it." }] },
         { ...change(watch, "Pike has paid the watch."), knows: [{ name: "Pike", knows: "She pays them." }] },
         change("T9", "Pike has fled."),
@@ -1196,9 +1197,28 @@ test("a visit to the PC that was offered and never shown keeps its place when pl
   for (const at of [0, 2]) expect(JSON.stringify(told.prompts[at])).toContain("Due now, out of the PC's sight so far");
 });
 
+test("a due deed done at the PC's own place without them is dropped when put off, as no visit", async () => {
+  const theft = "The thief will steal the ledger from Ash's room.";
+  play(
+    narration("Ash waits at the dock.", hoursOn(4, "noon")),
+    moved({ ...change(THIEF, "The thief waited by the dock."), plan: theft, plan_in_hours: 2 }),
+    narration("Ash waits on."),
+  );
+  const id = planned(8.05, theft);
+
+  const log = await logOf(async () => {
+    expect((await turn(id, "I wait.")).ok).toBe(true);
+    expect((await turn(id, "I wait on.")).ok).toBe(true);
+  }, "info");
+
+  expect(log).toContain('"putOff":1');
+  expect(store().latestState(id).threadsPlan[THIEF]).toBeUndefined();
+});
+
 test.each([
   ["sound is kept with its hour", "The sexton will bury the lantern behind the chapel.", true],
   ["that waits on the PC goes with it", "If Ash asks, the sexton will bury the lantern.", false],
+  ["done by no one named goes with it", "Then he will bury the lantern behind the chapel.", false],
 ])("a plan beside a reverted now of a thread with none that is %s", async (_, plan, keeps) => {
   const drowned = "Silas Grout drowned the harbourmaster on the vicar's orders.";
   play(

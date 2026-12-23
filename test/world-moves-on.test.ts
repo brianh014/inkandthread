@@ -1074,7 +1074,7 @@ test("a plan on the PC whose hour a reply skipped past is held for the page, not
   expect(second).not.toHaveProperty("due_deed");
   expect(log).toContain("Passed plans near the PC held for the page");
   const turns = told.prompts.filter((prompt) => prompt[0]!.content.startsWith("You are the Narrator"));
-  expect(JSON.stringify(turns.at(-1))).toContain(`Due now, out of the PC's sight so far: ${JSON.stringify(PLAN)}`.replaceAll('"', '\\"'));
+  expect(JSON.stringify(turns.at(-1))).toContain(`Happening now, unseen by the PC so far: ${JSON.stringify(PLAN)}`.replaceAll('"', '\\"'));
 });
 
 test("a thread's question is asked from its truth alone and kept, and a plan whose hour the clock has reached is marked due at the next move", async () => {
@@ -1226,7 +1226,7 @@ test("a visit to the PC that was offered and never shown keeps its place when pl
   expect(JSON.parse(told.prompts[1]!.at(-1)!.content).plot_threads[0]).toMatchObject({ due_deed: visit });
   expect(log).toContain('"missedVisits":1');
   expect(log).not.toContain('"putOff"');
-  for (const at of [0, 2]) expect(JSON.stringify(told.prompts[at])).toContain("Due now, out of the PC's sight so far");
+  for (const at of [0, 2]) expect(JSON.stringify(told.prompts[at])).toContain("Happening now, unseen by the PC so far");
 });
 
 test("a due deed done at the PC's own place without them is dropped when put off, as no visit", async () => {

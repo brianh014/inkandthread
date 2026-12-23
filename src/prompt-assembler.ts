@@ -783,7 +783,7 @@ The older replies above are shortened, so fill in every field of the schema. Whe
 ${PACE}${
   duePlan
     ? `
-Due now, out of the PC's sight so far: ${JSON.stringify(duePlan)} If the PC or anyone with them would see, hear or be reached by it where they are, show it in this response beside what the PC does, never in place of it or holding them back from it, so a PC who leaves meets it only where they go, as it looks to someone who doesn't know its cause or who is behind it; otherwise leave it out.`
+Happening now, unseen by the PC so far: ${JSON.stringify(duePlan)} Show in this response whatever of it the PC or anyone with them would see or hear, or that comes to them, where they are. Tell it beside what the PC does, never in place of it or holding them back from it, so a PC who leaves meets it only where they go, and as it looks to someone who doesn't know its cause or who is behind it. Leave it out only if nothing of it would reach them there.`
     : ""
 }${
   directions.length > 0

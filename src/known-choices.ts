@@ -3,7 +3,7 @@ import { z } from "zod";
 import { errorFields, log } from "./logger";
 import { wholeWord } from "./lore-activation";
 import { type Prompt, withClock } from "./prompt-assembler";
-import { loreText, nameForms, type State, type StateOperation } from "./state-applier";
+import { loreText, nameForms, sameItem, type State, type StateOperation } from "./state-applier";
 import { UPKEEP_LIMIT } from "./state-upkeep";
 import { askForJson, CHOICES_RULE, jsonSchemaOf, ProviderBusy, sameApproach, type TextProvider, TurnFailed, usableChoices } from "./turn-engine";
 
@@ -452,7 +452,9 @@ export function askedOfDead(choices: string[], { scene, dead }: Pick<State, "sce
 }
 
 // Words that end an item's name, and counts before what the item is, as "sealed wrapper with the roster" is a wrapper and "pair of boots" boots.
-const ITEM_END = /\s*(?:[,;(]|\b(?:with|for|in|on|from|to|at|by|inside|under|that|which)\b).*$/iu;
+// With what describes it before them, as "tally-cord heavy with knots" is a cord and "letter sealed with wax" a letter.
+const ITEM_END =
+  /\s*(?:[,;(]|(?<=\s)(?:\p{L}{3,}ed|heavy|thick|bound)\s+(?:with|for|in|on|from|to|at|by)\b|\b(?:with|for|in|on|from|to|at|by|inside|under|that|which)\b).*$/iu;
 const QUANTITY = /^(?:pair|set|piece|handful|bunch|couple|sheaf|bundle|stack|string)$/u;
 // A noun without its plural ending, as "boots" is a boot and "boxes" a box, but "cases" a case, not a "cas".
 // shortcut: -s and -es only, so "knives" isn't a knife, and "buses" and "potatoes" aren't a bus or potato; widen if fair Choices drop.
@@ -550,6 +552,29 @@ export function takenBack(move: string, { inventory }: Pick<State, "inventory">,
       aside.filter((other) => headNoun(other.item) === noun).length === 1 &&
       TAKES(noun).test(move)
     );
+  });
+}
+
+// What says all the PC carries may go at once, or the bag it is in.
+const ALL_GOES =
+  /\b(?:everything|belongings|possessions|gear|things|pockets?|robbed|strip(?:s|ped)?|search(?:es|ed)?|empt(?:y|ies|ied)|all (?:of )?(?:it|that|she|he|they|i|you|her|his|their|my|your)|satchels?|bags?|packs?|backpacks?|sacks?|baskets?|bundles?)\b/iu;
+const GIVING_UP = "leave|put|set|lay|drop|give|hand|pass|throw|toss|place|trade|sell|return|offer|surrender|stow|hang";
+
+/**
+ * The carried things State Upkeep says were put down that nothing shows going, where it lists all the PC carries, three things or
+ * more: over a skip of two nights it listed all seven when only a lamp was handed back. A thing goes when the reply names it or the
+ * move gives it up, and all of it where either speaks of everything going.
+ * shortcut: English, and by the head noun, so a thing lost in other words is kept; widen if things linger after a robbery.
+ */
+export function notShownGoing(listed: string[], { inventory: { carrying } }: Pick<State, "inventory">, move: string, reply: string) {
+  const isListed = (held: string) => listed.some((item) => sameItem(held, item));
+  if (carrying.length < 3 || !carrying.every(isListed) || ALL_GOES.test(`${move}\n${reply}`)) return [];
+  return listed.filter((item) => {
+    const noun = headNoun(item);
+    // After "the" or "her", as "heavy" ends "tally-cord heavy with knots" and a hand was "heavy and steady".
+    const thing = String.raw`(?:\b(?:the|an?|her|his|their|my|your|its|this|that|both)|['’]s)\s+(?:[\p{L}'’-]+\s+){0,2}${named(noun).source}`;
+    const given = new RegExp(String.raw`\b(?:${GIVING_UP})\b[^.!?]*${thing}`, "iu");
+    return carrying.some((held) => sameItem(held, item)) && !new RegExp(thing, "iu").test(reply) && !given.test(move);
   });
 }
 

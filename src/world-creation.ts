@@ -1606,6 +1606,20 @@ async function reviewed<T>(
   }
 }
 
+const SMALL_WORDS = new Set("a an the her his their its own and with in on at over under around of".split(" "));
+const smallWordless = (text: string) => (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => !SMALL_WORDS.has(word));
+
+/**
+ * Whether a fact only says the PC has what `had` lists, as "Nour carries a copper mirror in her satchel" does, which stayed in
+ * the Journal after she lost the mirror. shortcut: things alone, as a hurt is told in too many ways to match; widen it if old hurts linger.
+ */
+function onlyHas(fact: string, pcName: string, had: string[]) {
+  const names = [pcName, ...pcName.split(/\s+/)].map((name) => RegExp.escape(name)).join("|");
+  const thing = fact.match(new RegExp(`^(?:${names}) (?:also |now )?(?:has|carries|wears|holds|is (?:carrying|wearing|holding)) (.+)$`, "isu"))?.[1];
+  const listed = new Set(had.flatMap(smallWordless));
+  return thing !== undefined && smallWordless(thing).every((word) => listed.has(word));
+}
+
 /**
  * Asks for a World Change and keeps it as edits for the next Message, with the hidden `world` edit last, counting those
  * it wrote, so that `playersOwn` can tell the player's from them. Logs counts only, as the reply holds the hidden world.
@@ -1624,7 +1638,8 @@ export async function applyWorldChange(
   const basedOn = saves.latestMessageId(id);
   const before = stateOf();
   // The PC's looks as they stand, so a change to them keeps all they don't change.
-  const looksNow = pcNow(saves.read(id).pc, before).physicalTraits ?? "";
+  const { pc } = saves.read(id);
+  const looksNow = pcNow(pc, before).physicalTraits ?? "";
   // Settling Journal edits makes no news for the PC, so it needs no scene.
   const latestReplies = settles
     ? []
@@ -1642,10 +1657,13 @@ export async function applyWorldChange(
     latestReplies,
   );
   const sign = latestReplies.length > 0 ? first_sign : null;
+  // Only with the inventory it gives, so a fact is never left out for a thing the change didn't list.
+  const had = inventory ? [...inventory.wearing, ...inventory.carrying] : [];
+  const told = facts.filter(({ old, new: fact }) => old !== null || fact === null || !onlyHas(fact, pc.name, had));
   const journal: WorldEdit[] = [
     ...(world_brief === null ? [] : [{ edit: "worldBrief" as const, text: world_brief }]),
     ...(summary === null ? [] : [{ edit: "summary" as const, text: summary }]),
-    ...facts.map((fact) => ({ edit: "fact" as const, ...fact })),
+    ...told.map((fact) => ({ edit: "fact" as const, ...fact })),
     ...npc_summaries.map(({ name, summary }) => ({ edit: "npcSummary" as const, name, text: summary })),
     ...(inventory === null ? [] : [{ edit: "inventory" as const, ...inventory }]),
     ...(status === null ? [] : [{ edit: "status" as const, ...status }]),
@@ -1680,6 +1698,7 @@ export async function applyWorldChange(
     rules: update.world_rules.length,
     threads: update.plot_threads.length,
     journal: journal.length,
+    factsOfThings: facts.length - told.length,
     looks: looks.length,
     people: new_npcs.length,
     due: Object.keys(due).length,

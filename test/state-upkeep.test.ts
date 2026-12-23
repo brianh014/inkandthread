@@ -113,6 +113,30 @@ test("State Upkeep records what the reply showed and the Narrator missed, after 
   expect(upkeep.budgets[0]).toBe(1000);
 });
 
+const CARRIED = ["palm satchel", "pruning knife", "tally-cord heavy with knots", "good bronze lamp"];
+test.each([
+  [
+    "keeps what nothing shows going",
+    "I sleep two nights, a new knot on my cord.",
+    "Mara's hand is heavy and steady. She takes the lamp, and Ash sleeps.",
+    CARRIED.slice(0, 3),
+  ],
+  ["lets go what the move gives up", "I leave the knife with Mara and sleep.", "Mara takes the lamp, and Ash sleeps.", [CARRIED[0]!, CARRIED[2]!]],
+  ["lets all of it go when the story says so", "I raise my hands.", "The guards take everything Ash has.", []],
+  ["lets all of it go with the bag", "I raise my hands.", "The guards take the satchel.", []],
+])("State Upkeep putting down all the PC carries %s", async (_, move, reply, left) => {
+  play(
+    [narration(reply, ...CARRIED.map((item) => ({ op: "add_item", slot: "carrying", item })))],
+    [JSON.stringify({ put_down: CARRIED, state_operations: [] })],
+  );
+  const id = createSave();
+
+  const log = await logOf(async () => expect((await turn(id, move)).ok).toBe(true), "info");
+
+  expect(store().latestState(id).inventory.carrying).toEqual(left);
+  expect(log.includes(`"putDownNotShown":${left.length}`)).toBe(left.length > 0);
+});
+
 test("a failed State Upkeep keeps the Narrator's state, and the Turn is saved", async () => {
   play([narration("Ash walks home.", { op: "add_item", slot: "carrying", item: "a key" })], [new Error("down")]);
   const id = createSave();

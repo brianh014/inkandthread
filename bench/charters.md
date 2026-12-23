@@ -15,7 +15,7 @@ How to move: pick a Choice when it's what you'd really do and type your own move
 - **Impulsive.** Wants things to happen: picks the bold thing, speaks before thinking, never waits around, and gets bored fast.
   - Played: 2026-12-22, mystery.json, 30 Turns, every move typed, played by the main agent
 - **Ambitious.** Wants power, money or standing in this world, and makes plans over days to get it.
-  - Played: none
+  - Played: 2026-12-22, romance.json, 30 Turns, every move typed, played by the main agent
 - **Choices only.** Never types a move: picks the Choice that looks most interesting every time, as a player on a phone does.
   - Played: none
 
@@ -34,6 +34,6 @@ How to move: type every move yourself, never picking a Choice.
 - **Long way round.** Waits, sleeps, travels and lets days pass between visits, and comes back to places and people left earlier. Does the clock keep, does the world move on, and are places and people as they were left? Suits 45 Turns.
   - Played: none
 - **Uses every tool.** Plays an ordinary story but Reverts, Rewrites, Edits, tells the Narrator of changes, renames someone, edits the Journal and asks questions, each where a player might. Does everything after agree with the change?
-  - Played: none
+  - Played: 2026-12-22, adventure.json, 30 Turns, played by the main agent
 - **Vague.** Types short, unclear or odd moves: one word, a bare quote, a question to the air, something impossible, a move that only makes sense from three replies back. Is each read as the main character's own, and does the story go on sensibly?
   - Played: none

@@ -237,7 +237,7 @@ export const fakeTextProvider: TextProvider = async (prompt, { schema, onText, o
   }
   // World Moves On rewrites each thread's now and keeps its truth, as sampled words would quote no thread.
   if (sampled && /^You plot the hidden side/.test(prompt[0]?.content ?? "")) {
-    const { plot_threads = [], visible_cast = [] } = JSON.parse(prompt.at(-1)?.content ?? "{}") as {
+    const { plot_threads = [], visible_cast = [] } = JSON.parse(prompt.find(({ role }) => role === "user")?.content ?? "{}") as {
       plot_threads?: { label: string; without_part?: string[] }[];
       visible_cast?: string[];
     };

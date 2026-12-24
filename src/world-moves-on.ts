@@ -236,6 +236,11 @@ const MARK_SEEN = "Only whoever has come there since has seen it.";
 /** Replies a thread is open before the longest open is pressed to its end. Not fewer, as a thread added mid-story needs its build. */
 const LONG_THREAD = 30;
 
+/** Story hours after which a now is days old. */
+const DAYS_OLD_HOURS = 48;
+const daysGone = (old: { label: string; days: number }[]) =>
+  `Days have passed since these nows were written: ${old.map(({ label, days }) => `${label} ${days} days ago`).join(", ")}. Rewrite each you don't answer in left to what its people, other than those in with_pc, have done over all that time, how far each has got with what they want, and where that leaves them today, never the moment the old now tells of. A plan listed has still not happened. After a due_deed, or with no plan, give the plan that follows from there.`;
+
 /** The most Loose Ends a move is sent as what the PC waits on, and of people who have dropped out of the story. */
 const WAITS_ON = 3;
 const OUT_OF_STORY = 2;
@@ -326,7 +331,15 @@ const countOf = (reasons: string[]) => Object.fromEntries([...new Set(reasons)].
  * its people did out of the PC's sight, leaving its truth as it is. It applies as a hidden World Change to the next Message, and any
  * failure leaves the world as it was. Logs counts only, as the reply holds the hidden world.
  */
-export async function moveWorldOn(textProvider: TextProvider, settings: SettingsStore, saves: SaveStore, id: string, signal: AbortSignal) {
+export async function moveWorldOn(
+  textProvider: TextProvider,
+  settings: SettingsStore,
+  saves: SaveStore,
+  id: string,
+  signal: AbortSignal,
+  /** The nows as they stood before the latest reply. */
+  nowsBefore?: string[],
+) {
   const basedOn = saves.latestMessageId(id);
   const state = saves.latestState(id);
   const { plotThreads, threadsNow, threadsPlan, threadsQuestion, threadsDue } = state;
@@ -870,13 +883,20 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
   const pressable = ages.map((age, at) => (age >= LONG_THREAD && (fell.has(plotThreads[at]!) || !threadsPlan[plotThreads[at]!]) ? age : -1));
   const runLong = Math.max(...pressable, -1) < 0 ? undefined : plotThreads[pressable.indexOf(Math.max(...pressable))];
   // How long ago each now was written, for the log, as one kept unchanged over a night is a fault and one kept a minute isn't: a
-  // move after a night gave back every now from the evening before and re-timed its due deeds to the morning. Not sent, as that
-  // move was one in about 150, and the same Turn replayed changed every now.
+  // move after a night gave back every now from the evening before and re-timed its due deeds to the morning. Sent only once days
+  // have gone by, as one night's was one move in about 150.
   const nowsSince = saves.nowsSince(id, Object.values(threadsNow));
   const nowAge = (now: string) => {
     const at = now ? clockOf(nowsSince.get(now)) : undefined;
     return clock === undefined || at === undefined ? undefined : Math.max(0, Math.round((clock - at) * 10) / 10);
   };
+  // After weeks away the people of every thread stood where the scene before had them, "Garrity has not yet left the store" ten days on.
+  // Never one this very reply wrote, which its age counts from before it, as a week skipped in the reply isn't that now's.
+  const old = plotThreads.flatMap((truth, at) => {
+    const now = threadsNow[truth] ?? "";
+    const hours = nowsBefore && !nowsBefore.includes(now) ? 0 : (nowAge(now) ?? 0);
+    return hours >= DAYS_OLD_HOURS ? [{ label: moveLabel(at), days: Math.floor(hours / 24) }] : [];
+  });
   const threads = plotThreads.map((truth) => {
     const now = threadsNow[truth] ?? "";
     const plan = threadsPlan[truth] ?? "";
@@ -1023,6 +1043,8 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
         ...(spark !== undefined && { new_thread_spark: spark }),
       }),
     },
+    // Last and only then, as each now's age sent beside it changed nothing (ticket 305).
+    ...(old.length > 0 ? [{ role: "system" as const, content: daysGone(old) }] : []),
   ];
   // Beside the move, so the next Turn waits for at most a thread the move adds to be asked after it.
   const asking = questionsFor(
@@ -1310,6 +1332,8 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
       ...(unchanged > 0 && { nowsUnchanged: unchanged }),
       // The story hours since the oldest of those was written, as one kept over a night is the fault and one kept a minute isn't.
       ...(oldestKept >= 0 && { oldestUnchangedHours: oldestKept }),
+      // Threads whose now was days old, which the move was asked to bring up to today.
+      ...(old.length > 0 && { daysOld: old.length }),
       // Of those, the ones whose deed fell due, which a move must always move into the now.
       ...(keptNows.some(({ thread }) => fell.has(thread!)) && { dueUnchanged: keptNows.filter(({ thread }) => fell.has(thread!)).length }),
       added: kept.filter(adds).length,

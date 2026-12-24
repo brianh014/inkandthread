@@ -125,13 +125,15 @@ const OPENS =
 export function comingDoer(state: State, pcName: string, plan: string) {
   if (!namesPc(plan, pcName)) return undefined;
   const { doer, doerIn } = threadPeople(state);
+  // Its main part alone, never who "After Drem leaves," or "tells Wren that Drem will" names.
+  const deed = plan.replace(/^(?:After|As|Before|By the time|If|Once|Until|When|While)\b[^,]*, /u, "").split(" that ")[0]!;
   // Up to its "will" or, with none, its first verb, as some stories' plans are all "Drem goes to Wren".
-  const verb = [/\bwill\b/u, /(?<![\p{L}'’])\p{Ll}+s\b/u].map((words) => plan.search(words)).find((at) => at >= 0) ?? 0;
-  const before = plan.slice(0, verb);
-  const known = doer(plan)
+  const verb = [/\bwill\b/u, /(?<![\p{L}'’])\p{Ll}+s\b/u].map((words) => deed.search(words)).find((at) => at >= 0) ?? 0;
+  const before = deed.slice(0, verb);
+  const known = doer(deed)
     ?.filter((form) => before.endsWith(`${form} `))
     .toSorted((one, other) => other.length - one.length)[0];
-  if (known) return doerIn(plan, state.scene.visibleCast) || nameForms(pcName).includes(known) ? undefined : known;
+  if (known) return doerIn(deed, state.scene.visibleCast) || nameForms(pcName).includes(known) ? undefined : known;
   const name = before.match(OPENS)?.[1];
   // Any name shared with someone there counts, as one the story doesn't know may be in view by half of theirs.
   const there = [pcName, ...state.scene.visibleCast].flatMap(nameForms);

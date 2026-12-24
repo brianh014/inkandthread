@@ -13,6 +13,7 @@ import {
   type WorldEdit,
 } from "./state-applier";
 import type { PromptStyle } from "./graph-builder";
+import { readsPage } from "./pages-read";
 import { SCENE_PEOPLE } from "./limits";
 import { z } from "zod";
 
@@ -798,6 +799,11 @@ Happening now, unseen by the PC so far: ${JSON.stringify(duePlan)} ${
           ? `Its hour has come, so answer the PC's move, then end this response with ${comingDoer}, or whoever they send, reaching the PC where the PC now is and beginning it, left for the player to answer, as it looks to someone who doesn't know its cause or who is behind it. Leave it out only if it brings no one to the PC, or they couldn't have reached them.${stranger}`
           : "Show in this response whatever of it the PC or anyone with them would see or hear, or that comes to them, where they are. Tell it beside what the PC does, never in place of it or holding them back from it, so a PC who leaves meets it only where they go, and as it looks to someone who doesn't know its cause or who is behind it. Leave it out only if nothing of it would reach them there."
       }`
+    : ""
+}${
+  readsPage(input, recent.findLast(({ role }) => role === "narrator")?.text ?? "")
+    ? `
+The PC reads or hears read something written in this response. Give its words on a line of their own under what it is, as [Note on the door]: “its words”, the lines that matter most if it is long and the same words if it was read before, as far as the PC can make them out, and not past what a failed Check or anyone stopping them allows.`
     : ""
 }${
   directions.length > 0

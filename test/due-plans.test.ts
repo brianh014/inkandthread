@@ -83,8 +83,12 @@ test("a plan brings its doer to the PC only when they are elsewhere and its deed
   expect(comingDoer(state, "Wren", "Drem will write Wren's name in his book.")).toBeUndefined();
   expect(comingDoer(state, "Wren", "Drem will climb down into the gap.")).toBeUndefined();
   expect(comingDoer(state, "Wren", "At seven she will hail Wren.")).toBeUndefined();
-  expect(comingDoer(state, "Wren", "Leave Drem and go to Wren with the coin.")).toBeUndefined();
-  expect(comingDoer(state, "Wren", "Drem goes to Wren with the coin.")).toBe("Drem");
+  expect(comingDoer(state, "Wren", "Go to Drem and ask Wren if she will come.")).toBeUndefined();
+  // Nor the PC, or a place before someone with no name.
+  const lore = (title: string) => ({ title, keywords: [title], content: "", alwaysOn: false });
+  const known = { ...state, worldBible: [lore("Wren"), lore("Salt Gate")] };
+  expect(comingDoer(known, "Wren", "Once Drem has gone, Wren will hail the guard, and Wren will leave.")).toBeUndefined();
+  expect(comingDoer(known, "Wren", "At Salt Gate a messenger will hail Wren.")).toBeUndefined();
 });
 
 test("a plan is offered to one committed Turn, which a reply written again or a Revert takes back and no other", () => {
@@ -129,7 +133,7 @@ test("a Turn whose due plan sends for the PC is asked to end with its doer, or w
   const id = saveStore(join(folder.path, "Saves")).create({ worldBrief: "A road", pc: { name: "Wren" }, opening });
   expect((await app.post(`/saves/${id}/turns`, { input: "I walk to the gap." })).status).toBe(201);
   const sent = script.prompts[0]!.map(({ content }) => content).join(" ");
-  expect(sent).toContain("Drem isn't with the PC. Answer the PC's move, then end this response with Drem, or whoever they send");
+  expect(sent).toContain("Drem wasn't with the PC, and its hour has come. Answer the PC's move and, unless that leads to Drem, end this response with them");
   expect(sent).not.toContain("never in place of it");
   await app.stop();
 });

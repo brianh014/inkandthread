@@ -788,7 +788,7 @@ ${PACE}${
     ? `
 Happening now, unseen by the PC so far: ${JSON.stringify(duePlan)} ${
         comingDoer
-          ? `${comingDoer} isn't with the PC. Answer the PC's move, then end this response with ${comingDoer}, or whoever they send, reaching the PC where the PC now is and beginning it, left for the player to answer, as it looks to someone who doesn't know its cause or who is behind it. Leave it out only if it brings no one to the PC, or they couldn't have reached them.`
+          ? `${comingDoer} wasn't with the PC, and its hour has come. Answer the PC's move and, unless that leads to ${comingDoer}, end this response with them, or whoever they send, reaching the PC where the PC now is and beginning it, left for the player to answer, as it looks to someone who doesn't know its cause or who is behind it. If it brings no one to the PC, or they couldn't have reached them, show only what of it the PC would see or hear there, if anything.`
           : "Show in this response whatever of it the PC or anyone with them would see or hear, or that comes to them, where they are. Tell it beside what the PC does, never in place of it or holding them back from it, so a PC who leaves meets it only where they go, and as it looks to someone who doesn't know its cause or who is behind it. Leave it out only if nothing of it would reach them there."
       }`
     : ""

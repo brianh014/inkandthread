@@ -31,6 +31,10 @@ test("a doer is with the PC by any name they go by, as a character's Lore Entry 
   // By their name with a title before it, but not by whose they are.
   expect(station.doerIn("At six Brandt Okafor will burn the page.", ["Steward Brandt Okafor"])).toBe(true);
   expect(station.doerIn("At six Brandt Okafor will burn the page.", ["Widow of Brandt Okafor"])).toBe(false);
+  expect(station.doerIn("At six Brandt Okafor will burn the page.", ["Mrs Brandt Okafor"])).toBe(false);
+  // Nor does one who died under their title do anything more.
+  const rao = threadPeople({ npcs: [], worldBible: [{ title: "Vasudev Rao", keywords: ["Vasudev Rao"], content: "The steward.", alwaysOn: false }] });
+  expect(rao.doerIsOne("At six Vasudev Rao will burn the page.", ["Steward Vasudev Rao"])).toBe(true);
 });
 
 test("a doer is never with the PC by a surname shared with someone who is", () => {

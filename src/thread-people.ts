@@ -20,8 +20,9 @@ export const sheIn = (looks: string) => {
   return she === 0 ? undefined : she > 0;
 };
 
-// "Steward Vasudev Rao" is Vasudev Rao, who was taken for away while in view; never "the widow of Vasudev Rao" nor another Rao.
-const titled = (person: string, full: string) => full.includes(" ") && person.endsWith(` ${full}`) && /^(?:\p{Lu}\S* )+$/u.test(person.slice(0, -full.length));
+// "Steward Vasudev Rao" is Vasudev Rao, who was taken for away while in view; never his widow, "Mrs Vasudev Rao" or another Rao.
+const titled = (person: string, full: string) =>
+  full.includes(" ") && person.endsWith(` ${full}`) && /^(?!Mrs\b|Widow\b)(?:\p{Lu}\S* )+$/u.test(person.slice(0, -full.length));
 
 /**
  * Who each thread names, for the checks on ending one: each person or place is all the names it goes by, so a thread naming
@@ -105,7 +106,7 @@ export function threadPeople(state: Pick<State, "npcs" | "worldBible">) {
   /** Whether a plan's doer is one of these, by their own full name, as a dead "Vik" is not a living "Jon Vik". */
   const doerIsOne = (plan: string, people: string[]) => {
     const names = doer(plan);
-    return !!names && people.includes(names[0]!);
+    return !!names && people.some((person) => person === names[0] || titled(person, names[0]!));
   };
   return { named, mentions, doer, doerIn, doerIsOne, withDoer, sheIs };
 }

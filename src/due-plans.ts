@@ -119,12 +119,10 @@ export const namesPc = (plan: string, pcName: string) =>
  */
 export function comingDoer(state: State, pcName: string, plan: string) {
   const { doer, doerIn } = threadPeople(state);
-  if (doerIn(plan, state.scene.visibleCast) || !namesPc(plan, pcName)) return undefined;
-  const name = doer(plan)
-    ?.filter((form) => wholeWord(form, "u").test(plan))
-    .toSorted((one, other) => other.length - one.length)[0];
-  // Without a "will", only the name it opens with does it, as "Go to the Bureau and ask Wren" was the Bureau's.
-  return name && (/\bwill\b/.test(plan) || plan.startsWith(name)) ? name : undefined;
+  const names = doer(plan) ?? [];
+  if (doerIn(plan, state.scene.visibleCast) || names.includes(pcName) || !namesPc(plan, pcName)) return undefined;
+  // Only a name that "will" follows, never a place or someone the deed only passes, as "At the Bureau a clerk will ask Wren".
+  return names.toSorted((one, other) => other.length - one.length).find((name) => new RegExp(`${wholeWord(name, "u").source} will\\b`, "u").test(plan));
 }
 
 /** Lets a plan given again in the same words, with a new hour, be offered again. */

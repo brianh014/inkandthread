@@ -8,6 +8,7 @@ import { wholeWord } from "./lore-activation";
 import type { Prompt } from "./prompt-assembler";
 import { modelName, reviewerSettings, type TextSettings } from "./settings-store";
 import { clockOf, nameForms, type State } from "./state-applier";
+import { threadPeople } from "./thread-people";
 import { askForJson, type TextProvider } from "./turn-engine";
 
 /** Story hours a reply is taken to pass at the least, as at a pace of 0.05 a plan's hour fell inside a reply that took 0.2. */
@@ -109,6 +110,19 @@ export function nearPc(state: State, pcName: string) {
 /** Whether a plan's deed names the PC, so it can't have happened without them. Not as an owner, as one done in "Ash's room" can have. */
 export const namesPc = (plan: string, pcName: string) =>
   pcName !== "" && names(plan.replace(PURPOSE, "").replace(/\p{Lu}\p{L}*(?: \p{Lu}\p{L}*)*['’]s?(?!\p{L})/gu, ""), pcName);
+
+/**
+ * Who a plan brings to the PC, when they aren't with them and its deed names the PC or someone who is: 13 of 111 such offers had
+ * their doer in view by the next Turn, as the reply went on with the scene (ticket 301). Undefined where no known name does it, as
+ * the one it calls "she" may be there already.
+ */
+export function comingDoer(state: State, pcName: string, plan: string) {
+  const { doer, doerIn } = threadPeople(state);
+  if (doerIn(plan, state.scene.visibleCast) || ![pcName, ...state.scene.visibleCast].some((person) => namesPc(plan, person))) return undefined;
+  return doer(plan)
+    ?.filter((form) => wholeWord(form, "u").test(plan))
+    .toSorted((one, other) => other.length - one.length)[0];
+}
 
 /** Lets a plan given again in the same words, with a new hour, be offered again. */
 export const forgetOffer = (id: string, plan: string) => offered.get(id)?.delete(plan);

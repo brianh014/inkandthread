@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
-import { duePlan, ON_PAGE_LIMIT, planOffered, replyBefore } from "../src/due-plans";
+import { comingDoer, duePlan, ON_PAGE_LIMIT, planOffered, replyBefore } from "../src/due-plans";
 import { planShown } from "../src/world-moves-on";
 import { saveStore } from "../src/save-store";
 import { settingsStore } from "../src/settings-store";
@@ -74,6 +74,16 @@ test("the plan brought on is one near the PC whose hour this reply reaches, neve
   expect(plan("At seven Drem will tell Mara.", 13, 6)).toBeUndefined();
 });
 
+test("a plan brings its doer to the PC only when they are elsewhere and its deed is on the PC or someone with them", () => {
+  expect(comingDoer(state, "Wren", PLAN)).toBe("Drem");
+  expect(comingDoer(state, "Wren", "Drem will send a boy to fetch Wren.")).toBe("Drem");
+  expect(comingDoer({ ...state, scene: { ...state.scene, visibleCast: ["Tamsin", "Drem"] } }, "Wren", PLAN)).toBeUndefined();
+  // Not one on someone's thing, at their place alone, or by someone it doesn't name.
+  expect(comingDoer(state, "Wren", "Drem will write Wren's name in his book.")).toBeUndefined();
+  expect(comingDoer(state, "Wren", "Drem will climb down into the gap.")).toBeUndefined();
+  expect(comingDoer(state, "Wren", "At seven she will hail Wren.")).toBeUndefined();
+});
+
 test("a plan is offered to one committed Turn, which a reply written again or a Revert takes back and no other", () => {
   planOffered("once", PLAN, 5);
   expect(duePlan("once", state, "Wren", 7)).toBeUndefined();
@@ -132,7 +142,7 @@ test("the Turn whose hour a near plan comes in is asked to bring it on, and a pl
 
   const sent = (at: number) => script.prompts[at]!.map(({ content }) => content).join(" ");
   expect(sent(0)).toContain(`Happening now, unseen by the PC so far: ${JSON.stringify(state.threadsPlan[DREM])}`);
-  expect(sent(0)).toContain("never in place of it");
+  expect(sent(0)).toContain("Drem isn't with the PC. Answer the PC's move, then end this response with Drem");
   expect(sent(1)).not.toContain("Happening now, unseen by the PC");
   expect(saves.latestState(id).threadsPlan).toEqual({ [OSSERY]: state.threadsPlan[OSSERY]! });
   expect(log).toContain("Due plan offered {");

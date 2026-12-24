@@ -28,6 +28,9 @@ test("a doer is with the PC by any name they go by, as a character's Lore Entry 
   });
   expect(station.doerIn("At six Okafor will burn the page.", ["Okafor"])).toBe(true);
   expect(station.doerIn("At six Brandt Okafor will burn the page.", ["Okafor"])).toBe(true);
+  // By their name with a title before it, but not by whose they are.
+  expect(station.doerIn("At six Brandt Okafor will burn the page.", ["Steward Brandt Okafor"])).toBe(true);
+  expect(station.doerIn("At six Brandt Okafor will burn the page.", ["Widow of Brandt Okafor"])).toBe(false);
 });
 
 test("a doer is never with the PC by a surname shared with someone who is", () => {

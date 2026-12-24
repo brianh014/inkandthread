@@ -20,6 +20,9 @@ export const sheIn = (looks: string) => {
   return she === 0 ? undefined : she > 0;
 };
 
+// "Steward Vasudev Rao" is Vasudev Rao, who was taken for away while in view; never "the widow of Vasudev Rao" nor another Rao.
+const titled = (person: string, full: string) => full.includes(" ") && person.endsWith(` ${full}`) && /^(?:\p{Lu}\S* )+$/u.test(person.slice(0, -full.length));
+
 /**
  * Who each thread names, for the checks on ending one: each person or place is all the names it goes by, so a thread naming
  * "Thorne" is about "Reverend Amos Thorne". The always-on setting isn't one, or naming the city would tie every thread to it.
@@ -64,7 +67,7 @@ export function threadPeople(state: Pick<State, "npcs" | "worldBible">) {
     // By a full name, as a character's Lore Entry, holding their full name, outranked their own entry; never by a shared
     // surname alone, as "Jon Vell" is not "Mara Vell".
     const full = names?.toSorted((one, other) => other.length - one.length)[0];
-    return !!names && cast.some((person) => names.includes(person) || nameForms(person).includes(full!));
+    return !!names && cast.some((person) => names.includes(person) || nameForms(person).includes(full!) || titled(person, full!));
   };
   // Those a name alone tells for a person: the people in the state, and whoever their Lore Entry calls a man or a woman.
   const told = [

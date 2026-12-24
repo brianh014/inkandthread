@@ -611,6 +611,7 @@ export function assembleTurn({
   directions = [],
   journalEdits = [],
   duePlan,
+  comingDoer,
   memoryTimes = {},
   input,
   responseSchema,
@@ -633,6 +634,8 @@ export function assembleTurn({
   journalEdits?: WorldEdit[];
   /** The hidden plan whose hour this reply reaches while the PC is near. */
   duePlan?: string;
+  /** Who that plan brings to the PC from elsewhere, if anyone. */
+  comingDoer?: string;
   /** The Story Time each Scene Memory began at, by its first Message, so the Narrator never guesses when something happened. */
   memoryTimes?: Record<number, string>;
   input: string;
@@ -783,7 +786,11 @@ The older replies above are shortened, so fill in every field of the schema. Whe
 ${PACE}${
   duePlan
     ? `
-Happening now, unseen by the PC so far: ${JSON.stringify(duePlan)} Show in this response whatever of it the PC or anyone with them would see or hear, or that comes to them, where they are. Tell it beside what the PC does, never in place of it or holding them back from it, so a PC who leaves meets it only where they go, and as it looks to someone who doesn't know its cause or who is behind it. Leave it out only if nothing of it would reach them there.`
+Happening now, unseen by the PC so far: ${JSON.stringify(duePlan)} ${
+        comingDoer
+          ? `${comingDoer} isn't with the PC. Answer the PC's move, then end this response with ${comingDoer}, or whoever they send, reaching the PC where the PC now is and beginning it, left for the player to answer, as it looks to someone who doesn't know its cause or who is behind it. Leave it out only if it brings no one to the PC, or they couldn't have reached them.`
+          : "Show in this response whatever of it the PC or anyone with them would see or hear, or that comes to them, where they are. Tell it beside what the PC does, never in place of it or holding them back from it, so a PC who leaves meets it only where they go, and as it looks to someone who doesn't know its cause or who is behind it. Leave it out only if nothing of it would reach them there."
+      }`
     : ""
 }${
   directions.length > 0

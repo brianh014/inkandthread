@@ -125,7 +125,9 @@ const OPENS =
 export function comingDoer(state: State, pcName: string, plan: string) {
   if (!namesPc(plan, pcName)) return undefined;
   const { doer, doerIn } = threadPeople(state);
-  const before = plan.slice(0, Math.max(0, plan.search(/\bwill\b/u)));
+  // Up to its "will" or, with none, its first verb, as some stories' plans are all "Drem goes to Wren".
+  const verb = [/\bwill\b/u, /(?<![\p{L}'’])\p{Ll}+s\b/u].map((words) => plan.search(words)).find((at) => at >= 0) ?? 0;
+  const before = plan.slice(0, verb);
   const known = doer(plan)
     ?.filter((form) => before.endsWith(`${form} `))
     .toSorted((one, other) => other.length - one.length)[0];

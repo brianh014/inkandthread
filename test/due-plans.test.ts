@@ -87,6 +87,9 @@ test("a plan brings its doer to the PC only when they are elsewhere and its deed
   // Someone only the plan names may come, as a visitor no one has met.
   expect(comingDoer(state, "Wren", "Amos Rook will ask Wren about the drowning.")).toBe("Amos Rook");
   expect(comingDoer(state, "Wren", "When the van comes over, Amos Rook will ask Wren about it.")).toBe("Amos Rook");
+  expect(comingDoer(state, "Wren", "Drem goes to Wren with the coin.")).toBe("Drem");
+  expect(comingDoer(state, "Wren", "Amos Rook drives over to ask Wren about the drowning.")).toBe("Amos Rook");
+  expect(comingDoer(state, "Wren", "The clerk from the Bureau asks Wren for her papers.")).toBeUndefined();
   // But never in view by half of it, nor a half-read name, a testament, or who the deed is about.
   const rook = { ...state, scene: { ...state.scene, visibleCast: ["Dr Rook"] } };
   expect(comingDoer(rook, "Wren", "Amos Rook will ask Wren about the drowning.")).toBeUndefined();

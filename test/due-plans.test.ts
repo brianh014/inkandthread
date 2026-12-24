@@ -84,6 +84,9 @@ test("a plan brings its doer to the PC only when they are elsewhere and its deed
   expect(comingDoer(state, "Wren", "Drem will climb down into the gap.")).toBeUndefined();
   expect(comingDoer(state, "Wren", "At seven she will hail Wren.")).toBeUndefined();
   expect(comingDoer(state, "Wren", "Go to Drem and ask Wren if she will come.")).toBeUndefined();
+  // Someone only the plan names may come, as a visitor no one has met.
+  expect(comingDoer(state, "Wren", "By noon Kestrel Vell will ask Wren about the drowning.")).toBe("Kestrel Vell");
+  expect(comingDoer(state, "Wren", "Tonight Dr Amos Rook will ask Wren about the drowning.")).toBe("Dr Amos Rook");
   // Nor the PC, or a place before someone with no name.
   const lore = (title: string) => ({ title, keywords: [title], content: "", alwaysOn: false });
   const known = { ...state, worldBible: [lore("Wren"), lore("Salt Gate")] };

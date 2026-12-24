@@ -111,18 +111,21 @@ export function nearPc(state: State, pcName: string) {
 export const namesPc = (plan: string, pcName: string) =>
   pcName !== "" && names(plan.replace(PURPOSE, "").replace(/\p{Lu}\p{L}*(?: \p{Lu}\p{L}*)*['’]s?(?!\p{L})/gu, ""), pcName);
 
+// The name right before a plan's "will", as "At the Bureau a clerk will ask Wren" is the deed of no one named.
+const WHO_WILL =
+  /((?:(?!(?:He|She|They|It|One|Someone|Somebody|Nobody|Who|At|By|On|In|Then|When|Once|After|Before|Later|Today|Tonight|Tomorrow|\p{L}+day)\b)\p{Lu}[\p{L}'’-]*\.? )+)will\b/u;
+
 /**
  * Who a plan whose deed names the PC brings to them, when they aren't there yet, as replies went on with the scene and they or
  * whoever they sent came on 1 of 20 replayed pages, and 8 once asked for by name (ticket 301). Never for a deed on someone with
- * the PC, which the PC saw from where they were on 3 of 5 pages and on none asked for so. Undefined where no known name does it,
- * as the one it calls "she" may be there already.
+ * the PC, which the PC saw from where they were on 3 of 5 pages and on none asked for so. Undefined where no name does it, as the
+ * one it calls "she" may be there already, but not only for those the story knows: a visitor only her thread named, offered four
+ * times, never came.
  */
 export function comingDoer(state: State, pcName: string, plan: string) {
-  const { doer, doerIn } = threadPeople(state);
-  const names = doer(plan) ?? [];
-  if (doerIn(plan, state.scene.visibleCast) || names.includes(pcName) || !namesPc(plan, pcName)) return undefined;
-  // Only a name that "will" follows, never a place or someone the deed only passes, as "At the Bureau a clerk will ask Wren".
-  return names.toSorted((one, other) => other.length - one.length).find((name) => new RegExp(`${wholeWord(name, "u").source} will\\b`, "u").test(plan));
+  const name = plan.match(WHO_WILL)?.[1]!.trim();
+  const there = threadPeople(state).doerIn(plan, state.scene.visibleCast) || state.scene.visibleCast.some((person) => names(name ?? "", person));
+  return name && !there && !nameForms(pcName).includes(name) && namesPc(plan, pcName) ? name : undefined;
 }
 
 /** Lets a plan given again in the same words, with a new hour, be offered again. */

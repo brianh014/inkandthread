@@ -989,11 +989,12 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
         before?.hours !== undefined &&
         Math.abs((before.hours % 24) + (operation.hours_passed ?? 0) - to! - 12) <= DRIFT_HOURS;
       const wentBack = from !== undefined && to !== undefined && to < from - vague && !halfDay && !(from >= 20 && to >= 20 && !exactHour(time_of_day));
-      // Two days or more that the dates agree with is meant, never that slip, as a reply going on to "Saturday came in grey" two
+      // Two days or more that the dates bear out is meant, never that slip, as a reply going on to "Saturday came in grey" two
       // days later gave five hours with it and the story stayed on Thursday.
+      const skipped = daysSkipped(before, operation.days_passed, operation.date);
       const reached =
         operation.days_passed === 0 ||
-        (operation.days_passed >= 2 && datesApart(before?.date, operation.date) === operation.days_passed) ||
+        skipped !== undefined ||
         !before ||
         before.dateDue ||
         before.hours === undefined ||
@@ -1007,9 +1008,11 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
       if (date === undefined) return "no date";
       // The date wins over days_passed when they disagree, as models gave the day count there, doubling it each time (day 280 in
       // 30 rounds); and a day the clock already rolled, waiting on its date, isn't counted again when the date comes.
-      const claimed = !reached || operation.date === before?.date ? 0 : operation.days_passed;
+      const claimed = !reached || operation.date === before?.date ? 0 : (skipped ?? operation.days_passed);
       const days = before?.dateDue && date !== before.date ? Math.max(0, claimed - 1) : claimed;
-      const byCount = clockHours(before, (before?.day ?? 1) + days, time_of_day, operation.hours_passed);
+      // Not by hours that go with other days than the dates', as three days' put the clock a day past the day.
+      const hoursPassed = skipped === undefined || skipped === operation.days_passed ? operation.hours_passed : null;
+      const byCount = clockHours(before, (before?.day ?? 1) + days, time_of_day, hoursPassed);
       // On to words well ahead of a count this reply moved little, as a reply passing the night to "the window greying" gave 0.3
       // hours and the clock said past midnight, which the next reply then wrote. To a bare hour itself, or the start of a part of
       // the day's span; never back, as "deep in the night" at three is no going back to ten, nor on past words a reply's own
@@ -1223,14 +1226,31 @@ const nightWraps = (from: number, to: number) => from >= 20 && to < 12;
 const DRIFT_HOURS = 3;
 // How far past a whole hour its words are short of the count is held back to them, as one reply's talk.
 const HELD_HOURS = 0.5;
+/** The day of the month a date gives, and the words that tell its month or season, as dates are any world's words. */
+const dateParts = (date: string) => ({
+  day: Number(date.match(/\b([12]?\d|3[01])(?:st|nd|rd|th)?\b/)?.[1] ?? Number.NaN),
+  month: (date.toLowerCase().match(/\p{L}{3,}/gu) ?? []).filter((word) => !/^(?:the|day|and|year)$|^(?:mon|tues|wednes|thurs|fri|satur|sun)day$/.test(word)),
+});
+/** Days in a month, near enough for any calendar. */
+const MONTH = 30;
 /**
- * How many days on `to` is from `from` by their day of the month, or undefined where either has none, as dates are any
- * world's words. shortcut: within one month only; a jump across a month's end falls back to the hours.
+ * The days a skip of two or more is, or undefined where its new date doesn't bear it out, which leaves it to the hours. Within a
+ * month the dates' own count, as three days with a date four on lost them all; into another, which code can't reckon, the days
+ * given, as a winter from one season's 19th to another's was no time at all and the hidden plots stood still for it. Not the
+ * day count given as days passed, before the skip or after, unless the days of the month bear it out.
  */
-function datesApart(from: string | undefined, to: string | null) {
-  const day = (date: string | null | undefined) => Number(date?.match(/\b([12]?\d|3[01])(?:st|nd|rd|th)?\b/)?.[1] ?? Number.NaN);
-  const apart = day(to) - day(from);
-  return Number.isNaN(apart) ? undefined : apart;
+function daysSkipped(before: StoryTime | null | undefined, days: number, date: string | null) {
+  // A date still due is behind the day by days no one kept count of.
+  if (days < 2 || !before || before.dateDue || !date) return undefined;
+  const [from, to] = [dateParts(before.date), dateParts(date)];
+  const apart = to.day - from.day;
+  if (Number.isNaN(apart)) return undefined;
+  // The same month with its year or weekday left out too. From its last days to its first is into the next, its name left as it was.
+  const sameMonth = from.month.every((word) => to.month.includes(word)) || to.month.every((word) => from.month.includes(word));
+  if (sameMonth && apart >= -20) return apart >= 2 ? apart : undefined;
+  const on = (apart + MONTH) % MONTH;
+  const dayCount = days === before.day || days === before.day + 1 || Math.abs(days - before.day - on) <= 1;
+  return dayCount && Math.abs(days - on) > 1 ? undefined : days;
 }
 
 /**

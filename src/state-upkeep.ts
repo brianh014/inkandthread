@@ -122,7 +122,7 @@ Keep the PC's health and status true to the reply too, as the player reads them,
 Each change needs the reply to show it happening, or both the reply and previous_reply to show the state is out of date. Where only the reply disagrees with the state, as in a passing mention, the reply is wrong, not the state: change nothing for it, and leave alone whatever the state already has right. Name things exactly as the state does. If nothing needs recording, give an empty list.${
   time
     ? `
-In story_time give how far the reply moved the story time on, as every reply does, talk included: hours_passed, 0.05 for a few lines of talk or a small deed, as a reply is minutes long, and more for the PC going from one place to another or the reply showing the light, a meal or the hour moved on; time_of_day as the PC would now say it, true to that clock and never earlier than the state's; days_passed, 1 when it passes midnight and usually 0, and date only then, otherwise null.`
+In story_time give how far the reply moved the story time on, as every reply does, talk included: hours_passed, 0.05 for a few lines of talk or a small deed, as a reply is minutes long, and more for the PC going from one place to another or the reply showing the light, a meal or the hour moved on; time_of_day as the PC would now say it, true to that clock and never earlier than the state's; days_passed, 1 when it passes midnight, all of them when the reply tells of days, weeks or months, and usually 0, and date only when it isn't 0, otherwise null.`
     : ""
 }
 Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(time ? REPLY.withTime : REPLY.withoutTime))}`;

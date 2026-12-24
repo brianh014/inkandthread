@@ -212,6 +212,37 @@ test("a jump of two days or more with a new date is kept, though its hours don't
     expect(applyOperations(dawn, [set(days, date, "late morning", 5)]).next.storyTime).toMatchObject({ day: 11, date: "Thursday, 25th October" });
 });
 
+test("a long skip is kept when its date is a day out or in another month, so the hidden plots move with it", () => {
+  const thaw = at({ day: 21, date: "The 19th day of Thaw, Year 413", timeOfDay: "morning", hours: 487.25 });
+  const skip = (days: number, date: string, hours = 0, from = thaw) => applyOperations(from, [set(days, date, "evening", hours)]).next.storyTime;
+  // The dates' own count, where they can be told apart.
+  expect(skip(3, "The 23rd day of Thaw, Year 413", 8)).toMatchObject({ day: 25, date: "The 23rd day of Thaw, Year 413" });
+  const winter = skip(30, "The 19th day of Lowtide, Year 413");
+  expect(winter).toMatchObject({ day: 51, date: "The 19th day of Lowtide, Year 413" });
+  expect(winter!.hours).toBeGreaterThan(50 * 24);
+  const monthEnd = at({ day: 2, date: "The 30th day of Thaw, Year 413", timeOfDay: "noon", hours: 36 });
+  expect(skip(3, "The 2nd day of Thaw, Year 413", 0, monthEnd)).toMatchObject({ day: 5 });
+  // The clock stays within the day the dates give.
+  const short = skip(3, "The 21st day of Thaw, Year 413", 72)!;
+  expect(short.day).toBe(23);
+  expect(Math.floor(short.hours! / 24)).toBe(22);
+  // The day count given as days passed, over a month's end, before the skip or after it, and dates that tell no day.
+  const kept = { day: 21, date: "The 19th day of Thaw, Year 413" };
+  for (const [days, date] of [
+    [21, "The 1st day of Lowtide, Year 413"],
+    [31, "The 29th day of Lowtide, Year 413"],
+    [21, "Midsummer Day"],
+    // The same month without its year, a day back.
+    [2, "The 18th of Thaw"],
+  ] as const)
+    expect(skip(days, date)).toMatchObject(kept);
+  const fourth = at({ day: 4, date: "30th of Thaw", timeOfDay: "evening", hours: 90 });
+  expect(skip(4, "1st of Lowtide", 1, fourth)).toMatchObject({ day: 4 });
+  // A date still due from a skip before is caught up by the days given alone.
+  const due = at({ day: 13, date: "10th of Thaw", timeOfDay: "noon", hours: 300, dateDue: true });
+  expect(skip(2, "15th of Thaw", 0, due)!.day).toBeLessThan(16);
+});
+
 test("a clock time past midnight with no hours given moves the day on, and one going back within the day is refused", () => {
   const late = at({ day: 1, date: "1st of Lowtide", timeOfDay: "11 pm", hours: 23 });
   expect(applyOperations(late, [set(0, null, "1 am")]).next.storyTime).toMatchObject({ day: 2, hours: 25, dateDue: true });

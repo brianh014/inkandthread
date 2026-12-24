@@ -10,7 +10,7 @@ import { logOf, narration, scriptedTextProvider, startApp, tempFolder } from "./
 
 const DREM = "The wells mean to buy Tamsin.";
 const OSSERY = "Ossery cut the skins.";
-const PLAN = "At seven Drem will thrust the sealed packet into Tamsin's hand.";
+const PLAN = "At seven Drem will thrust the sealed packet at Tamsin.";
 const at = (hours: number) => ({ day: 1, date: "1st of Thaw", timeOfDay: "evening", hours });
 const state: State = {
   ...openingState,
@@ -82,6 +82,8 @@ test("a plan brings its doer to the PC only when they are elsewhere and its deed
   expect(comingDoer(state, "Wren", "Drem will write Wren's name in his book.")).toBeUndefined();
   expect(comingDoer(state, "Wren", "Drem will climb down into the gap.")).toBeUndefined();
   expect(comingDoer(state, "Wren", "At seven she will hail Wren.")).toBeUndefined();
+  expect(comingDoer(state, "Wren", "Leave Drem and go to Wren with the coin.")).toBeUndefined();
+  expect(comingDoer(state, "Wren", "Drem goes to Wren with the coin.")).toBe("Drem");
 });
 
 test("a plan is offered to one committed Turn, which a reply written again or a Revert takes back and no other", () => {

@@ -119,9 +119,11 @@ export const namesPc = (plan: string, pcName: string) =>
 export function comingDoer(state: State, pcName: string, plan: string) {
   const { doer, doerIn } = threadPeople(state);
   if (doerIn(plan, state.scene.visibleCast) || ![pcName, ...state.scene.visibleCast].some((person) => namesPc(plan, person))) return undefined;
-  return doer(plan)
+  const name = doer(plan)
     ?.filter((form) => wholeWord(form, "u").test(plan))
     .toSorted((one, other) => other.length - one.length)[0];
+  // Without a "will", only the name it opens with does it, as "Go to the Bureau and ask Wren" was the Bureau's.
+  return name && (/\bwill\b/.test(plan) || plan.startsWith(name)) ? name : undefined;
 }
 
 /** Lets a plan given again in the same words, with a new hour, be offered again. */

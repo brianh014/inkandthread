@@ -222,8 +222,25 @@ test("a long skip is kept when its date is a day out or in another month, so the
   expect(winter!.hours).toBeGreaterThan(50 * 24);
   const monthEnd = at({ day: 2, date: "The 30th day of Thaw, Year 413", timeOfDay: "noon", hours: 36 });
   expect(skip(3, "The 2nd day of Thaw, Year 413", 0, monthEnd)).toMatchObject({ day: 5 });
-  // The day count given as days passed, over a month's end.
-  expect(skip(21, "The 1st day of Lowtide, Year 413")).toMatchObject({ day: 21, date: "The 19th day of Thaw, Year 413" });
+  // The clock stays within the day the dates give.
+  const short = skip(3, "The 21st day of Thaw, Year 413", 72)!;
+  expect(short.day).toBe(23);
+  expect(Math.floor(short.hours! / 24)).toBe(22);
+  // The day count given as days passed, over a month's end, before the skip or after it, and dates that tell no day.
+  const kept = { day: 21, date: "The 19th day of Thaw, Year 413" };
+  for (const [days, date] of [
+    [21, "The 1st day of Lowtide, Year 413"],
+    [31, "The 29th day of Lowtide, Year 413"],
+    [21, "Midsummer Day"],
+    // The same month without its year, a day back.
+    [2, "The 18th of Thaw"],
+  ] as const)
+    expect(skip(days, date)).toMatchObject(kept);
+  const fourth = at({ day: 4, date: "30th of Thaw", timeOfDay: "evening", hours: 90 });
+  expect(skip(4, "1st of Lowtide", 1, fourth)).toMatchObject({ day: 4 });
+  // A date still due from a skip before is caught up by the days given alone.
+  const due = at({ day: 13, date: "10th of Thaw", timeOfDay: "noon", hours: 300, dateDue: true });
+  expect(skip(2, "15th of Thaw", 0, due)!.day).toBeLessThan(16);
 });
 
 test("a clock time past midnight with no hours given moves the day on, and one going back within the day is refused", () => {

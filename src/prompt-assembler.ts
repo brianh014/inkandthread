@@ -663,6 +663,9 @@ export function assembleTurn({
     now: threadsNow[truth] ?? "",
     ...(threadsPlan[truth] && { plan: threadsPlan[truth], ...planBy(threadsDue[truth]) }),
   }));
+  // A visitor's name came with the offer, and one the PC had never met spoke under it before anyone gave it.
+  const met = comingDoer && pcKnown.npcs.some((name) => nameForms(name).some((form) => nameForms(comingDoer).includes(form)));
+  const stranger = comingDoer && !met ? ` The PC doesn't know ${comingDoer}, so they go by how they look until someone gives their name.` : "";
   const recent = messageWindow(messages, sceneMemories, memoryStart, windowMessages);
   const said = [input, recent.findLast(({ role }) => role === "narrator")?.text ?? ""].join("\n");
   const npcKnows = knowsOfPresent({ ...currentState, npcKnows: allKnows }, said);
@@ -792,7 +795,7 @@ ${pace(!!comingDoer)}${
     ? `
 Happening now, unseen by the PC so far: ${JSON.stringify(duePlan)} ${
         comingDoer
-          ? `Its hour has come, so answer the PC's move, then end this response with ${comingDoer}, or whoever they send, reaching the PC where the PC now is and beginning it, left for the player to answer, as it looks to someone who doesn't know its cause or who is behind it. Leave it out only if it brings no one to the PC, or they couldn't have reached them.`
+          ? `Its hour has come, so answer the PC's move, then end this response with ${comingDoer}, or whoever they send, reaching the PC where the PC now is and beginning it, left for the player to answer, as it looks to someone who doesn't know its cause or who is behind it. Leave it out only if it brings no one to the PC, or they couldn't have reached them.${stranger}`
           : "Show in this response whatever of it the PC or anyone with them would see or hear, or that comes to them, where they are. Tell it beside what the PC does, never in place of it or holding them back from it, so a PC who leaves meets it only where they go, and as it looks to someone who doesn't know its cause or who is behind it. Leave it out only if nothing of it would reach them there."
       }`
     : ""

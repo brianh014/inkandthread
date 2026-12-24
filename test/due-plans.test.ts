@@ -85,8 +85,20 @@ test("a plan brings its doer to the PC only when they are elsewhere and its deed
   expect(comingDoer(state, "Wren", "At seven she will hail Wren.")).toBeUndefined();
   expect(comingDoer(state, "Wren", "Go to Drem and ask Wren if she will come.")).toBeUndefined();
   // Someone only the plan names may come, as a visitor no one has met.
-  expect(comingDoer(state, "Wren", "By noon Kestrel Vell will ask Wren about the drowning.")).toBe("Kestrel Vell");
-  expect(comingDoer(state, "Wren", "Tonight Dr Amos Rook will ask Wren about the drowning.")).toBe("Dr Amos Rook");
+  expect(comingDoer(state, "Wren", "Amos Rook will ask Wren about the drowning.")).toBe("Amos Rook");
+  expect(comingDoer(state, "Wren", "When the van comes over, Amos Rook will ask Wren about it.")).toBe("Amos Rook");
+  // But never in view by half of it, nor a half-read name, a testament, or who the deed is about.
+  const rook = { ...state, scene: { ...state.scene, visibleCast: ["Dr Rook"] } };
+  expect(comingDoer(rook, "Wren", "Amos Rook will ask Wren about the drowning.")).toBeUndefined();
+  for (const plan of [
+    "Tonight Amos Rook will ask Wren about it.",
+    "The clerk from the Bureau will ask Wren for her papers.",
+    "The solicitor means to read Old Hale's will to Wren.",
+    "At seven a messenger will tell Wren that Drem will sell the wells.",
+    "Once Drem has gone, Miss Wren will find the letter Wren hid.",
+  ])
+    expect(comingDoer(state, "Wren", plan)).toBeUndefined();
+  expect(comingDoer(state, "Wren", "At Salt Gate Drem will ask Wren for the packet.")).toBe("Drem");
   // Nor the PC, or a place before someone with no name.
   const lore = (title: string) => ({ title, keywords: [title], content: "", alwaysOn: false });
   const known = { ...state, worldBible: [lore("Wren"), lore("Salt Gate")] };

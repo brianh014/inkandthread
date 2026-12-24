@@ -111,9 +111,9 @@ export function nearPc(state: State, pcName: string) {
 export const namesPc = (plan: string, pcName: string) =>
   pcName !== "" && names(plan.replace(PURPOSE, "").replace(/\p{Lu}\p{L}*(?: \p{Lu}\p{L}*)*['’]s?(?!\p{L})/gu, ""), pcName);
 
-// The name right before a plan's "will", as "At the Bureau a clerk will ask Wren" is the deed of no one named.
-const WHO_WILL =
-  /((?:(?!(?:He|She|They|It|One|Someone|Somebody|Nobody|Who|At|By|On|In|Then|When|Once|After|Before|Later|Today|Tonight|Tomorrow|\p{L}+day)\b)\p{Lu}[\p{L}'’-]*\.? )+)will\b/u;
+// Someone only a plan names, where they open it or a part of it, as in "the clerk from the Bureau will" no one is named.
+const OPENS =
+  /(?:^|, )(?!(?:He|She|They|It|One|Someone|Somebody|Nobody|At|By|On|In|From|Near|Then|When|Once|After|Before|Now|Soon|Later|Today|Tonight|Tomorrow|(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day)(?![\p{L}'’-]))(\p{Lu}[\p{L}'’-]*(?: \p{Lu}[\p{L}'’-]*)*)(?<!['’]s?) $/u;
 
 /**
  * Who a plan whose deed names the PC brings to them, when they aren't there yet, as replies went on with the scene and they or
@@ -123,9 +123,17 @@ const WHO_WILL =
  * times, never came.
  */
 export function comingDoer(state: State, pcName: string, plan: string) {
-  const name = plan.match(WHO_WILL)?.[1]!.trim();
-  const there = threadPeople(state).doerIn(plan, state.scene.visibleCast) || state.scene.visibleCast.some((person) => names(name ?? "", person));
-  return name && !there && !nameForms(pcName).includes(name) && namesPc(plan, pcName) ? name : undefined;
+  if (!namesPc(plan, pcName)) return undefined;
+  const { doer, doerIn } = threadPeople(state);
+  const before = plan.slice(0, Math.max(0, plan.search(/\bwill\b/u)));
+  const known = doer(plan)
+    ?.filter((form) => before.endsWith(`${form} `))
+    .toSorted((one, other) => other.length - one.length)[0];
+  if (known) return doerIn(plan, state.scene.visibleCast) || nameForms(pcName).includes(known) ? undefined : known;
+  const name = before.match(OPENS)?.[1];
+  // Any name shared with someone there counts, as one the story doesn't know may be in view by half of theirs.
+  const there = [pcName, ...state.scene.visibleCast].flatMap(nameForms);
+  return name && !nameForms(name).some((form) => there.includes(form)) ? name : undefined;
 }
 
 /** Lets a plan given again in the same words, with a new hour, be offered again. */

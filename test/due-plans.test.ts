@@ -157,6 +157,7 @@ test("a Turn whose due plan sends for the PC is asked to end with its doer, or w
   // The pace rules for that Turn don't forbid what it asks.
   expect(sent).not.toContain("never end it with someone arriving");
   expect(sent).not.toContain("never in place of it");
+  expect(sent).toContain("The PC doesn't know Drem, so they go by how they look");
   await app.stop();
 });
 

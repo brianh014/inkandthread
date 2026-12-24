@@ -48,7 +48,7 @@ import {
   TITLES,
   type WorldEdit,
 } from "./state-applier";
-import { duePlan, nearPc, offeredEarlier, PAST_HOURS, planOffered, planOnPage, replyBefore } from "./due-plans";
+import { comingDoer, duePlan, nearPc, offeredEarlier, PAST_HOURS, planOffered, planOnPage, replyBefore } from "./due-plans";
 import { countWords, withinLimit } from "./limits";
 import { EVERYDAY, knownChoices, leftSent, secretWords, unreadIn, withoutLeftBehind, withoutTheDead, withoutUnread, writeChoices } from "./known-choices";
 import { estimateTokens, wholeWord } from "./lore-activation";
@@ -836,7 +836,13 @@ function turnPrompt(
   // Found for a reply the player writes too, as one that still tells the deed has played it.
   const due =
     input === OPENING_INPUT ? undefined : duePlan(id, state, save.pc.name, replyBefore(messages), storyPace(saves, id, messages, clockOf(state.storyTime)));
-  if (due && !written) log.info("world", "Due plan offered", { save: id, thread: state.plotThreads.findIndex((truth) => state.threadsPlan[truth] === due) });
+  const coming = due && comingDoer(state, save.pc.name ?? "", due);
+  if (due && !written)
+    log.info("world", "Due plan offered", {
+      save: id,
+      thread: state.plotThreads.findIndex((truth) => state.threadsPlan[truth] === due),
+      ...(coming && { doerAway: true }),
+    });
   const { prompt, shown } = assembleTurn({
     save: withArtStyleFor(save, current),
     state,
@@ -848,6 +854,7 @@ function turnPrompt(
     directions,
     journalEdits,
     duePlan: written ? undefined : due,
+    comingDoer: coming,
     memoryTimes: saves.storyTimesAt(
       id,
       state.sceneMemories.map(({ firstMessage }) => firstMessage),

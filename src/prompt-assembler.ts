@@ -80,9 +80,13 @@ const toPrompt =
 /** The most a reply may run, apart from the opening, which the fix's check shares. */
 export const REPLY_WORDS = 350;
 // Last before the player's words and in plain numbers, as the same rule mid-prompt in general terms was ignored.
-const PACE = `Write only the next moment, then stop for the player. A moment runs until the PC has something to choose or answer, so carry a routine step the player gave, such as opening, reading, searching or counting, through to what it turns up, never stopping halfway. Apart from the story's opening, a reply is usually 80 to 180 words and never over ${REPLY_WORDS}, with a few spoken lines, no one's more than three. Its last line is where the PC would next act or answer, holding at most one thing for the PC to answer, with nothing after it: no answer for the PC, no reaction to one and no next step. Move the PC's body only as the player said. Hours pass for the PC only when the player says so, as a move to wait, rest, travel, leave or be done does: never send the PC to sleep, to another place or past a stretch of time unasked, and when the player does, skip in this reply past the wait to what the PC waits for, or whatever cuts it short first, and set the time it took. Let a conversation or quiet moment run as long as the player keeps it going: never end it with someone arriving, a summons or the start of something the PC is expected at, and don't keep reminding the PC that time is short. What the PC is expected at or has arranged waits for them: people out of sight wait, no one comes to fetch the PC, and its time hasn't come until the player lets it. What others mean to do whether the PC is ready or not, such as an attack, a search or a pursuit, still comes once the story time reaches it. A conversation takes only as long as its words, so mark no time passing around it. Let the moment breathe: follow where the player takes it, let people talk as they would, answer what was said and bring up things of their own, and don't steer back to what comes next. Bring on what's due only once the player moves toward it, waits for it or lets the moment end. In close action, such as a fight or sex, write one step and stop, never its end in one reply. When the PC first sees someone, show how they look, from looks_in_view below.`;
+const WAITS = `Let a conversation or quiet moment run as long as the player keeps it going: never end it with someone arriving, a summons or the start of something the PC is expected at, and don't keep reminding the PC that time is short. What the PC is expected at or has arranged waits for them: people out of sight wait, no one comes to fetch the PC, and its time hasn't come until the player lets it. `;
+const DUE_WAITS = "Bring on what's due only once the player moves toward it, waits for it or lets the moment end. ";
+// Without those two on the one Turn a plan brings someone to the PC, as replies kept to them and left the arrival out (ticket 301).
+const pace = (arrives: boolean) =>
+  `Write only the next moment, then stop for the player. A moment runs until the PC has something to choose or answer, so carry a routine step the player gave, such as opening, reading, searching or counting, through to what it turns up, never stopping halfway. Apart from the story's opening, a reply is usually 80 to 180 words and never over ${REPLY_WORDS}, with a few spoken lines, no one's more than three. Its last line is where the PC would next act or answer, holding at most one thing for the PC to answer, with nothing after it: no answer for the PC, no reaction to one and no next step. Move the PC's body only as the player said. Hours pass for the PC only when the player says so, as a move to wait, rest, travel, leave or be done does: never send the PC to sleep, to another place or past a stretch of time unasked, and when the player does, skip in this reply past the wait to what the PC waits for, or whatever cuts it short first, and set the time it took. ${arrives ? "" : WAITS}What others mean to do whether the PC is ready or not, such as an attack, a search or a pursuit, still comes once the story time reaches it. A conversation takes only as long as its words, so mark no time passing around it. Let the moment breathe: follow where the player takes it, let people talk as they would, answer what was said and bring up things of their own, and don't steer back to what comes next. ${arrives ? "" : DUE_WAITS}In close action, such as a fight or sex, write one step and stop, never its end in one reply. When the PC first sees someone, show how they look, from looks_in_view below.`;
 
-// Fixed, so in the cached start: they sat last only for the cache, while PACE and "Right now" stay last as play showed they must (ticket 148).
+// Fixed, so in the cached start: they sat last only for the cache, while the pace rules and "Right now" stay last as play showed they must (ticket 148).
 const END_RULES = `The player alone decides what the PC says, chooses and does. Narrate the action they gave and how the world answers it, telling what the PC says in the narration's own words, never as a spoken line under any name, and add no decision, words or change of plan for the PC, though what the PC senses and how their body answers, such as breath, heat or the ache of a wound, decides nothing and belongs in. What the player says the PC thinks, such as a line ending in "I think", stays unspoken. Never repeat the player's words back, in the narration, as the PC's line or in anyone's answer: go straight on to how the world answers. If the player's words assume something that isn't so or that the PC was never shown, even in passing, such as a misread sign, someone who isn't there, more than a paper or person told them, or a deed already done as if still to do, the PC still says and does it, and those who hear it answer by what they know, so make what is true clear in this reply through what the PC sees, hears or is told, keeping every secret.
 Keep the scene moving: the people in it act, talk, want things and make plans of their own unasked, leading as well as following, in close action too, but while one matter waits on the PC no one brings up another. Their goals and limits are their own and can conflict with the PC's: they feel what the PC does to them as they truly would, in body and mind, and correct, refuse, stop or confront a PC who is wrong, makes a mistake or goes too far, as fits who they are and only as strongly as what is at stake for them and how well they know the PC warrant, so everyday matters get everyday reactions, and those against the PC work as ably as they would, by guile as readily as force. People stay true to what they have said, intend and feel, and let rest what the PC has answered, refused, put off or ended, until something new gives them reason.
 Invent new people, places, events and details freely in the present, never against what the Lore Entries and the state hold about who someone is, their past or how they look. But anything the PC did, said or was told earlier that anyone refers to must be in the Messages, Scene Memories, summary or known facts, with nothing added. A person can reveal something new about their own past, as news to the PC.
@@ -611,6 +615,7 @@ export function assembleTurn({
   directions = [],
   journalEdits = [],
   duePlan,
+  comingDoer,
   memoryTimes = {},
   input,
   responseSchema,
@@ -633,6 +638,8 @@ export function assembleTurn({
   journalEdits?: WorldEdit[];
   /** The hidden plan whose hour this reply reaches while the PC is near. */
   duePlan?: string;
+  /** Who that plan brings to the PC from elsewhere, if anyone. */
+  comingDoer?: string;
   /** The Story Time each Scene Memory began at, by its first Message, so the Narrator never guesses when something happened. */
   memoryTimes?: Record<number, string>;
   input: string;
@@ -780,10 +787,14 @@ Give each person in how_they_speak below the voice their earlier lines there sho
           : ""
       }
 The older replies above are shortened, so fill in every field of the schema. When anyone's clothing or looks change in this response, such as clothes coming off or going on, give update_npc with that NPC's whole appearance now, as pictures are painted from them, and what goes back on is what came off, as looks_before keeps it.${fillStoryTime(currentState.storyTime, messages)}${journalNote(journalEdits)}
-${PACE}${
+${pace(!!comingDoer)}${
   duePlan
     ? `
-Happening now, unseen by the PC so far: ${JSON.stringify(duePlan)} Show in this response whatever of it the PC or anyone with them would see or hear, or that comes to them, where they are. Tell it beside what the PC does, never in place of it or holding them back from it, so a PC who leaves meets it only where they go, and as it looks to someone who doesn't know its cause or who is behind it. Leave it out only if nothing of it would reach them there.`
+Happening now, unseen by the PC so far: ${JSON.stringify(duePlan)} ${
+        comingDoer
+          ? `Its hour has come, so answer the PC's move, then end this response with ${comingDoer}, or whoever they send, reaching the PC where the PC now is and beginning it, left for the player to answer, as it looks to someone who doesn't know its cause or who is behind it. Leave it out only if it brings no one to the PC, or they couldn't have reached them.`
+          : "Show in this response whatever of it the PC or anyone with them would see or hear, or that comes to them, where they are. Tell it beside what the PC does, never in place of it or holding them back from it, so a PC who leaves meets it only where they go, and as it looks to someone who doesn't know its cause or who is behind it. Leave it out only if nothing of it would reach them there."
+      }`
     : ""
 }${
   directions.length > 0

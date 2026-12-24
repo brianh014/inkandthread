@@ -8,6 +8,7 @@ import { wholeWord } from "./lore-activation";
 import type { Prompt } from "./prompt-assembler";
 import { modelName, reviewerSettings, type TextSettings } from "./settings-store";
 import { clockOf, nameForms, type State } from "./state-applier";
+import { threadPeople } from "./thread-people";
 import { askForJson, type TextProvider } from "./turn-engine";
 
 /** Story hours a reply is taken to pass at the least, as at a pace of 0.05 a plan's hour fell inside a reply that took 0.2. */
@@ -109,6 +110,35 @@ export function nearPc(state: State, pcName: string) {
 /** Whether a plan's deed names the PC, so it can't have happened without them. Not as an owner, as one done in "Ash's room" can have. */
 export const namesPc = (plan: string, pcName: string) =>
   pcName !== "" && names(plan.replace(PURPOSE, "").replace(/\p{Lu}\p{L}*(?: \p{Lu}\p{L}*)*['’]s?(?!\p{L})/gu, ""), pcName);
+
+// Someone only a plan names, where they open it or a part of it, as in "the clerk from the Bureau will" no one is named.
+const OPENS =
+  /(?:^|, )(?!(?:He|She|They|It|One|Someone|Somebody|Nobody|At|By|On|In|From|Near|Then|When|Once|After|Before|Now|Soon|Later|Today|Tonight|Tomorrow|(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day)(?![\p{L}'’-]))(\p{Lu}[\p{L}'’-]*(?: \p{Lu}[\p{L}'’-]*)*)(?<!['’]s?) $/u;
+
+/**
+ * Who a plan whose deed names the PC brings to them, when they aren't there yet, as replies went on with the scene and they or
+ * whoever they sent came on 1 of 20 replayed pages, and 8 once asked for by name (ticket 301). Never for a deed on someone with
+ * the PC, which the PC saw from where they were on 3 of 5 pages and on none asked for so. Undefined where no name does it, as the
+ * one it calls "she" may be there already, but not only for those the story knows: a visitor only her thread named, offered four
+ * times, never came.
+ */
+export function comingDoer(state: State, pcName: string, plan: string) {
+  if (!namesPc(plan, pcName)) return undefined;
+  const { doer, doerIn } = threadPeople(state);
+  // Its main part alone, never who "After Drem leaves," or "tells Wren that Drem will" names.
+  const deed = plan.replace(/^(?:After|As|Before|By the time|If|Once|Until|When|While)\b[^,]*, /u, "").split(" that ")[0]!;
+  // Up to its "will" or, with none, its first verb, as some stories' plans are all "Drem goes to Wren".
+  const verb = [/\bwill\b/u, /(?<![\p{L}'’])\p{Ll}+s\b/u].map((words) => deed.search(words)).find((at) => at >= 0) ?? 0;
+  const before = deed.slice(0, verb);
+  const known = doer(deed)
+    ?.filter((form) => before.endsWith(`${form} `))
+    .toSorted((one, other) => other.length - one.length)[0];
+  if (known) return doerIn(deed, state.scene.visibleCast) || nameForms(pcName).includes(known) ? undefined : known;
+  const name = before.match(OPENS)?.[1];
+  // Any name shared with someone there counts, as one the story doesn't know may be in view by half of theirs.
+  const there = [pcName, ...state.scene.visibleCast].flatMap(nameForms);
+  return name && !nameForms(name).some((form) => there.includes(form)) ? name : undefined;
+}
 
 /** Lets a plan given again in the same words, with a new hour, be offered again. */
 export const forgetOffer = (id: string, plan: string) => offered.get(id)?.delete(plan);

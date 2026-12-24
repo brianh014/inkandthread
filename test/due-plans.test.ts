@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
-import { duePlan, ON_PAGE_LIMIT, planOffered, replyBefore } from "../src/due-plans";
+import { comingDoer, duePlan, ON_PAGE_LIMIT, planOffered, replyBefore } from "../src/due-plans";
 import { planShown } from "../src/world-moves-on";
 import { saveStore } from "../src/save-store";
 import { settingsStore } from "../src/settings-store";
@@ -74,6 +74,43 @@ test("the plan brought on is one near the PC whose hour this reply reaches, neve
   expect(plan("At seven Drem will tell Mara.", 13, 6)).toBeUndefined();
 });
 
+test("a plan brings its doer to the PC only when they are elsewhere and its deed is on the PC", () => {
+  const fetches = "Drem will send a boy to fetch Wren.";
+  expect(comingDoer(state, "Wren", fetches)).toBe("Drem");
+  expect(comingDoer({ ...state, scene: { ...state.scene, visibleCast: ["Tamsin", "Drem"] } }, "Wren", fetches)).toBeUndefined();
+  // Not one on someone else, on the PC's thing, at their place alone, or by someone it doesn't name.
+  expect(comingDoer(state, "Wren", PLAN)).toBeUndefined();
+  expect(comingDoer(state, "Wren", "Drem will write Wren's name in his book.")).toBeUndefined();
+  expect(comingDoer(state, "Wren", "Drem will climb down into the gap.")).toBeUndefined();
+  expect(comingDoer(state, "Wren", "At seven she will hail Wren.")).toBeUndefined();
+  expect(comingDoer(state, "Wren", "Go to Drem and ask Wren if she will come.")).toBeUndefined();
+  // Someone only the plan names may come, as a visitor no one has met.
+  expect(comingDoer(state, "Wren", "Amos Rook will ask Wren about the drowning.")).toBe("Amos Rook");
+  expect(comingDoer(state, "Wren", "When the van comes over, Amos Rook will ask Wren about it.")).toBe("Amos Rook");
+  expect(comingDoer(state, "Wren", "Drem goes to Wren with the coin.")).toBe("Drem");
+  expect(comingDoer(state, "Wren", "Amos Rook drives over to ask Wren about the drowning.")).toBe("Amos Rook");
+  expect(comingDoer(state, "Wren", "The clerk from the Bureau asks Wren for her papers.")).toBeUndefined();
+  expect(comingDoer(state, "Wren", "After Ossery leaves, Drem asks Wren for the packet.")).toBe("Drem");
+  expect(comingDoer(state, "Wren", "Drem goes to Wren and tells her that Ossery will leave at dawn.")).toBe("Drem");
+  // But never in view by half of it, nor a half-read name, a testament, or who the deed is about.
+  const rook = { ...state, scene: { ...state.scene, visibleCast: ["Dr Rook"] } };
+  expect(comingDoer(rook, "Wren", "Amos Rook will ask Wren about the drowning.")).toBeUndefined();
+  for (const plan of [
+    "Tonight Amos Rook will ask Wren about it.",
+    "The clerk from the Bureau will ask Wren for her papers.",
+    "The solicitor means to read Old Hale's will to Wren.",
+    "At seven a messenger will tell Wren that Drem will sell the wells.",
+    "Once Drem has gone, Miss Wren will find the letter Wren hid.",
+  ])
+    expect(comingDoer(state, "Wren", plan)).toBeUndefined();
+  expect(comingDoer(state, "Wren", "At Salt Gate Drem will ask Wren for the packet.")).toBe("Drem");
+  // Nor the PC, or a place before someone with no name.
+  const lore = (title: string) => ({ title, keywords: [title], content: "", alwaysOn: false });
+  const known = { ...state, worldBible: [lore("Wren"), lore("Salt Gate")] };
+  expect(comingDoer(known, "Wren", "Once Drem has gone, Wren will hail the guard, and Wren will leave.")).toBeUndefined();
+  expect(comingDoer(known, "Wren", "At Salt Gate a messenger will hail Wren.")).toBeUndefined();
+});
+
 test("a plan is offered to one committed Turn, which a reply written again or a Revert takes back and no other", () => {
   planOffered("once", PLAN, 5);
   expect(duePlan("once", state, "Wren", 7)).toBeUndefined();
@@ -108,6 +145,21 @@ beforeEach(() => {
 });
 afterEach(() => folder.remove());
 
+test("a Turn whose due plan sends for the PC is asked to end with its doer, or whoever they send, reaching them", async () => {
+  const script = scriptedTextProvider(narration("The boy ran up."));
+  const app = startApp(join(folder.path, "Saves"), script.textProvider);
+  const { npcs, scene, storyTime } = state;
+  const opening = { npcs, scene, storyTime, plotThreads: [DREM], threadsPlan: { [DREM]: "Drem will send a boy to fetch Wren." }, threadsDue: { [DREM]: 19 } };
+  const id = saveStore(join(folder.path, "Saves")).create({ worldBrief: "A road", pc: { name: "Wren" }, opening });
+  expect((await app.post(`/saves/${id}/turns`, { input: "I walk to the gap." })).status).toBe(201);
+  const sent = script.prompts[0]!.map(({ content }) => content).join(" ");
+  expect(sent).toContain("Its hour has come, so answer the PC's move, then end this response with Drem, or whoever they send");
+  // The pace rules for that Turn don't forbid what it asks.
+  expect(sent).not.toContain("never end it with someone arriving");
+  expect(sent).not.toContain("never in place of it");
+  await app.stop();
+});
+
 test("the Turn whose hour a near plan comes in is asked to bring it on, and a plan it played goes", async () => {
   const script = scriptedTextProvider(
     narration("Drem wrenched free of the guards and thrust a sealed packet at Tamsin."),
@@ -133,6 +185,7 @@ test("the Turn whose hour a near plan comes in is asked to bring it on, and a pl
   const sent = (at: number) => script.prompts[at]!.map(({ content }) => content).join(" ");
   expect(sent(0)).toContain(`Happening now, unseen by the PC so far: ${JSON.stringify(state.threadsPlan[DREM])}`);
   expect(sent(0)).toContain("never in place of it");
+  expect(sent(0)).toContain("never end it with someone arriving");
   expect(sent(1)).not.toContain("Happening now, unseen by the PC");
   expect(saves.latestState(id).threadsPlan).toEqual({ [OSSERY]: state.threadsPlan[OSSERY]! });
   expect(log).toContain("Due plan offered {");

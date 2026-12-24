@@ -11,7 +11,7 @@ How to move: pick a Choice when it's what you'd really do and type your own move
 - **Slow burn.** Wants a relationship to build: notices small things, talks, takes time, and cares more about who people are than what happens next.
   - Played: 2026-12-22, romance.json, 30 Turns, every move typed, played by the main agent
 - **Cosy.** Plays gently and avoids danger: likes places, meals, small kindnesses and people's lives. Wants a story that stays worth reading with no fight in it.
-  - Played: none
+  - Played: 2026-12-24, island.json, 30 Turns, half of them typed, played by the main agent
 - **Impulsive.** Wants things to happen: picks the bold thing, speaks before thinking, never waits around, and gets bored fast.
   - Played: 2026-12-22, mystery.json, 30 Turns, every move typed, played by the main agent
 - **Ambitious.** Wants power, money or standing in this world, and makes plans over days to get it.

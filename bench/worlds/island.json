@@ -1,0 +1,197 @@
+{
+  "about": "A gentle world the app built itself, as a player would: the Modern Day theme, a World Brief of two sentences, and one Important Character added by Enhance. The real Narrator built the rest, with `bun bench build --idea bench/ideas/island.json`. For plays with no fight in them. actions holds the fixed words of the Rewrite, Edit and World Change the bench sends, general so they fit any world.",
+  "actions": {
+    "rewrite": "Slow down, and let the people present react to what just happened before anything new happens.",
+    "edit": "Somewhere out of sight, a dog began to bark and would not stop.",
+    "worldChange": "A hard storm is coming in and will break over the PC's part of the world within a day."
+  },
+  "genres": [],
+  "save": {
+    "title": "The Causeway Mail",
+    "theme": "Modern Day: The world as it is now, with today's technology, cities and everyday stakes.",
+    "artStyle": "Luminous Fluid Watercolor: Soft semi-translucent aesthetic characterized by delicate watery washes, soft-edge color bleeding, visible paper grain texture, expressive paint splatters, and vibrant pigment pooling along fine hand-drawn ink contours.",
+    "worldBrief": "A small tidal island in the north, joined to the mainland by a causeway that the sea covers twice a day. The PC has come to run its only post office for one winter, in a place where everybody knows everybody's business and says so little of it.",
+    "basedOn": "",
+    "startingHook": "The PC arrives on the last low tide of the evening, crossing the causeway to the island of Rennick Skerry with the tide already sliding over the road behind. The post office—a whitewashed building with a dead neon sign and a counter of brass grilles—is to be opened tomorrow for the first time in months. The only person waiting is Idris Wray, the retired boatman who has kept the key, and he hands it over without a word about why the last three postmistresses left.",
+    "pc": {
+      "name": "Maren Brackley",
+      "background": "Maren Brackley, thirty-one, grew up in a mainland port town where her father sorted mail and her mother ran the harbour chandlery. She took a postal apprenticeship at eighteen, spent five years behind a sorting frame, then moved into counter work and relief cover—a year in a city branch, two winters in a valley village where the bus ran twice a week. She is quick with names and faces, patient with the elderly, and privately a little nervous of silence; she fills rooms with small talk and then regrets it. She has never lived alone before this winter and has been quietly dreading it. Her habits are early rising, a thermos of tea kept by the till, and a stubborn refusal to admit she is cold. She fears the dark water more than she lets on, and has never learned to swim properly.",
+      "physicalTraits": "Female, early thirties, slim and sturdy-framed, pale freckled skin, dark brown hair cut short and often windblown, grey-green eyes, a small scar through one eyebrow."
+    },
+    "importantCharacters": [
+      {
+        "name": "Idris Wray",
+        "description": "Idris Wray is a wiry man in his late seventies, weathered to the colour of driftwood, who spent fifty years ferrying people and post across the sound before his back and the island's dwindling traffic retired him together. He keeps the key to the post office in his coat like something he has not quite forgiven, and he measures the tide from habit, not love. He speaks rarely and never answers a question twice, but he notices everything, and he is the one person on Rennick Skerry who will tell Maren the truth if she asks the right way.",
+        "onCover": true
+      }
+    ]
+  },
+  "opening": {
+    "chapterReady": false,
+    "chapters": [],
+    "dead": [],
+    "directorsNotes": [],
+    "era": "",
+    "inventory": {
+      "wearing": ["Wool overcoat", "padded waterproof jacket", "thick socks", "walking boots", "knitted scarf"],
+      "carrying": ["canvas satchel", "thermos flask", "pocket notebook", "pen", "post office keyring"]
+    },
+    "looseEnds": [],
+    "looseEndsDay": {},
+    "npcKnows": {},
+    "npcParts": {},
+    "npcs": [],
+    "pcAppearance": "",
+    "pcKnown": {
+      "facts": [],
+      "npcs": []
+    },
+    "plotThreads": [
+      "The Unnamed Fever: Mrs Orrin and Tomas Carrow are wasting away from a cough that the mainland doctor calls a virus and the Long Table knows comes from the bad bore at the Cull; Idris Wray has the water test results in his coat pocket and cannot bring himself to show them. Whoever gets Maren to notice the difference between the tap water and the bottled water the Long Table drinks will force the island to choose between its silence and its old people.",
+      "The Mail Run: The sealed postal pouch that passes through the post office twice a week is not postal business—it carries clinic medicine and cash for the island's unlicensed health fund, and Vigo Traynor has been skimming from it. Colm Penhallow is counting paracetamol sales to find out who is spreading the sickness, unaware that Sena's brother is on the list; Vigo is leaving anonymous notes in the pigeonholes because he wants out. The postmistress is expected not to ask, and Bethan Carrow's last note is still behind the brass grille.",
+      "The Body on the Steps: Two years ago a mainland courier was found drowned at the Low Water Steps and the death was recorded as accidental; the Long Table decided not to report the argument that preceded it. Dr Orrin Vawle signed the certificate without questions, and the man's sister, a mainland journalist named Kestrel Vellacott, has been quietly asking about Rennick Skerry since the autumn. She will cross the causeway before the winter is out if someone gives her a reason.",
+      "Agnes Vawle's Ledger: Agnes, the first postmistress, lives in a bedsit in Carrow Ness with a locked box of ledgers that record every pound that passed through the mail run and where it actually went. She left because the Long Table would not act against Vigo, and she has been waiting for someone to ask her the right question. Tilda Moyle, the second postmistress, has a notebook of names and a phone number she has given to only one person.",
+      "The Cull Tunnel and the Long Table's Split: The quarry tunnel behind the padlocked gate has been the island's true harbour since the 1970s, and the Long Table—three old family heads and Idris Wray—has kept it hidden for the island's benefit. But Vigo Traynor is no longer trusted, Colm Penhallow is asking questions about the remedy sales, and the locked gate at the top of the Cull is the one place on the island where the Long Table's authority is visible. Whoever opens that gate forces the island to decide what it is willing to risk for the mail run."
+    ],
+    "recentSummary": "",
+    "scene": {
+      "location": "",
+      "visibleCast": []
+    },
+    "sceneMemories": [],
+    "status": {
+      "health": "unhurt",
+      "injuries": [],
+      "conditions": []
+    },
+    "storyTime": {
+      "day": 1,
+      "date": "17th of January, 143 CR",
+      "timeOfDay": "late afternoon, at low water"
+    },
+    "summary": "",
+    "summaryReplies": 0,
+    "threadParts": {},
+    "threadUnknowing": {},
+    "threadsDue": {},
+    "threadsNow": {},
+    "threadsPlan": {},
+    "threadsQuestion": {},
+    "tone": "",
+    "worldBible": [
+      {
+        "title": "Idris Wray, the Boatman",
+        "keywords": ["Idris", "Wray", "boatman", "old boatman", "ferryman", "the man with the key", "harbour", "driftwood"],
+        "content": "Idris Wray is a wiry man in his late seventies, weathered to the colour of driftwood, with pale eyes that never quite settle on a face but miss nothing in a room. He ran the passenger ferry across the sound for fifty years, until his back gave out and the island's traffic thinned to a trickle; now he keeps the post office key in his coat pocket and measures the tide from habit, not love. He speaks rarely, answers a question once and not twice, and is the only person on Rennick Skerry who will tell a stranger the truth if the stranger asks in the right way. He drinks one pint of dark ale at The Oystercatcher every evening at half past seven, and sits where he can see the causeway.",
+        "alwaysOn": false,
+        "hidden": "Idris knows why the last three postmistresses left: the first, Agnes Vawle, was his own sister, and she left because she found that the money the mail run brought in for the clinic was being skimmed by Vigo Traynor, and the Long Table would not act against him. The second, Tilda Moyle, was frightened off by threats from Vigo's side of that network; the third, Bethan Carrow, left in the night three months ago after Vigo threatened her directly. Idris did not stop any of them leaving, and he is ashamed of that. He will tell Maren everything if she notices that the post office key on her ring is the old ferry key, and asks him why a headman's key still turns in the east door."
+      },
+      {
+        "title": "The Post Office",
+        "keywords": ["post office", "whitewashed building", "neon sign", "brass grilles", "the counter", "sorting frame", "mail room", "the key"],
+        "content": "The island's only post office stands at the head of the Low Water Steps, a long, low whitewashed building with a dead neon sign reading POST OFFICE in peeling red letters. Inside: a counter of brass grilles, a wall of pigeonholes with names on yellowing labels, a paraffin heater, a back room with a sorting frame and an old casement window that opens onto the Green. The last postmistress, Bethan Carrow, left three months ago in the night, and the island has collected its post from the mainland depot since. The building is heated and aired by Idris Wray once a week. The post office key Maren carries is a heavy brass heading key; the faded label on it reads 'Ferry Office, East Door'.",
+        "alwaysOn": false,
+        "hidden": "The high brass grille above the counter hides a horizontal slot that opens into a void between the walls—old smuggling space from the herring days. It still works. The previous postmistresses used it, and one of them used it for the mail run; Bethan Carrow left the sheet of names and route timings behind the filing cabinet, where a careful searcher will find it. The post office also has a landline that connects to the mainland depot at Carrow Ness, which is not listed in any directory."
+      },
+      {
+        "title": "The Causeway",
+        "keywords": ["causeway", "tide", "low tide", "high tide", "flooding", "the road", "crossing", "the sea covers", "the sound"],
+        "content": "The causeway is a stone and concrete road that runs from the mainland at Carrow Ness to Rennick Skerry, passable for roughly three hours either side of low water. The tide charts are printed on the back of Colm's Provisions receipts; the causeway lights go amber when the water is on the road. Traffic is one car wide with passing places. The lowest stretch, called the Saddle, floods first and drains last, and the locals call it 'the Paps' or simply 'the dip'. After a storm, the causeway can stay closed for a day or more, and the island's supplies come in by boat or not at all. The tide house at Carrow Ness has a clock that rings a bell two hours before the flood and again one hour before.",
+        "alwaysOn": false,
+        "hidden": "The tide table published at Carrow Ness is three minutes slow, deliberately, because the lifeboat launch at the mainland depends on it, and they have never corrected it. More importantly, the causeway has a second, older route: a line of stone stepping posts along the eastern edge, known only to the old families, that can be walked at half-tide. The stepping posts are not maintained and the sea has claimed two."
+      },
+      {
+        "title": "Rennick Skerry",
+        "keywords": ["island", "skerry", "Rennick", "the island", "twenty-eight households", "the community", "winter population"],
+        "content": "Rennick Skerry is a low, green island perhaps two miles long and less than a mile wide, with a spine of grey rock, scattered stone and whitewashed cottages, and a handful of sheep that belong to no one in particular. Twenty-eight households are occupied in winter; the number nearly doubles in summer. The island has a church (St Anselm's, roof leaking), a pub (The Oystercatcher), a shop (Colm's Provisions), a post office, and a community hall that doubles as a doctor's surgery once a fortnight. The main industries are fishing, small-scale tourism, a quarry that closed in the 1960s, and the post office itself, which is technically still a branch of the Carrow Ness Post Office on the mainland.",
+        "alwaysOn": false,
+        "hidden": "The island has an informal council—three of the oldest family heads, plus Idris Wray—called the Long Table, which meets in the back of The Oystercatcher and settles disputes before they reach the mainland. The Long Table has a standing agreement with the Quarry Board about the old quarry workings: nobody goes past the gate at the top of the Cull, and the gate is kept locked. What is behind the gate is not ore. It is a network of tunnels used since the 1970s as a holding and transit point for goods that never passed through customs."
+      },
+      {
+        "title": "The Cull",
+        "keywords": ["Cull", "quarry", "quarry gate", "the Cull", "old workings", "mine", "tunnels", "the gate at the top"],
+        "content": "The Cull is the island's northern high ground, a rocky ridge with the old quarry on its eastern face. The quarry closed in 1969 after a collapse took two men, and the gate at the top of the Cull road has been locked since. Island children are told the ground is unsafe. The gannets nest on the seaward cliffs, and the northern light is best there, so walkers sometimes go as far as the gate and no further. The gate is a galvanised steel five-bar with a padlock the size of a fist.",
+        "alwaysOn": false,
+        "hidden": "The quarry's lower tunnel still opens onto the sea at the north cove, below the cliffs, concealed by a rockfall that can be pushed aside by one strong person from the inside. The Long Table uses this tunnel to land goods at night—fuel, tobacco, and more lately, methadone ampoules and cash for the mainland clinic—without passing through the causeway. The padlock is changed monthly; Idris Wray is one of three people who know the current one."
+      },
+      {
+        "title": "Colm's Provisions",
+        "keywords": ["Colm", "shop", "provisions", "grocery", "the shop", "reception", "parcel collection", "Colm Penhallow"],
+        "content": "Colm's Provisions is the island's only shop, a low stone building with a corrugated roof and a hand-painted sign, run by Colm Penhallow and his daughter-in-law, Sena. It sells everything from paraffin to paracetamol, takes deliveries by causeway, and has the only cash machine on the island (often out of order). The shop is also where the post office redirects parcels, and where the tide chart is pinned up by the door. Colm is a broad, slow-speaking man in his sixties with a bald head and a habit of answering questions with prices. Sena does the books and is quicker.",
+        "alwaysOn": false,
+        "hidden": "The shop's till drawer has a false bottom. Inside it, Colm keeps a list of every islander who has bought more than two boxes of paracetamol or cold-and-flu remedy in a fortnight, because the sickness no one names has a market, and Colm is trying to work out who is spreading it. He has not told Sena why he counts the remedies, because Sena's brother is on that list."
+      },
+      {
+        "title": "The Oystercatcher",
+        "keywords": ["Oystercatcher", "pub", "pub back room", "Long Table", "pint", "the bar", "drinking"],
+        "content": "The Oystercatcher is a whitewashed pub on the Green, with a slate roof, a coal fire, and a single bar with three hand pumps and a lager tap that is cleaned more often than it is used. The landlord is a quiet, big-handed man named Vigo Traynor, who took over from his mother eight years ago and has never said where he was before that. The pub's back room has a long oak table and no windows, and the door is kept shut. The pub is where the island gathers on Friday nights, and where Idris Wray takes his one dark ale at half past seven.",
+        "alwaysOn": false,
+        "hidden": "Vigo Traynor is not from the island; he arrived after the quarry collapse's fortieth anniversary, and the Long Table voted him in on the strength of a vote Idris Wray did not attend. Vigo keeps a ledger of the tunnel transit in the drainpipe behind the pub, and he has begun skimming from the cash that comes through for the clinic, which is why the Long Table is uneasy. He is also the one who has been leaving the anonymous notes in the post office pigeonholes—not threats, but warnings, because he wants out and cannot leave without being caught."
+      },
+      {
+        "title": "Marrow Fever",
+        "keywords": ["sickness", "fever", "marrow fever", "illness", "cough", "the sickness", "nobody names", "Clinic"],
+        "content": "Since late autumn a slow, wasting illness has been going round the island—a dry cough, night sweats, aching joints, and a fatigue that lingers for weeks. Two of the oldest residents, Mrs Orrin and old Tomas Carrow, have been unwell since October. Nobody calls it by a name; the doctor comes from the mainland once a fortnight and says 'a nasty virus' and writes prescriptions for paracetamol. The island's habit is not to discuss it, and to cross the road rather than ask after a neighbour's health. The clinic is the fortnightly surgery in the community hall.",
+        "alwaysOn": false,
+        "hidden": "The illness is not a virus. It is a slow-building reaction to something in the island's private water supply—the bore at the Cull, which was never properly capped after the quarry closed and has been drawing from a seam contaminated with old quarry runoff. The Long Table knows the bore is bad; they have been bringing in bottled water for themselves since the summer and letting the rest of the island drink from the tap. Mrs Orrin is Idris Wray's cousin; she asked him to test the water in September, and he has not told anyone the result."
+      },
+      {
+        "title": "Agnes Vawle, the First Postmistress",
+        "keywords": ["Agnes", "Vawle", "first postmistress", "Bethan", "last postmistress", "Carrow", "previous postmistress", "the women who left"],
+        "content": "Three postmistresses came to Rennick Skerry before Maren. Agnes Vawle, Idris's sister, ran the post office for eleven years, from 2012 until the spring of 2023, and left for the mainland after a row with the Long Table that nobody will describe. The second, a young woman from the south named Tilda Moyle, lasted only five months, from the summer to the autumn of 2023, and left in the night. The third, Bethan Carrow, managed a year and a half before she too left without notice, three months ago. Islanders speak of them in the same tone they use for weather: it happened, it passed, it is not discussed.",
+        "alwaysOn": false,
+        "hidden": "Agnes Vawle is alive and lives in Carrow Ness, on the mainland, where she keeps a bedsit and a locked box of ledgers. She did not leave because of the mail run itself—she left because she found out where the money for the clinic was actually going (not to the clinic, but to Vigo Traynor's pocket), and the Long Table would not act. Tilda Moyle is now working as a postal clerk in a mainland city, and she can be reached by phone; she has a notebook of names and a phone number she has given to only one person. Bethan Carrow is Vigo Traynor's cousin by marriage, and she left in the night because Vigo threatened her; before she went she left a single note for whoever came next, tucked into the high brass grille, and she has been writing to the island since through Orrin Penhallow at Carrow Ness. The notes that appear in the pigeonholes are Vigo's, not hers."
+      },
+      {
+        "title": "The Postal Service & the Mail Run",
+        "keywords": ["mail", "postal service", "the post", "deliveries", "mainland depot", "Carrow Ness", "sorting", "relief cover", "postal apprenticeship"],
+        "content": "Rennick Skerry's post office is a sub-branch of the Carrow Ness Post Office on the mainland. Mail comes over the causeway at low water on a small van, and is sorted on the island and delivered by the postmistress on foot, or by wheelbarrow, to the twenty-eight households. The post office also handles parcels, pays out pensions and benefits on Thursdays, and sells stamps and tide tables. The mainland depot at Carrow Ness is the nearest thing to a town—a harbour, a Co-op, a chip shop, and a post office that serves five islands and the coast road. The winter postmistress post is hard to fill: one person, alone, for six months of shortening days.",
+        "alwaysOn": false,
+        "hidden": "The postal service has a second, unofficial duty on Rennick Skerry: the mail run. Twice a week, a sealed postal pouch comes over with the regular mail and is left in the post office safe; it is collected later the same day by someone from the Long Table, and it contains cash and medical supplies for the clinic that the official health service will not fund. While the post office has been shut this winter the pouch has come up through the tunnel at the Cull with the rest of the Long Table's goods instead, and the safe has stayed empty. This is the lie everyone tells: that the post is only the post. The current arrangement is that the postmistress does not open the pouch, does not ask, and keeps the post office open on the same days. Agnes Vawle did it for eleven years. Bethan Carrow stopped doing it."
+      },
+      {
+        "title": "Carrow Ness",
+        "keywords": ["Carrow Ness", "mainland", "depot", "the harbour", "tide house", "Co-op", "the coast road", "the town"],
+        "content": "Carrow Ness is the mainland village at the far end of the causeway: a harbour with a stone breakwater, a lifeboat station, the tide house with its bell clock, a Co-op with a post office counter at the back, a chip shop, and a road that runs south to the towns. Most islanders have a cousin or a retired relative in Carrow Ness, and the village knows Rennick Skerry's business as well as the island does, though with less courtesy. The post depot for the island is the back room of the Co-op, where the mail van is loaded at 7 a.m. on the days the tide allows.",
+        "alwaysOn": false,
+        "hidden": "The Carrow Ness postmaster, a tired man named Orrin Penhallow (a cousin of Colm), has been falsifying the island's postal returns for years—recording mail runs that never happened and supplies that never arrived—because the Long Table pays him a small retainer. He keeps the real figures in a green ledger under the counter. He is also the one who warned Agnes Vawle to leave, and he has been writing to Bethan Carrow since she left."
+      },
+      {
+        "title": "St Anselm's and the Community Hall",
+        "keywords": ["church", "St Anselm's", "chapel", "roof", "community hall", "clinic", "surgery", "doctor", "fortnightly"],
+        "content": "St Anselm's is the island's church, a squat stone building with a leaking roof and a bell that is rung only at funerals. The vicar is shared with two other islands and comes once a month; the rest of the time the church is unlocked and empty. The community hall, next door, is a 1950s prefab with a stage, a tea urn, and a folding table that serves as the doctor's desk on alternate Thursdays. The fortnightly clinic is the island's only medical provision: a mainland GP, Dr Orrin Vawle (no relation to Idris), who drives over at low water and sees patients in the hall. Prescriptions are filled in Carrow Ness or sent over from the mainland.",
+        "alwaysOn": false,
+        "hidden": "The church roof has been leaking for four years because the island's fabric fund was quietly diverted by the Long Table to pay for the clinic's unlicensed supplies. Dr Orrin Vawle knows about the diversion and has always signed off on the prescriptions without asking where the drugs came from. He is also the island's coroner for minor matters, and he was the one who signed the death certificate for the body found on the Low Water Steps two years ago."
+      },
+      {
+        "title": "The Low Water Steps and the Green",
+        "keywords": ["Low Water Steps", "the Steps", "harbour steps", "the Green", "the village", "the noticeboard", "village green"],
+        "content": "The Low Water Steps are a flight of worn stone steps that lead down from the post office to the water at half-tide, where the island's small boats are moored. At low water, the steps are dry and the slipway is passable; at high water, the bottom six steps are under. The Green is the island's small triangular village green, with a bench, a noticeboard, and a leaning flagpole. The noticeboard is where island notices go: bin collections, ferry times, and the occasional handwritten note that someone has put up and someone else has taken down. The Green is the centre of the island's social life, such as it is.",
+        "alwaysOn": false,
+        "hidden": "The Low Water Steps are where the body of a mainland man was found two years ago, washed up after a night of high water. The death was recorded as accidental drowning. He was a courier for the mail run who had tried to take a cut for himself, and the Long Table decided, in the back room of the Oystercatcher, not to report the argument that preceded his fall. The steps were also the old drop for the sealed postal pouch—under the third step from the bottom, wrapped in a tarpaulin—in the years before the mail run moved inside the post office."
+      },
+      {
+        "title": "Calendar",
+        "keywords": ["calendar", "date", "day"],
+        "content": "The island keeps two calendars at once: the ordinary northern year of months and days, and the tide table, which governs everything from mail delivery to the shop's opening hours. People date letters by the day of the month and the month's name (January, February, and so on, as on the mainland), but they say 'before the spring tide' or 'two low waters past' as readily as any date, and the tide chart by the post office door is followed more closely than any calendar. Years are counted from the founding of the Carrow Ness post office, 1883, so the present year is 143 CR.",
+        "alwaysOn": true
+      },
+      {
+        "title": "Naming",
+        "keywords": ["name", "names", "naming"],
+        "content": "People here take surnames from occupations, places and inherited island names—Wray, Vawle, Carrow, Penhallow, Traynor, Orrin—and are called by them, or by given names, in a clipped, salt-worn northern way that rounds off the ends of words. Places carry Old Norse and Cornish roots: skerry, sound, ness, cove, and the plainest names for the plainest things—the Long Field, the Low Water Steps, the Cull, the Green.",
+        "alwaysOn": true
+      }
+    ],
+    "worldBrief": "A small tidal island in the north, joined to the mainland by a causeway that the sea covers twice a day. The PC has come to run its only post office for one winter, in a place where everybody knows everybody's business and says so little of it.",
+    "worldRules": [
+      "Theme and tone: Modern day, northern, grounded and quietly uneasy—today's technology and everyday stakes, small-town intimacy, and a community that says little.",
+      "Rennick Skerry is a real, contemporary island off the north coast; there is no magic, no supernatural, and no conspiracy beyond what a small group of people can agree to keep quiet.",
+      "The causeway is passable only around low water; the tide covers the road twice a day, and no one can cross when the sea is on it.",
+      "Mobile signal is unreliable on the island and vanishes in bad weather; the landline in the post office works, but is not listed.",
+      "The winter population of Rennick Skerry is twenty-eight households; everybody knows everybody's business, and the island's habit is to say as little about it as possible.",
+      "Maren Brackley is the new relief postmistress, arrived from the mainland for one winter; she is the player character, and the island's routines and secrets bend to accommodate her, not the other way round.",
+      "No one from outside the island has special knowledge of its affairs; secrets are revealed only through patient observation, gossip, and the right questions asked in the right way."
+    ]
+  }
+}

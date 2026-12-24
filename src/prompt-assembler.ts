@@ -803,7 +803,7 @@ Happening now, unseen by the PC so far: ${JSON.stringify(duePlan)} ${
 }${
   readsPage(input, recent.findLast(({ role }) => role === "narrator")?.text ?? "")
     ? `
-The PC reads or hears read something written in this response. Give its words on a line of their own under what it is, as [Note on the door]: “its words”, the lines that matter most if it is long and the same words if it was read before, as far as the PC can make them out, and not past what a failed Check or anyone stopping them allows.`
+The PC reads or hears read something written in this response. Give its words on a line of their own under what it is, as [Note on the door]: “its words”, the lines that matter most if it is long and the same words if it was read before, as far as the PC can make them out.`
     : ""
 }${
   directions.length > 0

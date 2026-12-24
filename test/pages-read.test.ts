@@ -12,6 +12,7 @@ test("a move has the PC read a page by what it names, or by what the reply befor
     "Read the folded sheet aloud to the woman and ask her who copies them.",
     "I go up to the board and read the whole page to myself.",
     "I'll ask Idris to read out what the paper says.",
+    "And I read the corner out loud, into the room, every word that's on it.",
   ])
     expect(readsPage(move, "")).toBe(true);
   expect(readsPage("I'll read it out, then ask whose mark that is.", "The runner lays the packet across his palms.")).toBe(true);

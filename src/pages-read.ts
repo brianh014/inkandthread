@@ -4,7 +4,7 @@
 const PAGE =
   "letters?|notes?|packets?|sheets?|pages?|leaf|leaves|envelopes?|papers?|notices?|messages?|slips?|cards?|inscriptions?|telegrams?|reports?|scrolls?|registers?|ledgers?|journals?|diary|diaries|decrees?|contracts?|lists?|rolls?|entry|entries|daybooks?|notebooks?|parchments?";
 const READ = "(?<!(?:['’]ve|\\bhave|\\bhas|\\bhad|\\bhaving|\\balready|\\bnever|\\bnot|n['’]t|\\bbe|\\bbeen|\\bis|\\bwas) )\\bread(?:s|ing)?";
-const READS_PAGE = new RegExp(`${READ}\\b[^.?!]{0,60}?\\b(?:${PAGE}|books?|boards?|labels?|clauses?|names?|address(?:es)?)\\b`, "iu");
+const READS_PAGE = new RegExp(`${READ}\\b[^.?!]{0,60}?\\b(?:${PAGE}|books?|boards?|labels?|clauses?|names?|words?|address(?:es)?)\\b`, "iu");
 const OPENS_PAGE =
   /\b(?:open|unfold|unroll|unseal|break|slit|cut) (?:[\p{L}'’-]+ ){0,3}(?:letters?|notes?|packets?|envelopes?|scrolls?|telegrams?|seals?|sheets?)\b/iu;
 // "I read it" names nothing, so it is whatever this move or the reply before tells of.

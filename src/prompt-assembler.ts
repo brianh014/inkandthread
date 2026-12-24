@@ -663,9 +663,6 @@ export function assembleTurn({
     now: threadsNow[truth] ?? "",
     ...(threadsPlan[truth] && { plan: threadsPlan[truth], ...planBy(threadsDue[truth]) }),
   }));
-  // A visitor's name came with the offer, and one the PC had never met spoke under it before anyone gave it.
-  const met = comingDoer && pcKnown.npcs.some((name) => nameForms(name).some((form) => nameForms(comingDoer).includes(form)));
-  const stranger = comingDoer && !met ? ` The PC doesn't know ${comingDoer}, so they go by how they look until someone gives their name.` : "";
   const recent = messageWindow(messages, sceneMemories, memoryStart, windowMessages);
   const said = [input, recent.findLast(({ role }) => role === "narrator")?.text ?? ""].join("\n");
   const npcKnows = knowsOfPresent({ ...currentState, npcKnows: allKnows }, said);
@@ -713,6 +710,9 @@ export function assembleTurn({
   // line, so an entry's own break can't split it.
   const loreLine = ({ title, content, hidden }: LoreEntry) =>
     `- ${JSON.stringify(title)}${hidden ? " (marked secret)" : ""}: ${content.replace(/\s*\n\s*/g, " ")}`;
+  // A visitor's name came with the offer, and one the PC had never met spoke under it before anyone gave it.
+  const met = comingDoer && pcKnown.npcs.some((name) => nameForms(name).some((form) => nameForms(comingDoer).includes(form)));
+  const stranger = comingDoer && !met ? ` The PC doesn't know ${comingDoer}, so they go by how they look until someone gives their name.` : "";
   const view: View = {
     lore: Object.fromEntries(activeEntries.map((entry) => [entry.title, loreLine(entry)])),
     npcs: Object.fromEntries(lookedNpcs.map((npc) => [npc.name, Object.keys(npc).length > 1 ? JSON.stringify(npc) : ""])),

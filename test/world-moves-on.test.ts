@@ -1146,6 +1146,29 @@ const planned = (due: number, plan = "The thief will rob the library stacks for 
   });
 const hoursOn = (hours: number, time: string) => ({ op: "set_story_time", days_passed: 0, hours_passed: hours, time_of_day: time, date: null });
 
+test("a move after days away is told last how long ago each now was written, and one after hours isn't", async () => {
+  const told = play(
+    narration("Ash is away a week.", { op: "set_story_time", days_passed: 7, hours_passed: null, time_of_day: "morning", date: "8th of Thaw" }),
+    moved(change(THIEF, "The thief has sold half the ledger, a page a day.")),
+    narration("Ash waits.", hoursOn(4, "noon")),
+    moved(change(THIEF, "The thief counts the coin.")),
+    narration("Ash waits on."),
+  );
+  const id = planned(11);
+
+  const log = await logOf(async () => {
+    expect((await turn(id, "I stay away a week.")).ok).toBe(true);
+    expect((await turn(id, "I wait.")).ok).toBe(true);
+    expect((await turn(id, "I wait on.")).ok).toBe(true);
+  }, "info");
+
+  const last = (at: number) => told.prompts[at]!.at(-1)!;
+  expect(last(1).role).toBe("system");
+  expect(last(1).content).toContain("7 days or more have passed since the now of T1 was written.");
+  expect(last(3).role).toBe("user");
+  expect(log).toContain('"daysOld":1');
+});
+
 test("a move is told the hours its plans should fall due within, and one set later stands but is counted", async () => {
   expect([undefined, 0.05, 0.25, 6].map((pace) => planWithinHours(pace))).toEqual([0.5, 0.5, 1.25, 12]);
   const told = play(

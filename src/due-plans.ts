@@ -112,13 +112,14 @@ export const namesPc = (plan: string, pcName: string) =>
   pcName !== "" && names(plan.replace(PURPOSE, "").replace(/\p{Lu}\p{L}*(?: \p{Lu}\p{L}*)*['’]s?(?!\p{L})/gu, ""), pcName);
 
 /**
- * Who a plan brings to the PC, when they aren't with them and its deed names the PC or someone who is: 13 of 111 such offers had
- * their doer in view by the next Turn, as the reply went on with the scene (ticket 301). Undefined where no known name does it, as
- * the one it calls "she" may be there already.
+ * Who a plan whose deed names the PC brings to them, when they aren't there yet, as replies went on with the scene and they or
+ * whoever they sent came on 1 of 20 replayed pages, and 8 once asked for by name (ticket 301). Never for a deed on someone with
+ * the PC, which the PC saw from where they were on 3 of 5 pages and on none asked for so. Undefined where no known name does it,
+ * as the one it calls "she" may be there already.
  */
 export function comingDoer(state: State, pcName: string, plan: string) {
   const { doer, doerIn } = threadPeople(state);
-  if (doerIn(plan, state.scene.visibleCast) || ![pcName, ...state.scene.visibleCast].some((person) => namesPc(plan, person))) return undefined;
+  if (doerIn(plan, state.scene.visibleCast) || !namesPc(plan, pcName)) return undefined;
   const name = doer(plan)
     ?.filter((form) => wholeWord(form, "u").test(plan))
     .toSorted((one, other) => other.length - one.length)[0];

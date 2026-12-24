@@ -10,7 +10,7 @@ import { logOf, narration, scriptedTextProvider, startApp, tempFolder } from "./
 
 const DREM = "The wells mean to buy Tamsin.";
 const OSSERY = "Ossery cut the skins.";
-const PLAN = "At seven Drem will thrust the sealed packet at Tamsin.";
+const PLAN = "At seven Drem will thrust the sealed packet into Tamsin's hand.";
 const at = (hours: number) => ({ day: 1, date: "1st of Thaw", timeOfDay: "evening", hours });
 const state: State = {
   ...openingState,
@@ -74,11 +74,12 @@ test("the plan brought on is one near the PC whose hour this reply reaches, neve
   expect(plan("At seven Drem will tell Mara.", 13, 6)).toBeUndefined();
 });
 
-test("a plan brings its doer to the PC only when they are elsewhere and its deed is on the PC or someone with them", () => {
-  expect(comingDoer(state, "Wren", PLAN)).toBe("Drem");
-  expect(comingDoer(state, "Wren", "Drem will send a boy to fetch Wren.")).toBe("Drem");
-  expect(comingDoer({ ...state, scene: { ...state.scene, visibleCast: ["Tamsin", "Drem"] } }, "Wren", PLAN)).toBeUndefined();
-  // Not one on someone's thing, at their place alone, or by someone it doesn't name.
+test("a plan brings its doer to the PC only when they are elsewhere and its deed is on the PC", () => {
+  const fetches = "Drem will send a boy to fetch Wren.";
+  expect(comingDoer(state, "Wren", fetches)).toBe("Drem");
+  expect(comingDoer({ ...state, scene: { ...state.scene, visibleCast: ["Tamsin", "Drem"] } }, "Wren", fetches)).toBeUndefined();
+  // Not one on someone else, on the PC's thing, at their place alone, or by someone it doesn't name.
+  expect(comingDoer(state, "Wren", PLAN)).toBeUndefined();
   expect(comingDoer(state, "Wren", "Drem will write Wren's name in his book.")).toBeUndefined();
   expect(comingDoer(state, "Wren", "Drem will climb down into the gap.")).toBeUndefined();
   expect(comingDoer(state, "Wren", "At seven she will hail Wren.")).toBeUndefined();
@@ -120,6 +121,19 @@ beforeEach(() => {
 });
 afterEach(() => folder.remove());
 
+test("a Turn whose due plan sends for the PC is asked to end with its doer, or whoever they send, reaching them", async () => {
+  const script = scriptedTextProvider(narration("The boy ran up."));
+  const app = startApp(join(folder.path, "Saves"), script.textProvider);
+  const { npcs, scene, storyTime } = state;
+  const opening = { npcs, scene, storyTime, plotThreads: [DREM], threadsPlan: { [DREM]: "Drem will send a boy to fetch Wren." }, threadsDue: { [DREM]: 19 } };
+  const id = saveStore(join(folder.path, "Saves")).create({ worldBrief: "A road", pc: { name: "Wren" }, opening });
+  expect((await app.post(`/saves/${id}/turns`, { input: "I walk to the gap." })).status).toBe(201);
+  const sent = script.prompts[0]!.map(({ content }) => content).join(" ");
+  expect(sent).toContain("Drem isn't with the PC. Answer the PC's move, then end this response with Drem, or whoever they send");
+  expect(sent).not.toContain("never in place of it");
+  await app.stop();
+});
+
 test("the Turn whose hour a near plan comes in is asked to bring it on, and a plan it played goes", async () => {
   const script = scriptedTextProvider(
     narration("Drem wrenched free of the guards and thrust a sealed packet at Tamsin."),
@@ -144,7 +158,7 @@ test("the Turn whose hour a near plan comes in is asked to bring it on, and a pl
 
   const sent = (at: number) => script.prompts[at]!.map(({ content }) => content).join(" ");
   expect(sent(0)).toContain(`Happening now, unseen by the PC so far: ${JSON.stringify(state.threadsPlan[DREM])}`);
-  expect(sent(0)).toContain("Drem isn't with the PC. Answer the PC's move, then end this response with Drem");
+  expect(sent(0)).toContain("never in place of it");
   expect(sent(1)).not.toContain("Happening now, unseen by the PC");
   expect(saves.latestState(id).threadsPlan).toEqual({ [OSSERY]: state.threadsPlan[OSSERY]! });
   expect(log).toContain("Due plan offered {");

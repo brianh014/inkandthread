@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
-import { duePlan, planOffered, replyBefore } from "../src/due-plans";
+import { duePlan, ON_PAGE_LIMIT, planOffered, replyBefore } from "../src/due-plans";
 import { planShown } from "../src/world-moves-on";
 import { saveStore } from "../src/save-store";
+import { settingsStore } from "../src/settings-store";
 import { openingState, type State } from "../src/state-applier";
+import type { TextProvider } from "../src/turn-engine";
 import { logOf, narration, scriptedTextProvider, startApp, tempFolder } from "./support";
 
 const DREM = "The wells mean to buy Tamsin.";
@@ -135,5 +137,76 @@ test("the Turn whose hour a near plan comes in is asked to bring it on, and a pl
   expect(saves.latestState(id).threadsPlan).toEqual({ [OSSERY]: state.threadsPlan[OSSERY]! });
   expect(log).toContain("Due plan offered {");
   expect(log).toContain('"planOffered":1,"plansShown":1');
+  await app.stop();
+});
+
+const TOLD = "Drem wrenched free of the guards and thrust a sealed packet at Tamsin.";
+const UNTOLD = "A stranger leaves something pale in her palm and is gone.";
+test.each([
+  ["says a page telling the plan in its own words doesn't show it, so it stays", TOLD, '{"shown":false}', false, '"planJudge":"scribe","wordsDiffer":1'],
+  ["says a page with none of the plan's words shows it, so it goes", UNTOLD, '{"shown":true}', true, '"planJudge":"scribe","wordsDiffer":1'],
+  ["fails, so the plan's words decide", TOLD, "no idea", true, '"planJudge":"words"'],
+  ["is late, so the plan's words decide", UNTOLD, "late", false, '"planJudge":"words"'],
+])("the Scribe %s", async (_, page, answer, gone, logged) => {
+  const limit = ON_PAGE_LIMIT.ms;
+  if (answer === "late") ON_PAGE_LIMIT.ms = 20;
+  // The check is skipped with no model to ask.
+  settingsStore(join(folder.path, "settings.json")).update({ textModel: "narrator/model" });
+  const asked: string[] = [];
+  const scribe: TextProvider = async (prompt, { call, signal, thinkingOff }) => {
+    if (call !== "planShown") return "{}";
+    asked.push(prompt.at(-1)!.content);
+    expect(thinkingOff).toBe(true);
+    if (answer !== "late") return answer;
+    return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+  };
+  const app = startApp(
+    join(folder.path, "Saves"),
+    scriptedTextProvider(narration(page)).textProvider,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    scribe,
+  );
+  const saves = saveStore(join(folder.path, "Saves"));
+  const { npcs, plotThreads, threadsPlan, threadsDue, scene, storyTime } = state;
+  const id = saves.create({ worldBrief: "A road", pc: { name: "Wren" }, opening: { npcs, plotThreads, threadsPlan, threadsDue, scene, storyTime } });
+
+  try {
+    const log = await logOf(async () => expect((await app.post(`/saves/${id}/turns`, { input: "I walk to the gap." })).status).toBe(201), "info");
+
+    expect(asked).toEqual([JSON.stringify({ deed: PLAN, page })]);
+    expect(Object.hasOwn(saves.latestState(id).threadsPlan, DREM)).toBe(!gone);
+    expect(log).toContain(logged);
+    if (logged.endsWith('"words"')) expect(log).not.toContain("wordsDiffer");
+  } finally {
+    ON_PAGE_LIMIT.ms = limit;
+    await app.stop();
+  }
+});
+
+test("a plan the Scribe says wasn't shown waits when its doer has only just come, though the page holds its words", async () => {
+  settingsStore(join(folder.path, "settings.json")).update({ textModel: "narrator/model" });
+  const script = scriptedTextProvider(
+    narration(
+      "Drem comes up the path, and Tamsin eyes the sealed packet at his belt.",
+      { op: "set_scene", location: state.scene.location, visible_cast: ["Tamsin", "Drem"] },
+      { op: "set_story_time", days_passed: 0, hours_passed: 0.1, time_of_day: "evening", date: null },
+    ),
+  );
+  const scribe: TextProvider = async (_, { call }) => (call === "planShown" ? '{"shown":false}' : "{}");
+  const app = startApp(join(folder.path, "Saves"), script.textProvider, undefined, undefined, undefined, undefined, undefined, scribe);
+  const saves = saveStore(join(folder.path, "Saves"));
+  const { npcs, plotThreads, threadsPlan, threadsDue, scene, storyTime } = state;
+  const id = saves.create({ worldBrief: "A road", pc: { name: "Wren" }, opening: { npcs, plotThreads, threadsPlan, threadsDue, scene, storyTime } });
+
+  expect((await app.post(`/saves/${id}/turns`, { input: "I wait." })).status).toBe(201);
+
+  const after = saves.latestState(id);
+  expect(after.scene.visibleCast).toContain("Drem");
+  expect(after.threadsPlan[DREM]).toBe(PLAN);
+  expect(after.threadsDue[DREM]).toBeGreaterThan(19.05);
   await app.stop();
 });

@@ -48,7 +48,7 @@ import {
   TITLES,
   type WorldEdit,
 } from "./state-applier";
-import { duePlan, nearPc, offeredEarlier, PAST_HOURS, planOffered, replyBefore } from "./due-plans";
+import { duePlan, nearPc, offeredEarlier, PAST_HOURS, planOffered, planOnPage, replyBefore } from "./due-plans";
 import { countWords, withinLimit } from "./limits";
 import { EVERYDAY, knownChoices, leftSent, secretWords, unreadIn, withoutLeftBehind, withoutTheDead, withoutUnread, writeChoices } from "./known-choices";
 import { estimateTokens, wholeWord } from "./lore-activation";
@@ -1734,7 +1734,7 @@ async function narrate(
       };
       // Side by side, as neither needs the other, so a slow reviewer holds the Choices back once, not twice.
       let upkeptSummary: string | undefined;
-      const [upkept, offered] = await Promise.all([
+      const [upkept, offered, onPage] = await Promise.all([
         followUp(
           "upkeep",
           upkeep
@@ -1776,6 +1776,7 @@ async function narrate(
               })
             : undefined,
         ),
+        due !== undefined && upkeep ? planOnPage(upkeep, due, narration, signal) : undefined,
       ]);
       const dropped = !!unplaced && !upkept;
       if (dropped) log.warning("turn", "Picture dropped without set_scene", { attempt, generation });
@@ -1798,6 +1799,7 @@ async function narrate(
       let revived = 0;
       let plansPutOff = 0;
       let plansShown = 0;
+      let shownByWords = false;
       let planRestKept = 0;
       let atNewScene = false;
       let plansHeld = 0;
@@ -1838,7 +1840,8 @@ async function narrate(
           // A plan with no hour counts as come, as moves read it as due.
           // By its words, as the reply that plays it is the likeliest to amend its thread's truth.
           const dueThread = due === undefined ? undefined : Object.keys(next.threadsPlan).find((truth) => next.threadsPlan[truth] === due);
-          const played = due !== undefined && dueThread !== undefined && planShown(due, state, next, narration) ? dueThread : undefined;
+          shownByWords = due !== undefined && planShown(due, state, next, narration);
+          const played = (onPage ?? shownByWords) ? dueThread : undefined;
           const reached = Object.keys(next.threadsPlan).filter(
             (truth) =>
               truth !== played &&
@@ -1865,12 +1868,13 @@ async function narrate(
           plansHeld = reached.length - come.length;
           // One whose hour came in this very reply, its doer only now in view, waits a little instead, as one was lost in the reply
           // that had its doer speak of it. Its hour moved, as left at it the move this Turn brings could only drop it too. Never
-          // one the reply played out, by two of its own words, nor one a skip of hours passed.
+          // one the reply played out, by two of its own words unless the Scribe said it wasn't shown, nor one a skip of hours passed.
           // shortcut: a plan's words keep its old hour, which the Narrator then reads as come; reword them if it plays it too soon.
           const putOff = come.filter((truth) => {
             const hour = next.threadsDue[truth];
             const plan = next.threadsPlan[truth]!;
-            return hour !== undefined && hour > started && clock! - hour <= PUT_OFF_HOURS && !doerIn(plan, castBefore) && !sameDeed(plan, narration);
+            const told = !(plan === due && onPage === false) && sameDeed(plan, narration);
+            return hour !== undefined && hour > started && clock! - hour <= PUT_OFF_HOURS && !doerIn(plan, castBefore) && !told;
           });
           // And one whose doer has died, which can no longer happen.
           const doerDead = Object.keys(next.threadsPlan).filter((truth) => truth !== played && doerIsOne(next.threadsPlan[truth]!, next.dead));
@@ -1998,7 +2002,13 @@ async function narrate(
         ...(plansPutOff > 0 && { plansPutOff }),
         // Plans whose hour the reply passed before a Turn was offered them, kept for the next.
         ...(plansHeld > 0 && { plansHeld }),
-        ...(due && { planOffered: 1, plansShown }),
+        // Who said whether it was shown, and whether the plan's words would have said otherwise.
+        ...(due && {
+          planOffered: 1,
+          plansShown,
+          planJudge: onPage === undefined ? "words" : "scribe",
+          ...(onPage !== undefined && onPage !== shownByWords && { wordsDiffer: 1 }),
+        }),
         // A played plan whose second deed was kept for the next Turn.
         ...(planRestKept > 0 && { planRestKept }),
       }));

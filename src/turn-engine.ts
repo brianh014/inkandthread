@@ -1168,7 +1168,7 @@ export async function playTurn(
     const limit = AbortSignal.any([mover.signal, AbortSignal.timeout(MOVE_LIMIT.ms)]);
     // Settled both, as a move that threw let the next Turn start while the Lore was still being written, which then came too late.
     const move = Promise.allSettled([
-      moveWorldOn(textProvider, settings, saves, id, limit),
+      moveWorldOn(textProvider, settings, saves, id, limit, Object.values(state.threadsNow)),
       reviewProvider && growLore(reviewProvider, saves, id, limit),
       reviewProvider && foldKnows(reviewProvider, saves, id, limit),
       reviewProvider && closeLooseEnds(reviewProvider, saves, id, limit),

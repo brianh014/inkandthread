@@ -236,10 +236,10 @@ const MARK_SEEN = "Only whoever has come there since has seen it.";
 /** Replies a thread is open before the longest open is pressed to its end. Not fewer, as a thread added mid-story needs its build. */
 const LONG_THREAD = 30;
 
-/** Story hours after which a now is days old, over a night and the day after it. */
-const DAYS_GONE_HOURS = 36;
+/** Story hours after which a now is days old. */
+const DAYS_OLD_HOURS = 48;
 const daysGone = (old: { label: string; days: number }[]) =>
-  `${Math.min(...old.map(({ days }) => days))} days or more have passed since the now of ${old.map(({ label }) => label).join(", ")} was written. Rewrite each to what its people have done over all those days, how far each has got with what they want, and where that leaves them today, never the moment the old now tells of, and give plans that follow from there.`;
+  `Days have passed since these nows were written: ${old.map(({ label, days }) => `${label} ${days} days ago`).join(", ")}. Rewrite each you don't answer in left to what its people, other than those in with_pc, have done over all that time, how far each has got with what they want, and where that leaves them today, never the moment the old now tells of. A plan listed has still not happened. After a due_deed, or with no plan, give the plan that follows from there.`;
 
 /** The most Loose Ends a move is sent as what the PC waits on, and of people who have dropped out of the story. */
 const WAITS_ON = 3;
@@ -331,7 +331,15 @@ const countOf = (reasons: string[]) => Object.fromEntries([...new Set(reasons)].
  * its people did out of the PC's sight, leaving its truth as it is. It applies as a hidden World Change to the next Message, and any
  * failure leaves the world as it was. Logs counts only, as the reply holds the hidden world.
  */
-export async function moveWorldOn(textProvider: TextProvider, settings: SettingsStore, saves: SaveStore, id: string, signal: AbortSignal) {
+export async function moveWorldOn(
+  textProvider: TextProvider,
+  settings: SettingsStore,
+  saves: SaveStore,
+  id: string,
+  signal: AbortSignal,
+  /** The nows as they stood before the latest reply. */
+  nowsBefore?: string[],
+) {
   const basedOn = saves.latestMessageId(id);
   const state = saves.latestState(id);
   const { plotThreads, threadsNow, threadsPlan, threadsQuestion, threadsDue } = state;
@@ -883,9 +891,11 @@ export async function moveWorldOn(textProvider: TextProvider, settings: Settings
     return clock === undefined || at === undefined ? undefined : Math.max(0, Math.round((clock - at) * 10) / 10);
   };
   // After weeks away the people of every thread stood where the scene before had them, "Garrity has not yet left the store" ten days on.
+  // Never one this very reply wrote, which its age counts from before it, as a week skipped in the reply isn't that now's.
   const old = plotThreads.flatMap((truth, at) => {
-    const hours = nowAge(threadsNow[truth] ?? "") ?? 0;
-    return hours >= DAYS_GONE_HOURS ? [{ label: moveLabel(at), days: Math.round(hours / 24) }] : [];
+    const now = threadsNow[truth] ?? "";
+    const hours = nowsBefore && !nowsBefore.includes(now) ? 0 : (nowAge(now) ?? 0);
+    return hours >= DAYS_OLD_HOURS ? [{ label: moveLabel(at), days: Math.floor(hours / 24) }] : [];
   });
   const threads = plotThreads.map((truth) => {
     const now = threadsNow[truth] ?? "";

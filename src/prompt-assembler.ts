@@ -13,7 +13,6 @@ import {
   type WorldEdit,
 } from "./state-applier";
 import type { PromptStyle } from "./graph-builder";
-import { readsPage } from "./pages-read";
 import { SCENE_PEOPLE } from "./limits";
 import { z } from "zod";
 
@@ -617,6 +616,7 @@ export function assembleTurn({
   journalEdits = [],
   duePlan,
   comingDoer,
+  pageRead = false,
   memoryTimes = {},
   input,
   responseSchema,
@@ -641,6 +641,8 @@ export function assembleTurn({
   duePlan?: string;
   /** Who that plan brings to the PC from elsewhere, if anyone. */
   comingDoer?: string;
+  /** Whether the PC reads something written in this move. */
+  pageRead?: boolean;
   /** The Story Time each Scene Memory began at, by its first Message, so the Narrator never guesses when something happened. */
   memoryTimes?: Record<number, string>;
   input: string;
@@ -801,7 +803,7 @@ Happening now, unseen by the PC so far: ${JSON.stringify(duePlan)} ${
       }`
     : ""
 }${
-  readsPage(input, recent.findLast(({ role }) => role === "narrator")?.text ?? "")
+  pageRead
     ? `
 The PC reads or hears read something written in this response. Give its words on a line of their own under what it is, as [Note on the door]: “its words”, the lines that matter most if it is long and the same words if it was read before, as far as the PC can make them out.`
     : ""

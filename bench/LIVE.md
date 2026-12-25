@@ -1,6 +1,6 @@
 # Live plays
 
-How to have Claude play stories Turn by Turn and say how good they are: engaging or boring, how well they play out, how well they're written, and what breaks. A live play is steered by a player who reads each reply, so it goes where the bench's seeded Choices never do. It is graded by the bench's rubric for the record, but never kept or charted, as plays steered by hand don't compare; `bun bench run` stays how a change is judged better or worse.
+How to have Claude play stories Turn by Turn and say how good they are: engaging or boring, how well they play out, how well they're written, and what breaks. A live play is steered by a player who reads each reply, so it goes where the bench's seeded Choices never do. This is how to explore the story and how to test a specific change to it (Testing a change, below). `bun bench run`, whose Choices are picked at random, is only the automated benchmark: its player follows no clue and wants nothing, so it can't show whether a player's own actions pay off. A play is graded by the bench's rubric for the record, but never kept or charted, as the scores of plays steered by hand don't compare.
 
 A play costs money, at about the bench's rate for its Turns, and needs no per-run yes. Ask the player how many plays and the most Turns each (suggest 25, or 45 for a long-story charter, as a Scene Memory comes at about Turn 40).
 
@@ -10,7 +10,7 @@ A play costs money, at about the bench's rate for its Turns, and needs no per-ru
 2. **Charter**, one per play, from `bench/charters.md`: the least played first, half reader and half strain, unless the player names one. Tell the player the stories and charters before starting.
 3. **Open** each play in the background, up to three at once:
    `bun bench live --label <charter> --turns N <story flags> --narrator deepseek/deepseek-v4.1-flash-1214 --reviewer openai/gpt-6-luna --review-thinking medium --yes`, with `--draw` when local ComfyUI is up (say so if it isn't). It prints the folder, in `bench/live/`, and is ready once `live.json` is there.
-4. **Player:** a Sonnet subagent per play, given the player brief with its folder, charter and Turns filled in, and how to move as its charter's heading in `bench/charters.md` says. Never tell it what a world hides, and never name an expected fault.
+4. **Player:** an Opus subagent per play, new to the story, given the player brief with its folder, charter and Turns filled in, and how to move as its charter's heading in `bench/charters.md` says. Never tell it what a world hides, and never name an expected fault.
 5. The play finishes when its player does, or after an hour left alone, and saves `transcript.md`, `notes.md`, `verdict.md`, `inkandthread.log`, `counts.json`, `world.json`, `replay.txt`, `pictures` and `Saves` in its folder.
 6. **Auditor:** once it's saved, a Fable subagent at high effort per play, given the auditor brief. Never the player's agent, so its guesses don't steer the audit. Move `notes.md` and `verdict.md` out of the folder first, and once the auditor has stopped after its step 2, put them back and tell it to go on (SendMessage): told only to read them later, the first auditor read them first.
 7. **Report** (below), and add the play to its charter's line in `bench/charters.md`.
@@ -31,11 +31,13 @@ A play costs money, at about the bench's rate for its Turns, and needs no per-ru
 >
 > Start with `look` and `setup`. Turns are `move`, `choose <1-3>` and `continue`. Use the other tools when a player would, such as `journal` to check a name, `rewrite` for a reply that went wrong, or `ask`; send `help` to list them. `<how to move>` Everything you send as a move is the main character's own words and deeds. When a picture's path is printed, look at it with Read.
 >
+> Always be after something: decide what your character wants, pursue it, and change your mind as the story gives you reason to.
+>
 > Know only what the player is shown. Read nothing in the folder but the pictures it prints, nothing in `bench/`, `src/` or `.scratch/`, and no logs.
 >
 > **The note** goes with every Turn, in two or three lines, about the reply you just read:
 > - One of hooked, interested, drifting or bored, and what did it. Most replies of most stories are only interesting: hooked must name what earned it, and bored is as useful as praise.
-> - Whether your last move mattered, and anything off: the writing, a contradiction, someone acting on what they can't know, words put in your mouth, a Choice that doesn't fit, a wrong picture.
+> - What you are after now, whether your last move mattered to it, and anything off: the writing, a contradiction, someone acting on what they can't know, words put in your mouth, a Choice that doesn't fit, a wrong picture.
 > - What you expect to happen next, as exactly as you can, before you see it. Later, say when you were right and when you were surprised.
 >
 > When asked, also say whether you would put the story down here, and the one thing you are waiting to find out. If there is nothing, say so.
@@ -58,6 +60,19 @@ A play costs money, at about the bench's rate for its Turns, and needs no per-ru
 > Finish `<folder>/audit.md` in this order: was it a good story and why; strengths to protect; weaknesses; mistakes with the major and minor count; charter; suspicions rejected; the scores, with a line of reason each and the overall after caps. Each weakness and mistake has its Messages, quoted evidence, the likely cause (file and line where you found it), a general fix, and the Message to replay to see it.
 >
 > Return at most 400 words: the verdict, the counts, the overall score and the lowest three, and the top findings with Messages and causes.
+
+## Testing a change
+
+A change to the story, such as a prompt rule, a plan or a kind of Choice, is tested by an Opus player who plays both versions from the same point.
+
+1. **Write first**, in the ticket: what the change should let a player do, what would sink it, and how many players must prefer it.
+2. **Start** where the change can matter, from a kept play cut back to that point, on a story whose player wanted something there. A fault at one Message is replayed first (`bun bench run --from --at --rounds 1 --runs 5`, the replies read), as that is cheaper.
+3. **Play both:** open the start once on the old code and once on the new, each in its own worktree. Copy or name the folders A and B by a drawn lot, and keep the lot out of the player's sight. One fresh Opus subagent plays about 12 Turns of A and then of B, with the player brief and the same aim. It is told that the two may differ and never how, which is new, or what to look for.
+4. **Ask** which it would go on playing and why, with Messages, before it is told anything.
+5. **Check the log** that the change came into play. A play where it never did says nothing about it.
+6. **Repeat** with at least three players on different stories, half of them starting with the new version. A result one player gives is a lead, not a finding.
+
+Random Choices come after that, if at all: a usual `bun bench run` before the merge, to see that nothing else broke.
 
 ## Report
 

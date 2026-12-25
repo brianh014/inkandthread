@@ -1845,6 +1845,17 @@ test("Edit keeps the player's words and the Message, and brings the state in lin
   expect(contents(prompts[1])).not.toContainEqual(expect.stringContaining("Ashley is pleased"));
 });
 
+test("a move that reads a page asks for its words, but not when the player has written the reply", async () => {
+  const { app, prompts } = play(narration("The letter is short."), narration("The letter burns."));
+  const id = await app.createSave();
+  await app.post(`/saves/${id}/turns`, { input: "I read the letter." });
+  await editTo(app, id, 2, "The letter burns before I can read it.");
+
+  const asked = expect.stringContaining("The PC reads or hears read something written");
+  expect(contents(prompts[0])).toContainEqual(asked);
+  expect(contents(prompts[1])).not.toContainEqual(asked);
+});
+
 test("Edit needs words, and a refused Edit leaves the response as it was", async () => {
   const { app } = play(narration("The tide rises.", withRecent("The tide is high.")), new ContentRefused("policy"));
   const id = await app.createSave();

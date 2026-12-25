@@ -25,6 +25,7 @@ import {
   threadLabel,
   worldSigns,
 } from "./prompt-assembler";
+import { readsPage } from "./pages-read";
 import { type Message, type Reply, type SaveStore, SharedHistory, StaleTurn } from "./save-store";
 import { modelName, type SettingsStore } from "./settings-store";
 import type { NarratorTurn, UsageStore } from "./usage-store";
@@ -844,6 +845,8 @@ function turnPrompt(
       thread: state.plotThreads.findIndex((truth) => state.threadsPlan[truth] === due),
       ...(coming && { doerAway: true }),
     });
+  const pageRead = !written && readsPage(input, messages.findLast(({ role }) => role === "narrator")?.text ?? "");
+  if (pageRead) log.info("turn", "Page read", { save: id });
   const { prompt, shown } = assembleTurn({
     save: withArtStyleFor(save, current),
     state,
@@ -856,6 +859,7 @@ function turnPrompt(
     journalEdits,
     duePlan: written ? undefined : due,
     comingDoer: coming,
+    pageRead,
     memoryTimes: saves.storyTimesAt(
       id,
       state.sceneMemories.map(({ firstMessage }) => firstMessage),

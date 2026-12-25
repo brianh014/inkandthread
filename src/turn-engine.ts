@@ -468,10 +468,13 @@ const ResponseShape = z.object({
     stakes: z
       .string()
       .describe("in a few words, what could go wrong in the doing itself, not in what it leads to, and how anyone it touches would truly take it"),
+    // Never a refusal, as one Check won in nine had a refusal or a dodge for its most, and the player won nothing (ticket 317).
     at_most: z
       .string()
       .nullable()
-      .describe("in a few words, the most anyone it touches would truly give or allow, however well it goes, or null when it rests on no one"),
+      .describe(
+        "in a few words, the most anyone it touches would truly give or allow when it goes well, short of what was asked if need be, but never a refusal or only what the PC already has, or null when it rests on no one",
+      ),
     // The odds beside the names, as a model that wrote stakes of real harm still chose Moderate, not knowing what it meant.
     difficulty: z
       .enum([NONE, ...CheckRequest.shape.difficulty.options])

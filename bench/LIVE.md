@@ -72,7 +72,7 @@ A change to the story, such as a prompt rule, a plan or a kind of Choice, is tes
 5. **Check the log** that the change came into play. A play where it never did says nothing about it.
 6. **Repeat** with at least three players on different stories, half of them starting with the new version. A result one player gives is a lead, not a finding.
 
-Random Choices come after that, if at all: a usual `bun bench run` before the merge, to see that nothing else broke.
+A change whose self plays met their marks merges without a `bun bench run`. Random Choices are for the benchmark, and for a change self plays can't settle.
 
 ## Report
 

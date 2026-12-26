@@ -26,7 +26,7 @@
 //                                      words its replies lean on; a run records the same numbers in result.json as text.*
 //   bun bench chart [--rounds N]       how well each Narrator writes against what a Turn costs, from the kept, judged Choices runs of
 //                                      one length (60) and bench version, to bench/charts/bench-chart.html and the app's copy
-//   bun bench live --label <name> --turns N [--world <file> | --random [--theme <name>] | --from <Saves folder> --world <its world>] [--draw] [--yes]
+//   bun bench live --label <name> --turns N [--world <file> | --random [--theme <name>] | --from <Saves folder> --world <its world>] [--seed N] [--draw] [--yes]
 //                                opens one story for an agent to play Turn by Turn, steering it by what it reads (bench/LIVE.md);
 //                                kept in bench/live, graded apart, and never in the table or charts
 //   bun bench build --idea <file> --out <world file> [--yes]   builds a bench world as a player would: the idea file is a world
@@ -61,6 +61,7 @@
 //                                runs pair by pair (usage at the top of bench/pictures.ts)
 //   bun bench upkeep --label <name> [--upkeep-thinking on|off] [--against <run folder>] [...]   ticket 262's pick-up set: State
 //                                Upkeep replayed alone on kept replies, marked by code (usage at the top of bench/upkeep-set.ts)
+import { randomInt } from "node:crypto";
 import { closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
@@ -1365,21 +1366,16 @@ async function live() {
   console.log(dollars === null ? `Estimated cost: ${how}.` : `Estimated cost: about $${dollars.toFixed(2)} (${how}).`);
   if (!flag("--yes") && prompt("Start? [y/N]")?.trim().toLowerCase() !== "y") fail("Not started.");
 
+  // Its own unless given, as every live play of a world met one run of rolls, and its bad luck was read as the story's fault (ticket 324).
+  const seed = Number(option("--seed") ?? randomInt(1_000_000));
+  console.log(`Dice seed ${seed}.`);
   let built: z.infer<typeof World> | undefined;
-  // shortcut: random worlds of one theme share dice at one --seed, as the world is built after; vary --seed to compare their Checks.
-  const opened = await openPlay(
-    1,
-    Number(option("--seed") ?? 1),
-    random ? `random-${theme ?? "any"}` : basename(worldFile),
-    settingsPath,
-    folder,
-    async (saves, url) => {
-      if (given) return beginWorld(saves, url, given);
-      const id = await randomStory(url, theme);
-      built = worldOf(saves, id);
-      return id;
-    },
-  );
+  const opened = await openPlay(1, seed, random ? `random-${theme ?? "any"}` : basename(worldFile), settingsPath, folder, async (saves, url) => {
+    if (given) return beginWorld(saves, url, given);
+    const id = await randomStory(url, theme);
+    built = worldOf(saves, id);
+    return id;
+  });
   const world = (built ?? given)!;
   writeFileSync(join(folder, "world.json"), JSON.stringify(world, null, 2));
   const { server, id, first, send, settle, close } = opened;
@@ -1416,7 +1412,17 @@ async function live() {
     await close();
   }
   const flat = opened.finish(world, Math.max(1, player.played()));
-  const about = { date: new Date().toISOString(), label, version: BENCH_VERSION, commit, provider, models, host: all.textHost, thinking: all.textThinking };
+  const about = {
+    date: new Date().toISOString(),
+    label,
+    seed,
+    version: BENCH_VERSION,
+    commit,
+    provider,
+    models,
+    host: all.textHost,
+    thinking: all.textThinking,
+  };
   // Never result.json, which a run's is, as plays steered by hand don't compare.
   writeFileSync(join(folder, "counts.json"), JSON.stringify({ ...about, title: world.save.title, drawn: draw && !fake, counts: flat }, null, 2));
   console.log(`Played ${player.played()} Turns for $${(flat["cost.total"] ?? 0).toFixed(3)}, kept in ${folder}.`);

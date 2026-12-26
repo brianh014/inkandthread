@@ -69,8 +69,9 @@ A change to the story, such as a prompt rule, a plan or a kind of Choice, is tes
 2. **Start** where the change can matter, from a kept play cut back to that point, on a story whose player wanted something there. A fault at one Message is replayed first (`bun bench run --from --at --rounds 1 --runs 5`, the replies read), as that is cheaper.
 3. **Play both:** open the start once on the old code and once on the new, each in its own worktree, both with one `--seed` so they meet the same rolls, and each pair with a seed of its own, as one run of bad rolls repeated in every pair reads as the story's fault. Copy or name the folders A and B by a drawn lot, and keep the lot out of the player's sight. One fresh Opus subagent plays about 12 Turns of A and then of B, with the player brief and the same aim. It is told that the two may differ and never how, which is new, or what to look for.
 4. **Ask** which it would go on playing and why, with Messages, before it is told anything.
-5. **Check the log** that the change came into play. A play where it never did says nothing about it.
-6. **Repeat** with at least three players on different stories, half of them starting with the new version. A result one player gives is a lead, not a finding.
+5. **Have a second reader choose too.** Players lean to whichever they played last (36 of 48 pairs by 2026-12-25). Give a fresh Opus subagent both plays as story text only, in the opposite order to the player, with no player notes, lot or word of what changed, and ask the same question. Count a pair for a version only when both choose it; when they differ it is a toss-up, which counts for neither.
+6. **Check the log** that the change came into play. A play where it never did says nothing about it.
+7. **Repeat** with at least three players on different stories, half of them starting with the new version. A result one player gives is a lead, not a finding.
 
 A change whose self plays met their marks merges without a `bun bench run`. Random Choices are for the benchmark, and for a change self plays can't settle.
 

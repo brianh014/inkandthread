@@ -545,6 +545,21 @@ test("Enhance reads the PC boxes for a PC field, and works without a theme", asy
   expect(JSON.parse(prompts[0]![1]!.content).pc).toEqual(pc);
 });
 
+test("the PC's background is written without their looks, all but their sex and age", async () => {
+  play(...Array(4).fill(JSON.stringify({ text: "He leads the low brass.", background: "He leads the low brass." })));
+  const pc = { name: "Ash", background: "", physicalTraits: "Eighteen-year-old male, six feet tall, with green eyes", inventory: "rope" };
+  const sentLooks = () => JSON.parse(prompts.at(-1)![1]!.content).pc.physicalTraits;
+
+  expect((await app.post("/enhance", { ...setup, pc, field: "background", text: "A band geek" })).status).toBe(200);
+  expect(sentLooks()).toBe("Eighteen-year-old male");
+  await app.post("/enhance", { ...setup, pc: { ...pc, physicalTraits: "6 foot tall, green eyes" }, field: "background", text: "A band geek" });
+  expect(sentLooks()).toBe("");
+  await app.post("/enhance", { ...setup, pc, field: "physicalTraits", text: pc.physicalTraits });
+  expect(sentLooks()).toBe(pc.physicalTraits);
+  expect((await app.post("/worlds/pick", { theme: "Steampunk", title: "Tide", worldBrief: "A city", pc })).status).toBe(200);
+  expect(sentLooks()).toBe("Eighteen-year-old male");
+});
+
 test("Enhance writes an Important Character's description from their row and the rest of the form", async () => {
   play(JSON.stringify({ text: "Ash's sister, a smuggler with debts." }));
   const characters = [

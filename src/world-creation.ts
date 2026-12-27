@@ -149,6 +149,17 @@ const RECENT_STORY = 12;
 // JSON encoding means player text can never close the delimiter early.
 const playerChoices = (choices: object): Prompt[number] => ({ role: "user", content: JSON.stringify(choices) });
 
+const SEX = /\b(man|woman|male|female|boy|girl|guy|lady|non-?binary)\b/i;
+/** The PC's boxes for writing their background. Models copied the looks into it even when told not to, so only the part giving their sex, and usually age, is sent. */
+const withoutLooks = (pc: PcDraft): PcDraft => ({
+  ...pc,
+  physicalTraits:
+    pc.physicalTraits
+      .split(/[,.;\n]| with /)
+      .find((part) => SEX.test(part))
+      ?.trim() ?? "",
+});
+
 const written = (boxes: object) => Object.fromEntries(Object.entries(boxes).filter(([, text]) => text !== ""));
 
 const CHOICES_ARE_DATA =
@@ -725,7 +736,7 @@ ${empty.map((field) => `${field} is ${ABOUT[field]}${WORD_LIMITS[field] ? `, in 
 ${Object.keys(sparks).length ? `${sparksLine(sparks)}\n` : ""}${modelInstructions(context)}`,
     },
     // Only the boxes that hold something, as empty ones came back empty, all seven twice in a row.
-    playerChoices({ theme, ...written({ ...world, basedOn }), ...(pc && { pc: written(pc) }) }),
+    playerChoices({ theme, ...written({ ...world, basedOn }), ...(pc && { pc: written(pc.background === "" ? withoutLooks(pc) : pc) }) }),
   ];
   return askForJson(context.textProvider, prompt, reply, REFUSAL, signal, { call: "pickForMe" });
 }
@@ -738,6 +749,7 @@ export async function enhance(
     text: idea,
     nudge = "",
     basedOn = "",
+    pc,
     ...choices
   }: {
     field: EnhanceField;
@@ -810,7 +822,13 @@ export async function enhance(
 ${task}${limit}${most}${isName || field === "title" ? "" : ` ${OWN_PART}`} Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(byEdits ? EditsReply : reply))}
 ${modelInstructions(context)}`,
     },
-    playerChoices({ ...(idea && { idea }), ...(change && { change }), ...(basedOn && { basedOn }), ...choices }),
+    playerChoices({
+      ...(idea && { idea }),
+      ...(change && { change }),
+      ...(basedOn && { basedOn }),
+      ...choices,
+      ...(pc && { pc: field === "background" ? withoutLooks(pc) : pc }),
+    }),
   ];
   const written = byEdits
     ? edited((await askForJson(context.textProvider, prompt, EditsReply, REFUSAL, signal, { call: "enhance" })).edits)!

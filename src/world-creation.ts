@@ -677,7 +677,7 @@ const ABOUT: Record<EnhanceField, string> = {
   characterDescription: "who one Important Character is, a person the player wants in the story besides the PC, whom character names: a sentence or two",
   name: "the PC's name",
   background:
-    "the PC's background: where they come from, what they have done, what they are good at, and anything else about them such as their age, habits or fears, as free text with no numbers",
+    "the PC's background: where they come from, what they have done, what they are good at, and anything else about them such as their age, habits or fears, as free text with no numbers, never how they look or what they wear",
   physicalTraits:
     "the PC's physical traits: only how their body and face look, opening with their sex and apparent age, then build, skin, hair, eyes and marks, never clothing, gear, temperament or history",
   inventory:

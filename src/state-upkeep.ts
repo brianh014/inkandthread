@@ -127,6 +127,10 @@ In story_time give how far the reply moved the story time on, as every reply doe
 }
 Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(time ? REPLY.withTime : REPLY.withoutTime))}`;
 const RULES = { withTime: rules(true), withoutTime: rules(false) };
+// Only when there are some, so the rules stay the same, and cached, for every other reply. The time is the newest reply's alone, as
+// the Narrator may have moved it in a missed one already, and a night counted twice is worse than minutes lost.
+const CATCH_UP = `
+The state was never brought up to date with missed_replies, the moves and replies between previous_reply and the newest reply, oldest first. Record what they show as well, as they and the newest reply together leave things, with up to twice as many facts and loose ends, and have recent_summary cover them. In story_time, if asked for, count only the newest reply.`;
 
 // The Choices and the Turn's save wait for State Upkeep, which took 1 to 5 s on the bench; past this, as a slow or retrying
 // reviewer could hold them for 30 s or more, the Turn keeps the Narrator's own state and adds nothing to the Journal. Exported only so a test can shorten it.
@@ -192,6 +196,8 @@ export type Upkeep = {
   held?: (state: State) => string[];
   /** The PC's looks as the player wrote them, which stand until the story sets others. */
   traits?: string;
+  /** The replies just before this one that no Upkeep recorded, oldest first, each with its move, to catch up on. */
+  missed?: { player_move: string; reply: string }[];
 };
 
 /** What people know without the parts of the threads they were given, which the reply may be telling already. */
@@ -216,11 +222,11 @@ const MOST_WITHOUT = 3;
  * Turn keeps the Narrator's own state then and adds nothing to the Journal, and the log gets the failure's type only.
  */
 export async function upkeepOperations(
-  { provider, settings, input, held = () => [], traits = "" }: Upkeep,
+  { provider, settings, input, held = () => [], traits = "", missed = [] }: Upkeep,
   pcName: string,
   state: State,
   check: Check | undefined,
-  /** The Narrator's reply before this one, so a description two replies agree is out of date can be brought up to date. */
+  /** The Narrator's reply before this one and any missed, so a description two replies agree is out of date can be brought up to date. */
   previous: string,
   reply: string,
   signal: AbortSignal,
@@ -233,10 +239,12 @@ export async function upkeepOperations(
 ) {
   const model = modelName(reviewerSettings(settings).read());
   if (!model) return undefined;
-  const said = [previous, input, reply].join("\n");
+  const missedMoves = missed.map(({ player_move }) => player_move);
+  const missedReplies = missed.map((each) => each.reply);
+  const said = [previous, ...missedMoves, ...missedReplies, input, reply].join("\n");
   const known = knownPeople(state, said, held(state));
   const prompt: Prompt = [
-    { role: "system", content: timed ? RULES.withoutTime : RULES.withTime },
+    { role: "system", content: `${timed ? RULES.withoutTime : RULES.withTime}${missed.length > 0 ? CATCH_UP : ""}` },
     {
       role: "user",
       content: JSON.stringify({
@@ -269,6 +277,7 @@ export async function upkeepOperations(
           recent_summary: state.recentSummary,
         },
         previous_reply: previous,
+        ...(missed.length > 0 && { missed_replies: missed }),
         // In plain words, as the Narrator's instruction for a Continue would tell this call not to move time on.
         player_move: plainMessage({ role: "player", text: input }).text,
         ...(check && { check_result: { action: check.action, outcome: check.outcome, degree: check.degree } }),
@@ -344,7 +353,7 @@ export async function upkeepOperations(
     // after it tells it again; the rest last, as something picked up and handed over in one reply.
     const held = [...state.inventory.wearing, ...state.inventory.carrying];
     const listed = (answer.put_down ?? []).filter((item) => /\p{L}{2}/u.test(item));
-    const unshown = notShownGoing(listed, state, input, reply);
+    const unshown = notShownGoing(listed, state, [...missedMoves, input].join("\n"), [...missedReplies, reply].join("\n"));
     const removes = listed.filter((item) => !unshown.includes(item)).map((item) => ({ op: "remove_item" as const, item }));
     const [wasHeld, notHeld] = [true, false].map((want) => removes.filter(({ item }) => held.some((thing) => sameItem(thing, item)) === want));
     // What the move took back, in its own words and slot, as Upkeep with thinking off seldom gave it; never on a failed Check,
@@ -387,6 +396,7 @@ export async function upkeepOperations(
       ...(unthinking && { askedThinkingOff: true }),
       ...(tryThinking && { triedThinking: !cut }),
       recentSummary: !!answer.recent_summary?.trim(),
+      ...(missed.length > 0 && { caughtUp: missed.length }),
       ms: Date.now() - started,
     }));
     // The last one stands where none came back, as a reply cut for repeating itself loses what follows its operations.

@@ -8,8 +8,9 @@ type Fault = NonNullable<Awaited<ReturnType<typeof getScribeFault>>["fault"]>;
 /**
  * Tells the player the Scribe's AI keeps failing for a fault in Settings, as the story goes on without its record. Asked again
  * after every Turn, and every minute for the Scribe's work that follows one. Dismissed, it stays away until the next fault.
+ * With no fault, a quiet line says when it only missed the latest reply (`behind`), which passes on its own.
  */
-export function ScribeNotice({ id, newest }: { id: string; newest?: number }) {
+export function ScribeNotice({ id, newest, behind }: { id: string; newest?: number; behind: boolean }) {
   const [fault, setFault] = useState<Fault>();
   const [dismissed, setDismissed] = useState<number>();
 
@@ -26,6 +27,12 @@ export function ScribeNotice({ id, newest }: { id: string; newest?: number }) {
     return () => clearInterval(timer);
   }, [newest]);
 
+  if (!fault && behind)
+    return (
+      <p role="status" className="muted">
+        The Scribe missed this reply, so the Journal is a little behind. It will catch up with your next move.
+      </p>
+    );
   if (!fault || fault.at === dismissed) return null;
   return (
     <aside className="notice dismissable" aria-label="Scribe failing">

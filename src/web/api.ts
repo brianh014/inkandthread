@@ -41,6 +41,8 @@ export type Journal = {
   storyTime: { date: string; timeOfDay: string; dateDue?: boolean } | null;
   summary: string;
   recentSummary: string;
+  /** The Scribe missed the latest reply, so the Journal doesn't hold it yet. */
+  behind: boolean;
   facts: string[];
   looseEnds: string[];
   sceneMemories: State["sceneMemories"];

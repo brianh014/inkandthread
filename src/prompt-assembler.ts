@@ -598,6 +598,7 @@ export function assembleTurn({
     summary,
     summaryReplies: _covered,
     recentSummary: _recent,
+    upkeepMissed: _missed,
     sceneMemories,
     directorsNotes: _retired,
     worldBrief: currentBrief,

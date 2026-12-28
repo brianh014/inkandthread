@@ -124,6 +124,8 @@ export type State = {
   summaryReplies: number;
   /** Just the last few scenes, for the player. The Narrator never reads it back. */
   recentSummary: string;
+  /** How many of the latest replies State Upkeep never recorded, as it failed or ran out of time, so the next one is sent them too. 0 in a Save from before it. */
+  upkeepMissed: number;
   directorsNotes: string[];
   /** Here rather than on the Save, so a Revert undoes an edit to it. */
   worldBrief: string;
@@ -173,6 +175,7 @@ export const openingState: State = {
   summary: "",
   summaryReplies: 0,
   recentSummary: "",
+  upkeepMissed: 0,
   directorsNotes: [],
   worldBrief: "",
   tone: "",
@@ -214,6 +217,7 @@ export const StateSections = {
   summary: z.string(),
   summaryReplies: z.number().int().nonnegative(),
   recentSummary: z.string(),
+  upkeepMissed: z.number().int().nonnegative(),
   directorsNotes: stringList,
   worldBrief: z.string(),
   tone: z.string(),

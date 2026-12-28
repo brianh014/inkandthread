@@ -31,7 +31,7 @@
 //                                kept in bench/live, graded apart, and never in the table or charts
 //   bun bench build --idea <file> --out <world file> [--yes]   builds a bench world as a player would: the idea file is a world
 //                                file with no opening, whose save holds only the boxes the player wrote (theme, a theme's name,
-//                                and any of title, worldBrief, basedOn, startingHook, tone, artStyle, pc); Pick for me writes the rest
+//                                and any of title, worldBrief, basedOn, ownPlots, startingHook, tone, artStyle, pc); Pick for me writes the rest
 //                                and the real Narrator builds the world, which is written to --out to play with --world
 //   bun bench do <folder> <tool> [arg]   plays one action of it, and prints only what a player would see
 //   bun bench grade <folder> [--by <model> --scores <scores.json>]   notes its scores by the rubric in its counts.json; with no
@@ -101,7 +101,7 @@ const BENCH = import.meta.dir;
 const DEFAULT_WORLD = "adventure.json";
 // The app's version, then the iteration on it: bump the iteration whenever the prompts, the rubric, a world or how a Turn is
 // checked and retried change, and start it again at 1 when the app's version changes. A chart compares only runs of one version.
-const BENCH_ITERATION = 55;
+const BENCH_ITERATION = 56;
 const BENCH_VERSION = `${VERSION}.${BENCH_ITERATION}`;
 // The length the chart compares, the shortest that ranks Narrators by craft (3 plays each, ticket 282); runs of another length are left out.
 const CHART_ROUNDS = 60;
@@ -1288,6 +1288,7 @@ const Idea = World.omit({ save: true, opening: true }).extend({
     title: z.string().optional(),
     worldBrief: z.string().optional(),
     basedOn: z.string().optional(),
+    ownPlots: z.boolean().optional(),
     startingHook: z.string().optional(),
     // A built-in Tone's name, or empty for the world's own, as anything else would quietly become none.
     tone: z

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { join } from "node:path";
-import { comingDoer, duePlan, ON_PAGE_LIMIT, planOffered, replyBefore } from "../src/due-plans";
+import { comingDoer, duePlan, ON_PAGE_LIMIT, planOffered, plansRest, replyBefore } from "../src/due-plans";
 import { planShown } from "../src/world-moves-on";
 import { saveStore } from "../src/save-store";
 import { settingsStore } from "../src/settings-store";
@@ -126,6 +126,17 @@ test("a plan is offered to one committed Turn, which a reply written again or a 
   ).toBe(5);
 });
 
+test("no plan comes on for four replies after the last, unless the story moves by hours", () => {
+  planOffered("rest", "Ossery will ring the bell.", 2);
+
+  for (const after of [4, 6, 8, 10]) expect(duePlan("rest", state, "Wren", after)).toBeUndefined();
+  expect(duePlan("rest", state, "Wren", 12)).toBe(PLAN);
+  expect(duePlan("rest", state, "Wren", 4, 1)).toBe(PLAN);
+  // The offer's own Turn written again, and another story, are unaffected.
+  expect(plansRest("rest", 2)).toBe(false);
+  expect(plansRest("other", 4)).toBe(false);
+});
+
 test("a plan is shown by its doer coming into view or speaking, or by the deed told, and never by a mention of them", () => {
   const there = { ...state, scene: { ...state.scene, visibleCast: ["Tamsin", "Drem"] } };
   const seen = (narration: string, after = state, before = state) => planShown(PLAN, before, after, narration);
@@ -191,6 +202,32 @@ test("the Turn whose hour a near plan comes in is asked to bring it on, and a pl
   expect(saves.latestState(id).threadsPlan).toEqual({ [OSSERY]: state.threadsPlan[OSSERY]! });
   expect(log).toContain("Due plan offered {");
   expect(log).toContain('"planOffered":1,"plansShown":1');
+  await app.stop();
+});
+
+test("a plan whose hour passes while plans rest is kept for later, though its doer is there, and none is brought on", async () => {
+  const LETTER = "At seven Tamsin will open the letter.";
+  const time = { op: "set_story_time", days_passed: 0, hours_passed: 0.1, time_of_day: "evening", date: null };
+  const turns: string[] = [];
+  const provider: TextProvider = async (prompt, { call }) => {
+    if (call !== "turn") throw new Error("offline");
+    turns.push(prompt.map(({ content }) => content).join(" "));
+    return narration(turns.length === 1 ? "Drem wrenched free of the guards and thrust a sealed packet at Tamsin." : "The wind drops.", time);
+  };
+  const app = startApp(join(folder.path, "Saves"), provider);
+  const saves = saveStore(join(folder.path, "Saves"));
+  const { npcs, plotThreads, scene, storyTime } = state;
+  const threadsPlan = { [DREM]: PLAN, [OSSERY]: LETTER };
+  const id = saves.create({
+    worldBrief: "A road",
+    pc: { name: "Wren" },
+    opening: { npcs, plotThreads, threadsPlan, threadsDue: { [DREM]: 19, [OSSERY]: 19.1 }, scene, storyTime },
+  });
+
+  for (const input of ["I walk to the gap.", "I sit.", "I look out."]) expect((await app.post(`/saves/${id}/turns`, { input })).status).toBe(201);
+
+  expect(turns.map((sent) => sent.includes("Happening now, unseen by the PC"))).toEqual([true, false, false]);
+  expect(saves.latestState(id).threadsPlan).toEqual({ [OSSERY]: LETTER });
   await app.stop();
 });
 

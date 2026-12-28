@@ -57,6 +57,7 @@ export type GivenBoxes = {
   title?: string;
   worldBrief?: string;
   basedOn?: string;
+  ownPlots?: boolean;
   startingHook?: string;
   tone?: string;
   artStyle?: string;
@@ -92,7 +93,16 @@ export async function randomStory(url: URL, themeName = pickOne(Object.keys(THEM
   // Pick for me answers only the boxes left empty, the PC's among them.
   const { title = boxes.title, worldBrief = boxes.worldBrief, startingHook = boxes.startingHook, ...pcPicked } = picked;
   const { inventory, ...pc } = { ...givenPc, ...pcPicked };
-  const choices = { title, theme, tone: toneText(toneName, ""), worldBrief, basedOn: boxes.basedOn, startingHook, artStyle };
+  const choices = {
+    title,
+    theme,
+    tone: toneText(toneName, ""),
+    worldBrief,
+    basedOn: boxes.basedOn,
+    startingHook,
+    artStyle,
+    ...(given.ownPlots && { ownPlots: true }),
+  };
   // Pick for me leaves Important Characters alone, so each is a new row whose boxes Enhance writes from scratch.
   const characters: { name: string; description: string }[] = [];
   for (let added = 0; added < (given.characters ?? 0); added++) {

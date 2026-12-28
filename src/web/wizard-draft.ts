@@ -54,6 +54,8 @@ export const blank = {
   startingHook: "",
   /** The Author's Notes, which only the world build reads. */
   authorsNotes: "",
+  /** Own Plots: the world starts with only the hidden plots the player wrote. Only the world build reads it, as with the notes. */
+  ownPlots: false,
   characters: [] as FormCharacter[],
   artStyle: Object.keys(ART_STYLES)[0]!,
   ownArtStyle: "",

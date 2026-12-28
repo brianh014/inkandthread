@@ -49,7 +49,7 @@ import {
   TITLES,
   type WorldEdit,
 } from "./state-applier";
-import { comingDoer, duePlan, nearPc, offeredEarlier, PAST_HOURS, planOffered, planOnPage, replyBefore } from "./due-plans";
+import { comingDoer, duePlan, nearPc, offeredEarlier, PAST_HOURS, planOffered, planOnPage, plansRest, replyBefore } from "./due-plans";
 import { countWords, withinLimit } from "./limits";
 import { EVERYDAY, knownChoices, leftSent, secretWords, unreadIn, withoutLeftBehind, withoutTheDead, withoutUnread, writeChoices } from "./known-choices";
 import { estimateTokens, wholeWord } from "./lore-activation";
@@ -799,6 +799,8 @@ type Narrated = {
   due?: string;
   /** Whether a Turn before this one was offered this plan, as only then can play have passed it by. */
   wasOffered: (plan: string) => boolean;
+  /** Whether a due plan was kept from this Turn, as another came on just before it. */
+  plansRested: boolean;
   /** Left out when no new roll is allowed, which makes a Check request an invalid reply. */
   rollCheck?: (request: z.infer<typeof CheckRequest>) => Check;
   commit: (narration: string, check: Check | undefined, advance: (state: State) => State, choices: string[] | undefined) => Reply[];
@@ -1148,6 +1150,7 @@ export async function playTurn(
     memory,
     due,
     wasOffered: (plan) => offeredEarlier(id, plan, replyBefore(messages)),
+    plansRested: plansRest(id, replyBefore(messages), storyPace(saves, id, messages, clockOf(state.storyTime))),
     settledIn,
     longChapter,
     recentMoves,
@@ -1249,6 +1252,7 @@ export async function replaceResponse(
     memory,
     due,
     wasOffered: (plan) => offeredEarlier(id, plan, replyBefore(messages)),
+    plansRested: plansRest(id, replyBefore(messages), storyPace(saves, id, messages, clockOf(state.storyTime))),
     settledIn,
     longChapter,
     recentMoves,
@@ -1342,6 +1346,7 @@ export async function editResponse(
     memory,
     due,
     wasOffered: (plan) => offeredEarlier(id, plan, replyBefore(messages)),
+    plansRested: plansRest(id, replyBefore(messages), storyPace(saves, id, messages, clockOf(state.storyTime))),
     settledIn,
     longChapter,
     recentMoves,
@@ -1482,6 +1487,7 @@ async function narrate(
     memory: pendingMemory,
     due,
     wasOffered,
+    plansRested,
     settledIn,
     longChapter = false,
     recentMoves,
@@ -1867,14 +1873,14 @@ async function narrate(
           const castBefore = state.scene.visibleCast.flatMap((name) => [name, intos.get(name) ?? name]);
           // Not one whose doer was with the PC all along but whose hour a reply passed before any Turn was offered it, as one went
           // unplayed so: it keeps its hour, and the next Turn brings it on. Only one that Turn can offer, and never one this reply
-          // told anyway, which would play twice. Held once, by an hour this very reply passed, as the next Turn offers one plan at most.
+          // told anyway, which would play twice. Held once, by an hour this very reply passed, as the next Turn offers one plan at most, or for as long as plans rest.
           // shortcut: offers are kept in memory, so after a restart one offered before is held and offered again; store them if one plays twice.
           const started = clockOf(state.storyTime) ?? Number.POSITIVE_INFINITY;
           const near = nearPc(next, pcName);
           const come = reached.filter((truth) => {
             const plan = next.threadsPlan[truth]!;
             const hour = next.threadsDue[truth];
-            const waits = hour !== undefined && hour > started && hour > clock! - PAST_HOURS && near(plan) > 0 && doerIn(plan, castBefore);
+            const waits = hour !== undefined && (hour > started || plansRested) && hour > clock! - PAST_HOURS && near(plan) > 0 && doerIn(plan, castBefore);
             return !waits || plan === due || wasOffered(plan) || sameDeed(plan, narration);
           });
           plansHeld = reached.length - come.length;

@@ -96,6 +96,33 @@ test("a plot thread rewritten well past a sentence or two is asked again, as the
   expect(reviewer.prompts[0]![0]!.content).toContain("A name you add, first or surname, follows naming and starts with one of B, M, T");
 });
 
+test("the World review keeps to Own Plots too, and may leave a world one thread", async () => {
+  const invented = { ...lore("The Mayor"), hidden: "He stole the bells." };
+  const narrator = scriptedTextProvider(JSON.stringify({ ...WORLD, lore_entries: [invented, { ...lore("The Tide"), hidden: "It is alive." }] }));
+  const cut = {
+    ...NO_EDITS,
+    plot_threads: [{ fault: "strays_from_choices", old: "The bees are spies.", new: null }],
+    lore_entries: [
+      { fault: "strays_from_choices", ...lore("The Mayor"), hidden: null },
+      { fault: "contradiction", ...lore("The Tide"), hidden: null },
+    ],
+  };
+  const reviewer = scriptedTextProvider(JSON.stringify(cut));
+  const { world } = await generateWorld(
+    { textProvider: narrator.textProvider, reviewProvider: reviewer.textProvider, settings: settings() },
+    { ...CHOICES, ownPlots: true },
+    PC,
+    { nameLetters: "B, M, T" },
+    signal(),
+  );
+  expect(world.plotThreads).toEqual(["The tide is rising."]);
+  // An invented secret goes, and one an entry's other fix left out stays.
+  expect(world.worldBible.find(({ title }) => title === "The Mayor")!.hidden ?? null).toBeNull();
+  expect(world.worldBible.find(({ title }) => title === "The Tide")!.hidden).toBe("It is alive.");
+  expect(reviewer.prompts[0]![0]!.content).toContain("Whatever does otherwise is strays_from_choices");
+  expect(reviewer.prompts[0]![0]!.content).toContain("Keep at least one of the plot_threads");
+});
+
 test("a rewrite of a long thread may run as long as it, with the same leeway", async () => {
   const long = "bee ".repeat(120).trim();
   const fix = { ...NO_EDITS, plot_threads: [{ fault: "contradiction", old: long, new: "wasp ".repeat(150).trim() }] };

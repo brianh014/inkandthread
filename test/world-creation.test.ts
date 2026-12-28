@@ -244,9 +244,42 @@ test("each world build and Regenerate is sent Sparks of its own, logged with the
   for (const line of drawn) expect(line).toContain(`"world":"${id}"`);
   for (const prompt of [prompts[1]!, prompts[2]!]) {
     expect(prompt[0]!.content).toMatch(
-      /Sparks, drawn at random.*a pressure on the world now: .+; a constraint.+; a secret for a plot thread: .+; invented names of people and places starting with [A-Z](, [A-Z]){4}\./,
+      /Sparks, drawn at random.*a pressure on the world now: .+; a constraint.+; a secret for one plot thread, .+: .+; invented names of people and places starting with [A-Z](, [A-Z]){4}\./,
     );
   }
+});
+
+test("a world the player has set up themselves is sent no pressure or constraint, only a secret for its own people", async () => {
+  play(sheet, generated());
+  await generate({
+    ...choices,
+    worldBrief: "Dan and Chris have been best friends since college, and the two couples are spending a long weekend at the lake house.",
+    characters: [{ name: "Priya", description: "Dan's wife, who has been offered a job in another city and has told nobody but him about it." }],
+  });
+
+  const world = prompts[1]![0]!.content;
+  expect(world).toMatch(/Sparks, drawn at random so it isn't the most familiar pick: a secret for one plot thread, /);
+  expect(world).not.toContain("a pressure on the world now:");
+  expect(world).not.toContain("a constraint it lives under:");
+});
+
+test("with Own Plots the world is asked for no plot but the player's, and drawn no Spark for one", async () => {
+  play(sheet, generated(), generated());
+  const { body } = await generate({ ...choices, ownPlots: true });
+  await app.post(`/worlds/${body.id}/regenerate`, { ...choices, ownPlots: true });
+
+  for (const prompt of [prompts[1]!, prompts[2]!]) {
+    const world = prompt[0]!.content;
+    expect(world).toContain("The player wants no hidden plots of your invention");
+    expect(world).toMatch(/Sparks, drawn at random so it isn't the most familiar pick: invented names/);
+  }
+});
+
+test("without Own Plots the Narrator may invent", async () => {
+  play(sheet, generated());
+  await generate();
+
+  expect(prompts[1]![0]!.content).not.toContain("no hidden plots of your invention");
 });
 
 test("a failed Regenerate keeps the world it would have replaced", async () => {

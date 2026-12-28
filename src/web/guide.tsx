@@ -301,6 +301,11 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             surprise you. {tool(DecideIcon, "Enhance")} works here too, though Pick for me leaves this box alone. Only the world's building reads them: the
             story never keeps the notes themselves, only the world they shaped.
           </li>
+          <li>
+            <b>Start with only the hidden plots I wrote</b>: off, the AI invents secrets for your world and its people, so the story can surprise you. On, the
+            world starts with only the secrets, wants and tensions in your own words, which suits a setup you have written in detail. Either way, new plots can
+            still grow from what happens as you play. Like the notes, it only shapes the world as it is built.
+          </li>
         </ul>
         <p>
           Each box has {tool(DecideIcon, "Write")} when it's empty and {tool(DecideIcon, "Enhance")} when it isn't: the Narrator writes it or builds on your

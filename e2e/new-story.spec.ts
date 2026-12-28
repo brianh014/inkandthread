@@ -70,11 +70,16 @@ test("with pictures off, there is no Art step: the form writes the world itself,
   await expect(leave).not.toContainText("picture");
 });
 
-test("a world you already know is optional, survives Pick for me, and reaches the Save", async ({ page }) => {
+test("a world you already know and hidden plots of the player's own are optional and survive Pick for me, and the world is built with both", async ({
+  page,
+}) => {
   await page.goto("/#/new");
   const known = page.getByLabel("Set it in a world you already know (optional)");
   await expect(known).toHaveValue("");
   await known.fill("Middle-earth");
+  const ownPlots = page.getByRole("checkbox", { name: "Start with only the hidden plots I wrote" });
+  await expect(ownPlots).not.toBeChecked();
+  await ownPlots.check();
   const picked = page.waitForRequest((request) => new URL(request.url()).pathname === "/worlds/pick");
   await page.getByRole("button", { name: "Pick for me" }).click();
   await page.getByRole("dialog", { name: "Pick for me?" }).getByRole("button", { name: "Pick for me" }).click();
@@ -83,7 +88,9 @@ test("a world you already know is optional, survives Pick for me, and reaches th
   await expect(known).toHaveValue("Middle-earth");
 
   await page.getByRole("button", { name: "Next" }).click();
+  const built = page.waitForRequest((request) => new URL(request.url()).pathname === "/worlds" && request.method() === "POST");
   await page.getByRole("button", { name: "Generate the world" }).click();
+  expect((await built).postDataJSON()).toMatchObject({ basedOn: "Middle-earth", ownPlots: true });
   await page.getByRole("button", { name: "Begin" }).click({ timeout: 30_000 });
   await expect(page).toHaveURL(/#\/play\//);
   const id = new URL(page.url()).hash.split("/").pop();

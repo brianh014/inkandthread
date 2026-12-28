@@ -405,11 +405,6 @@ const toVersion36 = addMissingSections;
 /** Who each Plot Thread gave only what they don't know of it, which starts empty, so an older Save's next move may ask them again once. */
 const toVersion37 = addMissingSections;
 
-/** Whether the hidden plots keep to what the player wrote (Own Plots), off for an older Save, whose plots were the Narrator's to invent. */
-const toVersion38 = (db: Database) => {
-  if (!hasColumn(db, "save", "own_plots")) db.run("ALTER TABLE save ADD COLUMN own_plots INTEGER NOT NULL DEFAULT 0");
-};
-
 /** One step per schema version, where step N takes a Save from version N to N + 1. New Saves take them too, so they can't drift from old ones. */
 const MIGRATIONS = [
   toVersion1,
@@ -449,7 +444,6 @@ const MIGRATIONS = [
   toVersion35,
   toVersion36,
   toVersion37,
-  toVersion38,
 ];
 
 function schemaVersion(db: Database) {
@@ -563,7 +557,6 @@ function assertValidSave(db: Database) {
     important_characters: jsonText(z.array(z.object({ name: z.string(), description: z.string(), onCover: z.boolean() })).max(10)).nullable(),
     pc_on_cover: z.union([z.literal(0), z.literal(1)]),
     based_on: z.string(),
-    own_plots: z.union([z.literal(0), z.literal(1)]),
     shared_until: rowId,
     // No longer read, as whether Choices show is a Setting now; kept, as a Save's columns are checked.
     play_mode: z.string(),
@@ -748,7 +741,6 @@ export function saveStore(savesDir: string) {
       importantCharacters,
       pcOnCover = true,
       basedOn = "",
-      ownPlots = false,
       opening,
     }: Save & {
       artStyle?: string;
@@ -758,13 +750,12 @@ export function saveStore(savesDir: string) {
       importantCharacters?: ImportantCharacter[];
       pcOnCover?: boolean;
       basedOn?: string;
-      ownPlots?: boolean;
       opening?: Partial<State>;
     }) {
       const id = build((db) => {
         const { name, ...details } = pc;
         db.run(
-          "INSERT INTO save (id, world_brief, pc_name, art_style, starting_hook, pc_details, title, theme, important_characters, pc_on_cover, based_on, own_plots) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          "INSERT INTO save (id, world_brief, pc_name, art_style, starting_hook, pc_details, title, theme, important_characters, pc_on_cover, based_on) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
           [
             worldBrief,
             name,
@@ -776,7 +767,6 @@ export function saveStore(savesDir: string) {
             importantCharacters ? JSON.stringify(importantCharacters) : null,
             pcOnCover ? 1 : 0,
             basedOn,
-            ownPlots ? 1 : 0,
           ],
         );
         // No Message has this Snapshot yet, and the file isn't a Save until it is built.
@@ -788,7 +778,7 @@ export function saveStore(savesDir: string) {
           );
         }
       });
-      log.info("saves", "Save created", { save: id, tone: toneName(opening?.tone ?? ""), basedOn: basedOn !== "", ownPlots });
+      log.info("saves", "Save created", { save: id, tone: toneName(opening?.tone ?? ""), basedOn: basedOn !== "" });
       return id;
     },
 
@@ -820,12 +810,11 @@ export function saveStore(savesDir: string) {
             important_characters: string | null;
             pc_on_cover: number;
             based_on: string;
-            own_plots: number;
             memory_start: number;
           },
           []
         >(
-          "SELECT world_brief, title, theme, art_style, starting_hook, pc_name, pc_details, important_characters, pc_on_cover, based_on, own_plots, memory_start FROM save",
+          "SELECT world_brief, title, theme, art_style, starting_hook, pc_name, pc_details, important_characters, pc_on_cover, based_on, memory_start FROM save",
         )
         .get()!;
       const rows = db.query<ChoicesRow, [number]>("SELECT id, role, text, choices FROM messages WHERE id <= ? ORDER BY id").all(end);
@@ -843,7 +832,6 @@ export function saveStore(savesDir: string) {
         theme: save.theme,
         artStyle: save.art_style,
         basedOn: save.based_on,
-        ownPlots: save.own_plots === 1,
         worldBrief: save.world_brief,
         startingHook: save.starting_hook,
         pc: { name: save.pc_name, ...(JSON.parse(save.pc_details) as PcDetails) },
@@ -917,7 +905,7 @@ export function saveStore(savesDir: string) {
       function buildShared() {
         return build((db) => {
           db.run(
-            "INSERT INTO save (id, world_brief, pc_name, art_style, starting_hook, pc_details, title, theme, important_characters, pc_on_cover, based_on, own_plots, memory_start, shared_until) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO save (id, world_brief, pc_name, art_style, starting_hook, pc_details, title, theme, important_characters, pc_on_cover, based_on, memory_start, shared_until) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
               story.worldBrief,
               story.pc.name,
@@ -929,7 +917,6 @@ export function saveStore(savesDir: string) {
               JSON.stringify(story.importantCharacters),
               story.pcOnCover ? 1 : 0,
               story.basedOn,
-              story.ownPlots ? 1 : 0,
               Math.min(story.memoryStart, last + 1),
               last,
             ],
@@ -1013,7 +1000,6 @@ export function saveStore(savesDir: string) {
       coverRedraws: number;
       importantCharacters?: ImportantCharacter[];
       pcOnCover: boolean;
-      ownPlots: boolean;
       sharedUntil: number;
     } {
       using db = open(id);
@@ -1028,10 +1014,9 @@ export function saveStore(savesDir: string) {
             theme: string;
             important_characters: string | null;
             pc_on_cover: number;
-            own_plots: number;
           },
           []
-        >("SELECT pc_name, art_style, starting_hook, pc_details, title, theme, important_characters, pc_on_cover, own_plots FROM save")
+        >("SELECT pc_name, art_style, starting_hook, pc_details, title, theme, important_characters, pc_on_cover FROM save")
         .get()!;
       const { worldBrief, tone } = currentState(db);
       return {
@@ -1044,7 +1029,6 @@ export function saveStore(savesDir: string) {
         theme: save.theme,
         ...(save.important_characters !== null && { importantCharacters: JSON.parse(save.important_characters) as ImportantCharacter[] }),
         pcOnCover: save.pc_on_cover === 1,
-        ownPlots: save.own_plots === 1,
         hasCover: db.query("SELECT 1 FROM cover").get() !== null,
         coverRedraws: db.query<{ redraws: number }, []>("SELECT redraws FROM cover").get()?.redraws ?? 0,
         sharedUntil: sharedUntil(db),
@@ -1079,10 +1063,9 @@ export function saveStore(savesDir: string) {
             pc_details: string;
             important_characters: string | null;
             based_on: string;
-            own_plots: number;
           },
           []
-        >("SELECT world_brief, title, theme, starting_hook, pc_name, pc_details, important_characters, based_on, own_plots FROM save")
+        >("SELECT world_brief, title, theme, starting_hook, pc_name, pc_details, important_characters, based_on FROM save")
         .get()!;
       return {
         worldBrief: save.world_brief,
@@ -1094,7 +1077,6 @@ export function saveStore(savesDir: string) {
         pc: { ...(JSON.parse(save.pc_details) as PcDetails), name: save.pc_name },
         importantCharacters: save.important_characters === null ? [] : (JSON.parse(save.important_characters) as ImportantCharacter[]),
         basedOn: save.based_on,
-        ownPlots: save.own_plots === 1,
       };
     },
 

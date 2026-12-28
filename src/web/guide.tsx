@@ -302,9 +302,9 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             story never keeps the notes themselves, only the world they shaped.
           </li>
           <li>
-            <b>Only use hidden plots from what I wrote</b>: off, the AI invents secrets for your world and its people, so the story can surprise you. On, the
-            hidden plots come only from the secrets, wants and tensions in your own words, and later ones only from what has happened in the story. It suits a
-            setup you have written in detail, and it can't be changed once the story begins.
+            <b>Start with only the hidden plots I wrote</b>: off, the AI invents secrets for your world and its people, so the story can surprise you. On, the
+            world starts with only the secrets, wants and tensions in your own words, which suits a setup you have written in detail. Either way, new plots can
+            still grow from what happens as you play. Like the notes, it only shapes the world as it is built.
           </li>
         </ul>
         <p>

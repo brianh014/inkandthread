@@ -54,7 +54,7 @@ export const blank = {
   startingHook: "",
   /** The Author's Notes, which only the world build reads. */
   authorsNotes: "",
-  /** Own Plots: the hidden plots keep to what the player wrote. */
+  /** Own Plots: the world starts with only the hidden plots the player wrote. Only the world build reads it, as with the notes. */
   ownPlots: false,
   characters: [] as FormCharacter[],
   artStyle: Object.keys(ART_STYLES)[0]!,
@@ -143,7 +143,7 @@ export const BASED_ON_CHARS = 200;
 const fit = (text: string | undefined, most = LONG_TEXT) => (text ?? "").slice(0, most);
 
 /** Start Over: the form's first step from a Save, and the later steps fresh, so no world or picture carries over. */
-export function draftFrom({ worldBrief, basedOn, ownPlots = false, title, theme, tone, startingHook, pc, importantCharacters }: SaveSetup): Draft {
+export function draftFrom({ worldBrief, basedOn, title, theme, tone, startingHook, pc, importantCharacters }: SaveSetup): Draft {
   const background = [pc.background, pc.skills, pc.personality, pc.other].filter((part) => part?.trim()).join("\n\n");
   return {
     ...structuredClone(blank),
@@ -151,7 +151,6 @@ export function draftFrom({ worldBrief, basedOn, ownPlots = false, title, theme,
     ...toneFor(tone ?? ""),
     worldBrief: fit(worldBrief),
     basedOn: fit(basedOn, BASED_ON_CHARS),
-    ownPlots,
     title: fit(title, NAME_CHARS),
     hookOn: startingHook !== "",
     startingHook: fit(startingHook),

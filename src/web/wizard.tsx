@@ -510,7 +510,7 @@ export function NewStory({ step }: { step?: string }) {
               {worldChoices.basedOn && shown("Set in", worldChoices.basedOn)}
               {shown("World Brief", draft.worldBrief)}
               {shown("Starting Hook", worldChoices.startingHook || "None. Your PC just starts in the world.")}
-              {draft.ownPlots && shown("Hidden plots", "Only from what you wrote")}
+              {draft.ownPlots && shown("Hidden plots", "Starts with only what you wrote")}
               {shown("Your Character", draft.pc.name)}
               {shown("Background", draft.pc.background)}
               {shown("Looks", draft.pc.physicalTraits)}

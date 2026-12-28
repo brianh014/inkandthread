@@ -93,7 +93,7 @@ A second AI call after each reply, the Scribe's, that brings the scene, cast, in
 _Avoid_: State sync, bookkeeping call
 
 **World Moves On**:
-A Narrator call at a natural pause (a Turn moving story time on by hours, a new day, a plan falling due a few replies after the last move, or every fifth reply), run after the Turn is saved while the player reads, that rewrites each Plot Thread's now by what its people did out of the PC's sight, leaving its truth as it is, true to the Lore Entries it names, removes one play has brought to an end, and adds one while fewer than three remain (with Own Plots, only when none does). It is shown a few of the Loose Ends a thread's people could bring to the PC, and two people the PC knows who have dropped out of the story, so a plan can pay one off and a thread it adds can bring someone back. The next Turn waits for it. It changes only the hidden Plot Threads, so the player never sees it, only its results in play.
+A Narrator call at a natural pause (a Turn moving story time on by hours, a new day, a plan falling due a few replies after the last move, or every fifth reply), run after the Turn is saved while the player reads, that rewrites each Plot Thread's now by what its people did out of the PC's sight, leaving its truth as it is, true to the Lore Entries it names, removes one play has brought to an end, and adds one when none would remain, or, while fewer than three are open, when what has happened gives rise to one. It is shown a few of the Loose Ends a thread's people could bring to the PC, and two people the PC knows who have dropped out of the story, so a plan can pay one off and a thread it adds can bring someone back. The next Turn waits for it. It changes only the hidden Plot Threads, so the player never sees it, only its results in play.
 _Avoid_: Off-screen turn, world tick
 
 **Command**:
@@ -123,7 +123,7 @@ The player's optional last words on the New Story form: anything else they want 
 _Avoid_: Director's Note (retired), extra details, Model Instructions
 
 **Own Plots**:
-The player's choice on the New Story form, off by default and kept with the Save, that the hidden plots hold only what they wrote. The world build and its review then invent no secret, past or trouble, no Spark but the name letters is drawn, and World Moves On adds a Plot Thread only once none is open, from what the story has shown. The form calls it "Only use hidden plots from what I wrote".
+The player's choice on the New Story form, off by default, that the world starts with only the hidden plots they wrote. The world build and its review then invent no secret, past or trouble, and no Spark but the name letters is drawn. Like the Author's Notes, only the world build reads it and a Save never keeps it, so World Moves On still adds Plot Threads in play. The form calls it "Start with only the hidden plots I wrote".
 _Avoid_: Strict mode, strict plots
 
 **Tone**:

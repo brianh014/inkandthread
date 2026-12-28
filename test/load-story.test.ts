@@ -729,7 +729,6 @@ test("Start Over gets a Save's first step as the story began, with nothing hidde
   expect(setup).toEqual({
     worldBrief: "A drowned city",
     basedOn: "",
-    ownPlots: false,
     title: "",
     theme: "",
     tone: "",

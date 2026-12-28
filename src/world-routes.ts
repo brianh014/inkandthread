@@ -532,11 +532,10 @@ export function worldRoutes({ options, saves, images, builds }: ServerContext) {
           characters = [],
           pcOnCover = true,
           basedOn = "",
-          ownPlots = false,
         } = world;
         const opening = { worldBible, worldRules, plotThreads, storyTime, tone, ...sheet };
         const importantCharacters = characters.map(({ name, description, onCover = true }) => ({ name, description, onCover }));
-        const id = saves.create({ title, theme, worldBrief, basedOn, ownPlots, startingHook, pc, artStyle, importantCharacters, pcOnCover, opening });
+        const id = saves.create({ title, theme, worldBrief, basedOn, startingHook, pc, artStyle, importantCharacters, pcOnCover, opening });
         worlds.delete(req.params.id);
         unreviewed.delete(req.params.id);
         // Any rebuild still going is of a world the player has left behind.

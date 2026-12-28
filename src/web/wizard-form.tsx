@@ -211,10 +211,10 @@ export function WorldForm(props: {
       <div>
         <label className="toggle">
           <input type="checkbox" checked={draft.ownPlots} onChange={(e) => set({ ownPlots: e.target.checked })} aria-describedby="own-plots-hint" />
-          Only use hidden plots from what I wrote
+          Start with only the hidden plots I wrote
         </label>
         <p id="own-plots-hint" className="muted">
-          The Narrator won't invent secrets of its own, so expect fewer surprises.
+          The Narrator adds no secrets of its own to your world. New ones can still grow from what happens as you play.
         </p>
       </div>
     </div>

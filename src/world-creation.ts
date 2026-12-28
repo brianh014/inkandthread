@@ -49,7 +49,7 @@ export type WorldChoices = {
   startingHook: string;
   /** The Author's Notes, empty for none. Only the world build reads them. */
   authorsNotes?: string;
-  /** Own Plots: the hidden plots hold only what the player wrote, with none of the Narrator's invention. */
+  /** Own Plots: the world starts with only the hidden plots the player wrote. Only the world build reads it, so play can still add more. */
   ownPlots?: boolean;
   characters?: Character[];
   artStyle?: string;
@@ -684,7 +684,7 @@ Reply only with JSON matching this schema, with its keys in the same order: ${JS
 naming says in a sentence or two how people here name people and places and how those names sound. Give every name in the world by it, and in play new names will follow it too.
 lore_entries is the World Bible, which is secret. Write at least twelve entries covering places, factions, people, history and how the world works. Each must make sense on its own, because in play you only see the entries a recent Message activates. Give each at least three keywords, including names, nicknames and everyday paraphrases, so that a player's wording still activates it. Put in content only what is common knowledge there, what a stranger would see or be told for the asking, a person's looks, temperament, manner and way of talking included, and in hidden whatever some keep from others and only play may reveal, such as a person's secret, what a place hides or who is really behind something, or null when it hides nothing: in play the hidden part stays out of sight until the PC earns it.
 world_rules are strict statements of what is and is not possible in this world. Start with its theme and tone${choices.tone ? ", taking the tone from tone, and build a world it fits" : ""}, because you will see these on every Turn and nothing else carries them. If the player's choices bring anyone from elsewhere, one rule says who, as the starting_hook is not seen again once the story is under way.
-plot_threads are secret storylines for play to reveal. Write ${choices.ownPlots ? "one" : "three"} to ${WORLD_THREADS}.
+plot_threads are secret storylines for play to reveal. Write one to ${WORLD_THREADS}, as many as the story the player set up has room for.
 ${STORY_CRAFT}
 ${sparksLine(sparks)}
 ${choices.ownPlots ? `${OWN_PLOTS}\n` : ""}${SHORT_LINES}
@@ -1801,7 +1801,7 @@ function reviewWorld(context: Context, choices: WorldChoices, pc: WorldPc, world
     )
     .refine(
       (review) => WorldReply.safeParse(withReview(world, review, choices.ownPlots)).success,
-      `the edits leave the world unfit, such as fewer than three or more than ${MAX_PLOT_THREADS} plot_threads`,
+      `the edits leave the world unfit, such as no plot_threads or more than ${MAX_PLOT_THREADS}`,
     );
   const prompt: Prompt = [
     {
@@ -1815,7 +1815,7 @@ Fix only what has one of these faults:
 - leaked_secret: world_overview, the only part the player reads, reveals or hints at a plot thread or a secret of the lore entries.
 - thin_story: a part falls short of this, so strengthen only what is thin. ${STORY_CRAFT}
 ${choices.ownPlots ? `${OWN_PLOTS} Whatever does otherwise is strays_from_choices: remove it, or rewrite it without what was invented.\n` : ""}Keep every name and idea the world has, never swap one for something more familiar, and leave the rest exactly as it is.${sparks.nameLetters ? ` A name you add, first or surname, follows naming and starts with one of ${sparks.nameLetters}, unless that contradicts the player's choices.` : ""} If nothing has a fault, give null and empty lists.
-Give each edit the fault it fixes. lore_entries holds each entry you add or rewrite: to rewrite one, use its exact title and give its whole new content and at least three keywords. Each change in world_rules and plot_threads has old, copied exactly from the world or null to add one, and new, the text to put there or null to remove it. Keep at least ${choices.ownPlots ? "one of the" : "three"} plot_threads, and add none past ${WORLD_THREADS}. ${SHORT_LINES} world_overview, calendar, naming and start replace those parts whole.
+Give each edit the fault it fixes. lore_entries holds each entry you add or rewrite: to rewrite one, use its exact title and give its whole new content and at least three keywords. Each change in world_rules and plot_threads has old, copied exactly from the world or null to add one, and new, the text to put there or null to remove it. Keep at least one of the plot_threads, and add none past ${WORLD_THREADS}. ${SHORT_LINES} world_overview, calendar, naming and start replace those parts whole.
 ${modelInstructions(context)}
 Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(reply))}`,
     },

@@ -140,7 +140,6 @@ const World = z.object({
     worldBrief: z.string(),
     /** An existing work the story is set in, as the New Story form's box. */
     basedOn: z.string().optional(),
-    ownPlots: z.boolean().optional(),
     startingHook: z.string(),
     pc: z.object({ name: z.string() }).catchall(z.string()),
     importantCharacters: z.array(z.object({ name: z.string(), description: z.string(), onCover: z.boolean() })),

@@ -75,7 +75,6 @@ test("a generated world reaches the player only as its World Overview, and its S
     sharedUntil: 0,
     importantCharacters: [],
     pcOnCover: true,
-    ownPlots: false,
   });
   expect(await app.get(`/saves/${id}`).then((r) => r.json())).toMatchObject({ title: "The Salt Reckoning" });
   const { worldBible, worldRules, plotThreads } = saves.latestState(id);
@@ -264,7 +263,7 @@ test("a world the player has set up themselves is sent no pressure or constraint
   expect(world).not.toContain("a constraint it lives under:");
 });
 
-test("with Own Plots the world is asked for no plot but the player's, drawn no Spark for one, and the Save keeps the choice", async () => {
+test("with Own Plots the world is asked for no plot but the player's, and drawn no Spark for one", async () => {
   play(sheet, generated(), generated());
   const { body } = await generate({ ...choices, ownPlots: true });
   await app.post(`/worlds/${body.id}/regenerate`, { ...choices, ownPlots: true });
@@ -272,20 +271,15 @@ test("with Own Plots the world is asked for no plot but the player's, drawn no S
   for (const prompt of [prompts[1]!, prompts[2]!]) {
     const world = prompt[0]!.content;
     expect(world).toContain("The player wants no hidden plots of your invention");
-    expect(world).toContain("Write one to 6.");
     expect(world).toMatch(/Sparks, drawn at random so it isn't the most familiar pick: invented names/);
   }
-  const id = await saveWorld(body.id);
-  expect(saveStore(savesDir).read(id).ownPlots).toBe(true);
-  expect(((await (await app.get(`/saves/${id}/setup`)).json()) as { ownPlots: boolean }).ownPlots).toBe(true);
 });
 
-test("without Own Plots the Narrator may invent, and the Save says so", async () => {
+test("without Own Plots the Narrator may invent", async () => {
   play(sheet, generated());
-  const { body } = await generate();
+  await generate();
 
   expect(prompts[1]![0]!.content).not.toContain("no hidden plots of your invention");
-  expect(saveStore(savesDir).read(await saveWorld(body.id)).ownPlots).toBe(false);
 });
 
 test("a failed Regenerate keeps the world it would have replaced", async () => {

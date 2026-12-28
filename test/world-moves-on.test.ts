@@ -59,9 +59,8 @@ function play(...replies: (string | Error | Promise<string>)[]) {
 const THIEF = "A thief plans to rob the library at the next high tide.";
 const store = () => saveStore(savesDir);
 // A Turn writes a thread's now only once it has one, as it can't see the truth to start one.
-const createSave = (facts: string[] = [], now?: string, threads = [THIEF], ownPlots = false) =>
+const createSave = (facts: string[] = [], now?: string, threads = [THIEF]) =>
   store().create({
-    ownPlots,
     worldBrief: "A drowned city",
     pc: { name: "Ash" },
     opening: {
@@ -569,34 +568,16 @@ test("a move adds threads only while fewer than three are open, as an 80-round s
   expect(log).not.toContain("World didn't move on");
 });
 
-test("with Own Plots a move invents nothing: no Spark, and no thread added while one is open", async () => {
-  const told = play(
-    narration("Ash walks to the dock.", { op: "set_scene", location: "The dock", visible_cast: [] }, nextDay()),
-    moved(change(null, "Soon.", "The ferryman hides a fortune.")),
-    narration("Ash goes home."),
-  );
-  const id = createSave([], undefined, [THIEF], true);
-
-  for (const input of ["I walk to the dock.", "I go home."]) expect((await turn(id, input)).ok).toBe(true);
-
-  const [system, asked] = [told.prompts[1]![0]!.content, told.prompts[1]!.at(-1)!.content];
-  expect(system).toContain("add a thread only when none would remain");
-  expect(system).not.toContain("new_thread_spark");
-  expect(system).not.toContain("fewer than three remain");
-  expect(JSON.parse(asked)).not.toHaveProperty("new_thread_spark");
-  expect(store().latestState(id).plotThreads).toEqual([THIEF]);
-});
-
-test("a move removes a thread only when the replies show its people or a Turn asked, and never below three open without an add", async () => {
+test("a move removes a thread only when the replies show its people or a Turn asked, and never the last without an add", async () => {
   const PELL = "Mr Pell means to burn the mill.";
   const told = play(
     narration("Ash walks to the dock.", { op: "set_scene", location: "The dock", visible_cast: [] }, nextDay()),
     // Mr Pell is nowhere in the replies, so his thread stays.
     moved(change(PELL, null), change(null, "Soon.", "The tide is wrong.")),
     narration("Ash sees Mr Pell hanged at the quay.", { op: "set_scene", location: "The quay", visible_cast: [] }, nextDay("3rd of Thaw")),
-    // Shown now, but removing it would leave one thread and add none, so it's asked again.
-    moved(change(PELL, null)),
-    moved(change(PELL, null), change(null, "Soon.", "The gulls are omens.")),
+    // Shown now, but removing both would leave no thread, so it's asked again.
+    moved(change(PELL, null), change("The tide is wrong.", null)),
+    moved(change(PELL, null), change("The tide is wrong.", null), change(null, "Soon.", "The gulls are omens.")),
     narration("Ash goes home."),
   );
   const id = store().create({
@@ -616,9 +597,24 @@ test("a move removes a thread only when the replies show its people or a Turn as
     for (const input of ["I walk to the dock.", "I walk to the quay.", "I go home."]) expect((await turn(id, input)).ok).toBe(true);
   }, "info");
 
-  expect(store().latestState(id).plotThreads).toEqual(["The tide is wrong.", "The gulls are omens."]);
+  expect(store().latestState(id).plotThreads).toEqual(["The gulls are omens."]);
   expect(log).toContain('"dropped":{"a remove of a thread whose people the replies never name":1}');
-  expect(told.prompts.some((prompt) => prompt.at(-1)!.content.includes("a remove leaves fewer than three threads and adds none"))).toBe(true);
+  expect(told.prompts.some((prompt) => prompt.at(-1)!.content.includes("a remove leaves no thread and adds none"))).toBe(true);
+});
+
+test("a closed thread needs no new one in its place while another is open", async () => {
+  const PELL = "Mr Pell means to burn the mill.";
+  const told = play(
+    narration("Ash sees Mr Pell hanged at the quay.", { op: "set_scene", location: "The quay", visible_cast: [] }, nextDay()),
+    moved(change(PELL, null)),
+    narration("Ash goes home."),
+  );
+  const id = createSave([], undefined, [THIEF, PELL]);
+
+  for (const input of ["I walk to the quay.", "I go home."]) expect((await turn(id, input)).ok).toBe(true);
+
+  expect(store().latestState(id).plotThreads).toEqual([THIEF]);
+  expect(told.prompts[1]![0]!.content).toContain("never to make up a number");
 });
 
 test("a thread whose question play has answered is removed, and one missing from left stays", async () => {

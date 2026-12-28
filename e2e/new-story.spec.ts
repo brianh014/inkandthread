@@ -70,12 +70,14 @@ test("with pictures off, there is no Art step: the form writes the world itself,
   await expect(leave).not.toContainText("picture");
 });
 
-test("a world you already know and hidden plots of the player's own are optional, survive Pick for me, and reach the Save", async ({ page }) => {
+test("a world you already know and hidden plots of the player's own are optional and survive Pick for me, and the world is built with both", async ({
+  page,
+}) => {
   await page.goto("/#/new");
   const known = page.getByLabel("Set it in a world you already know (optional)");
   await expect(known).toHaveValue("");
   await known.fill("Middle-earth");
-  const ownPlots = page.getByRole("checkbox", { name: "Only use hidden plots from what I wrote" });
+  const ownPlots = page.getByRole("checkbox", { name: "Start with only the hidden plots I wrote" });
   await expect(ownPlots).not.toBeChecked();
   await ownPlots.check();
   const picked = page.waitForRequest((request) => new URL(request.url()).pathname === "/worlds/pick");
@@ -86,11 +88,13 @@ test("a world you already know and hidden plots of the player's own are optional
   await expect(known).toHaveValue("Middle-earth");
 
   await page.getByRole("button", { name: "Next" }).click();
+  const built = page.waitForRequest((request) => new URL(request.url()).pathname === "/worlds" && request.method() === "POST");
   await page.getByRole("button", { name: "Generate the world" }).click();
+  expect((await built).postDataJSON()).toMatchObject({ basedOn: "Middle-earth", ownPlots: true });
   await page.getByRole("button", { name: "Begin" }).click({ timeout: 30_000 });
   await expect(page).toHaveURL(/#\/play\//);
   const id = new URL(page.url()).hash.split("/").pop();
-  expect(await (await page.request.get(`/saves/${id}/setup`)).json()).toMatchObject({ basedOn: "Middle-earth", ownPlots: true });
+  expect((await (await page.request.get(`/saves/${id}/setup`)).json()).basedOn).toBe("Middle-earth");
 });
 
 test("the player changes the world before the story begins, its secrets only once they ask to see them", async ({ page }) => {

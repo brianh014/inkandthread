@@ -110,20 +110,22 @@ function LoreItem({ entry, ...parts }: Parts & { entry: Entry }) {
 }
 
 /**
- * The generated world, for the player to change before the story begins: what anyone there would know, then `children`,
- * the page's other parts, then the secrets, which aren't fetched until the player asks to see them.
+ * The generated world, for the player to change before the story begins: when it starts, `children` (the player's choices),
+ * what anyone there would know, `art`, then the secrets, which aren't fetched until the player asks to see them.
  */
 export function WorldParts({
   id,
   editing,
   onEditing,
   children,
+  art,
 }: {
   id: string;
   /** Whether any box here is open, whose words would be lost if its part of the page went. */
   editing: boolean;
   onEditing: Parts["onEditing"];
   children: ReactNode;
+  art: ReactNode;
 }) {
   const [world, setWorld] = useState<HeldWorld>();
   const [secrets, setSecrets] = useState<HeldSecrets>();
@@ -195,32 +197,35 @@ export function WorldParts({
               <p>{world.storyTime.timeOfDay}</p>
             </Editable>
           </section>
-          <section className="fields wizard" aria-labelledby="world-lore">
-            <h2 id="world-lore">People, places and customs</h2>
-            <p className="muted">
-              What anyone in this world would know, and what the Narrator goes by, so change anything here and the story follows it. Your words are kept as you
-              write them: a name you change here stays as it was anywhere else.
-            </p>
-            <ul className="world-list">
-              {keyed(world.lore, ({ title }) => title).map(({ item: entry, key }) => (
-                <li key={key}>
-                  <LoreItem entry={entry} {...parts} />
-                </li>
-              ))}
-            </ul>
-            {adding ? (
-              <LoreForm {...parts} onClose={() => setAdding(false)} />
-            ) : (
-              <div>
-                <button type="button" className="quiet" onClick={() => setAdding(true)}>
-                  Add an entry
-                </button>
-              </div>
-            )}
-          </section>
         </>
       )}
       {children}
+      {world && (
+        <section className="fields wizard" aria-labelledby="world-lore">
+          <h2 id="world-lore">People, places and customs</h2>
+          <p className="muted">
+            What anyone in this world would know, and what the Narrator goes by, so change anything here and the story follows it. Your words are kept as you
+            write them: a name you change here stays as it was anywhere else.
+          </p>
+          <ul className="world-list">
+            {keyed(world.lore, ({ title }) => title).map(({ item: entry, key }) => (
+              <li key={key}>
+                <LoreItem entry={entry} {...parts} />
+              </li>
+            ))}
+          </ul>
+          {adding ? (
+            <LoreForm {...parts} onClose={() => setAdding(false)} />
+          ) : (
+            <div>
+              <button type="button" className="quiet" onClick={() => setAdding(true)}>
+                Add an entry
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+      {art}
       {world && (
         <section className="fields wizard" aria-labelledby="world-secrets">
           <h2 id="world-secrets">Secrets</h2>

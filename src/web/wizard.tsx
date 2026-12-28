@@ -498,7 +498,25 @@ export function NewStory({ step }: { step?: string }) {
         <div className="overview">
           <p>{world!.overview}</p>
         </div>
-        <WorldParts id={worldId} editing={editing > 0} onEditing={(open) => setEditing((count) => count + (open ? 1 : -1))}>
+        <WorldParts
+          id={worldId}
+          editing={editing > 0}
+          onEditing={(open) => setEditing((count) => count + (open ? 1 : -1))}
+          art={
+            <section className="fields wizard" hidden={picturesOn === false}>
+              <div className="row">
+                <h2>Art</h2>
+                {edit("/new/art", "Edit the art")}
+              </div>
+              <dl>{shown("Art Style", draft.artStyle === OWN_ART_STYLE ? draft.ownArtStyle : draft.artStyle)}</dl>
+              <div className="drawn-pair">
+                {coverPicture}
+                {pcPicture}
+                {characterPictures}
+              </div>
+            </section>
+          }
+        >
           <section className="fields wizard">
             <div className="row">
               <h2>Your choices</h2>
@@ -518,18 +536,6 @@ export function NewStory({ step }: { step?: string }) {
                 <Fragment key={character.ref}>{shown(characterLabel(character, index), character.description || "No description.")}</Fragment>
               ))}
             </dl>
-          </section>
-          <section className="fields wizard" hidden={picturesOn === false}>
-            <div className="row">
-              <h2>Art</h2>
-              {edit("/new/art", "Edit the art")}
-            </div>
-            <dl>{shown("Art Style", draft.artStyle === OWN_ART_STYLE ? draft.ownArtStyle : draft.artStyle)}</dl>
-            <div className="drawn-pair">
-              {coverPicture}
-              {pcPicture}
-              {characterPictures}
-            </div>
           </section>
         </WorldParts>
       </div>,

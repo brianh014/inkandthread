@@ -92,19 +92,30 @@ function PagePick({ shown, onPick }: { shown: PhonePage; onPick: (page: PhonePag
   );
 }
 
+/** Tells a page that would lose half-written words while a box of them is open. */
+export function useEditing(open: boolean, onEditing?: (open: boolean) => void) {
+  useEffect(() => {
+    if (!open || !onEditing) return;
+    onEditing(true);
+    return () => onEditing(false);
+  }, [open]);
+}
+
 /** Text the player can change where it stands. A failure keeps what they typed, and the server's refusal during a Turn shows here. */
 /** `opener` names the button, shown as its text unless an `icon` draws it. */
-function Editable(props: {
+export function Editable(props: {
   label: string;
   text: string;
   opener?: string;
   icon?: ReactNode;
   onSave: (text: string) => Promise<unknown>;
   onRemove?: () => Promise<unknown>;
+  onEditing?: (open: boolean) => void;
   children?: ReactNode;
 }) {
-  const { label, text, opener, icon, onSave, onRemove, children } = props;
+  const { label, text, opener, icon, onSave, onRemove, onEditing, children } = props;
   const [draft, setDraft] = useState<string>();
+  useEditing(draft !== undefined, onEditing);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 

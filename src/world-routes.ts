@@ -25,7 +25,6 @@ import {
   drawSparks,
   ENHANCE_FIELDS,
   enhance,
-  CANON_SPARKS,
   generateWorld,
   PC_FIELDS,
   pcSheet,
@@ -33,6 +32,7 @@ import {
   type PictureAsk,
   type WorldChoices,
   type WorldPc,
+  worldSparks,
 } from "./world-creation";
 import { WorldUnreviewed } from "./turn-engine";
 
@@ -361,7 +361,7 @@ export function worldRoutes({ options, saves, images, builds }: ServerContext) {
         return build(id, named, 201, async (signal) => {
           // First, as it's the small call, and a failure here then costs no world.
           const sheet = await pcSheet(options, pc, inventory, signal);
-          const sparks = drawSparks({ world: id, basedOn: !!choices.basedOn }, choices.basedOn ? CANON_SPARKS : undefined);
+          const sparks = drawSparks({ world: id, basedOn: !!choices.basedOn }, worldSparks(choices));
           return reviewable(id, async (signal, written) => {
             const { overview, world } = await generateWorld(options, choices, { pc, inventory }, sparks, signal, written);
             signal.throwIfAborted();
@@ -475,7 +475,7 @@ export function worldRoutes({ options, saves, images, builds }: ServerContext) {
         const { build: named, ...choices } = await parseBody(req, WorldRequest);
         const before = worlds.get(id);
         if (!before) throw new WorldNotFound();
-        const sparks = drawSparks({ world: id, basedOn: !!choices.basedOn }, choices.basedOn ? CANON_SPARKS : undefined);
+        const sparks = drawSparks({ world: id, basedOn: !!choices.basedOn }, worldSparks(choices));
         return build(
           id,
           named,

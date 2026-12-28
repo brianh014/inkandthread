@@ -185,7 +185,7 @@ const SHORT_LINES = "Keep each world rule and plot thread to a sentence or two, 
 const LINE_WORDS = 80;
 
 const STORY_CRAFT =
-  "Make it a world stories grow from: every plot thread is a story of its own, not one more part of the same secret, with someone who wants something and something at stake, and says plainly who and what is behind it, as only the Narrator reads it, never what the PC will do; people and factions pull against each other, the opening draws the PC into one thread while the others unfold at their own pace, every mystery has its answer in the lore entries, and every part is particular to this world rather than stock.";
+  "Make it a world stories grow from: every plot thread grows from the people, places and situation the player's choices give, so it surprises without coming from nowhere, and is a story of its own, not one more part of the same secret, with someone who wants something and something at stake, and says plainly who and what is behind it, as only the Narrator reads it, never what the PC will do; people and factions pull against each other, the opening draws the PC into one thread while the others unfold at their own pace, every mystery has its answer in the lore entries, and every part is particular to this world rather than stock.";
 
 // Sparks: starting points drawn in code, as a model can't be prompted out of its own most average pick but can be handed one to work with.
 // No tone, era or scale, as the theme, the Tone and World Brief own those, and a random one would fight them.
@@ -606,11 +606,22 @@ export type Sparks = Partial<Record<SparkKind, string>>;
 
 const drawOne = (kind: SparkKind) => (kind === "nameLetters" ? distinct(NAME_LETTERS, 5).join(", ") : pick(SPARKS[kind]));
 
-/** With a work the player named, whose own rules and history are its constraints: a constraint Spark rewrote how its world works. */
-export const CANON_SPARKS: SparkKind[] = ["pressure", "secret", "nameLetters"];
+/** The words of the player's own setup from which their world is particular enough without a drawn pressure or constraint. */
+const SET_UP_WORDS = 40;
+
+/**
+ * The Sparks a world build draws. Not a pressure or constraint once the player's setup says what the story is about, as models build
+ * in every Spark they are handed, and those two reshape the world around a story the player had already set.
+ */
+export function worldSparks({ worldBrief, startingHook, authorsNotes = "", basedOn, characters = [] }: WorldChoices): SparkKind[] {
+  const setup = [worldBrief, startingHook, authorsNotes, ...characters.map(({ description }) => description)].join(" ");
+  if (setup.split(/\s+/).filter(Boolean).length >= SET_UP_WORDS) return ["secret", "nameLetters"];
+  // Nor a constraint with a work the player named, whose own rules and history are its constraints: one rewrote how its world works.
+  return basedOn ? ["pressure", "secret", "nameLetters"] : ["pressure", "constraint", "secret", "nameLetters"];
+}
 
 /** A Spark of each kind asked for, logged with `about`, such as the world's id, so a world can be traced to what it was built from. */
-export function drawSparks(about: Record<string, string | boolean>, kinds: SparkKind[] = ["pressure", "constraint", "secret", "nameLetters"]): Sparks {
+export function drawSparks(about: Record<string, string | boolean>, kinds: SparkKind[]): Sparks {
   const sparks = Object.fromEntries(kinds.map((kind) => [kind, drawOne(kind)]));
   log.info("world", "Sparks drawn", { ...about, ...sparks });
   return sparks;
@@ -619,7 +630,7 @@ export function drawSparks(about: Record<string, string | boolean>, kinds: Spark
 const SPARK_WORDS: Record<SparkKind, string> = {
   pressure: "a pressure on the world now:",
   constraint: "a constraint it lives under:",
-  secret: "a secret for a plot thread:",
+  secret: "a secret for one plot thread, kept by people the player's choices give or someone close to them:",
   // Land, livelihood and the sound of names only, as customs, dress and faith are where a borrowed culture turns to costume.
   region:
     "a real region whose land, weather, livelihoods and sound of names it takes after, from what someone there knows of a normal week, not its famous sights, using less where you know little of it, and never naming it:",
@@ -635,7 +646,7 @@ const sparksLine = (sparks: Sparks) =>
     .join("; ")}. ${
     sparks.place
       ? "Build the world from them, but the theme and what the player wrote come first: bend each Spark to them, and leave out any they rule out."
-      : "Bend each to fit where the player's choices leave room, leaving one out only where it contradicts them."
+      : "Bend each to fit the people and situation the player's choices give, leaving one out where it contradicts them or could only be a story about someone else."
   }`;
 
 /** The player's choices a world is built from, as the Narrator is sent them. */

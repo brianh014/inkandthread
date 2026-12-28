@@ -328,6 +328,16 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
           discards this world.
         </p>
         <p>
+          You can change the world before you begin. The day and time it starts are under the overview. The rest is at the bottom, under <b>Show the secrets</b>
+          : its Plot Threads, the world's rules, and its people, places and customs with what each hides. Reading them spoils the surprises, so leave them
+          closed to be surprised.
+        </p>
+        <p>
+          Press {tool(EditIcon, "Edit")} to change or remove any of them, or add your own. The overview only sums the world up, and the secrets are what the
+          Narrator goes by. Your words are kept as you write them, so a name you change in one place stays as it was in the others.{" "}
+          <b>Words that bring it up</b> are the names and words that remind the Narrator of an entry when the story mentions them.
+        </p>
+        <p>
           The Scribe reviews each new world before you see it, for contradictions and secrets that slip into the overview. If its AI can't, the world is kept
           and waits: <b>Review again</b>, or choose another Scribe AI in Settings first.
         </p>

@@ -43,6 +43,7 @@ import {
 import { WorldForm } from "./wizard-form";
 import { Heading, LeaveWorld, PickForMe, Working } from "./wizard-frame";
 import { type Naming, PictureSection } from "./wizard-pictures";
+import { WorldParts } from "./wizard-world";
 import { NudgeButton, TEXT_NUDGE } from "./zoom";
 
 // A marker, told in words when shown, as a build picked up after a reload starts before Settings say whether pictures are on.
@@ -70,6 +71,8 @@ export function NewStory({ step }: { step?: string }) {
   const [leaving, setLeaving] = useState<string>();
   const [picking, setPicking] = useState(false);
   const [rebuilding, setRebuilding] = useState(false);
+  /** How many boxes of the written world are open, as Begin would lose what is typed in them. */
+  const [editing, setEditing] = useState(0);
   /** What each box held before Enhance, as replacing a box's value leaves nothing for the browser's own undo. */
   // Keyed by field, and by row as well for an Important Character's.
   const [enhanced, setEnhanced] = useState<Record<string, { was: string; now: string }>>({});
@@ -265,6 +268,7 @@ export function NewStory({ step }: { step?: string }) {
           {error}
         </p>
       )}
+      {page === "overview" && editing > 0 && <p className="muted">Save or cancel your open edit before you begin.</p>}
       {draft.unreviewed === builtFrom && !busy && (
         <p className="notice">
           The world is written and waits only for the Scribe's review.{page === "overview" ? " Begin keeps the world shown here." : ""}{" "}
@@ -494,38 +498,40 @@ export function NewStory({ step }: { step?: string }) {
         <div className="overview">
           <p>{world!.overview}</p>
         </div>
-        <section className="fields wizard">
-          <div className="row">
-            <h2>Your choices</h2>
-            {edit("/new", "Edit your choices")}
-          </div>
-          <dl>
-            {shown("Theme", theme)}
-            {shown("Tone", toneLabel(toneText(draft.tone, draft.ownTone)))}
-            {worldChoices.basedOn && shown("Set in", worldChoices.basedOn)}
-            {shown("World Brief", draft.worldBrief)}
-            {shown("Starting Hook", worldChoices.startingHook || "None. Your PC just starts in the world.")}
-            {shown("Your Character", draft.pc.name)}
-            {shown("Background", draft.pc.background)}
-            {shown("Looks", draft.pc.physicalTraits)}
-            {shown("Wearing and carrying", draft.pc.inventory)}
-            {draft.characters.map((character, index) => (
-              <Fragment key={character.ref}>{shown(characterLabel(character, index), character.description || "No description.")}</Fragment>
-            ))}
-          </dl>
-        </section>
-        <section className="fields wizard" hidden={picturesOn === false}>
-          <div className="row">
-            <h2>Art</h2>
-            {edit("/new/art", "Edit the art")}
-          </div>
-          <dl>{shown("Art Style", draft.artStyle === OWN_ART_STYLE ? draft.ownArtStyle : draft.artStyle)}</dl>
-          <div className="drawn-pair">
-            {coverPicture}
-            {pcPicture}
-            {characterPictures}
-          </div>
-        </section>
+        <WorldParts id={worldId} editing={editing > 0} onEditing={(open) => setEditing((count) => count + (open ? 1 : -1))}>
+          <section className="fields wizard">
+            <div className="row">
+              <h2>Your choices</h2>
+              {edit("/new", "Edit your choices")}
+            </div>
+            <dl>
+              {shown("Theme", theme)}
+              {shown("Tone", toneLabel(toneText(draft.tone, draft.ownTone)))}
+              {worldChoices.basedOn && shown("Set in", worldChoices.basedOn)}
+              {shown("World Brief", draft.worldBrief)}
+              {shown("Starting Hook", worldChoices.startingHook || "None. Your PC just starts in the world.")}
+              {shown("Your Character", draft.pc.name)}
+              {shown("Background", draft.pc.background)}
+              {shown("Looks", draft.pc.physicalTraits)}
+              {shown("Wearing and carrying", draft.pc.inventory)}
+              {draft.characters.map((character, index) => (
+                <Fragment key={character.ref}>{shown(characterLabel(character, index), character.description || "No description.")}</Fragment>
+              ))}
+            </dl>
+          </section>
+          <section className="fields wizard" hidden={picturesOn === false}>
+            <div className="row">
+              <h2>Art</h2>
+              {edit("/new/art", "Edit the art")}
+            </div>
+            <dl>{shown("Art Style", draft.artStyle === OWN_ART_STYLE ? draft.ownArtStyle : draft.artStyle)}</dl>
+            <div className="drawn-pair">
+              {coverPicture}
+              {pcPicture}
+              {characterPictures}
+            </div>
+          </section>
+        </WorldParts>
       </div>,
       <button type="button" className="quiet leave" aria-haspopup="dialog" onClick={() => setLeaving(picturesOn === false ? "/new" : "/new/art")}>
         Back
@@ -534,7 +540,7 @@ export function NewStory({ step }: { step?: string }) {
         <button type="button" className="quiet" aria-haspopup="dialog" onClick={() => setRebuilding(true)}>
           Regenerate
         </button>
-        <button type="button" className="action" onClick={begin}>
+        <button type="button" className="action" disabled={editing > 0} onClick={begin}>
           {error ? "Try again" : "Begin"}
         </button>
         {rebuilding && (
@@ -549,7 +555,8 @@ export function NewStory({ step }: { step?: string }) {
             onClose={() => setRebuilding(false)}
           >
             <p>
-              The Narrator builds the world again from your choices, which can take a few minutes. The world written now is gone for good.
+              The Narrator builds the world again from your choices, which can take a few minutes. The world written now is gone for good, with any edits you
+              made to it.
               {picturesOn !== false && " Your pictures stay."}
             </p>
           </ConfirmDialog>

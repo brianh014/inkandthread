@@ -59,7 +59,7 @@ test("with pictures off, there is no Art step: the form writes the world itself,
 
   await page.getByRole("button", { name: "Generate the world" }).click();
   await expect(page.getByRole("button", { name: "Begin" })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("heading", { name: "Art" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Art", exact: true })).toBeHidden();
   await expect(page.getByRole("navigation", { name: "Steps" })).toContainText("II. Your World");
   await expect(page.getByText("Changing a picture")).toHaveCount(0);
 
@@ -88,4 +88,58 @@ test("a world you already know is optional, survives Pick for me, and reaches th
   await expect(page).toHaveURL(/#\/play\//);
   const id = new URL(page.url()).hash.split("/").pop();
   expect((await (await page.request.get(`/saves/${id}/setup`)).json()).basedOn).toBe("Middle-earth");
+});
+
+test("the player changes the world before the story begins, its secrets only once they ask to see them", async ({ page }) => {
+  let asked = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/secrets")) asked++;
+  });
+  await page.goto("/#/new");
+  await page.getByRole("button", { name: "Pick for me" }).click();
+  await page.getByRole("dialog", { name: "Pick for me?" }).getByRole("button", { name: "Pick for me" }).click();
+  await expect(page.getByLabel("What is your story called?")).not.toHaveValue("");
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Generate the world" }).click();
+
+  // A new entry, whose open box holds back Begin.
+  const begin = page.getByRole("button", { name: "Begin" });
+  await page.getByRole("button", { name: "Add an entry" }).click({ timeout: 30_000 });
+  await expect(begin).toBeDisabled();
+  await page.getByLabel("Name", { exact: true }).fill("The Salt Court");
+  await page.getByLabel("What anyone there would know").fill("Its judges fine the guilty.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const lore = page.getByRole("region", { name: "People, places and customs" });
+  await lore.getByRole("button", { name: "The Salt Court", exact: true }).click();
+  await expect(lore.getByText("Its judges fine the guilty.")).toBeVisible();
+  await expect(begin).toBeEnabled();
+  await lore.getByRole("button", { name: "Edit: The Salt Court" }).click();
+  await expect(begin).toBeDisabled();
+  await expect(page.getByText("Save or cancel your open edit before you begin.")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(begin).toBeEnabled();
+
+  const secrets = page.getByRole("region", { name: "Secrets" });
+  await expect(secrets.getByRole("heading", { name: "Plot Threads" })).toBeHidden();
+  expect(asked).toBe(0);
+  await secrets.getByRole("button", { name: "Show the secrets" }).click();
+  await secrets.getByRole("button", { name: "Edit: Plot Thread" }).first().click();
+  await secrets.getByRole("textbox", { name: "Plot Thread" }).fill("The mayor is a smuggler.");
+  await secrets.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(secrets.getByText("The mayor is a smuggler.")).toBeVisible();
+  await secrets.getByRole("button", { name: "Edit: What's hidden about The Salt Court" }).click();
+  await secrets.getByLabel("What's hidden about The Salt Court").fill("The judges are drowned.");
+  await secrets.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(secrets.getByText("The judges are drowned.")).toBeVisible();
+
+  // The world keeps its edits through a reload, and its secrets are put away again.
+  await page.reload();
+  await expect(lore.getByRole("button", { name: "The Salt Court", exact: true })).toBeVisible();
+  await expect(secrets.getByText("The mayor is a smuggler.")).toBeHidden();
+  await secrets.getByRole("button", { name: "Show the secrets" }).click();
+  await expect(secrets.getByText("The mayor is a smuggler.")).toBeVisible();
+
+  await begin.click();
+  await expect(page).toHaveURL(/#\/play\//);
+  await expect(page.getByTestId("message-narrator")).toHaveCount(1);
 });

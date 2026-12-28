@@ -8,6 +8,7 @@ import type { ImageTarget, Reply as Message, Save, SaveStore } from "../save-sto
 import type { ImageProfile, SettingsChange, TextProfile } from "../settings-store";
 import type { State, VisibleEdit } from "../state-applier";
 import type { Character, EnhanceField, PcDraft, WorldChoices, WorldField, WorldPc } from "../world-creation";
+import type { HeldEdit, HeldSecrets, HeldWorld } from "../world-routes";
 import type { NarratorRow, UsagePeriod, UsageStore } from "../usage-store";
 
 export type { Character, EnhanceField, ImageKind, Message, PcDraft, Save, WorldChoices, WorldField };
@@ -417,6 +418,16 @@ export function resumeBuild(id: string, build: string, cancel: AbortSignal) {
   reportEvent("world-build-picked-up");
   return awaitBuild(id, build, undefined, cancel);
 }
+
+export type { HeldEdit, HeldSecrets, HeldWorld };
+
+/** What anyone in the world held under `id` would know. */
+export const getHeldWorld = (id: string) => request<HeldWorld>(`/worlds/${id}`);
+
+/** What the story would keep from the player. Asked for only when they want to see it. */
+export const getHeldSecrets = (id: string) => request<HeldSecrets>(`/worlds/${id}/secrets`);
+
+export const editHeldWorld = (id: string, edit: HeldEdit) => request<object>(`/worlds/${id}/edits`, jsonBody(edit));
 
 /** Makes the Save from the world held under `id`, with its images. */
 export const beginStory = (id: string, artStyle: string, signal?: AbortSignal) =>

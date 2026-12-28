@@ -1113,6 +1113,49 @@ dialog legend {
   justify-content: space-between;
 }
 
+/* A form's own buttons keep together, as in the Journal. */
+.review .edit-box .row {
+  justify-content: flex-start;
+}
+
+.review h3 {
+  margin: 8px 0 0;
+}
+
+.review .editable p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The generated world's parts, one ruled row each, as the choices below them are. */
+.world-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.world-list > li {
+  padding: 10px 0;
+  border-bottom: 1px dotted var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* A list of names, not a stack of buttons. */
+.entry-name {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.entry-name:hover {
+  text-decoration: underline;
+}
+
 /* The world opens like a chapter, with its first letter large. */
 .review .overview p::first-letter {
   float: left;

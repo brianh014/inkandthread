@@ -19,7 +19,7 @@ import { coverPeople, type EarlyImage, type ImageKind, pcLooks, shownFailure, un
 import { LONG_TEXT } from "./limits";
 import { errorType, log } from "./logger";
 import { OPENING_SNAPSHOT, PcDetails } from "./save-store";
-import type { State, World } from "./state-applier";
+import { changeList, ListChange, MAX_PLOT_THREADS, type State, withHidden, type World } from "./state-applier";
 import { TONE_MAX } from "./tones";
 import {
   drawSparks,
@@ -145,6 +145,93 @@ const EnhanceRequest = z.object({
   pc: PcBoxes.optional(),
 });
 
+const editText = longText.min(1);
+const listEdit = { old: ListChange.shape.old, new: editText.nullable() };
+/** Which Lore Entry: by its place, as a model can give two the same title, and its title, as another tab may have moved it. */
+const LoreAt = z.object({ at: z.number().int().min(0), title: z.string().min(1) });
+/** One change the player makes to a held world before Begin, kept as they wrote it, with no Narrator call. */
+const HeldEdit = z.discriminatedUnion("edit", [
+  // A null `old` adds an entry, and a null `entry` removes one.
+  z.object({
+    edit: z.literal("lore"),
+    old: LoreAt.nullable(),
+    entry: z.object({ title: someWords.max(200), content: editText, keywords: z.array(someWords.max(200)).max(50) }).nullable(),
+  }),
+  // A Lore Entry's hidden part, empty for none.
+  z.object({ edit: z.literal("hidden"), old: LoreAt, text: longText }),
+  z.object({ edit: z.literal("worldRule"), ...listEdit }),
+  z.object({ edit: z.literal("plotThread"), ...listEdit }),
+  z.object({ edit: z.literal("storyTime"), date: editText, timeOfDay: editText }),
+]);
+export type HeldEdit = z.infer<typeof HeldEdit>;
+
+type Held = World & Pick<State, "storyTime">;
+
+/** What anyone in a held world would know. `fixed` marks the Calendar and Naming, which every Turn is sent and so can't be removed. */
+const openParts = ({ worldBible, storyTime }: Held) => ({
+  storyTime: { date: storyTime?.date ?? "", timeOfDay: storyTime?.timeOfDay ?? "" },
+  lore: worldBible.map(({ title, keywords, content, alwaysOn }, at) => ({ at, title, keywords, content, fixed: alwaysOn })),
+});
+export type HeldWorld = ReturnType<typeof openParts>;
+
+/** The rest of it, for a player who asks to see it. */
+const secretParts = ({ worldBible, worldRules, plotThreads }: Held) => ({
+  plotThreads,
+  worldRules,
+  hidden: worldBible.flatMap(({ title, hidden = "", alwaysOn }, at) => (alwaysOn ? [] : [{ at, title, text: hidden }])),
+});
+export type HeldSecrets = ReturnType<typeof secretParts>;
+
+class EditRefused extends Error {}
+const GONE = "That's no longer in this world.";
+
+/** The parts of a held world that `edit` changes. It keeps to what a world build may write, so a story always has something to go on. */
+function editHeld({ worldBible, worldRules, plotThreads, storyTime }: Held, edit: HeldEdit): Partial<Held> {
+  const listed = (list: string[], what: string) => {
+    const { old, new: text } = edit as Extract<HeldEdit, { edit: "worldRule" | "plotThread" }>;
+    if (old === null && text === null) throw new EditRefused("Nothing to change.");
+    if (old !== null && !list.includes(old)) throw new EditRefused(GONE);
+    if (text === null && list.length === 1) throw new EditRefused(`A world needs at least one ${what}.`);
+    return changeList(list, { old, new: text });
+  };
+  const loreAt = ({ at, title }: z.infer<typeof LoreAt>) => {
+    const lore = worldBible[at];
+    if (lore?.title !== title) throw new EditRefused(GONE);
+    return lore;
+  };
+  switch (edit.edit) {
+    case "storyTime":
+      return { storyTime: { ...(storyTime ?? { day: 1 }), date: edit.date, timeOfDay: edit.timeOfDay } };
+    case "worldRule":
+      return { worldRules: listed(worldRules, "world rule") };
+    case "plotThread":
+      if (edit.old === null && plotThreads.length >= MAX_PLOT_THREADS) throw new EditRefused(`A world holds at most ${MAX_PLOT_THREADS} Plot Threads.`);
+      return { plotThreads: listed(plotThreads, "Plot Thread") };
+    case "hidden": {
+      const before = loreAt(edit.old);
+      if (before.alwaysOn) throw new EditRefused(GONE);
+      return { worldBible: worldBible.map((lore) => (lore === before ? withHidden({ ...lore, hidden: edit.text }) : lore)) };
+    }
+    case "lore": {
+      const { old, entry } = edit;
+      const before = old ? loreAt(old) : undefined;
+      if (!entry) {
+        if (!before) throw new EditRefused("Nothing to change.");
+        if (before.alwaysOn) throw new EditRefused(`Every world needs its ${before.title}.`);
+        if (worldBible.filter(({ alwaysOn }) => !alwaysOn).length === 1) throw new EditRefused("A world needs at least one entry.");
+        return { worldBible: worldBible.filter((lore) => lore !== before) };
+      }
+      if (before?.alwaysOn) return { worldBible: worldBible.map((lore) => (lore === before ? { ...lore, content: entry.content } : lore)) };
+      // Entries go by title once the story begins, so two with one title would be changed as one.
+      if (entry.title !== before?.title && worldBible.some((lore) => lore !== before && lore.title.toLowerCase() === entry.title.toLowerCase()))
+        throw new EditRefused("Another entry already has that name.");
+      const keywords = entry.keywords.length > 0 ? entry.keywords : [entry.title];
+      const written = { ...before, ...entry, keywords, alwaysOn: false };
+      return { worldBible: before ? worldBible.map((lore) => (lore === before ? written : lore)) : [...worldBible, written] };
+    }
+  }
+}
+
 /** Removes the pictures of forms untouched for `age` milliseconds. A failure only leaves them for next time. */
 function pruneHeld(dir: string, age: number) {
   try {
@@ -162,7 +249,7 @@ type DrawnImage = EarlyImage & { failure?: string; pictured?: string[] };
 
 /** The New Story form: worlds generated and held until Begin, and the pictures drawn for them before a Save exists. */
 export function worldRoutes({ options, saves, images, builds }: ServerContext) {
-  // Held here until Begin because a Save holds it all at once, and so that the client never holds the secrets.
+  // Held here until Begin because a Save holds it all at once, and so that the client holds the secrets only if the player asks to see them.
   // shortcut: an abandoned world and its images stay until the app restarts, evict them if that ever adds up.
   const worlds = new Map<string, World & Pick<State, "storyTime"> & WorldChoices & WorldPc & { sheet: Awaited<ReturnType<typeof pcSheet>> }>();
   // A world written whose review failed, as its finishing with only the review left to run, so Review again costs no new world.
@@ -354,6 +441,12 @@ export function worldRoutes({ options, saves, images, builds }: ServerContext) {
     return Response.json({ ...(status === 201 && { id: world }), overview: await done }, { status });
   }
 
+  const worldOf = (id: string) => {
+    const world = worlds.get(id);
+    if (!world) throw new WorldNotFound();
+    return world;
+  };
+
   return routes({
     "/worlds": {
       POST: async (req) => {
@@ -390,6 +483,38 @@ export function worldRoutes({ options, saves, images, builds }: ServerContext) {
           redo("portrait", { kind: "portrait", ...setting, looks: pcLooks({ name: ask.name, physicalTraits: ask.physicalTraits }, [], ask.inventory) });
         }
         return Response.json({ id }, { status: 201 });
+      },
+    },
+    "/worlds/:id": {
+      GET: (req) => Response.json(openParts(worldOf(req.params.id))),
+    },
+    "/worlds/:id/secrets": {
+      GET: (req) => {
+        const world = worldOf(req.params.id);
+        log.info("world", "World secrets shown", { world: req.params.id });
+        return Response.json(secretParts(world));
+      },
+    },
+    "/worlds/:id/edits": {
+      POST: async (req) => {
+        const { id } = req.params;
+        const edit = await parseBody(req, HeldEdit);
+        const world = worldOf(id);
+        try {
+          worlds.set(id, { ...world, ...editHeld(world, edit) });
+        } catch (error) {
+          if (!(error instanceof EditRefused)) throw error;
+          return Response.json({ error: error.message }, { status: 409 });
+        }
+        const { worldBible, worldRules, plotThreads } = worldOf(id);
+        log.info("world", "World edited before Begin", {
+          world: id,
+          edit: edit.edit,
+          lore: worldBible.length,
+          rules: worldRules.length,
+          threads: plotThreads.length,
+        });
+        return Response.json({});
       },
     },
     "/worlds/:id/begin": {

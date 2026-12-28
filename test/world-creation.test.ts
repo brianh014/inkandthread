@@ -674,7 +674,122 @@ test("Enhance needs a field it knows", async () => {
   expect(prompts).toHaveLength(0);
 });
 
-test("nothing the player can fetch reveals the World Bible, Plot Threads or world_rules, from draft to Save", async () => {
+/** A generated world's id, and how to change it and read each half back. */
+async function heldWorld(world = generated()) {
+  play(sheet, world);
+  const { id } = (await generate()).body;
+  return {
+    id,
+    edit: (edit: object) => app.post(`/worlds/${id}/edits`, edit),
+    open: () => app.get(`/worlds/${id}`).then((r) => r.json()),
+    secrets: () => app.get(`/worlds/${id}/secrets`).then((r) => r.json()),
+  };
+}
+const refusal = async (response: Response) => [response.status, ((await response.json()) as { error: string }).error];
+
+test("the player changes any part of the world before Begin, and the Save holds it as they wrote it", async () => {
+  const { id, edit, open, secrets } = await heldWorld();
+  const { lore } = await open();
+  expect(lore.map(({ title, fixed }: { title: string; fixed: boolean }) => [title, fixed])).toEqual([
+    ["The Tide Court", false],
+    ["Calendar", true],
+    ["Naming", true],
+  ]);
+
+  for (const change of [
+    { edit: "hidden", old: { at: 0, title: "The Tide Court" }, text: "The judges are drowned." },
+    // Its hidden part goes with it to its new name.
+    {
+      edit: "lore",
+      old: { at: 0, title: "The Tide Court" },
+      entry: { title: "The Salt Court", content: "Its judges fine the guilty.", keywords: ["Salt Court", "judges"] },
+    },
+    { edit: "lore", old: null, entry: { title: "Mara", content: "A ferrywoman.", keywords: [] } },
+    // One of the two always sent keeps its title and keywords, whatever is asked.
+    { edit: "lore", old: { at: 2, title: "Naming" }, entry: { title: "Other", content: "Names are long.", keywords: ["x"] } },
+    { edit: "plotThread", old: "The mayor is a drowned ghost.", new: "The mayor is a smuggler." },
+    { edit: "plotThread", old: null, new: "The ferry is stolen." },
+    { edit: "worldRule", old: null, new: "Iron floats." },
+    { edit: "worldRule", old: "Magic does not exist.", new: null },
+    { edit: "storyTime", date: "1st of Hightide", timeOfDay: "dawn" },
+  ])
+    expect((await edit(change)).status).toBe(200);
+
+  expect(await secrets()).toEqual({
+    plotThreads: ["The mayor is a smuggler.", "The ferry is stolen."],
+    worldRules: ["Iron floats."],
+    hidden: [
+      { at: 0, title: "The Salt Court", text: "The judges are drowned." },
+      { at: 3, title: "Mara", text: "" },
+    ],
+  });
+  const state = saveStore(savesDir).latestState(await saveWorld(id));
+  expect(state.worldBible).toEqual([
+    {
+      title: "The Salt Court",
+      keywords: ["Salt Court", "judges"],
+      content: "Its judges fine the guilty.",
+      hidden: "The judges are drowned.",
+      alwaysOn: false,
+    },
+    { title: "Calendar", keywords: ["calendar", "date", "day"], content: "Days run in weeks of seven under the Tide Reckoning.", alwaysOn: true },
+    { title: "Naming", keywords: ["name", "names", "naming"], content: "Names are long.", alwaysOn: true },
+    { title: "Mara", keywords: ["Mara"], content: "A ferrywoman.", alwaysOn: false },
+  ]);
+  expect(state.plotThreads).toEqual(["The mayor is a smuggler.", "The ferry is stolen."]);
+  expect(state.worldRules).toEqual(["Iron floats."]);
+  expect(state.storyTime).toEqual({ day: 1, date: "1st of Hightide", timeOfDay: "dawn" });
+  // The world and its sheet only: no edit asks the Narrator.
+  expect(prompts).toHaveLength(2);
+});
+
+test("an edit that would leave a world a story can't use is refused, and changes nothing", async () => {
+  const threads = Array.from({ length: 8 }, (_, index) => `Thread ${index}.`);
+  const { id, edit, open, secrets } = await heldWorld(generated("", { plot_threads: threads }));
+  const before = [await open(), await secrets()];
+  const entry = { title: "calendar", content: "Mine.", keywords: [] };
+
+  expect(await refusal(await edit({ edit: "plotThread", old: null, new: "A ninth." }))).toEqual([409, "A world holds at most 8 Plot Threads."]);
+  expect(await refusal(await edit({ edit: "worldRule", old: "Magic does not exist.", new: null }))).toEqual([409, "A world needs at least one world rule."]);
+  expect(await refusal(await edit({ edit: "lore", old: { at: 0, title: "The Tide Court" }, entry: null }))).toEqual([409, "A world needs at least one entry."]);
+  expect(await refusal(await edit({ edit: "lore", old: { at: 1, title: "Calendar" }, entry: null }))).toEqual([409, "Every world needs its Calendar."]);
+  expect(await refusal(await edit({ edit: "lore", old: null, entry }))).toEqual([409, "Another entry already has that name."]);
+  expect(await refusal(await edit({ edit: "hidden", old: { at: 0, title: "Nowhere" }, text: "x" }))).toEqual([409, "That's no longer in this world."]);
+  expect(await refusal(await edit({ edit: "plotThread", old: "Gone.", new: "x" }))).toEqual([409, "That's no longer in this world."]);
+  expect((await edit({ edit: "plotThread", old: "Thread 0.", new: " " })).status).toBe(400);
+  expect((await edit({ edit: "storyTime", date: "x".repeat(4001), timeOfDay: "dawn" })).status).toBe(400);
+  expect([await open(), await secrets()]).toEqual(before);
+
+  await saveWorld(id);
+  expect((await edit({ edit: "worldRule", old: null, new: "Late." })).status).toBe(404);
+  expect((await app.get(`/worlds/${id}/secrets`)).status).toBe(404);
+});
+
+test("of two Lore Entries a model gave one title, an edit changes only its own", async () => {
+  const twin = (content: string) => ({ title: "Mara", keywords: ["Mara", "ferry", "river"], content });
+  const { edit, open, secrets } = await heldWorld(generated("", { lore_entries: [twin("A ferrywoman."), twin("A magistrate.")] }));
+  const second = { at: 1, title: "Mara" };
+
+  expect((await edit({ edit: "hidden", old: second, text: "She is drowned." })).status).toBe(200);
+  expect((await edit({ edit: "lore", old: second, entry: twin("A judge.") })).status).toBe(200);
+  expect((await open()).lore.slice(0, 2)).toMatchObject([{ content: "A ferrywoman." }, { content: "A judge." }]);
+  expect((await secrets()).hidden).toMatchObject([{ text: "" }, { text: "She is drowned." }]);
+});
+
+test("a held world is read without its secrets, which come only when asked for", async () => {
+  const hidden = `${SECRET}The judges are drowned.`;
+  const lore_entries = [{ title: "The Tide Court", keywords: ["Tide Court", "the court", "magistrates"], content: "Its judges drown the guilty.", hidden }];
+  const { open, secrets } = await heldWorld(generated(SECRET, { lore_entries, world_overview: "Rain falls." }));
+
+  expect(JSON.stringify(await open())).not.toContain(SECRET);
+  expect(await secrets()).toEqual({
+    plotThreads: [`${SECRET}The mayor is a drowned ghost.`],
+    worldRules: [`${SECRET}Magic does not exist.`],
+    hidden: [{ at: 0, title: "The Tide Court", text: hidden }],
+  });
+});
+
+test("nothing the player can fetch without asking for the secrets reveals the World Bible, Plot Threads or world_rules, from draft to Save", async () => {
   play(
     sheet,
     generated(SECRET, { world_overview: "Rain never stops.", extra_notes: `${SECRET}unasked` }),

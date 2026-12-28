@@ -49,6 +49,8 @@ export type WorldChoices = {
   startingHook: string;
   /** The Author's Notes, empty for none. Only the world build reads them. */
   authorsNotes?: string;
+  /** Own Plots: the hidden plots hold only what the player wrote, with none of the Narrator's invention. */
+  ownPlots?: boolean;
   characters?: Character[];
   artStyle?: string;
   pcOnCover?: boolean;
@@ -186,6 +188,10 @@ const LINE_WORDS = 80;
 
 const STORY_CRAFT =
   "Make it a world stories grow from: every plot thread grows from the people, places and situation the player's choices give, so it surprises without coming from nowhere, and is a story of its own, not one more part of the same secret, with someone who wants something and something at stake, and says plainly who and what is behind it, as only the Narrator reads it, never what the PC will do; people and factions pull against each other, the opening draws the PC into one thread while the others unfold at their own pace, every mystery has its answer in the lore entries, and every part is particular to this world rather than stock.";
+
+/** For a player who turned on Own Plots, after what it wins over. */
+const OWN_PLOTS =
+  "The player wants no hidden plots of your invention, and this wins over everything above: plot_threads and every hidden part hold only the secrets, wants and tensions the player's choices give, or, where they give none, what their people openly want of each other. Add no secret, past or trouble they didn't write, and give null for the hidden of anyone and anywhere they gave no secret.";
 
 // Sparks: starting points drawn in code, as a model can't be prompted out of its own most average pick but can be handed one to work with.
 // No tone, era or scale, as the theme, the Tone and World Brief own those, and a random one would fight them.
@@ -613,7 +619,9 @@ const SET_UP_WORDS = 40;
  * The Sparks a world build draws. Not a pressure or constraint once the player's setup says what the story is about, as models build
  * in every Spark they are handed, and those two reshape the world around a story the player had already set.
  */
-export function worldSparks({ worldBrief, startingHook, authorsNotes = "", basedOn, characters = [] }: WorldChoices): SparkKind[] {
+export function worldSparks({ worldBrief, startingHook, authorsNotes = "", basedOn, ownPlots, characters = [] }: WorldChoices): SparkKind[] {
+  // Every other Spark is a plot of the Narrator's own.
+  if (ownPlots) return ["nameLetters"];
   const setup = [worldBrief, startingHook, authorsNotes, ...characters.map(({ description }) => description)].join(" ");
   if (setup.split(/\s+/).filter(Boolean).length >= SET_UP_WORDS) return ["secret", "nameLetters"];
   // Nor a constraint with a work the player named, whose own rules and history are its constraints: one rewrote how its world works.
@@ -676,10 +684,10 @@ Reply only with JSON matching this schema, with its keys in the same order: ${JS
 naming says in a sentence or two how people here name people and places and how those names sound. Give every name in the world by it, and in play new names will follow it too.
 lore_entries is the World Bible, which is secret. Write at least twelve entries covering places, factions, people, history and how the world works. Each must make sense on its own, because in play you only see the entries a recent Message activates. Give each at least three keywords, including names, nicknames and everyday paraphrases, so that a player's wording still activates it. Put in content only what is common knowledge there, what a stranger would see or be told for the asking, a person's looks, temperament, manner and way of talking included, and in hidden whatever some keep from others and only play may reveal, such as a person's secret, what a place hides or who is really behind something, or null when it hides nothing: in play the hidden part stays out of sight until the PC earns it.
 world_rules are strict statements of what is and is not possible in this world. Start with its theme and tone${choices.tone ? ", taking the tone from tone, and build a world it fits" : ""}, because you will see these on every Turn and nothing else carries them. If the player's choices bring anyone from elsewhere, one rule says who, as the starting_hook is not seen again once the story is under way.
-plot_threads are secret storylines for play to reveal. Write three to ${WORLD_THREADS}.
+plot_threads are secret storylines for play to reveal. Write ${choices.ownPlots ? "one" : "three"} to ${WORLD_THREADS}.
 ${STORY_CRAFT}
 ${sparksLine(sparks)}
-${SHORT_LINES}
+${choices.ownPlots ? `${OWN_PLOTS}\n` : ""}${SHORT_LINES}
 calendar says in two or three sentences how people in this world count days, months and years, with the names they use, so that dates stay consistent in play. start_date and start_time_of_day are when the story opens, in that calendar, as the PC would reckon them, such as "3rd of Frostmoon, 412 AR" and "late evening". Make them fit the starting_hook, if there is one.
 world_overview is the only part the player ever reads. In a few short paragraphs, cover only what the PC would plausibly know as the story opens. It must be spoiler-free: never reveal or hint at a plot thread, and leave out every secret in the lore entries.
 ${modelInstructions(context)}`,
@@ -1754,11 +1762,14 @@ const WorldReview = z.object({
 type WorldReview = z.infer<typeof WorldReview>;
 
 /** `world` with a review's edits made. A Lore Entry replaces the one with its exact title, or is added. */
-function withReview(world: WorldReply, review: WorldReview): WorldReply {
+function withReview(world: WorldReply, review: WorldReview, ownPlots = false): WorldReply {
   const entries = new Map(world.lore_entries.map((entry) => [entry.title, entry]));
-  // A null hidden part keeps the one the world had, as a review fixing an entry's content wrote none.
-  for (const { fault: _, ...entry } of review.lore_entries)
-    entries.set(entry.title, { ...entry, hidden: entry.hidden ?? entries.get(entry.title)?.hidden ?? null });
+  // A null hidden part keeps the one the world had, as a review fixing an entry's content wrote none. Not with Own Plots, where a
+  // null for straying is how an invented secret goes.
+  for (const { fault, ...entry } of review.lore_entries) {
+    const removed = ownPlots && fault === "strays_from_choices";
+    entries.set(entry.title, { ...entry, hidden: entry.hidden ?? (removed ? null : (entries.get(entry.title)?.hidden ?? null)) });
+  }
   const changed = (list: string[], changes: z.infer<typeof ReviewedChange>[]) => changes.reduce(changeList, list);
   return {
     world_overview: review.world_overview?.text ?? world.world_overview,
@@ -1789,7 +1800,7 @@ function reviewWorld(context: Context, choices: WorldChoices, pc: WorldPc, world
       "a new world rule or plot thread runs well past a sentence or two",
     )
     .refine(
-      (review) => WorldReply.safeParse(withReview(world, review)).success,
+      (review) => WorldReply.safeParse(withReview(world, review, choices.ownPlots)).success,
       `the edits leave the world unfit, such as fewer than three or more than ${MAX_PLOT_THREADS} plot_threads`,
     );
   const prompt: Prompt = [
@@ -1803,8 +1814,8 @@ Fix only what has one of these faults:
 - unreachable_thread: the PC could never come across a plot thread from where the story opens.
 - leaked_secret: world_overview, the only part the player reads, reveals or hints at a plot thread or a secret of the lore entries.
 - thin_story: a part falls short of this, so strengthen only what is thin. ${STORY_CRAFT}
-Keep every name and idea the world has, never swap one for something more familiar, and leave the rest exactly as it is.${sparks.nameLetters ? ` A name you add, first or surname, follows naming and starts with one of ${sparks.nameLetters}, unless that contradicts the player's choices.` : ""} If nothing has a fault, give null and empty lists.
-Give each edit the fault it fixes. lore_entries holds each entry you add or rewrite: to rewrite one, use its exact title and give its whole new content and at least three keywords. Each change in world_rules and plot_threads has old, copied exactly from the world or null to add one, and new, the text to put there or null to remove it. Keep at least three plot_threads, and add none past ${WORLD_THREADS}. ${SHORT_LINES} world_overview, calendar, naming and start replace those parts whole.
+${choices.ownPlots ? `${OWN_PLOTS} Whatever does otherwise is strays_from_choices: remove it, or rewrite it without what was invented.\n` : ""}Keep every name and idea the world has, never swap one for something more familiar, and leave the rest exactly as it is.${sparks.nameLetters ? ` A name you add, first or surname, follows naming and starts with one of ${sparks.nameLetters}, unless that contradicts the player's choices.` : ""} If nothing has a fault, give null and empty lists.
+Give each edit the fault it fixes. lore_entries holds each entry you add or rewrite: to rewrite one, use its exact title and give its whole new content and at least three keywords. Each change in world_rules and plot_threads has old, copied exactly from the world or null to add one, and new, the text to put there or null to remove it. Keep at least ${choices.ownPlots ? "one of the" : "three"} plot_threads, and add none past ${WORLD_THREADS}. ${SHORT_LINES} world_overview, calendar, naming and start replace those parts whole.
 ${modelInstructions(context)}
 Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(reply))}`,
     },
@@ -1818,7 +1829,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(reply))
       ...review.world_rules,
       ...review.plot_threads,
     ].map(({ fault }) => fault);
-    return { result: faults.length ? withReview(world, review) : world, reasons: faults };
+    return { result: faults.length ? withReview(world, review, choices.ownPlots) : world, reasons: faults };
   });
 }
 

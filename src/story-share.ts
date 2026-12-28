@@ -26,6 +26,7 @@ export const SharedStory = z.object({
   theme: z.string().default(""),
   artStyle: z.string().default(""),
   basedOn: z.string().default(""),
+  ownPlots: z.boolean().default(false),
   worldBrief: z.string().min(1),
   startingHook: z.string().default(""),
   pc: z

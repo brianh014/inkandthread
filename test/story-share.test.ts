@@ -63,6 +63,14 @@ test("a shared story imports as a new Save at its opening, ready for the first m
   expect(saves.messages(copy)).toHaveLength(4);
 });
 
+test("a shared story keeps Own Plots, and one from before it has none", async () => {
+  const id = saves.create({ worldBrief: "A drowned city", pc: { name: "Ash" }, ownPlots: true });
+  saves.commitTurn(id, 0, OPENING_INPUT, "The bell tolls.", undefined, (state) => state, CHOICES);
+
+  expect(saves.read(await importOf(shareOf(id))).ownPlots).toBe(true);
+  expect(saves.read(await importOf(shareOf(begunStory()))).ownPlots).toBe(false);
+});
+
 test("a share holds the pictures asked for", async () => {
   const id = begunStory();
 

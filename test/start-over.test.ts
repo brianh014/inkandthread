@@ -66,3 +66,8 @@ test("a Starting Hook is kept on, and an older PC's other fields join the backgr
   expect(draft.pc.background.startsWith("A diver.\n\nSwims.\n\nx")).toBe(true);
   expect(draft.pc.background).toHaveLength(LONG_TEXT);
 });
+
+test("Start Over keeps Own Plots as the Save had it, off when it has none", () => {
+  expect(draftFrom(setup({ ownPlots: true })).ownPlots).toBe(true);
+  expect(draftFrom(setup()).ownPlots).toBe(false);
+});

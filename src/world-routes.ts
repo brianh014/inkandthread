@@ -54,6 +54,7 @@ const WorldRequest = z.object({
   basedOn: z.string().trim().max(200).default(""),
   startingHook: longText,
   authorsNotes: longText.default(""),
+  ownPlots: z.boolean().default(false),
   characters: z
     .array(z.object({ name: z.string().trim().min(1).max(80), description: longText, ref: Ref.optional(), onCover: z.boolean().optional() }))
     .max(10)
@@ -448,7 +449,7 @@ export function worldRoutes({ options, saves, images, builds }: ServerContext) {
         return build(id, named, 201, async (signal) => {
           // First, as it's the small call, and a failure here then costs no world.
           const sheet = await pcSheet(options, pc, inventory, signal);
-          const sparks = drawSparks({ world: id, basedOn: !!choices.basedOn }, worldSparks(choices));
+          const sparks = drawSparks({ world: id, basedOn: !!choices.basedOn, ownPlots: choices.ownPlots }, worldSparks(choices));
           return reviewable(id, async (signal, written) => {
             const { overview, world } = await generateWorld(options, choices, { pc, inventory }, sparks, signal, written);
             signal.throwIfAborted();
@@ -531,10 +532,11 @@ export function worldRoutes({ options, saves, images, builds }: ServerContext) {
           characters = [],
           pcOnCover = true,
           basedOn = "",
+          ownPlots = false,
         } = world;
         const opening = { worldBible, worldRules, plotThreads, storyTime, tone, ...sheet };
         const importantCharacters = characters.map(({ name, description, onCover = true }) => ({ name, description, onCover }));
-        const id = saves.create({ title, theme, worldBrief, basedOn, startingHook, pc, artStyle, importantCharacters, pcOnCover, opening });
+        const id = saves.create({ title, theme, worldBrief, basedOn, ownPlots, startingHook, pc, artStyle, importantCharacters, pcOnCover, opening });
         worlds.delete(req.params.id);
         unreviewed.delete(req.params.id);
         // Any rebuild still going is of a world the player has left behind.
@@ -594,7 +596,7 @@ export function worldRoutes({ options, saves, images, builds }: ServerContext) {
         const { build: named, ...choices } = await parseBody(req, WorldRequest);
         const before = worlds.get(id);
         if (!before) throw new WorldNotFound();
-        const sparks = drawSparks({ world: id, basedOn: !!choices.basedOn }, worldSparks(choices));
+        const sparks = drawSparks({ world: id, basedOn: !!choices.basedOn, ownPlots: choices.ownPlots }, worldSparks(choices));
         return build(
           id,
           named,

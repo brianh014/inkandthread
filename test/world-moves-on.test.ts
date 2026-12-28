@@ -59,8 +59,9 @@ function play(...replies: (string | Error | Promise<string>)[]) {
 const THIEF = "A thief plans to rob the library at the next high tide.";
 const store = () => saveStore(savesDir);
 // A Turn writes a thread's now only once it has one, as it can't see the truth to start one.
-const createSave = (facts: string[] = [], now?: string, threads = [THIEF]) =>
+const createSave = (facts: string[] = [], now?: string, threads = [THIEF], ownPlots = false) =>
   store().create({
+    ownPlots,
     worldBrief: "A drowned city",
     pc: { name: "Ash" },
     opening: {
@@ -566,6 +567,24 @@ test("a move adds threads only while fewer than three are open, as an 80-round s
   expect(store().latestState(id).plotThreads).toEqual([THIEF, "The ferryman owes the thief.", "The gulls are omens."]);
   expect(log).toContain('"overflow":1');
   expect(log).not.toContain("World didn't move on");
+});
+
+test("with Own Plots a move invents nothing: no Spark, and no thread added while one is open", async () => {
+  const told = play(
+    narration("Ash walks to the dock.", { op: "set_scene", location: "The dock", visible_cast: [] }, nextDay()),
+    moved(change(null, "Soon.", "The ferryman hides a fortune.")),
+    narration("Ash goes home."),
+  );
+  const id = createSave([], undefined, [THIEF], true);
+
+  for (const input of ["I walk to the dock.", "I go home."]) expect((await turn(id, input)).ok).toBe(true);
+
+  const [system, asked] = [told.prompts[1]![0]!.content, told.prompts[1]!.at(-1)!.content];
+  expect(system).toContain("add a thread only when none would remain");
+  expect(system).not.toContain("new_thread_spark");
+  expect(system).not.toContain("fewer than three remain");
+  expect(JSON.parse(asked)).not.toHaveProperty("new_thread_spark");
+  expect(store().latestState(id).plotThreads).toEqual([THIEF]);
 });
 
 test("a move removes a thread only when the replies show its people or a Turn asked, and never below three open without an add", async () => {

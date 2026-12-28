@@ -152,8 +152,8 @@ export function NewStory({ step }: { step?: string }) {
     characters: withCoverChoice(draft.characters),
     pcOnCover: draft.pcOnCover,
   };
-  // Apart from worldChoices, as only the world build reads them, and only when they hold something.
-  const notes = draft.authorsNotes.trim() ? { authorsNotes: draft.authorsNotes.trim() } : {};
+  // Apart from worldChoices, as only the world build reads them, and only when they say something.
+  const notes = { ...(draft.authorsNotes.trim() && { authorsNotes: draft.authorsNotes.trim() }), ...(draft.ownPlots && { ownPlots: true }) };
   // What a world is built from, so Review again is offered only while the form still matches the world held for it.
   const builtFrom = JSON.stringify({ ...worldChoices, ...notes, pc: draft.pc });
 
@@ -510,6 +510,7 @@ export function NewStory({ step }: { step?: string }) {
               {worldChoices.basedOn && shown("Set in", worldChoices.basedOn)}
               {shown("World Brief", draft.worldBrief)}
               {shown("Starting Hook", worldChoices.startingHook || "None. Your PC just starts in the world.")}
+              {draft.ownPlots && shown("Hidden plots", "Only from what you wrote")}
               {shown("Your Character", draft.pc.name)}
               {shown("Background", draft.pc.background)}
               {shown("Looks", draft.pc.physicalTraits)}

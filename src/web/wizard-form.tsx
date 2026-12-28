@@ -208,6 +208,15 @@ export function WorldForm(props: {
         {full(draft.authorsNotes)}
         {enhanceTools("authorsNotes", "Author's notes", draft.authorsNotes, (text) => set({ authorsNotes: text }))}
       </div>
+      <div>
+        <label className="toggle">
+          <input type="checkbox" checked={draft.ownPlots} onChange={(e) => set({ ownPlots: e.target.checked })} aria-describedby="own-plots-hint" />
+          Only use hidden plots from what I wrote
+        </label>
+        <p id="own-plots-hint" className="muted">
+          The Narrator won't invent secrets of its own, so expect fewer surprises.
+        </p>
+      </div>
     </div>
   );
 }

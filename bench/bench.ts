@@ -31,7 +31,7 @@
 //                                kept in bench/live, graded apart, and never in the table or charts
 //   bun bench build --idea <file> --out <world file> [--yes]   builds a bench world as a player would: the idea file is a world
 //                                file with no opening, whose save holds only the boxes the player wrote (theme, a theme's name,
-//                                and any of title, worldBrief, basedOn, startingHook, tone, artStyle, pc); Pick for me writes the rest
+//                                and any of title, worldBrief, basedOn, ownPlots, startingHook, tone, artStyle, pc); Pick for me writes the rest
 //                                and the real Narrator builds the world, which is written to --out to play with --world
 //   bun bench do <folder> <tool> [arg]   plays one action of it, and prints only what a player would see
 //   bun bench grade <folder> [--by <model> --scores <scores.json>]   notes its scores by the rubric in its counts.json; with no
@@ -140,6 +140,7 @@ const World = z.object({
     worldBrief: z.string(),
     /** An existing work the story is set in, as the New Story form's box. */
     basedOn: z.string().optional(),
+    ownPlots: z.boolean().optional(),
     startingHook: z.string(),
     pc: z.object({ name: z.string() }).catchall(z.string()),
     importantCharacters: z.array(z.object({ name: z.string(), description: z.string(), onCover: z.boolean() })),
@@ -1288,6 +1289,7 @@ const Idea = World.omit({ save: true, opening: true }).extend({
     title: z.string().optional(),
     worldBrief: z.string().optional(),
     basedOn: z.string().optional(),
+    ownPlots: z.boolean().optional(),
     startingHook: z.string().optional(),
     // A built-in Tone's name, or empty for the world's own, as anything else would quietly become none.
     tone: z

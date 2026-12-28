@@ -93,7 +93,7 @@ A second AI call after each reply, the Scribe's, that brings the scene, cast, in
 _Avoid_: State sync, bookkeeping call
 
 **World Moves On**:
-A Narrator call at a natural pause (a Turn moving story time on by hours, a new day, a plan falling due a few replies after the last move, or every fifth reply), run after the Turn is saved while the player reads, that rewrites each Plot Thread's now by what its people did out of the PC's sight, leaving its truth as it is, true to the Lore Entries it names, removes one play has brought to an end, and adds one while fewer than three remain. It is shown a few of the Loose Ends a thread's people could bring to the PC, and two people the PC knows who have dropped out of the story, so a plan can pay one off and a thread it adds can bring someone back. The next Turn waits for it. It changes only the hidden Plot Threads, so the player never sees it, only its results in play.
+A Narrator call at a natural pause (a Turn moving story time on by hours, a new day, a plan falling due a few replies after the last move, or every fifth reply), run after the Turn is saved while the player reads, that rewrites each Plot Thread's now by what its people did out of the PC's sight, leaving its truth as it is, true to the Lore Entries it names, removes one play has brought to an end, and adds one while fewer than three remain (with Own Plots, only when none does). It is shown a few of the Loose Ends a thread's people could bring to the PC, and two people the PC knows who have dropped out of the story, so a plan can pay one off and a thread it adds can bring someone back. The next Turn waits for it. It changes only the hidden Plot Threads, so the player never sees it, only its results in play.
 _Avoid_: Off-screen turn, world tick
 
 **Command**:
@@ -121,6 +121,10 @@ _Avoid_: Hook (alone)
 **Author's Notes**:
 The player's optional last words on the New Story form: anything else they want the story to have, secrets included. They steer the world as it is built or Regenerated and win over the theme, Tone, World Brief and Starting Hook, though never over the PC. The Narrator keeps what they ask for hidden in the World Bible and never spells it out. A Save never keeps them; they live on only in the world they shaped. Unlike Model Instructions, which steer every call for the whole story.
 _Avoid_: Director's Note (retired), extra details, Model Instructions
+
+**Own Plots**:
+The player's choice on the New Story form, off by default and kept with the Save, that the hidden plots hold only what they wrote. The world build and its review then invent no secret, past or trouble, no Spark but the name letters is drawn, and World Moves On adds a Plot Thread only once none is open, from what the story has shown. The form calls it "Only use hidden plots from what I wrote".
+_Avoid_: Strict mode, strict plots
 
 **Tone**:
 The mood and voice the Narrator tells the story in, such as wry or grim, picked on the New Story form and changed in the Journal. It is separate from the theme, which says what kind of world and story it is: a Tone says how it is told, and wins on that where the two differ, though the player's Model Instructions win over it. It never changes what happens or how a Check falls. The default, The world's own, sets none, leaving the mood the world was built with. Words only, never the pictures.

@@ -38,6 +38,14 @@ export const planOffered = (id: string, plan: string, after: number) => {
 };
 /** Whether a Turn before the one following reply `after` was offered this plan, so one reverted or written again never counts. */
 export const offeredEarlier = (id: string, plan: string, after: number) => (offered.get(id)?.get(plan) ?? Number.POSITIVE_INFINITY) < after;
+/** The replies between one plan brought on and the next, as with several threads each planning ahead one came on reply after reply. */
+const REST_REPLIES = 4;
+/**
+ * Whether the Turn after reply `after` comes too soon behind the last plan offered for another. Only while a scene plays out, as at
+ * a pace of travel events are hours apart. shortcut: by Message ids, two a reply, so the ids a Revert skips cut a rest short.
+ */
+export const plansRest = (id: string, after: number, pace = USUAL_PACE) =>
+  pace < NEAR_HOURS && [...(offered.get(id)?.values() ?? [])].some((last) => last < after && after - last <= 2 * REST_REPLIES);
 /** The reply a Turn follows, by its Message. */
 export const replyBefore = (messages: { id: number; role: string }[]) => messages.findLast(({ role }) => role === "narrator")?.id ?? 0;
 
@@ -73,11 +81,11 @@ const calls = (plan: string, person: string) => {
 /**
  * The open plan to bring on in the coming reply, whose hour it reaches or has passed with no move to tell it: one that names the
  * PC or someone with them, or else the PC's place, as a far deed offered brought its news from nowhere. One at most, so events
- * never crowd in. `after` is the reply the coming one follows.
+ * never crowd in, and none while they rest (`plansRest`). `after` is the reply the coming one follows.
  */
 export function duePlan(id: string, state: State, pcName: string, after: number, pace = USUAL_PACE) {
   const clock = clockOf(state.storyTime);
-  if (clock === undefined) return undefined;
+  if (clock === undefined || plansRest(id, after, pace)) return undefined;
   const nearness = nearPc(state, pcName);
   const spent = (plan: string) => offeredEarlier(id, plan, after);
   const reach = clock + Math.min(Math.max(pace, USUAL_PACE), NEAR_HOURS) + ROUNDING;

@@ -155,10 +155,9 @@ const HeldEdit = z.discriminatedUnion("edit", [
   z.object({
     edit: z.literal("lore"),
     old: LoreAt.nullable(),
-    entry: z.object({ title: someWords.max(200), content: editText, keywords: z.array(someWords.max(200)).max(50) }).nullable(),
+    // `hidden` is empty for none.
+    entry: z.object({ title: someWords.max(200), content: editText, hidden: longText, keywords: z.array(someWords.max(200)).max(50) }).nullable(),
   }),
-  // A Lore Entry's hidden part, empty for none.
-  z.object({ edit: z.literal("hidden"), old: LoreAt, text: longText }),
   z.object({ edit: z.literal("worldRule"), ...listEdit }),
   z.object({ edit: z.literal("plotThread"), ...listEdit }),
   z.object({ edit: z.literal("storyTime"), date: editText, timeOfDay: editText }),
@@ -167,18 +166,18 @@ export type HeldEdit = z.infer<typeof HeldEdit>;
 
 type Held = World & Pick<State, "storyTime">;
 
-/** What anyone in a held world would know. `fixed` marks the Calendar and Naming, which every Turn is sent and so can't be removed. */
-const openParts = ({ worldBible, storyTime }: Held) => ({
-  storyTime: { date: storyTime?.date ?? "", timeOfDay: storyTime?.timeOfDay ?? "" },
-  lore: worldBible.map(({ title, keywords, content, alwaysOn }, at) => ({ at, title, keywords, content, fixed: alwaysOn })),
-});
+/** What a player reads of a held world without spoiling it, past its Overview. */
+const openParts = ({ storyTime }: Held) => ({ storyTime: { date: storyTime?.date ?? "", timeOfDay: storyTime?.timeOfDay ?? "" } });
 export type HeldWorld = ReturnType<typeof openParts>;
 
-/** The rest of it, for a player who asks to see it. */
+/**
+ * The rest of it, for a player who asks to see it. The whole World Bible, as even an entry's common knowledge gives away who
+ * and what the story is about. `fixed` marks the Calendar and Naming, which every Turn is sent and so can't be removed.
+ */
 const secretParts = ({ worldBible, worldRules, plotThreads }: Held) => ({
   plotThreads,
   worldRules,
-  hidden: worldBible.flatMap(({ title, hidden = "", alwaysOn }, at) => (alwaysOn ? [] : [{ at, title, text: hidden }])),
+  lore: worldBible.map(({ title, keywords, content, hidden = "", alwaysOn }, at) => ({ at, title, keywords, content, hidden, fixed: alwaysOn })),
 });
 export type HeldSecrets = ReturnType<typeof secretParts>;
 
@@ -207,11 +206,6 @@ function editHeld({ worldBible, worldRules, plotThreads, storyTime }: Held, edit
     case "plotThread":
       if (edit.old === null && plotThreads.length >= MAX_PLOT_THREADS) throw new EditRefused(`A world holds at most ${MAX_PLOT_THREADS} Plot Threads.`);
       return { plotThreads: listed(plotThreads, "Plot Thread") };
-    case "hidden": {
-      const before = loreAt(edit.old);
-      if (before.alwaysOn) throw new EditRefused(GONE);
-      return { worldBible: worldBible.map((lore) => (lore === before ? withHidden({ ...lore, hidden: edit.text }) : lore)) };
-    }
     case "lore": {
       const { old, entry } = edit;
       const before = old ? loreAt(old) : undefined;
@@ -226,7 +220,7 @@ function editHeld({ worldBible, worldRules, plotThreads, storyTime }: Held, edit
       if (entry.title !== before?.title && worldBible.some((lore) => lore !== before && lore.title.toLowerCase() === entry.title.toLowerCase()))
         throw new EditRefused("Another entry already has that name.");
       const keywords = entry.keywords.length > 0 ? entry.keywords : [entry.title];
-      const written = { ...before, ...entry, keywords, alwaysOn: false };
+      const written = withHidden({ ...before, ...entry, keywords, alwaysOn: false });
       return { worldBible: before ? worldBible.map((lore) => (lore === before ? written : lore)) : [...worldBible, written] };
     }
   }

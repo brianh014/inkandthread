@@ -491,32 +491,14 @@ export function NewStory({ step }: { step?: string }) {
             step={steps.length}
             of={steps.length}
             title={draft.title}
-            help={`What your PC would know. Begin the story in this world, change it first, or have the Narrator make another.${picturesOn === false ? "" : " Changing a picture keeps the world."}`}
+            help={`What your PC would know. Begin the story in this world, or have the Narrator make another.${picturesOn === false ? "" : " Changing a picture keeps the world."}`}
             busy={!!busy}
           />
         </div>
         <div className="overview">
           <p>{world!.overview}</p>
         </div>
-        <WorldParts
-          id={worldId}
-          editing={editing > 0}
-          onEditing={(open) => setEditing((count) => count + (open ? 1 : -1))}
-          art={
-            <section className="fields wizard" hidden={picturesOn === false}>
-              <div className="row">
-                <h2>Art</h2>
-                {edit("/new/art", "Edit the art")}
-              </div>
-              <dl>{shown("Art Style", draft.artStyle === OWN_ART_STYLE ? draft.ownArtStyle : draft.artStyle)}</dl>
-              <div className="drawn-pair">
-                {coverPicture}
-                {pcPicture}
-                {characterPictures}
-              </div>
-            </section>
-          }
-        >
+        <WorldParts id={worldId} editing={editing > 0} onEditing={(open) => setEditing((count) => count + (open ? 1 : -1))}>
           <section className="fields wizard">
             <div className="row">
               <h2>Your choices</h2>
@@ -536,6 +518,18 @@ export function NewStory({ step }: { step?: string }) {
                 <Fragment key={character.ref}>{shown(characterLabel(character, index), character.description || "No description.")}</Fragment>
               ))}
             </dl>
+          </section>
+          <section className="fields wizard" hidden={picturesOn === false}>
+            <div className="row">
+              <h2>Art</h2>
+              {edit("/new/art", "Edit the art")}
+            </div>
+            <dl>{shown("Art Style", draft.artStyle === OWN_ART_STYLE ? draft.ownArtStyle : draft.artStyle)}</dl>
+            <div className="drawn-pair">
+              {coverPicture}
+              {pcPicture}
+              {characterPictures}
+            </div>
           </section>
         </WorldParts>
       </div>,

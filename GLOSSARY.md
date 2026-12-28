@@ -111,7 +111,7 @@ The player's description of the world: written on the New Story form, where it s
 _Avoid_: World details
 
 **World Bible**:
-The full generated world used by the Narrator, kept secret from the player in play. Before Begin, the player can read and edit the common knowledge of its Lore Entries on Your World, and the rest only by opening the Secrets.
+The full generated world used by the Narrator, kept secret from the player in play. Before Begin, the player can read and edit it by opening the Secrets on Your World.
 _Avoid_: World details, lore
 
 **Starting Hook**:
@@ -151,7 +151,7 @@ The one rolling account of the whole story so far, under 500 words, which the Sc
 _Avoid_: Scene Memory (that covers one batch of older Messages)
 
 **Secrets**:
-The part of Your World, closed until the player opens it, that shows a new world's Plot Threads, world rules and the hidden parts of its Lore Entries, for a player who wants a hand in them. All of it can be edited until Begin, and none of it is sent to the page before it is opened.
+The part of Your World, closed until the player opens it, that shows a new world's Plot Threads, world rules and World Bible, for a player who wants a hand in them. All of it can be edited until Begin, and none of it is sent to the page before it is opened. A Lore Entry's common knowledge is in here too, as it still gives away who and what the story is about.
 _Avoid_: Spoilers, hidden world
 
 **World Overview**:

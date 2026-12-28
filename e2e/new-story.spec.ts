@@ -102,42 +102,42 @@ test("the player changes the world before the story begins, its secrets only onc
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Generate the world" }).click();
 
-  // A new entry, whose open box holds back Begin.
   const begin = page.getByRole("button", { name: "Begin" });
-  await page.getByRole("button", { name: "Add an entry" }).click({ timeout: 30_000 });
-  await expect(begin).toBeDisabled();
-  await page.getByLabel("Name", { exact: true }).fill("The Salt Court");
-  await page.getByLabel("What anyone there would know").fill("Its judges fine the guilty.");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  const lore = page.getByRole("region", { name: "People, places and customs" });
-  await lore.getByRole("button", { name: "The Salt Court", exact: true }).click();
-  await expect(lore.getByText("Its judges fine the guilty.")).toBeVisible();
-  await expect(begin).toBeEnabled();
-  await lore.getByRole("button", { name: "Edit: The Salt Court" }).click();
-  await expect(begin).toBeDisabled();
-  await expect(page.getByText("Save or cancel your open edit before you begin.")).toBeVisible();
-  await page.getByRole("button", { name: "Cancel" }).click();
-  await expect(begin).toBeEnabled();
-
   const secrets = page.getByRole("region", { name: "Secrets" });
-  await expect(secrets.getByRole("heading", { name: "Plot Threads" })).toBeHidden();
+  await expect(begin).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "People, places and customs" })).toBeHidden();
   expect(asked).toBe(0);
   await secrets.getByRole("button", { name: "Show the secrets" }).click();
+
+  // A new entry, whose open box holds back Begin.
+  await secrets.getByRole("button", { name: "Add an entry" }).click();
+  await expect(begin).toBeDisabled();
+  await expect(page.getByText("Save or cancel your open edit before you begin.")).toBeVisible();
+  await secrets.getByLabel("Name", { exact: true }).fill("The Salt Court");
+  await secrets.getByLabel("What anyone there would know").fill("Its judges fine the guilty.");
+  await secrets.getByLabel("What it hides").fill("The judges are drowned.");
+  await secrets.getByRole("button", { name: "Save", exact: true }).click();
+  await secrets.getByRole("button", { name: "The Salt Court", exact: true }).click();
+  await expect(secrets.getByText("Its judges fine the guilty.")).toBeVisible();
+  await expect(secrets.getByText("The judges are drowned.")).toBeVisible();
+  await expect(begin).toBeEnabled();
+  await secrets.getByRole("button", { name: "Edit: The Salt Court" }).click();
+  await expect(begin).toBeDisabled();
+  await secrets.getByRole("button", { name: "Cancel" }).click();
+  await expect(begin).toBeEnabled();
+
   await secrets.getByRole("button", { name: "Edit: Plot Thread" }).first().click();
   await secrets.getByRole("textbox", { name: "Plot Thread" }).fill("The mayor is a smuggler.");
   await secrets.getByRole("button", { name: "Save", exact: true }).click();
   await expect(secrets.getByText("The mayor is a smuggler.")).toBeVisible();
-  await secrets.getByRole("button", { name: "Edit: What's hidden about The Salt Court" }).click();
-  await secrets.getByLabel("What's hidden about The Salt Court").fill("The judges are drowned.");
-  await secrets.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(secrets.getByText("The judges are drowned.")).toBeVisible();
 
   // The world keeps its edits through a reload, and its secrets are put away again.
   await page.reload();
-  await expect(lore.getByRole("button", { name: "The Salt Court", exact: true })).toBeVisible();
+  await expect(secrets.getByRole("button", { name: "Show the secrets" })).toBeVisible();
   await expect(secrets.getByText("The mayor is a smuggler.")).toBeHidden();
   await secrets.getByRole("button", { name: "Show the secrets" }).click();
   await expect(secrets.getByText("The mayor is a smuggler.")).toBeVisible();
+  await expect(secrets.getByRole("button", { name: "The Salt Court", exact: true })).toBeVisible();
 
   await begin.click();
   await expect(page).toHaveURL(/#\/play\//);

@@ -4,7 +4,7 @@ import { editHeldWorld, getHeldSecrets, getHeldWorld, type HeldEdit, type HeldSe
 import { EditIcon } from "./icons";
 import { Editable, useEditing } from "./journal";
 
-type Entry = HeldWorld["lore"][number];
+type Entry = HeldSecrets["lore"][number];
 type Parts = { edit: (change: HeldEdit) => Promise<unknown>; onEditing: (open: boolean) => void };
 
 /** Each item with a key that stays its own as others come and go, though a model can write two the same. */
@@ -15,6 +15,7 @@ const keyed = <T,>(items: T[], name: (item: T) => string) =>
 function LoreForm({ entry, edit, onEditing, onClose }: Parts & { entry?: Entry; onClose: () => void }) {
   const [title, setTitle] = useState(entry?.title ?? "");
   const [content, setContent] = useState(entry?.content ?? "");
+  const [hidden, setHidden] = useState(entry?.hidden ?? "");
   const [keywords, setKeywords] = useState(entry?.keywords.join(", ") ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -43,7 +44,7 @@ function LoreForm({ entry, edit, onEditing, onClose }: Parts & { entry?: Entry; 
           .split(",")
           .map((word) => word.trim())
           .filter(Boolean);
-        void send({ edit: "lore", old, entry: { title, content, keywords: words } });
+        void send({ edit: "lore", old, entry: { title, content, hidden, keywords: words } });
       }}
     >
       {entry?.fixed ? (
@@ -58,6 +59,12 @@ function LoreForm({ entry, edit, onEditing, onClose }: Parts & { entry?: Entry; 
         What anyone there would know
         <textarea rows={6} value={content} maxLength={LONG_TEXT} autoFocus={entry?.fixed} onChange={(event) => setContent(event.target.value)} />
       </label>
+      {!entry?.fixed && (
+        <label>
+          What it hides
+          <textarea rows={4} value={hidden} maxLength={LONG_TEXT} onChange={(event) => setHidden(event.target.value)} />
+        </label>
+      )}
       {!entry?.fixed && (
         <label>
           Words that bring it up
@@ -101,6 +108,11 @@ function LoreItem({ entry, ...parts }: Parts & { entry: Entry }) {
           {entry.title}
         </button>
         {open && <p>{entry.content}</p>}
+        {open && entry.hidden && (
+          <p>
+            <b>Hidden:</b> {entry.hidden}
+          </p>
+        )}
       </div>
       <button type="button" className="icon" title="Edit" aria-label={`Edit: ${entry.title}`} onClick={() => setWriting(true)}>
         {EditIcon}
@@ -110,22 +122,20 @@ function LoreItem({ entry, ...parts }: Parts & { entry: Entry }) {
 }
 
 /**
- * The generated world, for the player to change before the story begins: when it starts, `children` (the player's choices),
- * what anyone there would know, `art`, then the secrets, which aren't fetched until the player asks to see them.
+ * The generated world, for the player to change before the story begins: when it starts, then `children`, the page's other
+ * parts, then the secrets, which aren't fetched until the player asks to see them.
  */
 export function WorldParts({
   id,
   editing,
   onEditing,
   children,
-  art,
 }: {
   id: string;
   /** Whether any box here is open, whose words would be lost if its part of the page went. */
   editing: boolean;
   onEditing: Parts["onEditing"];
   children: ReactNode;
-  art: ReactNode;
 }) {
   const [world, setWorld] = useState<HeldWorld>();
   const [secrets, setSecrets] = useState<HeldSecrets>();
@@ -140,7 +150,6 @@ export function WorldParts({
   };
   useEffect(() => show(readWorld), [id]);
 
-  // Both, as a Lore Entry renamed or removed carries its hidden part with it.
   const edit = async (change: HeldEdit) => {
     await editHeldWorld(id, change);
     await Promise.all([readWorld(), secrets && readSecrets()]);
@@ -177,61 +186,33 @@ export function WorldParts({
         </p>
       )}
       {world && (
-        <>
-          <section className="fields wizard" aria-labelledby="world-start">
-            <h2 id="world-start">When it starts</h2>
-            <Editable
-              label="Date"
-              text={world.storyTime.date}
-              onSave={(date) => edit({ edit: "storyTime", date, timeOfDay: world.storyTime.timeOfDay })}
-              onEditing={onEditing}
-            >
-              <p>{world.storyTime.date}</p>
-            </Editable>
-            <Editable
-              label="Time of day"
-              text={world.storyTime.timeOfDay}
-              onSave={(timeOfDay) => edit({ edit: "storyTime", date: world.storyTime.date, timeOfDay })}
-              onEditing={onEditing}
-            >
-              <p>{world.storyTime.timeOfDay}</p>
-            </Editable>
-          </section>
-        </>
-      )}
-      {children}
-      {world && (
-        <section className="fields wizard" aria-labelledby="world-lore">
-          <h2 id="world-lore">People, places and customs</h2>
-          <p className="muted">
-            What anyone in this world would know, and what the Narrator goes by, so change anything here and the story follows it. Your words are kept as you
-            write them: a name you change here stays as it was anywhere else.
-          </p>
-          <ul className="world-list">
-            {keyed(world.lore, ({ title }) => title).map(({ item: entry, key }) => (
-              <li key={key}>
-                <LoreItem entry={entry} {...parts} />
-              </li>
-            ))}
-          </ul>
-          {adding ? (
-            <LoreForm {...parts} onClose={() => setAdding(false)} />
-          ) : (
-            <div>
-              <button type="button" className="quiet" onClick={() => setAdding(true)}>
-                Add an entry
-              </button>
-            </div>
-          )}
+        <section className="fields wizard" aria-labelledby="world-start">
+          <h2 id="world-start">When it starts</h2>
+          <Editable
+            label="Date"
+            text={world.storyTime.date}
+            onSave={(date) => edit({ edit: "storyTime", date, timeOfDay: world.storyTime.timeOfDay })}
+            onEditing={onEditing}
+          >
+            <p>{world.storyTime.date}</p>
+          </Editable>
+          <Editable
+            label="Time of day"
+            text={world.storyTime.timeOfDay}
+            onSave={(timeOfDay) => edit({ edit: "storyTime", date: world.storyTime.date, timeOfDay })}
+            onEditing={onEditing}
+          >
+            <p>{world.storyTime.timeOfDay}</p>
+          </Editable>
         </section>
       )}
-      {art}
+      {children}
       {world && (
         <section className="fields wizard" aria-labelledby="world-secrets">
           <h2 id="world-secrets">Secrets</h2>
           <p className="muted">
-            What the story keeps from you: its Plot Threads, the rules of the world, and what people and places hide. Reading them spoils its surprises, but you
-            can change any of them.
+            All the Narrator knows of this world: its Plot Threads, its rules, and its people, places and customs with what each hides. You can change any of
+            it, and the story follows what you change, but reading it spoils the surprises.
           </p>
           <div>
             <button
@@ -248,25 +229,27 @@ export function WorldParts({
             <>
               {list("plotThread", "Plot Threads", "Plot Thread", secrets.plotThreads)}
               {list("worldRule", "World rules", "world rule", secrets.worldRules)}
-              <h3>Hidden lore</h3>
+              <h3>People, places and customs</h3>
+              <p className="muted">
+                What anyone in this world would know of each, and what it hides. Your words are kept as you write them: a name you change here stays as it was
+                anywhere else.
+              </p>
               <ul className="world-list">
-                {keyed(secrets.hidden, ({ title }) => title).map(({ item: { at, title, text }, key }) => (
+                {keyed(secrets.lore, ({ title }) => title).map(({ item: entry, key }) => (
                   <li key={key}>
-                    <Editable
-                      label={`What's hidden about ${title}`}
-                      text={text}
-                      onSave={(text) => edit({ edit: "hidden", old: { at, title }, text })}
-                      onRemove={text ? () => edit({ edit: "hidden", old: { at, title }, text: "" }) : undefined}
-                      onEditing={onEditing}
-                    >
-                      <div>
-                        <b>{title}</b>
-                        {text ? <p>{text}</p> : <p className="muted">Nothing hidden.</p>}
-                      </div>
-                    </Editable>
+                    <LoreItem entry={entry} {...parts} />
                   </li>
                 ))}
               </ul>
+              {adding ? (
+                <LoreForm {...parts} onClose={() => setAdding(false)} />
+              ) : (
+                <div>
+                  <button type="button" className="quiet" onClick={() => setAdding(true)}>
+                    Add an entry
+                  </button>
+                </div>
+              )}
             </>
           )}
         </section>

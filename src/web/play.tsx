@@ -931,7 +931,7 @@ export function Play({ id }: { id: string }) {
           {setupNotice} The Narrator can't reply until then. <a href={`#/settings/${id}`}>Open Settings</a>
         </p>
       )}
-      <ScribeNotice id={id} newest={newest} />
+      <ScribeNotice id={id} newest={newest} behind={!turn && !!journal?.behind} />
       {error && (
         <div role="alert" className="error dismissable">
           <p>{error}</p>

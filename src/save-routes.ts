@@ -166,7 +166,7 @@ export function saveRoutes({ options, saves, turns, images }: ServerContext) {
       GET: (req) => {
         // An allowlist, so the World Bible, Plot Threads and NPC appearance text can never reach the player by default.
         // shortcut: the recent summary is Narrator free text, and the rest the Scribe's or a call's sent no secrets, kept clean only by their prompts, screen them if models leak.
-        const { summary, recentSummary, pcKnown, looseEnds, sceneMemories, scene, storyTime, status } = saves.latestState(req.params.id);
+        const { summary, recentSummary, upkeepMissed, pcKnown, looseEnds, sceneMemories, scene, storyTime, status } = saves.latestState(req.params.id);
         // Everyone in the scene, then the last seen. The filter keeps an NPC the PC doesn't know yet hidden.
         const seen = [...new Set([...scene.visibleCast, ...saves.recentCast(req.params.id)])].filter((name) => pcKnown.npcs.includes(name));
         const fullLog = saves.messages(req.params.id);
@@ -177,6 +177,7 @@ export function saveRoutes({ options, saves, turns, images }: ServerContext) {
           storyTime: storyTime && { date: storyTime.date, timeOfDay: storyTime.timeOfDay, ...(storyTime.dateDue && { dateDue: true }) },
           summary,
           recentSummary,
+          behind: upkeepMissed > 0,
           facts: pcKnown.facts,
           looseEnds,
           // Allowlisted, as the gist is the Narrator's, never shown.

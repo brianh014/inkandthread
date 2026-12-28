@@ -772,8 +772,8 @@ type Narrated = {
   upkeep?: Upkeep;
   /** Whether the Choices are written, which every Turn does in the app. */
   offerChoices?: boolean;
-  /** The Narrator's last reply before this one. */
-  previous?: string;
+  /** The story before this reply. */
+  messages?: Message[];
   /** All the player has read so far, the Starting Hook and the Messages, so a Choice is never built on what the PC hasn't. Built only when asked, as a long story's is large. */
   seen?: () => string;
   /** For the opening, the Important Characters its Starting Hook names. One it leaves out is only logged, as they may arrive later. */
@@ -789,10 +789,10 @@ type Narrated = {
   /** Whether the open Chapter is long enough that a new Scene suggests ending it, as most Narrators never end one in a story that stays in one place. */
   longChapter?: boolean;
   /**
-   * What State Upkeep reads in place of the narration, after the reply it reads as the previous one: an Edit's added words after
-   * the response they add to, as Upkeep handed the whole response again put back things the PC had already given away.
+   * What State Upkeep reads in place of the narration and the story before it: an Edit's added words after the response they add
+   * to, as Upkeep handed the whole response again put back things the PC had already given away.
    */
-  upkeepReads?: { narration: string; previous: string };
+  upkeepReads?: { narration: string; messages: Message[] };
   /** The player's moves before this one, which no Choice offers again. */
   recentMoves?: string[];
   /** The hidden plan the reply was asked to bring on, which goes once it has. */
@@ -974,6 +974,22 @@ const knownNames = ({ npcs, pcKnown, worldBible }: State) => [...npcs.map(({ nam
 
 const lastNarration = (messages: Message[]) => messages.findLast(({ role }) => role === "narrator")?.text ?? "";
 
+// Older ones are let go, as catching up on many would run out of time in its turn.
+const MOST_MISSED = 3;
+/** The latest replies State Upkeep never recorded, oldest first, each with the move it answered, and the last reply before them. */
+export function unrecorded(messages: Message[], count: number) {
+  const missed: { player_move: string; reply: string }[] = [];
+  let rest = messages;
+  while (missed.length < Math.min(count, MOST_MISSED)) {
+    const at = rest.findLastIndex(({ role }) => role === "narrator");
+    if (at < 0) break;
+    const move = rest[at - 1];
+    missed.unshift({ player_move: move?.role === "player" ? plainMessage(move).text : "", reply: rest[at]!.text });
+    rest = rest.slice(0, at);
+  }
+  return { missed, recorded: lastNarration(rest) };
+}
+
 /**
  * Waits for the Save's move of the world still running, if any, so what follows reads the world as moved: a World Change read
  * alongside one rewrote a thread the move had just rewritten, which came out twice. Stop ends the wait, as a move can run two minutes.
@@ -1139,7 +1155,7 @@ export async function playTurn(
     before: state,
     upkeep: reviewProvider && { provider: reviewProvider, settings, input, held: ownLines([...saves.playersEdits(id), ...saves.pendingEdits(id)]) },
     offerChoices,
-    previous: lastNarration(messages),
+    messages,
     seen: () => [saves.read(id).startingHook ?? "", ...messages.map(({ text }) => text)].join("\n"),
     hookPeople:
       kind === "opening"
@@ -1247,7 +1263,7 @@ export async function replaceResponse(
     before: state,
     upkeep: reviewProvider && { provider: reviewProvider, settings, input, held: ownLines([...saves.playersEdits(id), ...journalEdits]) },
     offerChoices,
-    previous: lastNarration(messages),
+    messages,
     seen: () => [saves.read(id).startingHook ?? "", ...messages.map(({ text }) => text)].join("\n"),
     memory,
     due,
@@ -1340,7 +1356,7 @@ export async function editResponse(
     before: state,
     upkeep: reviewProvider && { provider: reviewProvider, settings, input, held: ownLines([...saves.playersEdits(id), ...journalEdits]) },
     offerChoices,
-    previous: lastNarration(messages),
+    messages,
     seen: () => [saves.read(id).startingHook ?? "", ...messages.map(({ text }) => text)].join("\n"),
     narration: text,
     memory,
@@ -1350,7 +1366,7 @@ export async function editResponse(
     settledIn,
     longChapter,
     recentMoves,
-    ...(added !== undefined && { upkeepReads: { narration: added, previous: replaced } }),
+    ...(added !== undefined && { upkeepReads: { narration: added, messages: saves.messages(id) } }),
     commit: (narration, _check, advance, choices) => saves.editTurn(id, messageId, narration, advance, choices, added !== undefined),
     // Only portraits for anyone new, as the Scene Image stays.
     committed: (edited, scene) => {
@@ -1479,7 +1495,7 @@ async function narrate(
     before,
     upkeep,
     offerChoices,
-    previous = "",
+    messages: earlier = [],
     seen,
     hookPeople = [],
     cast = [],
@@ -1499,6 +1515,8 @@ async function narrate(
     times,
   }: Narrated,
 ) {
+  const previous = lastNarration(earlier);
+  const { missed, recorded } = unrecorded(upkeepReads?.messages ?? earlier, before.upkeepMissed);
   const labels = before.plotThreads.slice(0, MAX_PLOT_THREADS).map((_, at) => threadLabel(at));
   const schemas = { any: threadsHeld(SCHEMAS.any, labels), noCheck: threadsHeld(SCHEMAS.noCheck, labels), edit: threadsHeld(SCHEMAS.edit, labels) };
   // Kept across attempts, so an invalid reply can never change the outcome.
@@ -1757,11 +1775,11 @@ async function narrate(
           "upkeep",
           upkeep
             ? upkeepOperations(
-                { ...upkeep, traits: pcTraits },
+                { ...upkeep, traits: pcTraits, missed },
                 pcName,
                 narrated.next,
                 check,
-                upkeepReads?.previous ?? previous,
+                recorded,
                 upkeepReads?.narration ?? narration,
                 signal,
                 timed,
@@ -1771,8 +1789,8 @@ async function narrate(
                 if (!result) return result;
                 upkeptSummary = result.recentSummary;
                 const ops = result.operations;
-                // An opening by what Upkeep is told one is, as an Edit of one gives no opening's move.
-                const opening = !(upkeepReads?.previous ?? previous);
+                // An opening by what Upkeep is told one is, as an Edit of one gives no opening's move. As many for replies it catches up on.
+                const opening = !recorded || missed.length > 0;
                 // Secrets first, as a fact reworded and then dropped for one had already taken another note's place.
                 const open = seen ? journalRead(ops, narrated.next, read) : ops;
                 const told = groundedNotes(open, { ...narrated.next, npcKnows: before.npcKnows }, read, opening, pcName);
@@ -1922,6 +1940,8 @@ async function narrate(
           // holds of a secret; filter it as journalRead does if one leaks.
           const summed = upkeptSummary ?? recent_summary?.trim();
           if (summed) next.recentSummary = summed;
+          // Words added to a response it had missed are the same reply still.
+          next.upkeepMissed = upkept || !upkeep ? 0 : upkeepReads ? Math.max(1, state.upkeepMissed) : state.upkeepMissed + 1;
           if (memory) next.sceneMemories.push(memory);
           // Whatever has come back by now, as the Turn never waits for an older memory's gist. Never over one the player edited
           // meanwhile, whose gist is empty.

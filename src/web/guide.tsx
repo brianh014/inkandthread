@@ -610,12 +610,12 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             low-cost Narrator can be the Scribe too. With a more expensive one, use a cheaper AI as the Scribe to save money: in our tests cheap ones kept the
             record about as well. A stronger Scribe than a low-cost Narrator can make the story a little better, but can double the cost of a Turn.{" "}
             {link("models", "How the AIs compare")} shows what each costs. We recommend Low thinking and a fast provider, as work that takes too long is
-            skipped. It uses the Narrator's provider unless you untick <b>Same provider as the Narrator</b> and give it its own. On OpenRouter,{" "}
-            <b>Scribe's OpenRouter provider</b> pins the company that runs it, as the Narrator's <b>Provider</b> does, and with none pinned,{" "}
-            <b>Scribe's routing</b> picks how OpenRouter chooses one, as the Narrator's <b>Routing</b> does. Its calls show in Usage under its own model.{" "}
-            <b>Scribe thinking</b> lets it think harder, or less, than the story. On High, some AIs think past <b>Longest thinking</b>, and its work is then
-            skipped. If its provider refuses its key, model or address, a notice over the story says so, as the story goes on without its record, until one of
-            its calls works again or you save Settings.
+            skipped: a line under the story says when the Journal is behind, and the Scribe catches up with your next move. It uses the Narrator's provider
+            unless you untick <b>Same provider as the Narrator</b> and give it its own. On OpenRouter, <b>Scribe's OpenRouter provider</b> pins the company that
+            runs it, as the Narrator's <b>Provider</b> does, and with none pinned, <b>Scribe's routing</b> picks how OpenRouter chooses one, as the Narrator's{" "}
+            <b>Routing</b> does. Its calls show in Usage under its own model. <b>Scribe thinking</b> lets it think harder, or less, than the story. On High,
+            some AIs think past <b>Longest thinking</b>, and its work is then skipped. If its provider refuses its key, model or address, a notice over the
+            story says so, as the story goes on without its record, until one of its calls works again or you save Settings.
           </li>
           <li>
             <b>Longest reply, in tokens</b> and <b>in minutes</b>: limits on one reply.

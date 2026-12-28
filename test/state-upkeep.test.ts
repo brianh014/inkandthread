@@ -955,3 +955,69 @@ test("a thing set aside that the move keeps comes back in its own words and slot
   expect(store().latestState(id).inventory).toEqual({ wearing: ["a coat"], carrying: ["sealed wrapper"], setAside: [] });
   expect(log).toContain('"takenBack":1');
 });
+
+const behind = async (id: string) => (await (await fetch(new URL(`/saves/${id}/journal`, server.url))).json()).behind;
+const sentTo = (prompts: { content: string }[][], at: number) => JSON.parse(prompts[at]!.at(-1)!.content);
+
+test("replies State Upkeep missed are sent to the next one, with their moves, and the Journal is behind until it catches up", async () => {
+  const facts = ["The bell tower is locked.", "Owen keeps bees.", "Rain is due by dusk.", "The ferry leaves at noon."];
+  const { upkeep } = play(
+    [
+      narration("Ash walks home."),
+      narration("Owen shows Ash his bees."),
+      narration("Ash sits by the fire."),
+      narration("Ash hears rain."),
+      narration("Ash sleeps."),
+    ],
+    [upkept(), new Error("down"), new Error("down"), upkept(...facts.map((fact) => ({ op: "add_known_fact", fact }))), upkept()],
+  );
+  const id = createSave();
+  await turn(id, "I walk home.");
+  expect(await behind(id)).toBe(false);
+  await turn(id, "I visit Owen.");
+  expect(await behind(id)).toBe(true);
+  await turn(id, "I sit by the fire.");
+  expect(store().latestState(id).upkeepMissed).toBe(2);
+  await turn(id, "I listen.");
+
+  expect(upkeep.prompts[3]![0]!.content).toContain("missed_replies");
+  expect(sentTo(upkeep.prompts, 3)).toMatchObject({
+    previous_reply: "Ash walks home.",
+    missed_replies: [
+      { player_move: "I visit Owen.", reply: "Owen shows Ash his bees." },
+      { player_move: "I sit by the fire.", reply: "Ash sits by the fire." },
+    ],
+    reply: "Ash hears rain.",
+  });
+  // Twice the most one reply may add.
+  expect(store().latestState(id).pcKnown.facts).toEqual(facts);
+  expect(await behind(id)).toBe(false);
+
+  await turn(id, "I sleep.");
+  expect(upkeep.prompts[4]![0]!.content).not.toContain("missed_replies");
+  expect(sentTo(upkeep.prompts, 4)).toMatchObject({ previous_reply: "Ash hears rain." });
+});
+
+test("a missed reply regenerated isn't sent as missed, and words an Edit adds to one bring it along", async () => {
+  const { upkeep } = play(
+    [narration("Ash walks home."), narration("Ash runs home."), narration("Ash runs home. A gull cries.")],
+    [new Error("down"), new Error("down"), upkept()],
+  );
+  const id = createSave();
+  await turn(id, "I go home.");
+  const post = (path: string, body: object) =>
+    fetch(new URL(`/saves/${id}/messages/${path}`, server.url), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+  expect((await post("2/regenerate", {})).ok).toBe(true);
+  expect(sentTo(upkeep.prompts, 1).missed_replies).toBeUndefined();
+  expect(store().latestState(id).upkeepMissed).toBe(1);
+
+  const latest = store().messages(id).at(-1)!;
+  expect((await post(`${latest.id}/edit`, { text: `${latest.text}\n\nA gull cries.` })).ok).toBe(true);
+  expect(sentTo(upkeep.prompts, 2)).toMatchObject({ missed_replies: [{ player_move: "I go home.", reply: "Ash runs home." }], reply: "A gull cries." });
+  expect(await behind(id)).toBe(false);
+});

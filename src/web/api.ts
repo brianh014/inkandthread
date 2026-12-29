@@ -43,6 +43,8 @@ export type Journal = {
   recentSummary: string;
   /** The Scribe missed the latest reply, so the Journal doesn't hold it yet. */
   behind: boolean;
+  /** The Scribe is still writing the latest reply down, though its Turn is saved. */
+  catchingUp?: boolean;
   facts: string[];
   looseEnds: string[];
   sceneMemories: State["sceneMemories"];

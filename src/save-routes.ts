@@ -7,6 +7,7 @@ import { InvalidSave, MAX_IMPORT_BYTES, NoteNotFound, StaleTurn } from "./save-s
 import { VisibleEdit } from "./state-applier";
 import { isZip, readShare, writeShare } from "./story-share";
 import { toneName } from "./tones";
+import { upkeepRunning } from "./state-upkeep";
 import { afterMoves, askForChapterTitle, stopMoves, TurnFailed, worldMoved } from "./turn-engine";
 import { readable } from "./web/chat-style";
 import { applyWorldChange } from "./world-creation";
@@ -177,7 +178,9 @@ export function saveRoutes({ options, saves, turns, images }: ServerContext) {
           storyTime: storyTime && { date: storyTime.date, timeOfDay: storyTime.timeOfDay, ...(storyTime.dateDue && { dateDue: true }) },
           summary,
           recentSummary,
-          behind: upkeepMissed > 0,
+          // Not while the Scribe is still writing it, which the page looks again for.
+          behind: upkeepMissed > 0 && !upkeepRunning(req.params.id),
+          ...(upkeepRunning(req.params.id) && { catchingUp: true }),
           facts: pcKnown.facts,
           looseEnds,
           // Allowlisted, as the gist is the Narrator's, never shown.

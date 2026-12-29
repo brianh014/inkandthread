@@ -53,7 +53,7 @@ import { comingDoer, duePlan, nearPc, offeredEarlier, PAST_HOURS, planOffered, p
 import { countWords, withinLimit } from "./limits";
 import { EVERYDAY, knownChoices, leftSent, secretWords, unreadIn, withoutLeftBehind, withoutTheDead, withoutUnread, writeChoices } from "./known-choices";
 import { estimateTokens, wholeWord } from "./lore-activation";
-import { type Upkeep, upkeepOperations } from "./state-upkeep";
+import { keepLateUpkeep, MOVED_ON, stopLateUpkeep, UPKEEP_LIMIT, type Upkeep, upkeepOperations } from "./state-upkeep";
 import { keepSummary, summaryDue } from "./story-summary";
 import { readable, withoutStrayMarks } from "./web/chat-style";
 import { applyWorldChange } from "./world-creation";
@@ -806,10 +806,42 @@ type Narrated = {
   commit: (narration: string, check: Check | undefined, advance: (state: State) => State, choices: string[] | undefined) => Reply[];
   /** Runs once the Turn is committed, so image work is never part of its transaction. */
   committed: (messageId: number, scene: Scene) => void;
+  /** Takes what an Upkeep that outlasts the Turn finds, once the Turn is saved. */
+  late: LateUpkeep;
   /** Tallies a committed player's Turn for the Narrator report. */
   counted?: (turn: NarratorTurn) => void;
   times: FollowUpTimes;
 };
+
+type LateUpkeep = {
+  /** Keeps the Upkeep to be stopped by the next move. */
+  keep: (stop: AbortController, work: Promise<unknown>) => void;
+  /** Writes it to the saved reply, if the story still stands there. */
+  land: (messageId: number, text: string, advance: (state: State) => State, operations: number) => void;
+};
+
+/** Lands what State Upkeep found after its Turn was saved, with the portraits the new looks ask for. */
+const lateUpkeep = (saves: SaveStore, images: ImagePipeline, id: string): LateUpkeep => ({
+  keep: (stop, work) => keepLateUpkeep(id, stop, work),
+  land(messageId, text, advance, operations) {
+    const before = saves.latestState(id);
+    if (!saves.amendTurn(id, messageId, text, advance)) return log.info("turn", "Late Upkeep not kept", { save: id, message: messageId, reason: MOVED_ON });
+    log.info("turn", "Late Upkeep kept", { save: id, message: messageId, operations });
+    const after = saves.latestState(id);
+    images.sceneChanged(id, messageId, {
+      // Never the scene's picture, which was asked for or left out as the Turn was saved.
+      changed: false,
+      moved: false,
+      description: "",
+      location: after.scene.location,
+      npcs: after.npcs,
+      inView: after.scene.visibleCast,
+      wearing: after.inventory.wearing,
+      portraits: portraitsDue(before, after),
+      restyled: restyledBy(before, after),
+    });
+  },
+});
 
 /** The prompt for a Turn's reply, and the Scene Memory due alongside it. Settings are read once, so the whole prompt comes from one copy. */
 function turnPrompt(
@@ -1005,6 +1037,7 @@ export async function worldMoved(id: string, signal: AbortSignal) {
 
 /** Stops the Save's move of the world still running, as it could only fail once its reply is reverted, and the next Turn would wait for it. */
 export function stopMoves(id: string) {
+  stopLateUpkeep(id);
   forgetUnread(id);
   stopFactsCheck(id);
   const mover = movers.get(id);
@@ -1058,6 +1091,8 @@ type WorldContext = {
  * before any call. Any other failure only skips it, as the reply is still told of the edits.
  */
 async function settleJournal(saves: SaveStore, context: WorldContext, id: string, signal: AbortSignal, stateOf: () => State) {
+  // First, as every new reply comes through here, and reads the state as it now stands.
+  stopLateUpkeep(id);
   await worldMoved(id, signal);
   const change = journalChange(saves.pendingEdits(id));
   if (!change) return;
@@ -1174,6 +1209,7 @@ export async function playTurn(
     rollCheck: mayCheck && !isContinueInput(input) ? (request) => resolveCheck(request, dice, nearMissMargin) : undefined,
     commit: (narration, check, advance, choices) => saves.commitTurn(id, basedOn, input, narration, check, advance, choices, shown),
     committed: (messageId, scene) => images.sceneChanged(id, messageId, scene),
+    late: lateUpkeep(saves, images, id),
     // Only what the player did counts, so not the opening or a Continue, which have nothing to check.
     counted: kind === "turn" && !isContinueInput(input) ? (turn) => usage?.turn(id, model, turn) : undefined,
     times,
@@ -1298,6 +1334,7 @@ export async function replaceResponse(
       images.sceneChanged(id, replacement, hadPicture ? { ...scene, changed: true, description } : scene);
       images.takenBack(id, taken, state);
     },
+    late: lateUpkeep(saves, images, id),
     times,
   }).catch((error) => {
     if (directed.length > 0) {
@@ -1373,6 +1410,7 @@ export async function editResponse(
       images.sceneChanged(id, edited, { ...scene, changed: false });
       images.takenBack(id, taken, state);
     },
+    late: lateUpkeep(saves, images, id),
     times,
   });
   followedUp(id, "edit", images, times);
@@ -1511,6 +1549,7 @@ async function narrate(
     rollCheck,
     commit,
     committed,
+    late,
     counted,
     times,
   }: Narrated,
@@ -1540,6 +1579,8 @@ async function narrate(
     let id: string | undefined;
     let partial = "";
     const runaway = new AbortController();
+    // Stops an Upkeep that outlasts the Turn, once the story moves on.
+    const stopUpkeep = new AbortController();
     // A model asked to hold its narration for the roll mostly writes it anyway, which is thrown away, so the reply stops at the rating.
     const early = new AbortController();
     let rated: z.infer<typeof CheckRequest> | undefined;
@@ -1770,33 +1811,42 @@ async function narrate(
       };
       // Side by side, as neither needs the other, so a slow reviewer holds the Choices back once, not twice.
       let upkeptSummary: string | undefined;
+      const keeping = upkeep
+        ? upkeepOperations(
+            { ...upkeep, traits: pcTraits, missed },
+            pcName,
+            narrated.next,
+            check,
+            recorded,
+            upkeepReads?.narration ?? narration,
+            AbortSignal.any([signal, stopUpkeep.signal]),
+            timed,
+            before.storyTime,
+            before.scene.location,
+          ).then((result) => {
+            if (!result) return result;
+            upkeptSummary = result.recentSummary;
+            const ops = result.operations;
+            // An opening by what Upkeep is told one is, as an Edit of one gives no opening's move. As many for replies it catches up on.
+            const opening = !recorded || missed.length > 0;
+            // Secrets first, as a fact reworded and then dropped for one had already taken another note's place.
+            const open = seen ? journalRead(ops, narrated.next, read) : ops;
+            const told = groundedNotes(open, { ...narrated.next, npcKnows: before.npcKnows }, read, opening, pcName);
+            return withoutRelearned(told, state_operations, narrated.next);
+          })
+        : undefined;
+      let lagging = false;
       const [upkept, offered, onPage] = await Promise.all([
         followUp(
           "upkeep",
-          upkeep
-            ? upkeepOperations(
-                { ...upkeep, traits: pcTraits, missed },
-                pcName,
-                narrated.next,
-                check,
-                recorded,
-                upkeepReads?.narration ?? narration,
-                signal,
-                timed,
-                before.storyTime,
-                before.scene.location,
-              ).then((result) => {
-                if (!result) return result;
-                upkeptSummary = result.recentSummary;
-                const ops = result.operations;
-                // An opening by what Upkeep is told one is, as an Edit of one gives no opening's move. As many for replies it catches up on.
-                const opening = !recorded || missed.length > 0;
-                // Secrets first, as a fact reworded and then dropped for one had already taken another note's place.
-                const open = seen ? journalRead(ops, narrated.next, read) : ops;
-                const told = groundedNotes(open, { ...narrated.next, npcKnows: before.npcKnows }, read, opening, pcName);
-                return withoutRelearned(told, state_operations, narrated.next);
-              })
-            : undefined,
+          keeping &&
+            new Promise<Awaited<typeof keeping>>((done, failed) => {
+              const timer = setTimeout(() => {
+                lagging = true;
+                done(undefined);
+              }, UPKEEP_LIMIT.ms);
+              keeping.then(done, failed).finally(() => clearTimeout(timer));
+            }),
         ),
         // Always asked for alone, in a call that sees no secret, as the Narrator's own named its secrets in everyday words.
         followUp(
@@ -2002,6 +2052,29 @@ async function narrate(
       } catch (error) {
         log.error("turn", "Image work after commit failed", errorFields(error));
       }
+      if (lagging && keeping) {
+        const saved = messages.at(-1)!;
+        log.info("turn", "Turn saved before State Upkeep", { message: saved.id });
+        const landing = keeping
+          .then((found) => {
+            if (!found || stopUpkeep.signal.aborted) return;
+            const advance = (state: State) => {
+              const { next, refused, ignored } = applyOperations(state, found, pcTraits, narrated.putDown, narrated.added);
+              if (refused.length + ignored.length > 0) log.info("turn", "Upkeep operations dropped", { reason: refusalText([...refused, ...ignored]) });
+              endPassingLooks(state, next, found);
+              if (upkeptSummary) next.recentSummary = upkeptSummary;
+              next.upkeepMissed = 0;
+              return next;
+            };
+            late.land(saved.id, saved.text, advance, found.length);
+          })
+          // Nothing awaits it, and the reply stands without it, for the next Upkeep to catch up on.
+          .catch((error: unknown) => {
+            if (stopUpkeep.signal.aborted) log.info("turn", "Late Upkeep stopped", { message: saved.id, reason: MOVED_ON });
+            else log.warning("turn", "Late Upkeep lost", { message: saved.id, ...errorType(error) });
+          });
+        late.keep(stopUpkeep, landing);
+      }
       if (repeated > 0) log.info("turn", "Repeats ignored", { count: repeated });
       if (ignored.length > 0) log.warning("turn", "Operations ignored", { reason: refusalText(ignored) });
       // Why, as the count alone hid State Upkeep repeating what NPCs learned.
@@ -2052,6 +2125,8 @@ async function narrate(
       }));
       return messages;
     } catch (cause) {
+      // As its reply is thrown away. A no-op for one that has ended.
+      stopUpkeep.abort();
       retry = `${retryIfInvalid(cause, attempt, input, { id, generation })}, so the Narrator is writing it again (try ${attempt + 1} of ${MAX_ATTEMPTS}).`;
       const reason = whyInvalid(cause as InvalidResponse);
       why = reason === OVERTHOUGHT ? [] : [couldNotUse(reason)];

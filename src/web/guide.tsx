@@ -609,7 +609,7 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             from you. It works after the reply shows, so you don't wait on it. Tick <b>Use another model as the Scribe</b> to have a different AI do it. A
             low-cost Narrator can be the Scribe too. With a more expensive one, use a cheaper AI as the Scribe to save money: in our tests cheap ones kept the
             record about as well. A stronger Scribe than a low-cost Narrator can make the story a little better, but can double the cost of a Turn.{" "}
-            {link("models", "How the AIs compare")} shows what each costs. We recommend Low thinking and a fast provider, as work that takes too long is
+            {link("models", "How the AIs compare")} shows what each costs. We recommend Low thinking and a fast provider, as work not done by your next move is
             skipped: a line under the story says when the Journal is behind, and the Scribe catches up with your next move. It uses the Narrator's provider
             unless you untick <b>Same provider as the Narrator</b> and give it its own. On OpenRouter, <b>Scribe's OpenRouter provider</b> pins the company that
             runs it, as the Narrator's <b>Provider</b> does, and with none pinned, <b>Scribe's routing</b> picks how OpenRouter chooses one, as the Narrator's{" "}

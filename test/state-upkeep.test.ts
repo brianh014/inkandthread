@@ -250,8 +250,8 @@ test("a Stop once the reply is shown keeps the reply, skipping only the State Up
 });
 
 test("State Upkeep that runs past its time limit keeps the Narrator's state, and the Turn is saved", async () => {
-  const limit = UPKEEP_LIMIT.ms;
-  UPKEEP_LIMIT.ms = 20;
+  const limit = { ...UPKEEP_LIMIT };
+  Object.assign(UPKEEP_LIMIT, { ms: 200, most: 20 });
   try {
     play([narration("Ash walks home.", { op: "add_item", slot: "carrying", item: "a key" })], [], true);
     // At The model's own, which a time-out can lower; Off's Low can't go lower.
@@ -266,18 +266,18 @@ test("State Upkeep that runs past its time limit keeps the Narrator's state, and
     expect(log).toContain("Review thinking lowered");
     expect(slowReviewer.steps).toBe(1);
   } finally {
-    UPKEEP_LIMIT.ms = limit;
+    Object.assign(UPKEEP_LIMIT, limit);
   }
 });
 
 test("State Upkeep's thinking is cut early enough that its hurried second try has most of the time limit", async () => {
-  const limit = UPKEEP_LIMIT.ms;
-  UPKEEP_LIMIT.ms = 300;
+  const limit = { ...UPKEEP_LIMIT };
+  Object.assign(UPKEEP_LIMIT, { ms: 400, most: 300 });
   let calls = 0;
   // Thinks until cut, as the real provider stops it at thinkingMs; the hurried try answers after a third of the limit.
   const reviewer: TextProvider = async (_prompt, { thinkingMs = 0, signal }) => {
     calls++;
-    const ms = calls === 1 ? thinkingMs : UPKEEP_LIMIT.ms / 3;
+    const ms = calls === 1 ? thinkingMs : UPKEEP_LIMIT.most / 3;
     await new Promise((resolve, reject) => {
       const timer = setTimeout(resolve, ms);
       signal.addEventListener("abort", () => {
@@ -297,7 +297,7 @@ test("State Upkeep's thinking is cut early enough that its hurried second try ha
     expect(calls).toBe(2);
     expect(store().latestState(id).inventory.carrying).toEqual(["a key"]);
   } finally {
-    UPKEEP_LIMIT.ms = limit;
+    Object.assign(UPKEEP_LIMIT, limit);
   }
 });
 
@@ -362,8 +362,8 @@ test("after five Upkeeps with thinking off, one thinks again: cut, it is off aga
 });
 
 test("an Upkeep asked for thinking off that still runs out of time has the next think again, as a model that must think does", async () => {
-  const limit = UPKEEP_LIMIT.ms;
-  UPKEEP_LIMIT.ms = 20;
+  const limit = { ...UPKEEP_LIMIT };
+  Object.assign(UPKEEP_LIMIT, { ms: 200, most: 20 });
   const sent: boolean[] = [];
   // Stopped at its budget when it may think, and silent until the time limit when it may not.
   const reviewer: TextProvider = (_prompt, { thinkingOff, signal }) => {
@@ -386,7 +386,7 @@ test("an Upkeep asked for thinking off that still runs out of time has the next 
     expect(sent).toEqual([false, true, false, true, false, true, true, false, true]);
     expect(log).toContain("Upkeep thinking asked again");
   } finally {
-    UPKEEP_LIMIT.ms = limit;
+    Object.assign(UPKEEP_LIMIT, limit);
   }
 });
 
@@ -450,6 +450,112 @@ test("an Upkeep that gives two new people a line each, as an opening does, is no
 
   expect(store().latestState(id).inventory.carrying).toEqual(["a key"]);
   expect(log).not.toContain("Upkeep stopped repeating");
+});
+
+/** A reviewer whose first answer comes when the test gives it, unless it's stopped first, and whose later ones record nothing. */
+function lateReviewer() {
+  const prompts: Parameters<TextProvider>[0][] = [];
+  const first = Promise.withResolvers<string>();
+  const reviewer: TextProvider = (prompt, { signal }) => {
+    prompts.push(prompt);
+    if (prompts.length > 1) return Promise.resolve(upkept());
+    return Promise.race([first.promise, new Promise<string>((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason)))]);
+  };
+  return { reviewer, prompts, answer: first.resolve };
+}
+const journal = async (id: string) => (await fetch(new URL(`/saves/${id}/journal`, server.url))).json();
+/** Plays with a Turn that waits only a moment for State Upkeep. */
+async function hurriedTurns(run: () => Promise<void>) {
+  const { ms } = UPKEEP_LIMIT;
+  UPKEEP_LIMIT.ms = 20;
+  try {
+    return await logOf(run, "info");
+  } finally {
+    UPKEEP_LIMIT.ms = ms;
+  }
+}
+
+test("State Upkeep that outlasts its Turn goes on once it is saved, and what it finds lands on that reply", async () => {
+  const { reviewer, answer } = lateReviewer();
+  play([narration("Ash walks home.", { op: "add_item", slot: "carrying", item: "a key" })], [], reviewer);
+  const id = createSave();
+
+  const log = await hurriedTurns(async () => {
+    expect((await turn(id)).ok).toBe(true);
+    expect(store().latestState(id)).toMatchObject({ scene: { location: "The library" }, inventory: { carrying: ["a key"] }, upkeepMissed: 1 });
+    // Not called missed while it may still come.
+    expect(await journal(id)).toMatchObject({ behind: false, catchingUp: true });
+
+    answer(upkept({ op: "set_scene", location: "Ash's flat", visible_cast: [] }, { op: "add_known_fact", fact: "The flat is cold." }));
+    while ((await journal(id)).catchingUp) await Bun.sleep(5);
+  });
+
+  expect(store().latestState(id)).toMatchObject({
+    scene: { location: "Ash's flat" },
+    inventory: { carrying: ["a key"] },
+    pcKnown: { facts: ["The flat is cold."] },
+    upkeepMissed: 0,
+  });
+  expect(await journal(id)).toMatchObject({ behind: false, facts: ["The flat is cold."] });
+  expect(log).toContain("Late Upkeep kept");
+});
+
+test("the player's next move stops an Upkeep still running, and the next one catches up on its reply", async () => {
+  const { reviewer, prompts } = lateReviewer();
+  play([narration("Ash walks home."), narration("Ash sleeps.")], [], reviewer);
+  const id = createSave();
+
+  const log = await hurriedTurns(async () => {
+    await turn(id, "I walk home.");
+    await turn(id, "I sleep.");
+  });
+
+  expect(log).toContain("Late Upkeep stopped");
+  expect(sentTo(prompts, 1).missed_replies).toEqual([{ player_move: "I walk home.", reply: "Ash walks home." }]);
+  expect(store().latestState(id).upkeepMissed).toBe(0);
+});
+
+test("three Upkeeps in a row stopped by the player's next move have the next one asked for thinking off", async () => {
+  const sent: boolean[] = [];
+  const reviewer: TextProvider = (_prompt, { thinkingOff, signal }) => {
+    sent.push(!!thinkingOff);
+    if (thinkingOff) return Promise.resolve(upkept());
+    return new Promise<string>((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+  };
+  play(
+    Array.from({ length: 4 }, () => narration("Ash walks home.")),
+    [],
+    reviewer,
+  );
+  const id = createSave();
+
+  await hurriedTurns(async () => {
+    for (let at = 0; at < 4; at++) expect((await turn(id)).ok).toBe(true);
+  });
+
+  expect(sent).toEqual([false, false, false, true]);
+});
+
+test.each([
+  ["the player changes the Journal", (id: string) => store().addEdit(id, { edit: "fact", old: null, new: "Ash is tired." })],
+  [
+    "the reply is reverted",
+    (id: string) =>
+      fetch(new URL(`/saves/${id}/messages/1/revert`, server.url), { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }),
+  ],
+])("an Upkeep still running changes nothing once %s", async (_what, change) => {
+  const { reviewer, answer } = lateReviewer();
+  play([narration("Ash walks home.")], [], reviewer);
+  const id = createSave();
+
+  await hurriedTurns(async () => {
+    await turn(id);
+    await change(id);
+    const before = store().latestState(id);
+    answer(upkept({ op: "set_scene", location: "Ash's flat", visible_cast: [] }));
+    while ((await journal(id)).catchingUp) await Bun.sleep(5);
+    expect(store().latestState(id)).toEqual(before);
+  });
 });
 
 test("only whole operations are kept from a reply stopped part-way", () => {

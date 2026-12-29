@@ -19,6 +19,8 @@ import { Zoomable } from "./zoom";
 
 // Often enough to feel prompt, as an image takes many seconds anyway.
 export const IMAGE_CHECK_MS = 2000;
+// How often to look for what the Scribe is still writing down. Seldom, as the Journal holds the whole Full Log.
+const JOURNAL_CHECK_MS = 5000;
 
 export function SceneImage({ id, image, onLoad }: { id: string; image: SceneImageInfo; onLoad?: () => void }) {
   return (
@@ -61,6 +63,7 @@ export function useStoryPictures(id: string, messages: Message[], onFailure: (fa
   // reading, not far back where it began. Only in memory, so a refresh puts each under its own Message, as the Journal does.
   const arrived = useRef(new Map<string, number>());
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const journalTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const gone = useRef(false);
   // Whether pictures were drawing at the last check, so the Journal is read again once they stop.
   const drew = useRef(false);
@@ -79,6 +82,10 @@ export function useStoryPictures(id: string, messages: Message[], onFailure: (fa
     );
     if (messageId !== undefined && redrawn.length > 0) setUpdated((shown) => [...shown, ...redrawn.map((portrait) => ({ portrait, messageId }))]);
     setJournal(next);
+    clearTimeout(journalTimer.current);
+    if (next.catchingUp && !gone.current) journalTimer.current = setTimeout(rereadJournal, JOURNAL_CHECK_MS);
+    // It may have asked for portraits.
+    else if (before?.catchingUp) check();
   }
 
   const rereadJournal = () => getJournal(id).then(takeJournal, () => {});
@@ -124,6 +131,7 @@ export function useStoryPictures(id: string, messages: Message[], onFailure: (fa
     return () => {
       gone.current = true;
       clearTimeout(timer.current);
+      clearTimeout(journalTimer.current);
     };
   }, [id]);
 

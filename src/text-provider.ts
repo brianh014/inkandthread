@@ -218,8 +218,10 @@ export function textProvider(
   const budgets = new Map<string, boolean>();
   // The lowest level a model took after refusing a lower one, by its index in LEVELS, so it isn't sent the refused one again.
   const lowestTaken = new Map<string, number>();
-  // Models that refused thinking off, so a hurried try isn't sent it again until the app restarts.
+  // Models that refused thinking off, or think anyway, so a hurried try isn't sent it again until the app restarts.
   const offRefused = new Set<string>();
+  // Calls in a row asked for thinking off that a model thought on all the same, by model.
+  const offIgnored = new Map<string, number>();
   // Servers that refused `stream_options`, so they aren't asked again until the app restarts.
   const usageRefused = new Set<string>();
   // Kept as it's harmless, though ticket 137's tests found it doesn't send calls to one machine: DeepInfra caches whatever start a
@@ -599,6 +601,17 @@ export function textProvider(
     } finally {
       clearTimeout(timer);
       clearTimeout(deadline);
+      // A model that takes thinking off and thinks all the same is treated as one that must think, as a ":thinking" model had 149
+      // Choices calls and 45 hurried Upkeeps cut for it in real play, each asked again to think and be cut again. Only after a few
+      // in a row, as one host of several may slip.
+      if (off && withThinking && thought > IGNORED_OFF_CHARS) {
+        const ignored = (offIgnored.get(modelKey) ?? 0) + 1;
+        offIgnored.set(modelKey, ignored);
+        if (ignored === IGNORED_OFF_CALLS) {
+          offRefused.add(modelKey);
+          log.warning("text", "Thinking off ignored", { ...named, model: textModel, calls: ignored });
+        }
+      } else if (off && reply) offIgnored.delete(modelKey);
       const logAs = seen.failed && !signal.aborted ? log.warning : log.info;
       logAs("text", "Text reply", () => ({ ...seen, chars: reply.length, thoughtChars: thought, ms: Date.now() - started }));
       // Usage comes in the last chunk, so a reply cut off, refused or stopped part-way has none, though it's billed. OpenRouter keeps it by the reply's id.
@@ -661,6 +674,10 @@ export function textProvider(
     });
   };
 }
+
+/** More thinking than a model asked for none may give, about 100 tokens, as some send a line of it, and how many calls in a row show it always thinks. */
+const IGNORED_OFF_CHARS = 400;
+const IGNORED_OFF_CALLS = 3;
 
 /** The most characters read of a reply left to finish, in case it loops. In 183 finished replies of three plays the longest was 3,862. */
 const LEFT_CHARS = 12_000;

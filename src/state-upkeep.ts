@@ -132,18 +132,36 @@ const RULES = { withTime: rules(true), withoutTime: rules(false) };
 const CATCH_UP = `
 The state was never brought up to date with missed_replies, the moves and replies between previous_reply and the newest reply, oldest first. Record what they show as well, as they and the newest reply together leave things, with up to twice as many facts and loose ends, and have recent_summary cover them. In story_time, if asked for, count only the newest reply.`;
 
-// The Choices and the Turn's save wait for State Upkeep, which took 1 to 5 s on the bench; past this, as a slow or retrying
-// reviewer could hold them for 30 s or more, the Turn keeps the Narrator's own state and adds nothing to the Journal. Exported only so a test can shorten it.
-// 25 s, as at 15 a slow provider (MiMo Flash at 18 tokens/s) ran out of time on 7 of 8 Choices.
-export const UPKEEP_LIMIT = { ms: 25_000 };
+// The Turn's save waits `ms` for State Upkeep, which took 1 to 5 s on the bench, as a slow or retrying reviewer could hold it for
+// 30 s or more. 25 s, as at 15 a slow provider (MiMo Flash at 18 tokens/s) ran out of time on 7 of 8 Choices. Past it the Turn is
+// saved with the Narrator's own state, and Upkeep goes on, up to `most` in all, until the player's next move: 139 of 140 real
+// moves came more than 25 s after the reply, yet 35 of 189 Upkeeps were thrown away at 25 s. Exported only so a test can shorten it.
+export const UPKEEP_LIMIT = { ms: 25_000, most: 120_000 };
 // Thinking tokens Upkeep may spend, sent where the provider takes a budget: 1,000, which 44 of 52 finished Upkeeps by DeepSeek at
-// Low stayed within over three bench runs, as 600 stopped 34 of 35. Where it can't be sent, thinking stops a third of UPKEEP_LIMIT
-// from its first token, as a cut at 9 s left its hurried second try 5 s, and 14 of 29 such tries ran out of time.
+// Low stayed within over three bench runs, as 600 stopped 34 of 35. Where it can't be sent, thinking stops a third of
+// UPKEEP_LIMIT.most from its first token, which leaves a hurried second try its time: at a third of 25 s, 112 tries of one model in
+// real play were cut at about 10 s, while the 154 that finished took 16 s at most.
 const UPKEEP_THINKING = 1_000;
-const upkeepThinkingMs = () => UPKEEP_LIMIT.ms / 3;
+const upkeepThinkingMs = () => UPKEEP_LIMIT.most / 3;
+
+/** Why an Upkeep still running once its Turn was saved is stopped, as its reply is then the past, or gone. */
+export const MOVED_ON = "the story moved on";
+const late = new Map<string, AbortController>();
+/** Keeps an Upkeep that outlasted its Turn until `work` ends, for `stopLateUpkeep` to stop. */
+export function keepLateUpkeep(id: string, stop: AbortController, work: Promise<unknown>) {
+  late.set(id, stop);
+  void work.finally(() => late.get(id) === stop && late.delete(id));
+}
+/** Stops the Save's Upkeep still running from the last Turn. The next one catches up on its reply. */
+export function stopLateUpkeep(id: string) {
+  late.get(id)?.abort(MOVED_ON);
+  late.delete(id);
+}
+/** Whether an Upkeep is still running since the Save's last Turn was saved. */
+export const upkeepRunning = (id: string) => late.has(id);
 
 /**
- * Upkeeps in a row whose thinking was stopped at its budget, by host and model. From the third, Upkeep asks for thinking off from its first
+ * Upkeeps in a row whose thinking was stopped at its budget, or by the player's next move, by host and model. From the third, Upkeep asks for thinking off from its first
  * try, as DeepSeek Flash as the Scribe was stopped on 130 of 156 tries, each costing 15 s of the limit, so its hurried second
  * try had 8 s left and 87 of 126 Upkeeps in one evening's play were skipped. What a cut try kept was the hurried one's anyway.
  * Turned back on when one asked for thinking off still runs out of time, as a model that must think then thinks unstopped, and
@@ -286,7 +304,7 @@ export async function upkeepOperations(
     },
   ];
   const started = Date.now();
-  const limited = AbortSignal.any([signal, AbortSignal.timeout(UPKEEP_LIMIT.ms)]);
+  const limited = AbortSignal.any([signal, AbortSignal.timeout(UPKEEP_LIMIT.most)]);
   const key = upkeepKey(settings);
   // Counted as the call starts, so Upkeeps of other Saves at once and the bench's startUpkeepThinking see it.
   const count = overthinkingUpkeep.get(key) ?? 0;
@@ -298,6 +316,17 @@ export async function upkeepOperations(
     log.info("turn", "Upkeep thinking tried again", { model, after: UNTHINKING_FOR });
   }
   let cut = false;
+  // Once an Upkeep, as its hurried try may be stopped too.
+  const overthought = () => {
+    // Not on a try already thinking off, whose count is of Upkeeps since it went off.
+    if (cut || unthinking) return;
+    cut = true;
+    // From the count as it is now, as Upkeeps of other Saves may run at once, and none once another's cuts turned it off.
+    const now = overthinkingUpkeep.get(key) ?? 0;
+    if (now >= UNTHINKING_FROM) return;
+    overthinkingUpkeep.set(key, now + 1);
+    if (now + 1 === UNTHINKING_FROM) log.info("turn", "Upkeep asks for thinking off", { model, cuts: tryThinking ? 1 : now + 1 });
+  };
   // Stopped once it writes a third line on one person, as DeepSeek wrote 197 lines in one reply until the time limit.
   const repeating = new AbortController();
   let written = "";
@@ -318,17 +347,7 @@ export async function upkeepOperations(
         thinkingMs: upkeepThinkingMs(),
         thinkingOff: unthinking,
         ...(unthinking && { firstByteMs: UNTHINKING_FIRST_BYTE_MS }),
-        // Once an Upkeep, as its hurried try may be stopped too.
-        onOverBudget: () => {
-          // Not on a try already thinking off, whose count is of Upkeeps since it went off.
-          if (cut || unthinking) return;
-          cut = true;
-          // From the count as it is now, as Upkeeps of other Saves may run at once, and none once another's cuts turned it off.
-          const now = overthinkingUpkeep.get(key) ?? 0;
-          if (now >= UNTHINKING_FROM) return;
-          overthinkingUpkeep.set(key, now + 1);
-          if (now + 1 === UNTHINKING_FROM) log.info("turn", "Upkeep asks for thinking off", { model, cuts: tryThinking ? 1 : now + 1 });
-        },
+        onOverBudget: overthought,
         onText: (text, attempt) => {
           if (attempt !== writing) [written, writing, checked] = ["", attempt, 0];
           written += text;
@@ -402,8 +421,10 @@ export async function upkeepOperations(
     // The last one stands where none came back, as a reply cut for repeating itself loses what follows its operations.
     return { operations: kept, recentSummary: answer.recent_summary?.trim() || undefined };
   } catch (error) {
+    // Too slow for this player's pace, so after three in a row Upkeep is hurried rather than never done.
+    if (signal.reason === MOVED_ON) overthought();
     if (signal.aborted) throw error;
-    log.warning("turn", "State Upkeep skipped", { model, ...(limited.aborted ? { type: "time limit", ms: UPKEEP_LIMIT.ms } : errorType(error)) });
+    log.warning("turn", "State Upkeep skipped", { model, ...(limited.aborted ? { type: "time limit", ms: UPKEEP_LIMIT.most } : errorType(error)) });
     if (limited.aborted) reviewTimedOut("State Upkeep", settings);
     if (limited.aborted && unthinking && overthinkingUpkeep.delete(key)) log.info("turn", "Upkeep thinking asked again", { model });
     return undefined;

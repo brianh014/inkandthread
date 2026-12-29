@@ -61,7 +61,7 @@ import {
   SendIcon,
 } from "./icons";
 import { TellTheNarrator } from "./journal";
-import { ChoiceButtons, useNarrow } from "./play-choices";
+import { ChoiceButtons, useSmallScreen } from "./play-choices";
 import { CheckResult, type MessageActions, MessageControls } from "./message-controls";
 import { Book, BookTabs, ConfirmDialog, Fold, leftFolded, MoreBelow, rememberLeftFolded } from "./menu";
 import { ChapterEnd, FeedbackForm, PictureForm, QuestionForm, sendOnEnter } from "./play-asks";
@@ -105,7 +105,7 @@ function useTurnScroll(story: RefObject<HTMLDivElement | null>, turn: unknown, l
   const startedOn = useRef(latestId);
   // The response the blank room belongs to, which stays for images that land under it after the Turn.
   const heldOn = useRef<number | undefined>(undefined);
-  // Where the words sit on screen during a Turn, to put them back as it ends.
+  // Where the words sit in the story's view, to put them back as a Turn ends or a picture lands under them.
   const wordsAt = useRef(0);
 
   const checkMore = () => setMore(!!room.current && -story.current!.scrollTop > 8);
@@ -113,12 +113,14 @@ function useTurnScroll(story: RefObject<HTMLDivElement | null>, turn: unknown, l
   // Only a move this code didn't make is the player's: a tap, or a wheel with nowhere to go, leaves the hold alone.
   function onScroll() {
     if (Math.abs(story.current!.scrollTop - held.current) > 2) following.current = false;
-    if (inTurn.current) wordsAt.current = wordsIn(story.current!).getBoundingClientRect().top;
+    if (inTurn.current || latestId === heldOn.current) wordsAt.current = wordsTop(story.current!);
     checkMore();
   }
 
   // The Opening has no player words, and starts at the top.
   const wordsIn = (area: HTMLElement) => [...area.querySelectorAll(".message.player")].at(-1) ?? area.querySelector(".message.narrator")!;
+
+  const wordsTop = (area: HTMLElement) => wordsIn(area).getBoundingClientRect().top - area.getBoundingClientRect().top;
 
   /** Sizes the room to what the text leaves, so a change below the words takes room from it instead of moving them. */
   function fitRoom(area: HTMLElement) {
@@ -148,9 +150,10 @@ function useTurnScroll(story: RefObject<HTMLDivElement | null>, turn: unknown, l
           held.current = area.scrollTop;
         } else if (finished) {
           // The browser's scroll anchor can sit in the streamed text, and would ride it down as that text is replaced.
-          area.scrollTop += anchor.getBoundingClientRect().top - wordsAt.current;
+          area.scrollTop += wordsTop(area) - wordsAt.current;
         }
-        if (turn) wordsAt.current = anchor.getBoundingClientRect().top;
+        if (turn || finished) wordsAt.current = wordsTop(area);
+        else refit();
       } else {
         room.current.style.height = "0";
       }
@@ -159,9 +162,30 @@ function useTurnScroll(story: RefObject<HTMLDivElement | null>, turn: unknown, l
     checkMore();
   }, [turn, latestId, inlineCount, folded]);
 
-  const refit = () => {
-    if (latestId === heldOn.current) fitRoom(story.current!);
+  /** After a picture changed height: the room gives way to it, and past that the reversed layout would hold the bottom still, not the words being read. */
+  function refit() {
+    const area = story.current;
+    if (!area || !room.current || inTurn.current || latestId !== heldOn.current) return;
+    fitRoom(area);
+    area.scrollTop += wordsTop(area) - wordsAt.current;
+    checkMore();
+  }
+
+  // A line over the box, such as the one that says a picture is drawing, takes its height from the story, so from the room first.
+  const onResize = useRef(() => {});
+  onResize.current = () => {
+    const area = story.current;
+    if (!area || !room.current || inTurn.current || latestId !== heldOn.current) return;
+    fitRoom(area);
+    wordsAt.current = wordsTop(area);
   };
+  const opened = latestId !== undefined;
+  useEffect(() => {
+    if (!opened || !story.current) return;
+    const watcher = new ResizeObserver(() => onResize.current());
+    watcher.observe(story.current);
+    return () => watcher.disconnect();
+  }, [opened, story]);
 
   return { more, room, onScroll, refit };
 }
@@ -226,7 +250,7 @@ export function Play({ id }: { id: string }) {
   const [checks, setChecks] = useState(new Map<number, MessageCheck>());
   // Unset until the player moves, so that each new response opens on its first beat.
   const [chosenBeat, setChosenBeat] = useState<number>();
-  const narrow = useNarrow();
+  const smallScreen = useSmallScreen();
   const [shown, setShown] = useState(STORY_WINDOW);
   // The box keeps its own words, and the page hears only whether there are any: a re-render per key lagged in a long story.
   const [hasWords, setHasWords] = useState(() => !!storedDraft(id).trim());
@@ -758,8 +782,8 @@ export function Play({ id }: { id: string }) {
       {typing}
     </ChoiceButtons>
   );
-  // A phone's bottom bar would leave the story no room under three Choices. The stage shows one beat, so it keeps them below.
-  const inlineChoices = narrow && !staged;
+  // A small screen's bottom bar would leave the story no room under three Choices. The stage shows one beat, so it keeps them below.
+  const inlineChoices = smallScreen && !staged;
 
   const actions: MessageActions = {
     replay: (message) => {

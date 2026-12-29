@@ -57,8 +57,11 @@ export function useStoryPictures(id: string, messages: Message[], onFailure: (fa
   // Portraits updated while the page is open, under the latest Message then. Only in memory, so a refresh clears them.
   const [updated, setUpdated] = useState<{ portrait: Portrait; messageId: number }[]>([]);
   const lastJournal = useRef<Journal>(undefined);
-  // Pictures each list held when first fetched. They stay folded, and only ones drawn later open by themselves.
+  // Pictures each list held when first fetched. They stay folded, and only ones drawn later open by themselves, with the latest
+  // scene then, so a story opened again shows where it stands.
   const loaded = useRef<Partial<Record<Shown, Set<number>>>>({});
+  // As it was then, so a newer one doesn't fold it away under the reader.
+  const lastScene = useRef<number>(undefined);
   // Pictures that finished while the page is open, by the latest Message then, so a slow one shows where the player is
   // reading, not far back where it began. Only in memory, so a refresh puts each under its own Message, as the Journal does.
   const arrived = useRef(new Map<string, number>());
@@ -94,6 +97,7 @@ export function useStoryPictures(id: string, messages: Message[], onFailure: (fa
     clearTimeout(timer.current);
     Promise.all([getImages(id), getRequestedImages(id)]).then(
       ([next, asked]) => {
+        if (!loaded.current.scene) lastScene.current = next.images.at(-1)?.messageId;
         loaded.current.scene ??= new Set(next.images.map(({ messageId }) => messageId));
         loaded.current.requested ??= new Set(asked.images.map(({ ref }) => ref));
         const arrive = (list: Shown, key: number) => {
@@ -140,8 +144,8 @@ export function useStoryPictures(id: string, messages: Message[], onFailure: (fa
     requested,
     journal,
     updated,
-    /** Whether the picture was drawn after the page first looked, so it may open by itself. */
-    isNew: (list: Shown, key: number) => !loaded.current[list]?.has(key),
+    /** Whether the picture may open by itself: drawn after the page first looked, or the latest scene then. */
+    opens: (list: Shown, key: number) => !loaded.current[list]?.has(key) || (list === "scene" && key === lastScene.current),
     /** The Message a picture shows under: where it finished, while that Message is still there, or else its own. */
     shownAt(list: Shown, key: number, own: number) {
       const at = arrived.current.get(`${list}/${key}`);
@@ -163,7 +167,7 @@ export function RequestedRows({ id, message, pictures, openNew, refit }: InlineP
   return pictures.requested.images
     .filter(({ ref, messageId }) => pictures.shownAt("requested", ref, messageId) === message.id)
     .map((image) => (
-      <details key={image.ref} className="inline-image requested" open={openNew && pictures.isNew("requested", image.ref)} onToggle={refit}>
+      <details key={image.ref} className="inline-image requested" open={openNew && pictures.opens("requested", image.ref)} onToggle={refit}>
         <summary>Picture: {image.caption}</summary>
         <Zoomable lazy src={requestedImageUrl(id, image)} alt={requestedAlt(image)} onLoad={refit} />
       </details>
@@ -179,7 +183,7 @@ export function InlineImages(props: InlineProps & { pc: string }) {
       {pictures.images.images
         .filter(({ messageId }) => pictures.shownAt("scene", messageId, messageId) === message.id)
         .map((image) => (
-          <details key={image.messageId} className="inline-image" open={openNew && pictures.isNew("scene", image.messageId)} onToggle={refit}>
+          <details key={image.messageId} className="inline-image" open={openNew && pictures.opens("scene", image.messageId)} onToggle={refit}>
             <summary>Picture{image.caption && `: ${image.caption}`}</summary>
             {/* Only an open row loads its picture, and only then is its height known. */}
             <SceneImage id={id} image={image} onLoad={refit} />
@@ -188,7 +192,7 @@ export function InlineImages(props: InlineProps & { pc: string }) {
       {(pictures.journal?.portraits ?? [])
         .filter(({ npc, messageId }) => npc && messageId === message.id)
         .map((portrait) => (
-          <details key={portrait.id} className="inline-image" open={openNew && pictures.isNew("portrait", portrait.id)} onToggle={refit}>
+          <details key={portrait.id} className="inline-image" open={openNew && pictures.opens("portrait", portrait.id)} onToggle={refit}>
             <summary>Portrait: {portrait.npc}</summary>
             <Zoomable className="portrait" lazy src={portraitUrl(id, portrait)} alt={portrait.npc!} onLoad={refit} />
           </details>

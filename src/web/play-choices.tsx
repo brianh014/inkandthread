@@ -1,16 +1,19 @@
 import { type ReactNode, useSyncExternalStore } from "react";
 import { ShuffleIcon } from "./icons";
 
-/** Whether the screen is phone-width, where the Choices go in the story, as the bottom bar leaves the story little room. */
-const NARROW = "(max-width: 760px)";
-export function useNarrow() {
+/**
+ * Whether the screen is phone-width, or short as a small laptop's window is, where the Choices go in the story: under it they
+ * leave the story little room, 248 of 768 px on a 1366 by 768 screen.
+ */
+const SMALL = "(max-width: 760px), (max-height: 800px)";
+export function useSmallScreen() {
   return useSyncExternalStore(
     (changed) => {
-      const query = matchMedia(NARROW);
+      const query = matchMedia(SMALL);
       query.addEventListener("change", changed);
       return () => query.removeEventListener("change", changed);
     },
-    () => matchMedia(NARROW).matches,
+    () => matchMedia(SMALL).matches,
   );
 }
 

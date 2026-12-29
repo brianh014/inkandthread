@@ -196,6 +196,23 @@ test("a story makes and shows everything: pictures, characters, Turns, a Questio
   await expectRealImages(page, page.locator("main"));
 });
 
+test("pictures landing under a reply leave its words where they are, and a story opened again shows only its latest scene", async ({ page }) => {
+  await openStory(page);
+  await picturesDone(page);
+  await sendTurn(page, "I follow the shore.");
+  await picturesDone(page);
+  const story = page.getByRole("region", { name: "Story" });
+  const open = story.locator("details.inline-image[open]");
+  await expect(open.getByRole("img").first()).toBeVisible();
+  const [area, words] = [(await story.boundingBox())!, (await page.getByTestId("message-player").last().boundingBox())!];
+  expect(Math.abs(words.y - area.y)).toBeLessThan(3);
+
+  await page.reload();
+  await expect(open).toHaveCount(1);
+  await expect(open.locator("summary")).toContainText("Picture:");
+  await expect(page.getByTestId("message-narrator").last().locator("details.inline-image[open]")).toHaveCount(1);
+});
+
 test("a picture that finishes late shows where the player is reading, and under its own response after a refresh", async ({ page }) => {
   await openStory(page);
   await picturesDone(page);

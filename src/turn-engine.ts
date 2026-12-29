@@ -4,6 +4,7 @@ import { type ImagePipeline, movedScene, passingLooks, portraitsDue, restyledBy,
 import { promptStyle } from "./graph-builder";
 import { withArtStyleFor } from "./web/art-styles";
 import { errorFields, errorType, log } from "./logger";
+import { replyWords } from "./moment";
 import {
   assembleTurn,
   chapterTitlePrompt,
@@ -293,7 +294,6 @@ export function closedAtLastOperation(reply: string) {
 const Want = z.object({ name: z.string(), want: z.string() });
 const FinishedTurn = z.object({
   wants: z.array(Want).catch([]),
-  reply_size: z.string().optional().catch(undefined),
   // Whether it has words is checked once it's parsed, so a Check's result without any is told as declined.
   narration: z.string().trim().min(1),
   state_operations: z.preprocess(usableOperations, z.array(TurnOperation).default([])),
@@ -501,13 +501,6 @@ const ResponseShape = z.object({
     .describe(
       "each person other than the PC who speaks or acts in this reply, at most five, and in a few words what they want right now in this scene, which the narration has them act on",
     ),
-  // Its values are the lengths themselves, and it comes last before the narration, as a Narrator kept to one range it was given but
-  // not to a rule asking it to judge each moment. None is called usual, as the one that was got picked for most replies (ticket 334).
-  reply_size: z
-    .enum(["40 to 90 words", "150 to 210 words", "220 to 280 words"])
-    .describe(
-      "the length this moment deserves, which the narration then keeps to: 40 to 90 words for a simple exchange, or one step with a clear result; 150 to 210 words when someone has something real to say, or more than one thing changes; 220 to 280 words when there is much to see or feel, such as a new place, a secret coming out or two people growing close",
-    ),
   narration: z.string().nullable(),
   state_operations: z.array(AskedOperation),
   // Described here for the same reason as chapter_ends: speakers kept going missing from it.
@@ -540,14 +533,8 @@ export const CHOICES_RULE =
 const SCHEMAS = {
   any: jsonSchemaOf(ResponseShape),
   noCheck: jsonSchemaOf(ResponseShape.extend({ check: z.null(), narration: z.string().describe("the story's next moment, never empty") })),
-  // The opening is written at length, past any of the sizes, and nothing is rolled in it.
-  opening: jsonSchemaOf(
-    ResponseShape.omit({ reply_size: true }).extend({ check: z.null(), narration: z.string().describe("the story's opening, never empty") }),
-  ),
   // An Edit's narration is the player's, so no one's aims are asked for a story the model doesn't write.
-  edit: jsonSchemaOf(
-    ResponseShape.omit({ wants: true, reply_size: true }).extend({ check: z.null(), narration: z.string().describe("the story's next moment, never empty") }),
-  ),
+  edit: jsonSchemaOf(ResponseShape.omit({ wants: true }).extend({ check: z.null(), narration: z.string().describe("the story's next moment, never empty") })),
 };
 // The prompt's copy without its required lists and additionalProperties, 1,500 characters a Turn (ticket 174): every field is
 // required and no other allowed, which the prompt says in words, for a provider that takes no schema; one that does is sent it
@@ -733,7 +720,7 @@ function valueEnd(text: string, from: number) {
 }
 
 /**
- * Where a visible reply's narration text starts, past its check, any wants and its size, whatever they hold, as they come between;
+ * Where a visible reply's narration text starts, past its check and any wants, whatever they hold, as they come between the two;
  * -1 while it hasn't come.
  */
 function narrationStart(reply: string) {
@@ -745,7 +732,7 @@ function narrationStart(reply: string) {
     at = valueEnd(reply, at + wants[0].length);
     if (at < 0) return -1;
   }
-  const narration = reply.slice(at).match(/^\s*,\s*(?:"reply_size"\s*:\s*(?:"[^"]*"|null)\s*,\s*)?"narration"\s*:\s*"/);
+  const narration = reply.slice(at).match(/^\s*,\s*"narration"\s*:\s*"/);
   return narration ? at + narration[0].length : -1;
 }
 // biome-ignore lint/suspicious/noControlCharactersInRegex: JSON strings may not hold raw control characters, so this matches what they can.
@@ -884,7 +871,8 @@ function turnPrompt(
     journalEdits,
     picture,
     written = false,
-  }: Pick<Parameters<typeof assembleTurn>[0], "state" | "messages" | "input" | "directions" | "journalEdits"> & {
+    replyWords,
+  }: Pick<Parameters<typeof assembleTurn>[0], "state" | "messages" | "input" | "directions" | "journalEdits" | "replyWords"> & {
     picture: boolean;
     /** Whether the player has written the reply, which nothing can be brought on in. */
     written?: boolean;
@@ -920,6 +908,8 @@ function turnPrompt(
     duePlan: written ? undefined : due,
     comingDoer: coming,
     pageRead,
+    // A plan that comes due, or something the PC reads, needs the room it needs, whatever the move.
+    replyWords: due || pageRead ? undefined : replyWords,
     memoryTimes: saves.storyTimesAt(
       id,
       state.sceneMemories.map(({ firstMessage }) => firstMessage),
@@ -1188,7 +1178,10 @@ export async function playTurn(
   mayCheck = true,
 ) {
   const times = { started: Date.now() };
+  // Before the world settles, as the player waits for both.
+  const sizing = replyWords(reviewProvider && { provider: reviewProvider, settings }, id, saves.messages(id), input, signal);
   await settleJournal(saves, { textProvider, settings, images, reviewProvider }, id, signal, () => saves.latestState(id));
+  const words = await sizing;
   const basedOn = saves.latestMessageId(id);
   const state = saves.latestState(id);
   const messages = saves.messages(id);
@@ -1199,6 +1192,7 @@ export async function playTurn(
     directions: saves.directions(id, basedOn),
     journalEdits: saves.pendingEdits(id),
     picture: images.ready(),
+    replyWords: words,
   });
   const kind = input === OPENING_INPUT ? "opening" : "turn";
   // Read before the call, as it's the model asked. shortcut: a Rewrite, Regenerate, Edit or Revert keeps the first reply's counts (a Revert restarts the counts since), recount them if the report needs to match the story exactly.
@@ -1307,6 +1301,8 @@ export async function replaceResponse(
     directions: saves.directions(id, messageId),
     journalEdits,
     picture: images.ready(),
+    // Not in a Rewrite, whose direction may ask for more or less.
+    replyWords: feedback === undefined ? await replyWords(reviewProvider && { provider: reviewProvider, settings }, id, messages, input, signal) : undefined,
   });
   const kind = feedback === undefined ? "regenerate" : "rewrite";
   // As in playTurn: nothing is attempted in the opening or a Continue.
@@ -1583,12 +1579,7 @@ async function narrate(
   const previous = lastNarration(earlier);
   const { missed, recorded } = unrecorded(upkeepReads?.messages ?? earlier, before.upkeepMissed);
   const labels = before.plotThreads.slice(0, MAX_PLOT_THREADS).map((_, at) => threadLabel(at));
-  const schemas = {
-    any: threadsHeld(SCHEMAS.any, labels),
-    noCheck: threadsHeld(SCHEMAS.noCheck, labels),
-    opening: threadsHeld(SCHEMAS.opening, labels),
-    edit: threadsHeld(SCHEMAS.edit, labels),
-  };
+  const schemas = { any: threadsHeld(SCHEMAS.any, labels), noCheck: threadsHeld(SCHEMAS.noCheck, labels), edit: threadsHeld(SCHEMAS.edit, labels) };
   // Kept across attempts, so an invalid reply can never change the outcome.
   let check: Check | undefined;
   // What a success was handed, worked out once with its roll.
@@ -1647,14 +1638,7 @@ async function narrate(
         textProvider,
         [...prompt, ...(check ? [...(handed?.prompt ?? []), resultInstruction(check)] : []), ...(unplacedBefore ? [SET_SCENE_NOTE] : []), ...why],
         {
-          schema:
-            edited !== undefined
-              ? schemas.edit
-              : kind === "opening" || move === OPENING_INPUT
-                ? schemas.opening
-                : check || !rollCheck || ratedNone
-                  ? schemas.noCheck
-                  : schemas.any,
+          schema: edited !== undefined ? schemas.edit : check || !rollCheck || ratedNone ? schemas.noCheck : schemas.any,
           call: kind,
           onText,
           onGeneration: (each) => (generation = each),
@@ -1682,7 +1666,7 @@ async function narrate(
         continue;
       }
       if (!check && rollCheck) ratedNone = true;
-      const { people, recent_summary, scene_changed, visual_description, chapter_ends, wants, reply_size } = response;
+      const { people, recent_summary, scene_changed, visual_description, chapter_ends, wants } = response;
       // Kept without the loop, not written again, as DeepSeek's whole narration was lost to a retry eight times in one 30-round play.
       const operationLimit = MAX_OPERATIONS * (kind === "opening" ? 2 : 1);
       // Only the threads this reply was handed may have their truth amended; an Edit was handed every one.
@@ -2139,9 +2123,6 @@ async function narrate(
         ...(gist && { olderGistFor: gist.firstMessage, olderGistLength: gist.gist.length }),
         people: people.length,
         wants: wants.length,
-        // Beside the narration's length, so whether it kept to the size it chose can be read.
-        replySize: reply_size,
-        words: countWords(narration),
         operations,
         ...(upkeep && { upkeep: (upkept ?? []).map(({ op }) => op), upkeepRefused, ...(upkeepRetold > 0 && { upkeepAddsRetold: upkeepRetold }) }),
         sceneChanged: !!scene_changed,

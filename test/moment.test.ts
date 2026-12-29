@@ -1,0 +1,49 @@
+import { expect, test } from "bun:test";
+import { join } from "node:path";
+import { MOMENT_LIMIT } from "../src/moment";
+import { CONTINUE } from "../src/prompt-assembler";
+import { saveStore } from "../src/save-store";
+import { settingsStore } from "../src/settings-store";
+import type { TextProvider } from "../src/turn-engine";
+import { logOf, narration, scriptedTextProvider, startApp, tempFolder } from "./support";
+
+const folder = tempFolder();
+const USUAL = "a reply is usually 80 to 180 words";
+
+test.each([
+  ["a small moment asks for a short reply", "I nod.", '{"moment":"small"}', "This reply is 60 to 110 words long in all,"],
+  ["a big moment asks for a long reply", "I open the sealed door.", '{"moment":"big"}', "This reply is 200 to 260 words long in all,"],
+  ["an answer that is none of the three leaves the usual length", "I nod.", '{"moment":"huge"}', USUAL],
+  ["an answer that comes too late leaves the usual length", "I nod.", "late", USUAL],
+  ["a Continue is not sized", CONTINUE, "never asked", USUAL],
+])("%s", async (_, input, answer, told) => {
+  const limit = MOMENT_LIMIT.ms;
+  MOMENT_LIMIT.ms = answer === "late" ? 20 : 5_000;
+  // Nothing is asked with no model chosen.
+  settingsStore(join(folder.path, "settings.json")).update({ textModel: "narrator/model" });
+  const asked: string[] = [];
+  const scribe: TextProvider = async (prompt, { call, signal }) => {
+    if (call !== "moment") return "{}";
+    asked.push(prompt.at(-1)!.content);
+    if (answer !== "late") return answer;
+    return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+  };
+  const { textProvider, prompts } = scriptedTextProvider(narration("The ferryman shrugs."));
+  const app = startApp(join(folder.path, "Saves"), textProvider, undefined, undefined, undefined, undefined, undefined, scribe);
+  const id = saveStore(join(folder.path, "Saves")).create({ worldBrief: "A road", pc: { name: "Wren" } });
+
+  try {
+    const log = await logOf(async () => expect((await app.post(`/saves/${id}/turns`, { input })).status).toBe(201), "info");
+
+    const sent = JSON.stringify(prompts[0]);
+    expect(sent).toContain(told);
+    if (told !== USUAL) expect(sent).not.toContain(USUAL);
+    expect(asked).toEqual(input === CONTINUE ? [] : [JSON.stringify({ before: [], move: input })]);
+    if (told !== USUAL) expect(log).toContain("Moment sized");
+    // What the player wrote stays out of the log.
+    expect(log).not.toContain("sealed door");
+  } finally {
+    MOMENT_LIMIT.ms = limit;
+    await app.stop();
+  }
+});

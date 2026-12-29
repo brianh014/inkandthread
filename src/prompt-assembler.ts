@@ -83,8 +83,8 @@ export const REPLY_WORDS = 350;
 const WAITS = `Let a conversation or quiet moment run as long as the player keeps it going: never end it with an arrival, a summons or the start of something the PC is expected at, which waits for them until the player lets it come, and don't keep reminding the PC that time is short. `;
 const DUE_WAITS = "Bring on what's due only once the player moves toward it, waits for it or lets the moment end. ";
 // Without those two on the one Turn a plan brings someone to the PC, as replies kept to them and left the arrival out (ticket 301).
-const pace = (arrives: boolean) =>
-  `Write only the next moment, then stop for the player where the PC has something to choose or answer. Carry a routine step the player gave, such as opening, reading or searching, through to what it turns up. Apart from the story's opening, the narration is as long as the reply_size you chose for it and never over ${REPLY_WORDS}, with a few spoken lines, no one's more than three. A longer reply shows more of the moment, never more steps or anything more the PC does. End where the PC would next act, holding at most one thing for them to answer, with nothing after it. Move the PC's body only as the player said. Hours pass for the PC only when the player says so, as a move to wait, rest, travel, leave or be done does: then skip in this reply to what the PC waits for, or whatever cuts it short first, and set the time it took. ${arrives ? "" : WAITS}What others mean to do whether the PC is ready or not, such as an attack, a search or a pursuit, still comes once the story time reaches it. Let people talk as they would, answer what was said and bring up things of their own. ${arrives ? "" : DUE_WAITS}In close action, such as a fight or sex, write one step and stop. When the PC first sees someone, show how they look, from looks_in_view below.`;
+const pace = (arrives: boolean, words?: string) =>
+  `Write only the next moment, then stop for the player where the PC has something to choose or answer. Carry a routine step the player gave, such as opening, reading or searching, through to what it turns up. ${words ? `This reply is ${words} words long in all,` : `Apart from the story's opening, a reply is usually 80 to 180 words and never over ${REPLY_WORDS},`} with a few spoken lines, no one's more than three. End where the PC would next act, holding at most one thing for them to answer, with nothing after it. Move the PC's body only as the player said. Hours pass for the PC only when the player says so, as a move to wait, rest, travel, leave or be done does: then skip in this reply to what the PC waits for, or whatever cuts it short first, and set the time it took. ${arrives ? "" : WAITS}What others mean to do whether the PC is ready or not, such as an attack, a search or a pursuit, still comes once the story time reaches it. Let people talk as they would, answer what was said and bring up things of their own. ${arrives ? "" : DUE_WAITS}In close action, such as a fight or sex, write one step and stop. When the PC first sees someone, show how they look, from looks_in_view below.`;
 
 // Fixed, so in the cached start: they sat last only for the cache, while the pace rules and "Right now" stay last as play showed they must (ticket 148).
 const END_RULES = `The player alone decides what the PC says, chooses and does. Narrate the action they gave and how the world answers it, telling what the PC says in the narration's own words, never as a spoken line, and adding no decision, words or change of plan for the PC, though what the PC senses and how their body answers belong in. What the player says the PC thinks stays unspoken. Never repeat the player's words back, in the narration or in anyone's answer. If their words assume something that isn't so or the PC was never shown, the PC still says or does it, and what the PC sees, hears or is told in this reply makes clear what is true, keeping every secret.
@@ -617,6 +617,7 @@ export function assembleTurn({
   duePlan,
   comingDoer,
   pageRead = false,
+  replyWords,
   memoryTimes = {},
   input,
   responseSchema,
@@ -637,6 +638,8 @@ export function assembleTurn({
   directions?: string[];
   /** Made since the last reply, or before the reply being replaced. */
   journalEdits?: WorldEdit[];
+  /** The words this reply runs to, such as "60 to 110", when its moment was sized. The usual length without it. */
+  replyWords?: string;
   /** The hidden plan whose hour this reply reaches while the PC is near. */
   duePlan?: string;
   /** Who that plan brings to the PC from elsewhere, if anyone. */
@@ -792,7 +795,7 @@ Give each person in how_they_speak below the voice their earlier lines there sho
           : ""
       }
 The older replies above are shortened, so fill in every field of the schema. When anyone's clothing or looks change in this response, such as clothes coming off or going on, give update_npc with that NPC's whole appearance now, as pictures are painted from them, and what goes back on is what came off, as looks_before keeps it.${fillStoryTime(currentState.storyTime, messages)}${journalNote(journalEdits)}
-${pace(!!comingDoer)}${
+${pace(!!comingDoer, replyWords)}${
   duePlan
     ? `
 Happening now, unseen by the PC so far: ${JSON.stringify(duePlan)} ${

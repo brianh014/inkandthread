@@ -614,9 +614,10 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             <b>Scribe</b>: after every reply, the Scribe keeps the story's record straight: where you are, who's there, what you wear and carry, what people
             have learned, and the time, so the next reply starts from what's true. It writes the Choices too. Every few replies it also writes the Story
             Summary. It also looks over your new world, and any change to it, for contradictions and plot holes, and quietly fixes them, keeping its secrets
-            from you. It works after the reply shows, so you don't wait on it. Tick <b>Use another model as the Scribe</b> to have a different AI do it. A
-            low-cost Narrator can be the Scribe too. With a more expensive one, use a cheaper AI as the Scribe to save money: in our tests cheap ones kept the
-            record about as well. A stronger Scribe than a low-cost Narrator can make the story a little better, but can double the cost of a Turn.{" "}
+            from you. Before a reply, it takes a moment to judge how much your move calls for, so a nod gets a short reply and a big scene a longer one. The
+            rest it does after the reply shows, so you don't wait on it. Tick <b>Use another model as the Scribe</b> to have a different AI do it. A low-cost
+            Narrator can be the Scribe too. With a more expensive one, use a cheaper AI as the Scribe to save money: in our tests cheap ones kept the record
+            about as well. A stronger Scribe than a low-cost Narrator can make the story a little better, but can double the cost of a Turn.{" "}
             {link("models", "How the AIs compare")} shows what each costs. We recommend Low thinking and a fast provider, as work not done by your next move is
             skipped: a line under the story says when the Journal is behind, and the Scribe catches up with your next move. It uses the Narrator's provider
             unless you untick <b>Same provider as the Narrator</b> and give it its own. On OpenRouter, <b>Scribe's OpenRouter provider</b> pins the company that

@@ -988,7 +988,8 @@ export function ReviewSettings({
       <legend>Scribe</legend>
       <p className="muted">
         After every reply, the Scribe keeps the story's record straight: where you are, who's there, what you wear and carry, what people learn, and the time,
-        and every few replies it writes the Story Summary. It also reviews a new world, and any change to it, for contradictions and plot holes.
+        and every few replies it writes the Story Summary. It also reviews a new world, and any change to it, for contradictions and plot holes. Before a reply,
+        it judges how long it should be from what your move calls for.
       </p>
       <label className="toggle">
         <input type="checkbox" checked={draft.reviewOtherModel} onChange={(e) => set({ reviewOtherModel: e.target.checked })} />

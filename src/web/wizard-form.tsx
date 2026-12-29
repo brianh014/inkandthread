@@ -18,6 +18,34 @@ export type EnhanceTools = (
 /** Says why typing stopped, as a full box gives no sign of its own. */
 const full = (text: string) => text.length >= LONG_TEXT && <p className="muted">That's the most this box can hold: {LONG_TEXT} characters.</p>;
 
+/** Quick Start: one box, from which the Narrator writes the whole form and its world. */
+export function QuickStartBox({ idea, onIdea, onStart }: { idea: string; onIdea: (idea: string) => void; onStart: () => void }) {
+  return (
+    <section className="fields wizard quick-start" aria-labelledby="quick-start">
+      <div>
+        <h2 id="quick-start">Quick Start</h2>
+        <p className="muted">The Narrator makes the whole world from this one box: the story, your character and how it opens.</p>
+      </div>
+      <label>
+        What story do you want to play?
+        <textarea
+          rows={2}
+          maxLength={LONG_TEXT}
+          value={idea}
+          placeholder="I'm a lighthouse keeper, and someone keeps answering my lamp from the empty sea."
+          onChange={(e) => onIdea(e.target.value)}
+        />
+      </label>
+      {full(idea)}
+      <div className="row">
+        <button type="button" className="action" onClick={onStart}>
+          Quick Start
+        </button>
+      </div>
+    </section>
+  );
+}
+
 /** The first step's boxes: the world, the PC, the Important Characters, the Starting Hook and the Author's Notes. */
 export function WorldForm(props: {
   draft: Draft;
@@ -25,6 +53,7 @@ export function WorldForm(props: {
   setCharacter: (index: number, change: Partial<Character>) => void;
   enhanceTools: EnhanceTools;
   heading: ReactNode;
+  quickStart: ReactNode;
   /** False with pictures off in Settings, when no one gets a portrait. */
   picturesOn: boolean | undefined;
 }) {
@@ -51,6 +80,11 @@ export function WorldForm(props: {
     <div className="fields wizard">
       <div id="world-choices" className="fields wizard">
         <div>{props.heading}</div>
+        {props.quickStart}
+        <div>
+          <h2>Set it up yourself</h2>
+          <p className="muted">Only the kind of story is needed. The Narrator writes any box you leave blank.</p>
+        </div>
         <Choices legend="What kind of story is it?" options={[...Object.keys(THEMES), OWN_THEME]} value={draft.theme} onChange={(theme) => set({ theme })} />
         {description && <p className="muted">{description}</p>}
         {draft.theme === OWN_THEME && (

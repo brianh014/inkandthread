@@ -1,7 +1,8 @@
 import { ART_STYLES } from "./art-styles";
+import { artStyleText } from "./art-style-picker";
 import { LONG_TEXT } from "../limits";
-import { toneFor, WORLDS_OWN } from "../tones";
-import type { Character, HeldPicture, PcDraft, SaveSetup } from "./api";
+import { toneFor, toneText, WORLDS_OWN } from "../tones";
+import type { Character, HeldPicture, PcDraft, QuickStart, SaveSetup } from "./api";
 
 /** Each description is shown to the player and sent to the Narrator with the theme's name. */
 export const THEMES: Record<string, string> = {
@@ -42,6 +43,8 @@ export const withCoverChoice = (characters: FormCharacter[]) => characters.map((
 export const newRef = (length = 8) => Array.from({ length }, () => Math.floor(Math.random() * 36).toString(36)).join("");
 
 export const blank = {
+  /** Quick Start's one box, which the rest of the form is written from. */
+  idea: "",
   theme: "High Fantasy",
   ownTheme: "",
   tone: WORLDS_OWN,
@@ -141,6 +144,60 @@ export const characterLabel = (character: FormCharacter, index: number) => chara
 const NAME_CHARS = 80;
 export const BASED_ON_CHARS = 200;
 const fit = (text: string | undefined, most = LONG_TEXT) => (text ?? "").slice(0, most);
+
+/** The theme as its name alone, empty until the player names their own, and as the Narrator is told of it. */
+export const themeOf = ({ theme, ownTheme }: Draft) => (theme === OWN_THEME ? ownTheme.trim() : theme);
+export const themeForNarrator = (draft: Draft) => (THEMES[draft.theme] ? `${draft.theme}: ${THEMES[draft.theme]}` : themeOf(draft));
+
+/** What the form tells the Narrator of the world, past the PC. */
+export const choicesOf = (draft: Draft) => ({
+  title: draft.title,
+  theme: themeForNarrator(draft),
+  tone: toneText(draft.tone, draft.ownTone),
+  worldBrief: draft.worldBrief,
+  basedOn: draft.basedOn.trim(),
+  startingHook: draft.hookOn ? draft.startingHook : "",
+  characters: withCoverChoice(draft.characters),
+  pcOnCover: draft.pcOnCover,
+});
+/** Apart from `choicesOf`, as only the world build reads them, and only when they say something. */
+export const notesOf = ({ authorsNotes, ownPlots }: Draft) => ({
+  ...(authorsNotes.trim() && { authorsNotes: authorsNotes.trim() }),
+  ...(ownPlots && { ownPlots: true }),
+});
+/** What a world is built from, so Review again is offered only while the form still matches the world held for it. */
+export const builtFromOf = (draft: Draft) => JSON.stringify({ ...choicesOf(draft), ...notesOf(draft), pc: draft.pc });
+
+const blankText = (text: string) => !text.trim();
+/** Whether the form has a box the Narrator would write. Not a box that is optional, whose blank says something. */
+export const hasBlanks = ({ title, worldBrief, hookOn, startingHook, pc }: Draft) =>
+  [title, worldBrief, ...(hookOn ? [startingHook] : []), ...Object.values(pc)].some(blankText);
+/** Whether the player has written or picked anything on the form that Quick Start would replace. */
+export const isFilledIn = ({ title, worldBrief, startingHook, authorsNotes, basedOn, theme, ownTheme, tone, ownTone, ownPlots, pc, characters }: Draft) =>
+  theme !== blank.theme ||
+  tone !== blank.tone ||
+  ownPlots ||
+  characters.length > 0 ||
+  [title, worldBrief, startingHook, authorsNotes, basedOn, ownTheme, ownTone, ...Object.values(pc)].some((text) => !blankText(text));
+
+/** Quick Start: a fresh form, holding what the Narrator wrote from the idea and only the art style of the one before. */
+export function draftFromIdea(before: Draft, { theme, characters, name, background, physicalTraits, inventory, ...world }: QuickStart): Draft {
+  // Told by its genre, as the Narrator puts its own words after it.
+  const genre = theme.split(":")[0]!.trim().toLowerCase();
+  const known = Object.keys(THEMES).find((name) => name.toLowerCase() === genre);
+  return {
+    ...structuredClone(blank),
+    ...(known ? { theme: known } : { theme: OWN_THEME, ownTheme: theme }),
+    ...world,
+    idea: before.idea,
+    // The world is built straight away, so a style of their own not yet described can't wait for the Art step.
+    ...(artStyleText(before.artStyle, before.ownArtStyle).trim() && { artStyle: before.artStyle, ownArtStyle: before.ownArtStyle }),
+    // Its own, as the pictures held for the form before are of someone else.
+    id: newRef(24),
+    pc: { name, background, physicalTraits, inventory },
+    characters: characters.map((character) => ({ ...character, ref: newRef(), onCover: false })),
+  };
+}
 
 /** Start Over: the form's first step from a Save, and the later steps fresh, so no world or picture carries over. */
 export function draftFrom({ worldBrief, basedOn, title, theme, tone, startingHook, pc, importantCharacters }: SaveSetup): Draft {

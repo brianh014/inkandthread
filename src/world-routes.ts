@@ -30,6 +30,7 @@ import {
   pcSheet,
   pickForMe,
   type PictureAsk,
+  quickStart,
   type WorldChoices,
   type WorldPc,
   worldSparks,
@@ -127,6 +128,8 @@ const PickRequest = z.object({
   startingHook: longText.optional(),
   pc: PcBoxes.optional(),
 });
+
+const QuickStartRequest = z.object({ idea: longText.min(1) });
 
 const CharacterBoxes = z.object({ name: z.string().trim().max(80), description: longText });
 
@@ -585,6 +588,10 @@ export function worldRoutes({ options, saves, images, builds }: ServerContext) {
     },
     "/worlds/pick": {
       POST: async (req) => Response.json(await pickForMe(options, await parseBody(req, PickRequest), req.signal)),
+    },
+    // The form's boxes alone, which the page then builds the world from as it does the player's own.
+    "/worlds/quick-start": {
+      POST: async (req) => Response.json(await quickStart(options, (await parseBody(req, QuickStartRequest)).idea, req.signal)),
     },
     "/enhance": {
       POST: async (req) => Response.json({ text: await enhance(options, await parseBody(req, EnhanceRequest), req.signal) }),

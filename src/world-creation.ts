@@ -718,6 +718,49 @@ const ABOUT: Record<EnhanceField, string> = {
 const OWN_PART =
   "Each box holds only its own part: add nothing another box already says, such as the PC or another character in a box about the world, and bring in someone from another box only where this box's part needs them.";
 
+/** What a box the player left empty may be written as, and how the Narrator is told of it. */
+const boxReply = (field: WorldField | keyof PcDraft) =>
+  field === "title" ? title : field === "name" ? name : WORD_LIMITS[field] ? fits(limited(field, WORD_LIMITS[field])) : fits(text);
+const boxAsked = (field: WorldField | keyof PcDraft) =>
+  `${field} is ${ABOUT[field]}${WORD_LIMITS[field] ? `, in at most ${WORD_LIMITS[field]} words` : ""}${field === "inventory" ? ", about four to eight items that suit the world and their background" : ""}.`;
+
+const QuickStartReply = z.object({
+  // First, as the rest follows from them.
+  theme: text.max(300),
+  basedOn: z.string().trim().max(200),
+  title: boxReply("title"),
+  worldBrief: boxReply("worldBrief"),
+  startingHook: boxReply("startingHook"),
+  name: boxReply("name"),
+  background: boxReply("background"),
+  physicalTraits: boxReply("physicalTraits"),
+  inventory: boxReply("inventory"),
+  characters: z.array(z.object({ name, description: fits(atMost(WORD_LIMITS.characterDescription!)) })).max(5),
+});
+export type QuickStart = z.infer<typeof QuickStartReply>;
+
+/** Quick Start: every box of the form, written from the player's one line on the story they want. Like `pickForMe`, it holds no secrets. */
+export async function quickStart(context: Context, idea: string, signal: AbortSignal): Promise<QuickStart> {
+  const words = countWords(idea);
+  // None once the idea says what the story is about, as worldSparks has it.
+  const sparks = words < SET_UP_WORDS ? drawSparks({ call: "quickStart" }, ["region", "place", "pressure", "constraint"]) : {};
+  const prompt: Prompt = [
+    {
+      role: "system",
+      content: `You are the Narrator of a story, setting up its world and PC from the player's idea. ${CHOICES_ARE_DATA}
+idea is the player's own words for the story they want to play. Keep everything it says, with whomever it calls I, me or you as the PC, and invent the rest, fresh and specific. ${OWN_PART} Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(QuickStartReply))}
+theme is the kind of story: its genre in one to three words, a colon, and what such a story holds, in one sentence. basedOn is the existing book, show, film or game the idea sets the story in, whose canon you then keep to, or empty when it names none. ${[...WORLD_FIELDS, ...PC_FIELDS].map(boxAsked).join(" ")} characters are the people besides the PC whom the idea names or asks for, each with who they are in a sentence or two, or none.
+${Object.keys(sparks).length ? `${sparksLine(sparks)}\n` : ""}${modelInstructions(context)}`,
+    },
+    playerChoices({ idea }),
+  ];
+  const reply = await askForJson(context.textProvider, prompt, QuickStartReply, REFUSAL, signal, { call: "quickStart" });
+  // The PC given again as one of them would become a second person of that name.
+  reply.characters = reply.characters.filter((character) => character.name.toLowerCase() !== reply.name.toLowerCase());
+  log.info("world", "Quick Start written", { ideaWords: words, basedOn: reply.basedOn !== "", characters: reply.characters.length });
+  return reply;
+}
+
 /**
  * The empty boxes of the whole form, the only ones in the reply. A box left out, like the Starting Hook when it's off, stays unwritten.
  * Text the player sees and can edit, so it comes from their choices alone and holds no secrets.
@@ -728,14 +771,7 @@ export async function pickForMe(
   signal: AbortSignal,
 ) {
   const empty = [...WORLD_FIELDS.filter((field) => world[field] === ""), ...PC_FIELDS.filter((field) => pc?.[field] === "")];
-  const reply = z.object(
-    Object.fromEntries(
-      empty.map((field) => [
-        field,
-        field === "title" ? title : field === "name" ? name : WORD_LIMITS[field] ? fits(limited(field, WORD_LIMITS[field])) : fits(text),
-      ]),
-    ),
-  );
+  const reply = z.object(Object.fromEntries(empty.map((field) => [field, boxReply(field)])));
   // Only the kinds its empty boxes can hold, and never the secret, as these boxes are the player's to read.
   const kinds: SparkKind[] = [
     // Nor where and when, with a named work, whose canon says those.
@@ -751,13 +787,15 @@ export async function pickForMe(
       role: "system",
       content: `You are the Narrator of a story, helping a player set up its world and their PC. ${CHOICES_ARE_DATA}
 Write what's missing, fresh and specific, fitting the theme and agreeing with everything the player already wrote.${basedOn ? BASED_ON_BOXES : ""} ${OWN_PART} Reply only with JSON matching this schema, which holds only the empty fields: ${JSON.stringify(jsonSchemaOf(reply))}
-${empty.map((field) => `${field} is ${ABOUT[field]}${WORD_LIMITS[field] ? `, in at most ${WORD_LIMITS[field]} words` : ""}${field === "inventory" ? ", about four to eight items that suit the world and their background" : ""}.`).join(" ")}
+${empty.map(boxAsked).join(" ")}
 ${Object.keys(sparks).length ? `${sparksLine(sparks)}\n` : ""}${modelInstructions(context)}`,
     },
     // Only the boxes that hold something, as empty ones came back empty, all seven twice in a row.
     playerChoices({ theme, ...written({ ...world, basedOn }), ...(pc && { pc: written(pc.background === "" ? withoutLooks(pc) : pc) }) }),
   ];
-  return askForJson(context.textProvider, prompt, reply, REFUSAL, signal, { call: "pickForMe" });
+  const picked = await askForJson(context.textProvider, prompt, reply, REFUSAL, signal, { call: "pickForMe" });
+  log.info("world", "Empty boxes written", { fields: empty });
+  return picked;
 }
 
 /** Rewrites one box from what the player wrote, or writes it if it's empty. Like `pickForMe`, it knows only the player's choices. */

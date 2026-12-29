@@ -7,11 +7,11 @@ import type { LogLevel } from "../logger";
 import type { ImageTarget, Reply as Message, Save, SaveStore } from "../save-store";
 import type { ImageProfile, SettingsChange, TextProfile } from "../settings-store";
 import type { State, VisibleEdit } from "../state-applier";
-import type { Character, EnhanceField, PcDraft, WorldChoices, WorldField, WorldPc } from "../world-creation";
+import type { Character, EnhanceField, PcDraft, QuickStart, WorldChoices, WorldField, WorldPc } from "../world-creation";
 import type { HeldEdit, HeldSecrets, HeldWorld } from "../world-routes";
 import type { NarratorRow, UsagePeriod, UsageStore } from "../usage-store";
 
-export type { Character, EnhanceField, ImageKind, Message, PcDraft, Save, WorldChoices, WorldField };
+export type { Character, EnhanceField, ImageKind, Message, PcDraft, QuickStart, Save, WorldChoices, WorldField };
 export type ListedSave = ReturnType<SaveStore["list"]>[number];
 export type OpenSave = ReturnType<SaveStore["read"]>;
 export type Status = State["status"];
@@ -440,6 +440,9 @@ export const beginStory = (id: string, artStyle: string, signal?: AbortSignal) =
 /** Writes the empty boxes of the form. Leave out a box that shouldn't be written. */
 export const pickForMe = (theme: string, form: Partial<Record<WorldField, string>> & { pc: PcDraft; basedOn?: string }, signal?: AbortSignal) =>
   request<Partial<Record<WorldField, string> & PcDraft>>("/worlds/pick", { ...jsonBody({ theme, ...form }), signal });
+
+/** Quick Start: every box of the form, written from the player's one line. */
+export const quickStart = (idea: string, signal?: AbortSignal) => request<QuickStart>("/worlds/quick-start", { ...jsonBody({ idea }), signal });
 
 export const enhance = (
   field: EnhanceField,

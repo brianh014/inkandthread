@@ -1057,6 +1057,13 @@ input {
   gap: 18px;
 }
 
+/* Set apart, as it does the whole form's work by itself. */
+.fields.quick-start {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
 .wizard fieldset,
 dialog fieldset {
   min-width: 0;

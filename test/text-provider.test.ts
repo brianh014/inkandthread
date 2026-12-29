@@ -416,6 +416,7 @@ test("a server that isn't OpenRouter gets schema mode but no routing, which a st
   expect(Object.keys(schema.properties)).toEqual([
     "check",
     "wants",
+    "reply_size",
     "narration",
     "state_operations",
     "people",

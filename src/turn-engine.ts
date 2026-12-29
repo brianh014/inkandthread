@@ -293,6 +293,7 @@ export function closedAtLastOperation(reply: string) {
 const Want = z.object({ name: z.string(), want: z.string() });
 const FinishedTurn = z.object({
   wants: z.array(Want).catch([]),
+  reply_size: z.string().optional().catch(undefined),
   // Whether it has words is checked once it's parsed, so a Check's result without any is told as declined.
   narration: z.string().trim().min(1),
   state_operations: z.preprocess(usableOperations, z.array(TurnOperation).default([])),
@@ -500,6 +501,13 @@ const ResponseShape = z.object({
     .describe(
       "each person other than the PC who speaks or acts in this reply, at most five, and in a few words what they want right now in this scene, which the narration has them act on",
     ),
+  // Its values are the lengths themselves, and it comes last before the narration, as a Narrator kept to one range it was given but
+  // not to a rule asking it to judge each moment (ticket 334).
+  reply_size: z
+    .enum(["40 to 80 words", "100 to 160 words", "200 to 260 words"])
+    .describe(
+      "the length this moment deserves, which the narration then keeps to: 40 to 80 words for a beat that needs no more, such as a one-word answer, a refusal or a single blow; 100 to 160 words for most moments and ordinary talk; 200 to 260 words where there is much to take in or feel, such as a new place, a secret coming out or two people growing close",
+    ),
   narration: z.string().nullable(),
   state_operations: z.array(AskedOperation),
   // Described here for the same reason as chapter_ends: speakers kept going missing from it.
@@ -533,7 +541,9 @@ const SCHEMAS = {
   any: jsonSchemaOf(ResponseShape),
   noCheck: jsonSchemaOf(ResponseShape.extend({ check: z.null(), narration: z.string().describe("the story's next moment, never empty") })),
   // An Edit's narration is the player's, so no one's aims are asked for a story the model doesn't write.
-  edit: jsonSchemaOf(ResponseShape.omit({ wants: true }).extend({ check: z.null(), narration: z.string().describe("the story's next moment, never empty") })),
+  edit: jsonSchemaOf(
+    ResponseShape.omit({ wants: true, reply_size: true }).extend({ check: z.null(), narration: z.string().describe("the story's next moment, never empty") }),
+  ),
 };
 // The prompt's copy without its required lists and additionalProperties, 1,500 characters a Turn (ticket 174): every field is
 // required and no other allowed, which the prompt says in words, for a provider that takes no schema; one that does is sent it
@@ -719,7 +729,7 @@ function valueEnd(text: string, from: number) {
 }
 
 /**
- * Where a visible reply's narration text starts, past its check and any wants, whatever they hold, as they come between the two;
+ * Where a visible reply's narration text starts, past its check, any wants and its size, whatever they hold, as they come between;
  * -1 while it hasn't come.
  */
 function narrationStart(reply: string) {
@@ -731,7 +741,7 @@ function narrationStart(reply: string) {
     at = valueEnd(reply, at + wants[0].length);
     if (at < 0) return -1;
   }
-  const narration = reply.slice(at).match(/^\s*,\s*"narration"\s*:\s*"/);
+  const narration = reply.slice(at).match(/^\s*,\s*(?:"reply_size"\s*:\s*(?:"[^"]*"|null)\s*,\s*)?"narration"\s*:\s*"/);
   return narration ? at + narration[0].length : -1;
 }
 // biome-ignore lint/suspicious/noControlCharactersInRegex: JSON strings may not hold raw control characters, so this matches what they can.
@@ -1656,7 +1666,7 @@ async function narrate(
         continue;
       }
       if (!check && rollCheck) ratedNone = true;
-      const { people, recent_summary, scene_changed, visual_description, chapter_ends, wants } = response;
+      const { people, recent_summary, scene_changed, visual_description, chapter_ends, wants, reply_size } = response;
       // Kept without the loop, not written again, as DeepSeek's whole narration was lost to a retry eight times in one 30-round play.
       const operationLimit = MAX_OPERATIONS * (kind === "opening" ? 2 : 1);
       // Only the threads this reply was handed may have their truth amended; an Edit was handed every one.
@@ -2113,6 +2123,9 @@ async function narrate(
         ...(gist && { olderGistFor: gist.firstMessage, olderGistLength: gist.gist.length }),
         people: people.length,
         wants: wants.length,
+        // Beside the narration's length, so whether it kept to the size it chose can be read.
+        replySize: reply_size,
+        words: countWords(narration),
         operations,
         ...(upkeep && { upkeep: (upkept ?? []).map(({ op }) => op), upkeepRefused, ...(upkeepRetold > 0 && { upkeepAddsRetold: upkeepRetold }) }),
         sceneChanged: !!scene_changed,

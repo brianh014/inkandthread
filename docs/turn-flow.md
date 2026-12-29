@@ -12,6 +12,7 @@ flowchart TD
   send["Player sends a move<br/>POST /saves/:id/turns<br/>Accept: text/event-stream"]:::browser
   route["turn-routes: Zod check, turns.begin<br/>one Turn per Save, outlives the request"]
   settle["settleJournal: wait for World Moves On,<br/>then a World Change for Journal edits"]
+  size["replyWords: small, middle or big moment?<br/>gives the reply its length, 5 s at most"]:::scribe
   prep["turnPrompt: read Settings once, state, Messages,<br/>due plan; start Scene Memory + gist calls"]
   build["assembleTurn<br/>segment: rules + Scene Memories, recent Messages with what<br/>each Turn added | fresh tail: Plot Threads, state, Right now | the move"]
   ask["Narrator call, streamed<br/>json_schema strict, check field first"]:::narrator
@@ -34,6 +35,7 @@ flowchart TD
   summary["Summary every 5 replies, never awaited"]:::scribe
   followed["Follow-ups done log"]:::after
 
+  route --> size --> prep
   send --> route --> settle --> prep --> build --> ask --> rated
   rated -- "null, None or Easy" --> stream --> parse
   rated -- "Moderate, Hard or Very Hard, stopped early" --> roll --> result --> parse
@@ -63,7 +65,8 @@ The `[lane]` says who does the work: `browser`, `server` (code only), `narrator`
 
 1. `[browser]` The player sends a move: typed words, a Choice or Continue. `src/web/api.ts` posts `{input}` to `/saves/:id/turns` and reads the stream's `narration`, `restart`, `reply`, `choices`, `done` and `error` events.
 2. `[server]` `src/turn-routes.ts`: `NewTurnRequest` (Zod), `turns.begin()` (refuses a second Turn on the Save), log "Choice picked" by number, then `turnResponse()` runs `playTurn()` and opens the stream. The Turn carries on if the client leaves; Stop is `DELETE /saves/:id/turn`.
-3. `[server]` `settleJournal()` in `src/turn-engine.ts`: `worldMoved()` waits for a World Moves On still running, then `applyWorldChange()` settles the player's Journal edits. A Rewrite runs `directWorld()` instead. A failure only logs.
+3. `[scribe]` `replyWords()` in `src/moment.ts`, started before the rest of this step: the Scribe says whether the move makes a small, middle or big moment, and code turns that into the words the reply runs to, given in the pace rules (step 5). The Turn waits at most 5 s (`MOMENT_LIMIT`) and keeps the usual length on a failure, in an opening, a Continue, a Rewrite or an Edit, when a plan is due or when the PC reads something. Logs "Moment sized".
+   `[server]` `settleJournal()` in `src/turn-engine.ts`: `worldMoved()` waits for a World Moves On still running, then `applyWorldChange()` settles the player's Journal edits. A Rewrite runs `directWorld()` instead. A failure only logs.
 4. `[server]` `turnPrompt()`: reads Settings once, the latest state and Messages, `duePlan()` (none for four replies after the last one offered, at a scene's pace, `plansRest()`) and, when its deed is on the PC and its doer is elsewhere, `comingDoer()` (`src/due-plans.ts`), and starts `nextMemory()` and `nextGist()` beside the Narrator. Gathers the place the PC has stayed in for the last eight replies, if one, and the last four moves for the Choices.
 5. `[server]` `assembleTurn()` in `src/prompt-assembler.ts` builds the messages. The **segment** only grows from Turn to Turn, so a provider caches it (ticket 146); the **tail** is sent fresh and never kept:
    - `system`, cached front: the Narrator's rules (agency, knowledge and prose among them, ticket 148), World Brief, PC as JSON, the response schema, image instructions (pictures on), Model Instructions, Scene Memories (the oldest as gists).

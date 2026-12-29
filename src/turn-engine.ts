@@ -4,6 +4,7 @@ import { type ImagePipeline, movedScene, passingLooks, portraitsDue, restyledBy,
 import { promptStyle } from "./graph-builder";
 import { withArtStyleFor } from "./web/art-styles";
 import { errorFields, errorType, log } from "./logger";
+import { replyWords } from "./moment";
 import {
   assembleTurn,
   chapterTitlePrompt,
@@ -870,7 +871,8 @@ function turnPrompt(
     journalEdits,
     picture,
     written = false,
-  }: Pick<Parameters<typeof assembleTurn>[0], "state" | "messages" | "input" | "directions" | "journalEdits"> & {
+    replyWords,
+  }: Pick<Parameters<typeof assembleTurn>[0], "state" | "messages" | "input" | "directions" | "journalEdits" | "replyWords"> & {
     picture: boolean;
     /** Whether the player has written the reply, which nothing can be brought on in. */
     written?: boolean;
@@ -906,6 +908,8 @@ function turnPrompt(
     duePlan: written ? undefined : due,
     comingDoer: coming,
     pageRead,
+    // A plan that comes due, or something the PC reads, needs the room it needs, whatever the move.
+    replyWords: due || pageRead ? undefined : replyWords,
     memoryTimes: saves.storyTimesAt(
       id,
       state.sceneMemories.map(({ firstMessage }) => firstMessage),
@@ -1174,7 +1178,10 @@ export async function playTurn(
   mayCheck = true,
 ) {
   const times = { started: Date.now() };
+  // Before the world settles, as the player waits for both.
+  const sizing = replyWords(reviewProvider && { provider: reviewProvider, settings }, id, saves.messages(id), input, signal);
   await settleJournal(saves, { textProvider, settings, images, reviewProvider }, id, signal, () => saves.latestState(id));
+  const words = await sizing;
   const basedOn = saves.latestMessageId(id);
   const state = saves.latestState(id);
   const messages = saves.messages(id);
@@ -1185,6 +1192,7 @@ export async function playTurn(
     directions: saves.directions(id, basedOn),
     journalEdits: saves.pendingEdits(id),
     picture: images.ready(),
+    replyWords: words,
   });
   const kind = input === OPENING_INPUT ? "opening" : "turn";
   // Read before the call, as it's the model asked. shortcut: a Rewrite, Regenerate, Edit or Revert keeps the first reply's counts (a Revert restarts the counts since), recount them if the report needs to match the story exactly.
@@ -1293,6 +1301,8 @@ export async function replaceResponse(
     directions: saves.directions(id, messageId),
     journalEdits,
     picture: images.ready(),
+    // Not in a Rewrite, whose direction may ask for more or less.
+    replyWords: feedback === undefined ? await replyWords(reviewProvider && { provider: reviewProvider, settings }, id, messages, input, signal) : undefined,
   });
   const kind = feedback === undefined ? "regenerate" : "rewrite";
   // As in playTurn: nothing is attempted in the opening or a Continue.

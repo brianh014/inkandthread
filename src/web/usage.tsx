@@ -8,8 +8,8 @@ const METRICS = { Requests: "requests", Tokens: "tokens", Cost: "cost" } as cons
 type Metric = (typeof METRICS)[keyof typeof METRICS];
 /** How many periods the charts show, ending with the current one. */
 const SPAN: Record<UsagePeriod, number> = { day: 14, week: 12, month: 12 };
-/** The categorical colours, in a fixed order; the fifth model on and beyond folds into Other. */
-const SLOTS = 4;
+/** The categorical colours, in a fixed order; the ninth model on is grey, told apart by name. */
+const SLOTS = [0, 1, 2, 3, 4, 5, 6, 7];
 
 type Row = Usage["text"][number] | Usage["images"][number];
 type Tally = { requests: number; failed: number; tokensIn: number; tokensOut: number; cached: number; cost: number | null; priced: number };
@@ -79,43 +79,27 @@ export function niceCeiling(most: number) {
   return [1, 2, 2.5, 5, 10].map((f) => f * power).find((top) => top >= most * 0.9999)!;
 }
 
-type Series = { id: string; name: string; provider: string; slot: number | "other"; keys: Set<string> };
+type Series = { id: string; name: string; provider: string; slot: number | "other" };
 const keyOf = (row: Row) => `${row.provider} ${row.model}`;
-
-/** How many colours a chart of these rows takes: one per model, or all but one and Other. */
-const coloursFor = (rows: Row[]) => {
-  const models = new Set(rows.map(keyOf)).size;
-  return models > SLOTS ? SLOTS - 1 : models;
-};
 
 /**
  * One column per period, each a stack of the models' tallies. Models rank by requests in the span, so the Show switch
- * never repaints them; the first `SLOTS` keep their colours and the rest fold into Other. `slots` is the order the colours
+ * never repaints them; the busiest take the colours and the rest are grey. `slots` is the order the colours
  * are given in, so pictures' models can take the ones the text models left.
  */
-export function stacks(rows: Row[], periods: string[], slots = [0, 1, 2, 3]) {
+export function stacks(rows: Row[], periods: string[], slots = SLOTS) {
   const ranked = new Map<string, { row: Row; requests: number }>();
   for (const row of rows) {
     const seen = ranked.get(keyOf(row));
     ranked.set(keyOf(row), { row, requests: (seen?.requests ?? 0) + row.requests });
   }
   const order = [...ranked.values()].sort((a, b) => b.requests - a.requests);
-  const series: Series[] = order
-    .slice(0, order.length > SLOTS ? SLOTS - 1 : SLOTS)
-    .map(({ row }, i) => ({ id: keyOf(row), name: row.model || "—", provider: row.provider, slot: slots[i]!, keys: new Set([keyOf(row)]) }));
-  if (order.length > SLOTS)
-    series.push({
-      id: "other",
-      name: "Other",
-      provider: `${order.length - SLOTS + 1} models`,
-      slot: "other",
-      keys: new Set(order.slice(SLOTS - 1).map(({ row }) => keyOf(row))),
-    });
+  const series: Series[] = order.map(({ row }, i) => ({ id: keyOf(row), name: row.model || "—", provider: row.provider, slot: slots[i] ?? "other" }));
   const columns = periods.map((period) => {
     const here = rows.filter((row) => row.period === period);
-    return { period, parts: series.map((s) => ({ series: s, sum: tally(here.filter((row) => s.keys.has(keyOf(row)))) })) };
+    return { period, parts: series.map((s) => ({ series: s, sum: tally(here.filter((row) => keyOf(row) === s.id)) })) };
   });
-  const totals = series.map((s) => tally(rows.filter((row) => s.keys.has(keyOf(row)))));
+  const totals = series.map((s) => tally(rows.filter((row) => keyOf(row) === s.id)));
   return { series, columns, totals };
 }
 
@@ -130,7 +114,13 @@ function UsageChart(props: { title: string; rows: Row[]; periods: string[]; by: 
     <section className="usage-chart">
       <h3>{props.title}</h3>
       {top === 0 ? (
-        <p className="muted">{props.metric === "cost" ? "No cost was reported in this time." : "Nothing in this time."}</p>
+        <p className="muted">
+          {props.metric !== "cost"
+            ? "Nothing in this time."
+            : totals.some(({ cost }) => cost !== null)
+              ? "The cost reported in this time is $0."
+              : "No cost was reported in this time."}
+        </p>
       ) : (
         <div className="usage-plot">
           <div className="usage-axis" aria-hidden="true">
@@ -336,7 +326,7 @@ export function NarratorTable() {
 /** Usage: how many AI requests went to each provider and model, with tokens and the cost where the provider reports it. */
 export function UsageSection() {
   const [by, setBy] = useState<UsagePeriod>("day");
-  const [metric, setMetric] = useState<Metric>("cost");
+  const [metric, setMetric] = useState<Metric>("requests");
   const [asTable, setAsTable] = useState(false);
   // Kept with the period it was asked by, so the old period's rows never show under the new one's dates.
   const [loaded, setLoaded] = useState<{ by: UsagePeriod; usage: Usage }>();
@@ -361,9 +351,9 @@ export function UsageSection() {
   const text = usage ? inSpan(usage.text) : [];
   const images = usage ? inSpan(usage.images) : [];
   const all = tally([...text, ...images]);
-  // The colours the text models leave come first, so the two charts share one only past four models in all.
-  const taken = coloursFor(text);
-  const imageSlots = [0, 1, 2, 3].slice(taken).concat([0, 1, 2, 3].slice(0, taken));
+  // The colours the text models leave come first, so the two charts share one only past eight models in all.
+  const taken = new Set(text.map(keyOf)).size;
+  const imageSlots = [...SLOTS.slice(taken), ...SLOTS.slice(0, taken)];
   const words = tally(text);
   const nameOf = <T extends string>(names: Record<string, T>, value: T) => Object.keys(names).find((name) => names[name] === value)!;
   return (

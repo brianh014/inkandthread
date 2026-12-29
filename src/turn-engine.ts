@@ -504,9 +504,9 @@ const ResponseShape = z.object({
   // Its values are the lengths themselves, and it comes last before the narration, as a Narrator kept to one range it was given but
   // not to a rule asking it to judge each moment. None is called usual, as the one that was got picked for most replies (ticket 334).
   reply_size: z
-    .enum(["40 to 80 words", "80 to 130 words", "130 to 190 words", "190 to 260 words"])
+    .enum(["40 to 90 words", "150 to 210 words", "220 to 280 words"])
     .describe(
-      "the length this moment deserves, which the narration then keeps to: 40 to 80 words when one small thing happens or is said and it is the player's turn again; 80 to 130 words for a simple exchange, or one step with a clear result; 130 to 190 words when someone has something real to say, or more than one thing changes; 190 to 260 words when there is much to see or feel, such as a new place, a secret coming out or two people growing close",
+      "the length this moment deserves, which the narration then keeps to: 40 to 90 words for a simple exchange, or one step with a clear result; 150 to 210 words when someone has something real to say, or more than one thing changes; 220 to 280 words when there is much to see or feel, such as a new place, a secret coming out or two people growing close",
     ),
   narration: z.string().nullable(),
   state_operations: z.array(AskedOperation),

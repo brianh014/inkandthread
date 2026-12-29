@@ -2383,7 +2383,7 @@ test("a reply that copies the last one nearly whole is retried, while one quotin
 });
 
 test("an action rated None, with no at_most, streams and finishes the Turn with no roll, while a rated one rolls", async () => {
-  const none = `{"check":{"action":"Wave to \\"Sam\\"","stakes":"nothing, a friendly wave","at_most":null,"difficulty":"None"},"wants":[],"reply_size":"40 to 80 words","narration":"Sam waves back.","state_operations":[]}`;
+  const none = `{"check":{"action":"Wave to \\"Sam\\"","stakes":"nothing, a friendly wave","at_most":null,"difficulty":"None"},"wants":[],"reply_size":"40 to 90 words","narration":"Sam waves back.","state_operations":[]}`;
   const replies = [none, requestCheck("Hard"), narration("It holds.")];
   app = startApp(
     savesDir,

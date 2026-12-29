@@ -104,7 +104,9 @@ export function moveDue(id: string, before: State, after: State, replies: number
   const hoursOn = was !== undefined && now !== undefined ? now - was >= MOVE_HOURS : from !== undefined && to !== undefined && to - from >= MOVE_HOURS;
   // Not the date filled in for a day the clock already rolled, as that night would move the world twice.
   const newDate =
-    (after.storyTime?.day ?? 0) > (before.storyTime?.day ?? 0) || (after.storyTime?.date !== before.storyTime?.date && !before.storyTime?.dateDue);
+    (after.storyTime?.day ?? 0) > (before.storyTime?.day ?? 0) ||
+    // Nor the day before's, as the clock put right.
+    (after.storyTime?.date !== before.storyTime?.date && !before.storyTime?.dateDue && (after.storyTime?.day ?? 0) >= (before.storyTime?.day ?? 0));
   const since = replies - (movedAt.get(id) ?? 0);
   // A plan falling due as time passes, as one past its hour waited about four rounds for the next move to bring it about. Only
   // hours set before this Turn, so a plan the Turn just wrote isn't carried out while the PC is still in the scene that set it up.

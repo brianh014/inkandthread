@@ -630,13 +630,25 @@ test("State Upkeep doesn't move time in a Turn where the Narrator did, as it mov
   expect(log).toContain('"operations":["set_scene"],"dropped":1');
 });
 
-test("State Upkeep is told a few lines of talk take minutes, as six a reply made an afternoon of one conversation", async () => {
-  const { upkeep } = play([narration("Ash asks, and Kit answers.")], [upkept()]);
+test("talk takes the minutes its length does, whatever hours State Upkeep gives it, and a walk the hours it gives", async () => {
+  const time = (hours_passed: number) => ({ days_passed: 0, hours_passed, date: "3rd of Thaw", time_of_day: "evening" });
+  const talk = "Ash asks and Kit answers. ".repeat(40);
+  const { upkeep } = play(
+    [narration(talk), narration(talk), narration(talk)],
+    [0, 0, 0.5].map((hours) => JSON.stringify({ ...JSON.parse(upkept()), story_time: time(hours) })),
+  );
+  const id = createSave();
+  const clocks: number[] = [];
 
-  expect((await turn(createSave())).ok).toBe(true);
+  for (let n = 0; n < 3; n++) {
+    expect((await turn(id)).ok).toBe(true);
+    clocks.push(store().latestState(id).storyTime!.hours!);
+  }
 
-  expect(upkeep.prompts[0]![0]!.content).toContain("0.05 for a few lines of talk");
-  expect(upkeep.prompts[0]![0]!.content).not.toContain("0.1 for a few lines");
+  // 200 words, a minute.
+  expect(clocks[1]! - clocks[0]!).toBeCloseTo(1 / 60);
+  expect(clocks[2]! - clocks[1]!).toBeCloseTo(0.5);
+  expect(upkeep.prompts[0]![0]!.content).toContain("0 for talk and small deeds");
 });
 
 test("State Upkeep keeps the Journal, never twice, and no more than it may", async () => {

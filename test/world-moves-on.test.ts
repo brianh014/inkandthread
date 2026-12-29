@@ -1202,7 +1202,7 @@ test("a now the reply that skipped the days wrote itself isn't called old", asyn
 });
 
 test("a move is told the hours its plans should fall due within, and one set later stands but is counted", async () => {
-  expect([undefined, 0.05, 0.25, 6].map((pace) => planWithinHours(pace))).toEqual([0.5, 0.5, 1.25, 12]);
+  expect([undefined, 0.05, 0.25, 6].map((pace) => planWithinHours(pace))).toEqual([0.15, 0.25, 1.25, 12]);
   const told = play(
     narration("Ash waits.", hoursOn(4, "noon")),
     moved({ ...change(THIEF, "The thief robbed the stacks."), plan: "The thief will sell the ledger at the fish market.", plan_in_hours: 7 }),
@@ -1215,9 +1215,9 @@ test("a move is told the hours its plans should fall due within, and one set lat
     expect((await turn(id, "I wait on.")).ok).toBe(true);
   }, "info");
 
-  expect(JSON.parse(told.prompts[1]!.at(-1)!.content).plan_within_hours).toBe(0.5);
+  expect(JSON.parse(told.prompts[1]!.at(-1)!.content).plan_within_hours).toBe(0.15);
   expect(store().latestState(id).threadsDue[THIEF]).toBe(12 + 7);
-  expect(log).toMatch(/"planWithin":0.5,"plansFar":1/);
+  expect(log).toMatch(/"planWithin":0.15,"plansFar":1/);
   // The Narrator is told the hour, as the plan's words may name none.
   expect(JSON.stringify(told.prompts[2])).toContain('plan_by\\":\\"day 1, 19:00');
 });
@@ -1268,10 +1268,10 @@ test("a visit to the PC that was offered and never shown keeps its place when pl
   const visit = "The thief will offer Ash the stolen ledger on the library steps.";
   const told = play(
     narration("Ash waits at the dock.", hoursOn(4, "noon")),
-    moved({ ...change(THIEF, "The thief waited in vain by the dock."), plan: visit, plan_in_hours: 0.1 }),
+    moved({ ...change(THIEF, "The thief waited in vain by the dock."), plan: visit, plan_in_hours: 0.03 }),
     narration("Ash waits on."),
   );
-  const id = planned(8.05, visit);
+  const id = planned(8.03, visit);
 
   const log = await logOf(async () => {
     expect((await turn(id, "I wait.")).ok).toBe(true);
@@ -1291,7 +1291,7 @@ test("a due deed done at the PC's own place without them is dropped when put off
     moved({ ...change(THIEF, "The thief waited by the dock."), plan: theft, plan_in_hours: 2 }),
     narration("Ash waits on."),
   );
-  const id = planned(8.05, theft);
+  const id = planned(8.03, theft);
 
   const log = await logOf(async () => {
     expect((await turn(id, "I wait.")).ok).toBe(true);
@@ -1581,7 +1581,7 @@ test("a plan whose hour comes in the very reply its doer comes into view waits a
   const log = await logOf(async () => expect((await turn(id, "I wave.")).ok).toBe(true), "info");
 
   expect(log).toContain('"plansPutOff":1');
-  expect(store().latestState(id)).toMatchObject({ threadsPlan: { [THIEF]: plan }, threadsDue: { [THIEF]: 9.5 } });
+  expect(store().latestState(id)).toMatchObject({ threadsPlan: { [THIEF]: plan }, threadsDue: { [THIEF]: 9.15 } });
 
   // Its hour came before this reply, a skip passed it long ago, or the reply played it out.
   const gone = async (due: number) => {
@@ -3069,7 +3069,7 @@ test("a played plan of two deeds keeps its second for the next Turn, which bring
     ),
     narration("Kit feeds the ledger to the chapel stove.", hoursOn(0.1, "eight")),
   );
-  const id = planned(8.05, plan, { scene: { location: "The dock", visibleCast: ["Kit"] } });
+  const id = planned(8.03, plan, { scene: { location: "The dock", visibleCast: ["Kit"] } });
 
   const log = await logOf(async () => expect((await turn(id, "I watch.")).ok).toBe(true), "info");
   expect(log).toContain('"planRestKept":1');

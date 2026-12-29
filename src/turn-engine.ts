@@ -61,7 +61,19 @@ import { foldKnows } from "./knowledge-folds";
 import { Gist, type Gisted, nextGist } from "./memory-gists";
 import { closeLooseEnds, dropOutdatedFacts, landFacts, stopFactsCheck } from "./loose-ends-check";
 import { growLore } from "./lore-growth";
-import { forgetUnread, laterDeed, MOVE_LIMIT, moveDue, moveSoon, moveWorldOn, planShown, sameDeed, storyPace, turnThreadChanges } from "./world-moves-on";
+import {
+  forgetUnread,
+  laterDeed,
+  MOVE_LIMIT,
+  moveDue,
+  moveSoon,
+  moveWorldOn,
+  planShown,
+  planWithinHours,
+  sameDeed,
+  storyPace,
+  turnThreadChanges,
+} from "./world-moves-on";
 import { threadPeople } from "./thread-people";
 
 // Each Save's move of the world still running, which the next Turn waits for, so it reads the world as moved.
@@ -985,7 +997,7 @@ function openChapter({ chapters }: Pick<State, "chapters">, messages: Pick<Messa
 // Replies in one place after which the Choices are asked for one that moves on. By place and not by the clock, as an hour in
 // six replies was every long talk, half of all Turns, and the longer a play stayed in one place the fewer Choices left it.
 const SETTLED_REPLIES = 8;
-// Story hours a plan waits when its hour comes as its doer comes into view, and the most that may have passed since it came.
+// The most story hours that may have passed since a plan's hour for it to wait as its doer comes into view, past which a skip passed it.
 const PUT_OFF_HOURS = 0.5;
 const RECENT_MOVES = 4;
 const samePlace = (one: string, other: string) => one.trim().toLowerCase() === other.trim().toLowerCase();
@@ -1965,7 +1977,7 @@ async function narrate(
           // And one whose doer has died, which can no longer happen.
           const doerDead = Object.keys(next.threadsPlan).filter((truth) => truth !== played && doerIsOne(next.threadsPlan[truth]!, next.dead));
           const overtaken = [...new Set([...come.filter((truth) => !putOff.includes(truth)), ...doerDead, ...(played ? [played] : [])])];
-          for (const truth of putOff) next.threadsDue[truth] = clock! + PUT_OFF_HOURS;
+          for (const truth of putOff) next.threadsDue[truth] = clock! + planWithinHours();
           plansPutOff = putOff.length;
           // A played plan's second deed stays, due now, so the next Turn brings it on; only while its doer is still with the PC, as
           // a move would tell one gone from the scene as done out of sight.

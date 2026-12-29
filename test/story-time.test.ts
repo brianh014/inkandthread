@@ -80,6 +80,23 @@ test("past midnight on the same date, the small hours and the next morning still
   expect(applyOperations(at({ ...DUSK, timeOfDay: "past midnight" }), [set(0, null, "late afternoon")]).ignored).toHaveLength(1);
 });
 
+test("talk under words only said again still moves the clock past their hour", () => {
+  let time = { day: 1, date: "9th of Shravan", timeOfDay: "a little before ten", hours: 9.9 } as NonNullable<State["storyTime"]>;
+  for (let n = 0; n < 20; n++) time = applyOperations(at(time), [set(0, null, "a little before ten", 0.0125)]).next.storyTime!;
+  expect(time.hours).toBeCloseTo(10.15);
+});
+
+test("a time on the night before puts the clock back over midnight, not on to that hour of the next night", () => {
+  const past = { day: 2, date: "January 1, 2026", timeOfDay: "just after midnight", hours: 24.98 };
+  const back = { day: 1, date: "December 31, 2025", timeOfDay: "11 p.m.", hours: 23 };
+  expect(applyOperations(at(past), [set(0, "December 31, 2025", "11 p.m.", 0)]).next.storyTime).toEqual(back);
+  expect(applyEdit(at(past), { edit: "storyTime", date: "December 31, 2025", timeOfDay: "11 p.m." }).storyTime).toEqual(back);
+  expect(applyEdit(at({ ...past, date: "4th of Thaw" }), { edit: "storyTime", date: "3rd of Thaw", timeOfDay: "11 p.m." }).storyTime?.hours).toBe(23);
+  // Not from the evening, as a story starting its day over isn't put right by it, nor to a date further off.
+  expect(applyEdit(at({ ...past, hours: 44 }), { edit: "storyTime", date: "December 31, 2025", timeOfDay: "dawn" }).storyTime?.day).toBe(2);
+  expect(applyEdit(at(past), { edit: "storyTime", date: "December 25, 2025", timeOfDay: "11 p.m." }).storyTime?.day).toBe(2);
+});
+
 test("a Save from before Story Time starts counting from day 1", () => {
   expect(applyOperations(at(null), [set(0, "3rd of Lowtide", "dusk")]).next.storyTime).toMatchObject({ day: 1, date: "3rd of Lowtide", timeOfDay: "dusk" });
 });

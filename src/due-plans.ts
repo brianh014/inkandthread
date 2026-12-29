@@ -11,8 +11,8 @@ import { clockOf, nameForms, type State } from "./state-applier";
 import { threadPeople } from "./thread-people";
 import { askForJson, type TextProvider } from "./turn-engine";
 
-/** Story hours a reply is taken to pass at the least, as at a pace of 0.05 a plan's hour fell inside a reply that took 0.2. */
-export const USUAL_PACE = 0.1;
+/** Story hours a reply is taken to pass at the least: a reply of talk or two, as a plan's hour fell inside a reply longer than the pace. */
+export const USUAL_PACE = 0.03;
 /** The furthest ahead of its hour a plan is brought on, as a pace of travel is no pace for talk. */
 const NEAR_HOURS = 0.5;
 /** How long past its hour a plan no move has told may still be brought on: over a night's sleep, never days later. */

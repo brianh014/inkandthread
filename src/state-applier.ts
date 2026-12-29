@@ -981,6 +981,11 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
     case "set_story_time": {
       const { time_of_day } = operation;
       const before = state.storyTime;
+      const back = lastNight(before, operation.date, time_of_day);
+      if (back) {
+        state.storyTime = back;
+        return;
+      }
       // A new day only where the hours or the words reach one, as a ten-yard walk from a quarter to six to a quarter past was given
       // a day and the next date, and a date once moved on never comes back. Not a date the clock is waiting on, nor a clock it lacks.
       const [from, to] = fromTo(before, time_of_day, operation.hours_passed);
@@ -1040,7 +1045,9 @@ function apply(state: State, operation: StateOperation, threads: ThreadsSoFar = 
       const short = lagged ? undefined : hourOf(time_of_day.toLowerCase().replace(UNTIL, ""), byCount % 24);
       const over = short === undefined ? 0 : (((byCount - short) % 24) + 24) % 24;
       const whole = short === undefined ? 0 : Math.ceil(short) - short;
-      const held = whole > 0 && over >= whole && over < whole + HELD_HOURS && byCount - over >= ((before?.day ?? 1) - 1 + days) * 24;
+      // Nor on talk's minutes under words only said again, as each reply's would be held back and the clock stand still through a scene.
+      const talk = operation.hours_passed !== null && operation.hours_passed < TALK_HOURS && sameWords(time_of_day, before?.timeOfDay ?? "");
+      const held = whole > 0 && !talk && over >= whole && over < whole + HELD_HOURS && byCount - over >= ((before?.day ?? 1) - 1 + days) * 24;
       const hours = lagged ? byCount + ahead - (exactHour(time_of_day) ? 0 : 1) : held ? Math.max(before?.hours ?? 0, byCount - over) : byCount;
       // Past midnight on the clock is a new day, as a reply from ten at night to three in the morning gave no days or date, and
       // the story stayed on Monday to the end.
@@ -1228,6 +1235,8 @@ const nightWraps = (from: number, to: number) => from >= 20 && to < 12;
 
 // Hours the count may stray from a clock time the words give before it is set back to it.
 const DRIFT_HOURS = 3;
+// Less than this is a reply of talk, by its length.
+const TALK_HOURS = 0.05;
 // How far past a whole hour its words are short of the count is held back to them, as one reply's talk.
 const HELD_HOURS = 0.5;
 /** The day of the month a date gives, and the words that tell its month or season, as dates are any world's words. */
@@ -1237,6 +1246,21 @@ const dateParts = (date: string) => ({
 });
 /** Days in a month, near enough for any calendar. */
 const MONTH = 30;
+/**
+ * The clock put back over midnight, where a time names the date before's and is no more than half a day ago: the player had a reply
+ * written again at eleven the night before, and the clock went on 22 hours to the next eleven. Undefined for any other time.
+ */
+function lastNight(before: StoryTime | null | undefined, date: string | null, timeOfDay: string): StoryTime | undefined {
+  if (before?.hours === undefined || before.day < 2 || before.dateDue || !date) return undefined;
+  const [from, to] = [dateParts(before.date), dateParts(date)];
+  const sameMonth = from.month.join() === to.month.join();
+  if (sameMonth ? to.day !== from.day - 1 : from.day !== 1 || !(to.day >= 28)) return undefined;
+  const hour = hourOf(timeOfDay);
+  if (hour === undefined) return undefined;
+  const hours = (before.day - 2) * 24 + hour;
+  if (hours >= before.hours || before.hours - hours > 12) return undefined;
+  return { day: before.day - 1, date, timeOfDay: withoutDate(timeOfDay, date), hours };
+}
 /**
  * The days a skip of two or more is, or undefined where its new date doesn't bear it out, which leaves it to the hours. Within a
  * month the dates' own count, as three days with a date four on lost them all; into another, which code can't reckon, the days
@@ -1769,6 +1793,8 @@ export function applyEdit(state: State, edit: WorldEdit): State {
       return { ...state, status: { health: edit.health, injuries: edit.injuries.slice(-MAX_STATUS), conditions: edit.conditions.slice(-MAX_STATUS) } };
     case "storyTime": {
       // A new time of day takes the clock with it, read from the day and those words, so plans fall due by the time the player set.
+      const back = lastNight(state.storyTime, edit.date, edit.timeOfDay);
+      if (back) return { ...state, storyTime: back };
       const { hours, ...time } = state.storyTime ?? { day: 1 };
       const kept = edit.timeOfDay === state.storyTime?.timeOfDay && hours !== undefined ? { hours } : {};
       return { ...state, storyTime: { ...time, ...kept, day: time.day ?? 1, date: edit.date, timeOfDay: edit.timeOfDay, dateDue: undefined } };

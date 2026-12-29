@@ -26,7 +26,7 @@ const state: State = {
   },
   threadsDue: { [OSSERY]: 19, [DREM]: 19 },
   scene: { location: "the mouth of the gap", visibleCast: ["Tamsin"] },
-  storyTime: at(18.95),
+  storyTime: at(18.98),
 };
 
 test("the plan brought on is one near the PC whose hour this reply reaches, never a far one", () => {
@@ -48,7 +48,7 @@ test("the plan brought on is one near the PC whose hour this reply reaches, neve
   expect(duePlan("rounding", { ...state, storyTime: at(18.949999999999974) }, "Wren", 1, 0.05)).toBe(PLAN);
   // Someone with the PC, the PC by name, or the PC's place makes it near, and otherwise none is sent.
   const alone = { ...state, scene: { location: "the north pillar", visibleCast: [] } };
-  const plan = (text: string, hours = 18.95, pace = 0.1) =>
+  const plan = (text: string, hours = 18.98, pace = 0.03) =>
     duePlan("alone", { ...alone, storyTime: at(hours), threadsPlan: { [DREM]: text } }, "Mara Vell", 1, pace);
   expect(plan(PLAN)).toBeUndefined();
   expect(plan("At seven Drem will tell Mara.")).toContain("Mara");

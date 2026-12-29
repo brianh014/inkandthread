@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Check } from "./check-resolver";
+import { countWords } from "./limits";
 import { notShownGoing, takenBack } from "./known-choices";
 import { errorType, log } from "./logger";
 import { daysToGo, knowsOfPresent, npcsWithLooks, plainMessage, presentOf, type Prompt, withClock } from "./prompt-assembler";
@@ -32,8 +33,10 @@ const UPKEEP_OPS = new Set([
   "add_status",
   "remove_status",
 ]);
-// Story time is its own field, not one of these. Its examples set the pace, as every reply was given the one for a few lines:
-// at 0.1, six minutes, 24 replies of talk passed nearly three hours.
+// Story time is its own field, not one of these. Talk's own minutes are counted in code by its length, as whatever example the prompt
+// gave for a few lines was given for nearly every reply: at 0.05, 59 of 61, and one scene of talk passed three hours.
+const WORDS_A_MINUTE = 200;
+const hoursTold = (replies: string[]) => countWords(replies.join(" ")) / WORDS_A_MINUTE / 60;
 const upkeepOperation = z.discriminatedUnion(
   "op",
   StateOperation.options.filter(({ shape }) => UPKEEP_OPS.has(shape.op.value)) as unknown as typeof StateOperation.options,
@@ -122,7 +125,7 @@ Keep the PC's health and status true to the reply too, as the player reads them,
 Each change needs the reply to show it happening, or both the reply and previous_reply to show the state is out of date. Where only the reply disagrees with the state, as in a passing mention, the reply is wrong, not the state: change nothing for it, and leave alone whatever the state already has right. Name things exactly as the state does. If nothing needs recording, give an empty list.${
   time
     ? `
-In story_time give how far the reply moved the story time on, as every reply does, talk included: hours_passed, 0.05 for a few lines of talk or a small deed, as a reply is minutes long, and more for the PC going from one place to another or the reply showing the light, a meal or the hour moved on; time_of_day as the PC would now say it, true to that clock and never earlier than the state's; days_passed, 1 when it passes midnight, all of them when the reply tells of days, weeks or months, and usually 0, and date only when it isn't 0, otherwise null.`
+In story_time give how far the reply moved the story time on: hours_passed, 0 for talk and small deeds told as they happen, whose minutes are added for you, and more only for the PC going from one place to another or the reply showing the light, a meal or the hour moved on; time_of_day as the PC would now say it, true to that clock and never earlier than the state's; days_passed, 1 when it passes midnight, all of them when the reply tells of days, weeks or months, and usually 0, and date only when it isn't 0, otherwise null.`
     : ""
 }
 Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(time ? REPLY.withTime : REPLY.withoutTime))}`;
@@ -366,7 +369,11 @@ export async function upkeepOperations(
     });
     if (!unthinking && !cut) overthinkingUpkeep.delete(key);
     const given = answer.state_operations;
-    const time = answer.story_time ? [{ op: "set_story_time" as const, ...answer.story_time }] : [];
+    const told = hoursTold([...missedReplies, reply]);
+    const passed = answer.story_time?.hours_passed ?? null;
+    const time = answer.story_time
+      ? [{ op: "set_story_time" as const, ...answer.story_time, hours_passed: passed === null ? null : Math.max(passed, told) }]
+      : [];
     // What was held goes after the scene, so it is set aside where the reply ends, as most things are put down where the PC arrives
     // (shortcut: one left on the way is filed there too; ask put_down for the place if that misleads), and before the rest, so an add
     // after it tells it again; the rest last, as something picked up and handed over in one reply.
@@ -409,7 +416,7 @@ export async function upkeepOperations(
       ...(unshown.length > 0 && { putDownNotShown: unshown.length }),
       ...(notHeld!.length > 0 && { putDownNotHeld: notHeld!.length }),
       lines: kept.filter(({ op }) => op === "set_known_npc_summary").length,
-      ...(!timed && { storyTime: !!answer.story_time }),
+      ...(!timed && { storyTime: !!answer.story_time, hoursGiven: passed, hoursTold: Math.round(told * 1000) / 1000 }),
       learned: kept.filter(({ op }) => op === "npc_learns").length,
       dated: kept.filter(dated).length,
       ...(unthinking && { askedThinkingOff: true }),

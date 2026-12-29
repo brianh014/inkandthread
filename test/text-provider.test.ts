@@ -1437,6 +1437,18 @@ test("an Edit asks for no one's wants, as the player wrote its story, while a Tu
   expect(sent.at(-1)).not.toContain("wants");
 });
 
+test("a Turn picks its size before it is written, while the opening, first told or told again, runs at length", async () => {
+  play([narrated("Rain falls on the harbor."), narrated("Snow falls on the harbor."), narrated("No one comes.")], schemaModel);
+  const id = await app.createSave();
+
+  expect((await app.post(`/saves/${id}/opening`, {})).status).toBe(201);
+  expect((await app.post(`/saves/${id}/messages/2/regenerate`, {})).status).toBe(201);
+  expect((await app.post(`/saves/${id}/turns`, { input: "I wait." })).status).toBe(201);
+
+  const sent = provider.requests.map(({ body }) => Object.keys(body.response_format.json_schema.schema.properties));
+  expect(sent.map((fields) => fields.includes("reply_size"))).toEqual([false, false, true]);
+});
+
 test("a PC line that only repeats the move's own quoted words isn't speaking for the PC, but one with other words is", () => {
   const move = 'I lean in. "Who keeps the gate tonight?"';
   expect(spokenLineFault("[Ash]: “who keeps the gate tonight”\n\nThe lad shrugs.", "Ash", move)).toBeUndefined();

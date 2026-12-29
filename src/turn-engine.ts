@@ -540,6 +540,10 @@ export const CHOICES_RULE =
 const SCHEMAS = {
   any: jsonSchemaOf(ResponseShape),
   noCheck: jsonSchemaOf(ResponseShape.extend({ check: z.null(), narration: z.string().describe("the story's next moment, never empty") })),
+  // The opening is written at length, past any of the sizes, and nothing is rolled in it.
+  opening: jsonSchemaOf(
+    ResponseShape.omit({ reply_size: true }).extend({ check: z.null(), narration: z.string().describe("the story's opening, never empty") }),
+  ),
   // An Edit's narration is the player's, so no one's aims are asked for a story the model doesn't write.
   edit: jsonSchemaOf(
     ResponseShape.omit({ wants: true, reply_size: true }).extend({ check: z.null(), narration: z.string().describe("the story's next moment, never empty") }),
@@ -1579,7 +1583,12 @@ async function narrate(
   const previous = lastNarration(earlier);
   const { missed, recorded } = unrecorded(upkeepReads?.messages ?? earlier, before.upkeepMissed);
   const labels = before.plotThreads.slice(0, MAX_PLOT_THREADS).map((_, at) => threadLabel(at));
-  const schemas = { any: threadsHeld(SCHEMAS.any, labels), noCheck: threadsHeld(SCHEMAS.noCheck, labels), edit: threadsHeld(SCHEMAS.edit, labels) };
+  const schemas = {
+    any: threadsHeld(SCHEMAS.any, labels),
+    noCheck: threadsHeld(SCHEMAS.noCheck, labels),
+    opening: threadsHeld(SCHEMAS.opening, labels),
+    edit: threadsHeld(SCHEMAS.edit, labels),
+  };
   // Kept across attempts, so an invalid reply can never change the outcome.
   let check: Check | undefined;
   // What a success was handed, worked out once with its roll.
@@ -1638,7 +1647,14 @@ async function narrate(
         textProvider,
         [...prompt, ...(check ? [...(handed?.prompt ?? []), resultInstruction(check)] : []), ...(unplacedBefore ? [SET_SCENE_NOTE] : []), ...why],
         {
-          schema: edited !== undefined ? schemas.edit : check || !rollCheck || ratedNone ? schemas.noCheck : schemas.any,
+          schema:
+            edited !== undefined
+              ? schemas.edit
+              : kind === "opening" || move === OPENING_INPUT
+                ? schemas.opening
+                : check || !rollCheck || ratedNone
+                  ? schemas.noCheck
+                  : schemas.any,
           call: kind,
           onText,
           onGeneration: (each) => (generation = each),

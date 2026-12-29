@@ -576,7 +576,7 @@ test("the Narrator is asked to give each NPC appearance text fit for an image pr
 
   await playTurn(id);
 
-  expect(script.prompts[0]![0]!.content).toContain("appearance is used to paint them");
+  expect(script.prompts[0]![0]!.content).toContain("with an empty appearance for anyone already in the state's npcs and otherwise ");
 });
 
 test("a portrait belongs to the first appearance, so a Revert past a later draw keeps it and pays for nothing", async () => {

@@ -39,17 +39,17 @@ test("the rules every story needs are built in, the fixed ones in the cached sta
   // Fixed rules go in the cached start, as last they were paid uncached every Turn (ticket 148).
   for (const rule of [
     "The player alone decides what the PC says, chooses and does",
-    'such as a line ending in "I think", stays unspoken',
-    "Invent new people, places, events and details freely in the present",
-    "anything the PC did, said or was told earlier",
+    "What the player says the PC thinks stays unspoken",
+    "Invent new people, places, events and details freely, never against the Lore Entries and the state",
+    "Anything the PC did, said or was told earlier",
     "People know only what they have seen, heard or been told themselves",
-    "Carry on from the last reply",
-    "Their goals and limits are their own and can conflict with the PC's",
-    "Avoid melodrama, cliché and overused metaphors",
-    "rather than participle phrases",
+    "Anything left unfinished",
+    "Their goals and limits are their own",
+    "Write natural, grounded prose",
+    "told in order with strong verbs",
     "Never use em-dashes",
-    "in narration and speech alike, never against something nobody in the scene supposed",
-    "Give each person their own voice, speaking naturally",
+    "never against something nobody supposed",
+    "Give each person their own voice",
     "breaks world_rules is None",
   ]) {
     expect(start).toContain(rule);
@@ -59,15 +59,15 @@ test("the rules every story needs are built in, the fixed ones in the cached sta
 
   // The pace stays last, as mid-prompt it was ignored, and the reminder that older replies are shortened comes after them.
   for (const rule of [
-    "with nothing after it: no answer for the PC",
+    "with nothing after it",
     "Hours pass for the PC only when the player says so",
-    "carry a routine step the player gave",
+    "Carry a routine step the player gave",
     "The older replies above are shortened",
   ]) {
     expect(lastSystem()).toContain(rule);
     expect(start).not.toContain(rule);
   }
-  expect(start).toContain("Where the PC is somewhere a Plot Thread's now would show, it shows in passing");
+  expect(start).toContain("Where a now would show, it shows in passing");
 
   // The pace of a reply, then what's true right now, are the last things the Narrator reads before the player's words.
   expect(lastSystem()).toMatch(/from looks_in_view below\.\nRight now, from the current state: \{"inventory":.*"scene":.*"looks_in_view":.*"storyTime":.*\}$/);
@@ -77,14 +77,14 @@ test("the rules every story needs are built in, the fixed ones in the cached sta
 
   // A reply is held to one thing for the PC to answer, in numbers the Narrator can count.
   expect(lastSystem()).toContain("with a few spoken lines, no one's more than three.");
-  expect(lastSystem()).toContain("at most one thing for the PC to answer");
+  expect(lastSystem()).toContain("holding at most one thing for them to answer");
 
   // No one echoes the PC, re-argues a case the PC turned down, or ends most replies on a choice of two.
-  expect(start).toContain("Never repeat the player's words back, in the narration, as the PC's line or in anyone's answer");
+  expect(start).toContain("Never repeat the player's words back, in the narration or in anyone's answer");
   // Nor a line the replies above already gave, word for word, as a confession was told again to a newcomer as it was.
-  expect(start).toContain("Don't reuse the images, gestures, questions or lines of the earlier replies");
+  expect(start).toContain("don't reuse the images, gestures or lines of earlier replies");
   expect(start).toContain("let rest what the PC has answered, refused, put off or ended, until something new gives them reason");
-  expect(start).toContain("most replies end on something other than a question or a choice between two things");
+  expect(start).toContain("seldom a question");
   const whole = prompts
     .at(-1)!
     .map(({ content }) => content)

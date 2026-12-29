@@ -1255,7 +1255,7 @@ test("world_rules come after the story so far, with the instruction to fail viol
   expect(prompts[0]!.at(-3)!.content).toContain("no-magic-rule");
   const rules = prompts[0]![0]!;
   expect(rules.role).toBe("system");
-  expect(rules.content).toContain("is None, as no roll can make it work");
+  expect(rules.content).toContain("An action that breaks world_rules is None");
   expect(rules.content).toContain("narrate its failure in character");
   const prompt = contents(prompts[0]).join("\n");
   expect(prompt.match(/no-magic-rule/g)).toHaveLength(1);
@@ -1640,11 +1640,9 @@ test("the Narrator is told how to record whom the PC learns of and to rate only 
   await app.post(`/saves/${id}/turns`, { input: "I wait." });
 
   const [system] = contents(prompts[0]);
-  expect(system).toContain("through add_known_npc, using add_npc first only for an NPC not yet in the state");
+  expect(system).toContain("through add_known_npc, using add_npc first for one not yet in the state");
   // It rates only what the player's move has the PC say or do.
-  expect(system).toContain(
-    "name it as the player's move has the PC say or do it, never what someone asked of the PC or where the scene is heading, say what's at stake",
-  );
+  expect(system).toContain("name it as the player's move has the PC say or do it, never what others do or ask of them, say what's at stake");
   for (const rule of ["recent_summary", "remove_item", "add_status", "set_health"]) expect(contents(prompts[0]).join(" ")).not.toContain(rule);
 });
 

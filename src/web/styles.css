@@ -41,6 +41,10 @@
   --series-1: light-dark(#a85f14, #c97a30);
   --series-2: light-dark(#8a4f9e, #b27bc9);
   --series-3: light-dark(#437a30, #5f9e48);
+  --series-4: light-dark(#6563c9, #7c63c2);
+  --series-5: light-dark(#c34b68, #e27390);
+  --series-6: light-dark(#6e6100, #8b7617);
+  --series-7: light-dark(#008c77, #009b96);
   --series-other: light-dark(#766f5c, #85837b);
   /* Light is aged parchment, with age spots. Dark is plain charcoal. */
   --foxing: light-dark(rgb(120 80 30 / 0.14), transparent);
@@ -3339,6 +3343,15 @@ dialog.bench-chart-full > button {
   min-height: 2px;
 }
 
+/* The grey models run together as one block, as a gap between each would make many small ones look large. */
+.usage-segment[data-slot="other"] {
+  min-height: 0;
+}
+
+.usage-segment[data-slot="other"] + .usage-segment[data-slot="other"] {
+  margin-block-end: -2px;
+}
+
 .usage-segment:last-child {
   border-radius: 4px 4px 0 0;
 }
@@ -3354,6 +3367,18 @@ dialog.bench-chart-full > button {
 }
 [data-slot="3"] {
   background: var(--series-3);
+}
+[data-slot="4"] {
+  background: var(--series-4);
+}
+[data-slot="5"] {
+  background: var(--series-5);
+}
+[data-slot="6"] {
+  background: var(--series-6);
+}
+[data-slot="7"] {
+  background: var(--series-7);
 }
 [data-slot="other"] {
   background: var(--series-other);
@@ -3388,6 +3413,7 @@ dialog.bench-chart-full > button {
   /* Its own half of the chart, beside the bar, so it never runs off the page. */
   width: max-content;
   max-width: calc(50% - 24px);
+  overflow-wrap: anywhere;
   pointer-events: none;
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
 }

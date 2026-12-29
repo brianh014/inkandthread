@@ -210,16 +210,15 @@ describe("Usage chart", () => {
     expect([0.0123, 0.3, 1, 1.14, 2.6, 740].map(niceCeiling)).toEqual([0.02, 0.5, 1, 2, 5, 1000]);
   });
 
-  test("keeps the busiest models' colours and folds the rest into Other", () => {
+  test("gives the busiest models the colours and still names the rest", () => {
     const row = (model: string, requests: number) => ({ period: "2026-11-30", provider: "p", model, requests, failed: 0, cost: null, priced: 0 });
-    const { series, columns } = stacks([row("a", 1), row("b", 9), row("c", 5), row("d", 3), row("e", 2)], ["2026-11-29", "2026-11-30"]);
-    expect(series.map(({ name, slot }) => [name, slot])).toEqual([
-      ["b", 0],
-      ["c", 1],
-      ["d", 2],
-      ["Other", "other"],
-    ]);
+    const { series, columns } = stacks(
+      [..."abcdefghij"].map((model, i) => row(model, i + 1)),
+      ["2026-11-29", "2026-11-30"],
+    );
+    expect(series.map(({ name }) => name).join("")).toBe("jihgfedcba");
+    expect(series.map(({ slot }) => slot)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, "other", "other"]);
     expect(columns[0]!.parts.every(({ sum }) => sum.requests === 0)).toBe(true);
-    expect(columns[1]!.parts.at(-1)!.sum.requests).toBe(3);
+    expect(columns[1]!.parts.at(-1)!.sum.requests).toBe(1);
   });
 });

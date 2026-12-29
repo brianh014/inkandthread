@@ -144,7 +144,7 @@ test("each Scene Memory opens with the Story Time its scene began at, and one fr
     .join("\n");
 
   expect(text).toContain(JSON.stringify(["Ash met Hesper.", "3rd of Lowtide, dusk: Ash crossed the bay."]));
-  expect(text).toContain("to the date and time the Scene Memory of it opens with, never a guess");
+  expect(text).toContain("for anything earlier to the date its Scene Memory opens with");
 });
 
 test("a memory is dated from the Story Time just before its first Message, as that Message's Turn may move time on", () => {

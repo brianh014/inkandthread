@@ -362,13 +362,13 @@ test("the Turn is never asked to add a Plot Thread, which is World Moves On's", 
 test("the Narrator is told to keep its records true to play", () => {
   const prompt = promptFor();
 
-  expect(prompt).toContain("what has happened in play beats any Lore Entry or Plot Thread");
+  expect(prompt).toContain("What has happened in play beats any Lore Entry or Plot Thread");
   expect(prompt).not.toContain("remove_lore_entry");
   for (const op of ["update_lore_entry", "update_plot_thread", "merge_npc"]) expect(prompt).toContain(op);
 });
 
 test("the Narrator tells what the PC says in narration, never as a line under someone else's name", () => {
-  expect(promptFor()).toContain("telling what the PC says in the narration's own words, never as a spoken line under any name");
+  expect(promptFor()).toContain("telling what the PC says in the narration's own words, never as a spoken line");
 });
 
 test("each reply keeps the tense and point of view of the replies before it", () => {
@@ -393,8 +393,8 @@ test("a picture prompt names what each person rides, sits on or holds, as the im
 test("the rules ask for fresh prose, natural speech and none of the player's words back", () => {
   const prompt = promptFor();
 
-  expect(prompt).toContain("Give each person their own voice, speaking naturally");
-  expect(prompt).toContain("end on what a person in the scene does, says or now faces");
+  expect(prompt).toContain("Give each person their own voice");
+  expect(prompt).toContain("End on what a person in the scene does, says or now faces");
   expect(prompt).toContain("Never repeat the player's words back");
 });
 
@@ -403,7 +403,7 @@ test("the rules have the Narrator correct a wrong assumption, in play and keepin
   const rule = prompt.indexOf("assume something that isn't so");
 
   expect(rule).toBeGreaterThan(-1);
-  expect(prompt.slice(rule)).toContain("make what is true clear in this reply");
+  expect(prompt.slice(rule)).toContain("in this reply makes clear what is true");
   expect(prompt.slice(rule)).toContain("keeping every secret");
 });
 

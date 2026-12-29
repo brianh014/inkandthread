@@ -166,7 +166,7 @@ test("a Turn whose due plan sends for the PC is asked to end with its doer, or w
   const sent = script.prompts[0]!.map(({ content }) => content).join(" ");
   expect(sent).toContain("Its hour has come, so answer the PC's move, then end this response with Drem, or whoever they send");
   // The pace rules for that Turn don't forbid what it asks.
-  expect(sent).not.toContain("never end it with someone arriving");
+  expect(sent).not.toContain("never end it with an arrival");
   expect(sent).not.toContain("never in place of it");
   expect(sent).toContain("The PC doesn't know Drem, so they go by how they look");
   await app.stop();
@@ -197,7 +197,7 @@ test("the Turn whose hour a near plan comes in is asked to bring it on, and a pl
   const sent = (at: number) => script.prompts[at]!.map(({ content }) => content).join(" ");
   expect(sent(0)).toContain(`Happening now, unseen by the PC so far: ${JSON.stringify(state.threadsPlan[DREM])}`);
   expect(sent(0)).toContain("never in place of it");
-  expect(sent(0)).toContain("never end it with someone arriving");
+  expect(sent(0)).toContain("never end it with an arrival");
   expect(sent(1)).not.toContain("Happening now, unseen by the PC");
   expect(saves.latestState(id).threadsPlan).toEqual({ [OSSERY]: state.threadsPlan[OSSERY]! });
   expect(log).toContain("Due plan offered {");

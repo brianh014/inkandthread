@@ -97,6 +97,45 @@ test("a world you already know and hidden plots of the player's own are optional
   expect((await (await page.request.get(`/saves/${id}/setup`)).json()).basedOn).toBe("Middle-earth");
 });
 
+test("Quick Start makes the whole world from one line, and asks before it replaces what is on the form", async ({ page }) => {
+  await page.goto("/#/new");
+  const start = page.getByRole("button", { name: "Quick Start" });
+  await start.click();
+  await expect(page.getByRole("alert")).toContainText("Say what story you want to play first");
+
+  await page.getByLabel("What is your story called?").fill("My own title");
+  await page.getByLabel("What story do you want to play?").fill("A diver in debt to the sea");
+  await start.click();
+  const replace = page.getByRole("dialog", { name: "Replace what's on this page?" });
+  await replace.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByLabel("What is your story called?")).toHaveValue("My own title");
+
+  const asked = page.waitForRequest((request) => new URL(request.url()).pathname === "/worlds/quick-start");
+  await start.click();
+  await replace.getByRole("button", { name: "Quick Start" }).click();
+  expect((await asked).postDataJSON()).toEqual({ idea: "A diver in debt to the sea" });
+  await page.getByRole("button", { name: "Begin" }).click({ timeout: 30_000 });
+  await expect(page).toHaveURL(/#\/play\//);
+  await expect(page.getByTestId("message-narrator")).toHaveCount(1);
+});
+
+test("boxes left blank are written by the Narrator on the way to the Art step, and the player's own words stay", async ({ page }) => {
+  await page.goto("/#/new");
+  await page.getByLabel("What is your story called?").fill("My own title");
+  await page.getByRole("button", { name: "Add a character" }).click();
+  await page.getByRole("textbox", { name: "Description" }).fill("My sister, a smuggler.");
+  await page.getByRole("button", { name: "Next" }).click();
+
+  await expect(page.getByRole("heading", { name: "Art", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect(page.getByLabel("What is your story called?")).toHaveValue("My own title");
+  await expect(page.getByLabel("Describe your world and story")).not.toHaveValue("");
+  await expect(page.getByLabel("What is your character's name?")).not.toHaveValue("");
+  const sister = page.locator("#characters fieldset");
+  await expect(sister.getByRole("textbox", { name: "Description" })).toHaveValue("My sister, a smuggler.");
+  await expect(sister.getByRole("textbox", { name: "Name" })).not.toHaveValue("");
+});
+
 test("the player changes the world before the story begins, its secrets only once they ask to see them", async ({ page }) => {
   let asked = 0;
   page.on("request", (request) => {

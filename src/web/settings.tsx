@@ -1484,7 +1484,9 @@ function InstallSettings({
           <input type="checkbox" checked={draft.openNewImages} onChange={(e) => set({ openNewImages: e.target.checked })} />
           Open new pictures in the story
         </label>
-        <p className="muted">Pictures that arrive while you play open by themselves. After a load or refresh, every picture starts folded.</p>
+        <p className="muted">
+          Pictures that arrive while you play open by themselves, and the latest scene when you come back to a story. The rest start folded.
+        </p>
         <label className="toggle">
           <input type="checkbox" checked={draft.drawScenes} onChange={(e) => set({ drawScenes: e.target.checked })} />
           Draw scene pictures

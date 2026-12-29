@@ -73,7 +73,7 @@ Most AI roleplay is one long chat with a model that agrees with everything, forg
     <td width="75%"><img src="docs/screenshots/new-story-desktop-dark.jpg" alt="The New Story wizard: choose a Theme, then describe your world and characters, dark theme"></td>
     <td width="25%"><img src="docs/screenshots/new-story-mobile-dark.jpg" alt="The New Story wizard: choose a Theme, then describe your world and characters, on a phone, dark theme"></td>
   </tr>
-  <tr><td colspan="2"><sub>New Story: pick a Theme and describe as much or as little as you like.</sub></td></tr>
+  <tr><td colspan="2"><sub>New Story: say what you want to play in one line with Quick Start, or pick a Theme and describe as much or as little as you like.</sub></td></tr>
   <tr>
     <td width="75%"><img src="docs/screenshots/menu-desktop-light.jpg" alt="Ink &amp; Thread's Menu: New Story, Load Story, Reader's Guide and Settings beside the logo, light theme"></td>
     <td width="25%"><img src="docs/screenshots/menu-mobile-light.jpg" alt="Ink &amp; Thread's Menu: New Story, Load Story, Reader's Guide and Settings beside the logo, on a phone, light theme"></td>

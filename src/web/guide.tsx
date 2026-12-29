@@ -95,8 +95,8 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             which to pick.
           </li>
           <li>
-            When it's done, choose <b>Begin a New Story</b>. Write as much or as little as you like, or press {tool(DecideIcon, "Pick for me")} and let the
-            Narrator fill it in. See {link("new", "Making a story")}.
+            When it's done, choose <b>Begin a New Story</b>. Say what you want to play in a line and press <b>Quick Start</b>, or set it up yourself in as much
+            or as little detail as you like. See {link("new", "Making a story")}.
           </li>
           <li>Read the Opening, then type what your PC does or says and send it. See {link("play", "Playing")}.</li>
         </ol>
@@ -268,7 +268,14 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
           New Story has three steps, or two with pictures off in Settings, which leaves out Art. What you write stays in this browser tab, so a trip to Settings
           or a reload doesn't lose it.
         </p>
+        <h3>Quick Start</h3>
+        <p>
+          The quickest way in: say in a line or two what you want to play and press <b>Quick Start</b>. The Narrator writes every box below from it, builds the
+          world and shows it to you, ready to begin. If something isn't as you want it, go back and change its box. Your line can say as much as you like, such
+          as who you are, who is with you, or a book or film to set it in.
+        </p>
         <h3>1. World and Characters</h3>
+        <p>To set a story up yourself, only the theme is needed: the Narrator writes any box you leave empty.</p>
         <ul>
           <li>
             <b>Theme</b>: the kind of story, such as High Fantasy, Cyberpunk or Horror, or your own.
@@ -311,7 +318,8 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
           Each box has {tool(DecideIcon, "Write")} when it's empty and {tool(DecideIcon, "Enhance")} when it isn't: the Narrator writes it or builds on your
           words. Once a box holds something, {tool(RewriteIcon, "Nudge")} has the Narrator change one thing you name, such as "a different power", and keep the
           rest. <b>Undo</b> puts your words back. {tool(DecideIcon, "Pick for me")} fills every empty box at once and leaves the ones you wrote, and never
-          touches Important Characters or the world you already know.
+          touches Important Characters or the world you already know. You don't have to press it: the same happens to any box still empty when you go on, and an
+          Important Character you described but didn't name gets a name. Go back to read or change what was written.
         </p>
         <h3>2. Art</h3>
         <p>
@@ -609,7 +617,7 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             from you. It works after the reply shows, so you don't wait on it. Tick <b>Use another model as the Scribe</b> to have a different AI do it. A
             low-cost Narrator can be the Scribe too. With a more expensive one, use a cheaper AI as the Scribe to save money: in our tests cheap ones kept the
             record about as well. A stronger Scribe than a low-cost Narrator can make the story a little better, but can double the cost of a Turn.{" "}
-            {link("models", "How the AIs compare")} shows what each costs. We recommend Low thinking and a fast provider, as work that takes too long is
+            {link("models", "How the AIs compare")} shows what each costs. We recommend Low thinking and a fast provider, as work not done by your next move is
             skipped: a line under the story says when the Journal is behind, and the Scribe catches up with your next move. It uses the Narrator's provider
             unless you untick <b>Same provider as the Narrator</b> and give it its own. On OpenRouter, <b>Scribe's OpenRouter provider</b> pins the company that
             runs it, as the Narrator's <b>Provider</b> does, and with none pinned, <b>Scribe's routing</b> picks how OpenRouter chooses one, as the Narrator's{" "}
@@ -641,7 +649,7 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             <b>Create new images</b>: turn drawing on or off. Pictures you have stay.
           </li>
           <li>
-            <b>Open new pictures in the story</b>: show new pictures open, or folded away.
+            <b>Open new pictures in the story</b>: show new pictures open, and the latest scene when you come back to a story, or have them all folded away.
           </li>
           <li>
             <b>Draw scene pictures</b> and <b>Update portraits as the story goes</b>: which pictures come by themselves.

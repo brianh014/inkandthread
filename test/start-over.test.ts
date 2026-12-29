@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { LONG_TEXT } from "../src/limits";
 import { OWN_TONE, TONES, toneFor, toneText, WORLDS_OWN } from "../src/tones";
-import { blank, draftFrom, OWN_THEME, THEMES, themeFor } from "../src/web/wizard-draft";
+import { OWN_ART_STYLE } from "../src/web/art-style-picker";
+import { blank, draftFrom, draftFromIdea, hasBlanks, isFilledIn, OWN_THEME, THEMES, themeFor } from "../src/web/wizard-draft";
 
 const setup = (fields: Partial<Parameters<typeof draftFrom>[0]> = {}): Parameters<typeof draftFrom>[0] => ({
   worldBrief: "A drowned city",
@@ -12,6 +13,56 @@ const setup = (fields: Partial<Parameters<typeof draftFrom>[0]> = {}): Parameter
   pc: { name: "Ash", background: "A diver.", physicalTraits: "Tall." },
   importantCharacters: [{ name: "Mara", description: "A smuggler." }],
   ...fields,
+});
+
+test("Quick Start fills a fresh form, with the theme picked where the Narrator named one of ours, and keeps only the idea and art style", () => {
+  const before = {
+    ...structuredClone(blank),
+    idea: "A diver's debt",
+    id: "old",
+    artStyle: "Ink",
+    authorsNotes: "Old",
+    drawn: { cover: 1 },
+    nudges: { cover: "darker" },
+  };
+  const written = {
+    theme: "noir: Crooked harbours.",
+    basedOn: "",
+    title: "Tides",
+    worldBrief: "A drowned city",
+    startingHook: "The tide is late.",
+    name: "Ash",
+    background: "A diver.",
+    physicalTraits: "Tall.",
+    inventory: "a knife",
+    characters: [{ name: "Mara", description: "A smuggler." }],
+  };
+
+  const draft = draftFromIdea(before, written);
+
+  expect(draft).toMatchObject({
+    theme: "Noir",
+    idea: "A diver's debt",
+    artStyle: "Ink",
+    authorsNotes: "",
+    title: "Tides",
+    pc: { name: "Ash", background: "A diver.", physicalTraits: "Tall.", inventory: "a knife" },
+    characters: [{ name: "Mara", description: "A smuggler.", onCover: false }],
+    drawn: {},
+    nudges: {},
+  });
+  // Pictures drawn for the form before are of someone else.
+  expect(draft.id).not.toBe("old");
+  expect(hasBlanks(draft)).toBe(false);
+  expect(isFilledIn(draft)).toBe(true);
+  expect(isFilledIn(blank)).toBe(false);
+  expect(isFilledIn({ ...blank, tone: "Wry" })).toBe(true);
+  // A style of their own left blank can't draw the world's pictures.
+  expect(draftFromIdea({ ...before, artStyle: OWN_ART_STYLE }, written).artStyle).toBe(blank.artStyle);
+  expect(draftFromIdea(before, { ...written, theme: "Salvage: Wrecks and debts." })).toMatchObject({
+    theme: OWN_THEME,
+    ownTheme: "Salvage: Wrecks and debts.",
+  });
 });
 
 test("a built-in theme comes back as itself, and anything else as the player's own", () => {

@@ -200,6 +200,8 @@ function meetImportant(prompt: Parameters<TextProvider>[0], people: { name: stri
 export const fakeTextProvider: TextProvider = async (prompt, { schema, onText, onUsage, signal }) => {
   const sampled = schema && (sample(schema as Schema) as Record<string, unknown>);
   const title = titleIn(prompt);
+  // Enhance on a name box, whose word limit the schema doesn't carry.
+  if (sampled && prompt[0]?.content.includes("text is only the name")) sampled.text = newcomer();
   if (sampled && title && typeof sampled.text === "string")
     sampled.text = `A book cover with large bold title text reading "${title}" across the top. Rain on a harbour at dusk.`;
   // A picture's review hands its prompt back as it was, as a sampled one would replace the scene with filler words.

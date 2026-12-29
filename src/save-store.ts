@@ -1709,6 +1709,24 @@ export function saveStore(savesDir: string) {
       })();
     },
 
+    /**
+     * What State Upkeep found once the Turn was saved, put into the Snapshot of the response it read. False, changing nothing, once
+     * the story has moved on from that response, or the player has changed the Journal or the world, which it never saw.
+     */
+    amendTurn(id: string, messageId: number, text: string, advance: (state: State) => State) {
+      using db = open(id);
+      return db.transaction(() => {
+        const now = db.query<{ id: number; text: string }, []>("SELECT id, text FROM messages ORDER BY id DESC LIMIT 1").get();
+        if (now?.id !== messageId || now.text !== text) return false;
+        if (pendingEdits(db).some((edit) => !(edit.edit === "world" && edit.moved))) return false;
+        const state = advance(toState(sectionsAt(db, messageId)));
+        db.run("DELETE FROM snapshot_sections WHERE message_id = ?", [messageId]);
+        writeSnapshot(db, messageId, state);
+        sweepSections(db);
+        return true;
+      })();
+    },
+
     /** A Rewrite's `direction` replaces the old response's, and a Regenerate keeps it. The replacement's Check is its own, rated afresh. */
     replaceTurn(
       id: string,

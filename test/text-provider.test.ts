@@ -826,6 +826,36 @@ test("a call given a thinking time and no budget is stopped by time, even at Def
   expect(await send()).toBe("Done.");
 });
 
+test("a model that thinks on three calls in a row asked for thinking off is treated as one that must think, and no longer cut for it", async () => {
+  const hmm = `data: ${JSON.stringify({ choices: [{ delta: { reasoning: "Hmm, let me think again. ".repeat(20) } }] })}\n\n`;
+  const slow = async function* () {
+    yield hmm;
+    await Bun.sleep(150);
+    yield hmm;
+    yield* [delta("Done."), "data: [DONE]\n\n"];
+  };
+  play([slow, slow, slow, slow], { data: [{ id: "fake/model", supported_parameters: ["reasoning"] }] }, scriptedDice(), true);
+  const settings = settingsStore(join(folder.path, "settings.json"));
+  settings.update({ textThinking: "low", textModel: "fake/model" });
+  const provide = textProvider(settings);
+  const send = () =>
+    provide([{ role: "user", content: "Hi" }], {
+      thinkingBudget: 100,
+      thinkingMs: 100,
+      thinkingOff: true,
+      onText: () => {},
+      signal: new AbortController().signal,
+    });
+
+  const log = await logOf(async () => {
+    for (let at = 0; at < 3; at++) await expect(send()).rejects.toBeInstanceOf(ThinkingBudgetReached);
+    expect(await send()).toBe("Done.");
+  }, "info");
+
+  expect(provider.requests.map(({ body }) => body.reasoning)).toEqual([{ enabled: false }, { enabled: false }, { enabled: false }, { effort: "low" }]);
+  expect(log).toContain("Thinking off ignored");
+});
+
 test("a reply cut by its caller's time limit is logged as a time limit, not as the client leaving", async () => {
   play([
     async function* () {

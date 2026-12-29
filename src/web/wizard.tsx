@@ -12,6 +12,7 @@ import {
   getSettings,
   type HeldPicture,
   pickForMe,
+  quickStart,
   regenerateWorld,
   resumeBuild,
   reviewWorldAgain,
@@ -25,22 +26,27 @@ import { DecideIcon, EditIcon } from "./icons";
 import { ConfirmDialog, MenuRibbon, Sheet } from "./menu";
 import {
   blank,
+  builtFromOf,
   characterLabel,
+  choicesOf,
   type Draft,
+  draftFromIdea,
   forgetBuilding,
+  hasBlanks,
+  isFilledIn,
   keepBuilding,
   keptBuilding,
   newRef,
+  notesOf,
   npcPicture,
-  OWN_THEME,
   redrew,
   STEPS,
   STORAGE_KEY,
   stored,
-  THEMES,
-  withCoverChoice,
+  themeForNarrator as themeToSend,
+  themeOf,
 } from "./wizard-draft";
-import { WorldForm } from "./wizard-form";
+import { QuickStartBox, WorldForm } from "./wizard-form";
 import { Heading, LeaveWorld, PickForMe, Working } from "./wizard-frame";
 import { type Naming, PictureSection } from "./wizard-pictures";
 import { WorldParts } from "./wizard-world";
@@ -55,6 +61,7 @@ const buildingText = (picturesOn: boolean | undefined) =>
 // Begin makes the Save and lets go of the world at once, so a Cancel would leave a story the player never reached.
 const OPENING = "Opening the book…";
 const REVIEWING = "The Scribe is reviewing the world.";
+const FILLING = "The Narrator is writing the boxes you left blank…";
 
 export function NewStory({ step }: { step?: string }) {
   const [draft, setDraft] = useState(stored);
@@ -70,6 +77,8 @@ export function NewStory({ step }: { step?: string }) {
   /** Where the player asked to go back to from the world, while they confirm it. */
   const [leaving, setLeaving] = useState<string>();
   const [picking, setPicking] = useState(false);
+  /** Quick Start waits for the player's yes, as it replaces what they wrote on the form. */
+  const [replacing, setReplacing] = useState(false);
   const [rebuilding, setRebuilding] = useState(false);
   /** How many boxes of the written world are open, as Begin would lose what is typed in them. */
   const [editing, setEditing] = useState(0);
@@ -108,9 +117,8 @@ export function NewStory({ step }: { step?: string }) {
     );
   }, []);
 
-  const theme = draft.theme === OWN_THEME ? draft.ownTheme.trim() : draft.theme;
-  const description = THEMES[draft.theme];
-  const themeForNarrator = description ? `${theme}: ${description}` : theme;
+  const theme = themeOf(draft);
+  const themeForNarrator = themeToSend(draft);
   const artStyle = artStyleText(draft.artStyle, draft.ownArtStyle);
 
   /** A failure changes nothing here, so everything the player wrote stays on the page to retry. */
@@ -142,92 +150,110 @@ export function NewStory({ step }: { step?: string }) {
     scrolledTo.current = undefined;
   }, [busy]);
 
-  const worldChoices = {
-    title: draft.title,
-    theme: themeForNarrator,
-    tone: toneText(draft.tone, draft.ownTone),
-    worldBrief: draft.worldBrief,
-    basedOn: draft.basedOn.trim(),
-    startingHook: draft.hookOn ? draft.startingHook : "",
-    characters: withCoverChoice(draft.characters),
-    pcOnCover: draft.pcOnCover,
-  };
-  // Apart from worldChoices, as only the world build reads them, and only when they say something.
-  const notes = { ...(draft.authorsNotes.trim() && { authorsNotes: draft.authorsNotes.trim() }), ...(draft.ownPlots && { ownPlots: true }) };
-  // What a world is built from, so Review again is offered only while the form still matches the world held for it.
-  const builtFrom = JSON.stringify({ ...worldChoices, ...notes, pc: draft.pc });
+  const worldChoices = choicesOf(draft);
+  const notes = notesOf(draft);
+  const builtFrom = builtFromOf(draft);
 
-  const fillForm = () =>
-    inPlace(() =>
-      run("The Narrator is thinking…", async (signal) => {
-        const { title, worldBrief, startingHook, pc } = draft;
-        const form = { title, worldBrief, basedOn: worldChoices.basedOn, ...(draft.hookOn && { startingHook }), pc };
-        const picked = Object.entries(await pickForMe(themeForNarrator, form, signal));
-        const isPc = ([field]: [string, unknown]) => field in blank.pc;
-        setDraft((current) => ({
-          ...current,
-          ...Object.fromEntries(picked.filter((box) => !isPc(box))),
-          pc: { ...current.pc, ...Object.fromEntries(picked.filter(isPc)) },
-        }));
-      }),
-    );
-
-  /** Checked here, not by `required`, as spaces would pass that, and a Starting Hook of spaces would quietly become a sandbox start. */
-  function formProblem() {
-    if (!theme || !draft.worldBrief.trim() || !draft.title.trim() || (draft.hookOn && !draft.startingHook.trim())) {
-      return "Fill in each box with some words, use Pick for me, or turn the Starting Hook off.";
-    }
-    if (!draft.pc.name.trim()) return "Give your character a name, or use Pick for me.";
-    if (draft.characters.some(({ name, description }) => !name.trim() && description.trim())) return "Give each Important Character a name.";
-    return "";
+  /** The form with its blank boxes written by the Narrator, in one call. */
+  async function withBlanksWritten(form: Draft, signal: AbortSignal): Promise<Draft> {
+    if (!hasBlanks(form)) return form;
+    const { title, worldBrief, startingHook, pc } = form;
+    const boxes = { title, worldBrief, basedOn: form.basedOn.trim(), ...(form.hookOn && { startingHook }), pc };
+    const picked = Object.entries(await pickForMe(themeToSend(form), boxes, signal));
+    const isPc = ([field]: [string, unknown]) => field in blank.pc;
+    return { ...form, ...Object.fromEntries(picked.filter((box) => !isPc(box))), pc: { ...pc, ...Object.fromEntries(picked.filter(isPc)) } };
   }
+
+  const fillForm = () => inPlace(() => run("The Narrator is thinking…", async (signal) => showWritten(await withBlanksWritten(draft, signal))));
+
+  /** Only the boxes, as a picture may have come for the form meanwhile. */
+  const showWritten = ({ title, worldBrief, startingHook, pc, characters }: Draft) => set({ title, worldBrief, startingHook, pc, characters });
+
+  /** The form as a world can be built from it: its blanks written, and each Important Character named. Kept on the page as it goes, so a failure after it costs nothing. */
+  async function ready(signal: AbortSignal) {
+    let form = await withBlanksWritten(draft, signal);
+    // An empty row is one the player added and never used.
+    form = { ...form, characters: form.characters.filter(({ name, description }) => name.trim() || description.trim()) };
+    showWritten(form);
+    for (const character of form.characters.filter(({ name }) => !name.trim())) {
+      const name = await enhance("characterName", "", { ...choicesOf(form), pc: form.pc, character }, signal);
+      form = { ...form, characters: form.characters.map((each) => (each === character ? { ...character, name } : each)) };
+      showWritten(form);
+    }
+    return form;
+  }
+  const formReady = !hasBlanks(draft) && draft.characters.every(({ name }) => name.trim());
+
+  /** The kind of story is all a world can't be written without, and only the player's own may be blank. */
+  const formProblem = () => (theme ? "" : "Say what your theme is, or pick one.");
 
   function next() {
     const problem = formProblem();
     if (problem) return setError(problem);
-    // An empty row is one the player added and never used.
-    set({ characters: draft.characters.filter(({ name, description }) => name.trim() || description.trim()) });
     if (picturesOn === false) return generate();
-    location.hash = "/new/art";
+    if (formReady) location.hash = "/new/art";
+    else
+      run(FILLING, async (signal) => {
+        await ready(signal);
+        location.hash = "/new/art";
+      });
   }
 
-  /** Every picture the world draws if it's missing, so the form looks for each once the world is written. */
-  const allPictures = ["portrait", ...draft.characters.map(npcPicture), "cover"];
+  /** Quick Start: the whole form written from the player's one line, then its world. */
+  function startQuickly() {
+    run(BUILDING, async (signal) => {
+      const form = draftFromIdea(draft, await quickStart(draft.idea, signal));
+      setDraft(form);
+      await buildFrom(form, signal);
+    });
+  }
+  function askQuickStart() {
+    if (!draft.idea.trim()) return setError("Say what story you want to play first. A few words will do.");
+    if (isFilledIn(draft)) return setReplacing(true);
+    startQuickly();
+  }
 
   function generate() {
     const problem = formProblem() || (artStyle.trim() ? "" : "Describe your art style, or pick one.");
     if (problem) return setError(problem);
-    // Empty rows left out here too, as with pictures off the form goes straight here, before its own tidying shows.
-    const characters = worldChoices.characters
-      .filter(({ name, description }) => name.trim() || description.trim())
-      .map(({ name, description, ref, onCover }) => ({
-        name: name.trim(),
-        description: description.trim(),
-        ref,
-        onCover,
-      }));
-    const { inventory, ...pc } = draft.pc;
-    return build(BUILDING, (id, signal) => generateWorld({ ...worldChoices, ...notes, characters, artStyle, id: worldId, pc, inventory }, id, signal));
+    return run(BUILDING, async (signal) => buildFrom(await ready(signal), signal));
+  }
+
+  /** The world of a form with nothing left blank. */
+  function buildFrom(form: Draft, signal: AbortSignal) {
+    const characters = choicesOf(form).characters.map(({ name, description, ref, onCover }) => ({
+      name: name.trim(),
+      description: description.trim(),
+      ref,
+      onCover,
+    }));
+    const { inventory, ...pc } = form.pc;
+    const artStyle = artStyleText(form.artStyle, form.ownArtStyle);
+    const world = { ...choicesOf(form), ...notesOf(form), characters, artStyle, id: form.id, pc, inventory };
+    return keptBuild(form, signal, (id) => generateWorld(world, id, signal));
   }
 
   /** The tab keeps the build until it ends, so a reload picks that one up rather than paying for another. */
-  const build = (waiting: string, work: (id: string, signal: AbortSignal) => Promise<{ overview: string }>, id = newRef(24)) =>
-    run(waiting, async (signal) => {
-      keepBuilding(worldId, id);
-      try {
-        const { overview } = await work(id, signal);
-        setDraft((current) => ({ ...current, world: { overview }, unreviewed: "", drawn: redrew(current.drawn, ...allPictures) }));
-        location.hash = "/new/overview";
-      } catch (failure) {
-        // It may still be going, and the player is told to reload.
-        if (failure instanceof Unreachable) return setError(failure.message);
-        forgetBuilding();
-        // A cancel leaves the held world as it was. Any other failure, a world no longer held among them, leaves nothing to review.
-        if (!signal.aborted) set({ unreviewed: failure instanceof WorldUnreviewed ? builtFrom : "" });
-        throw failure;
-      }
+  async function keptBuild(form: Draft, signal: AbortSignal, work: (id: string) => Promise<{ overview: string }>, id = newRef(24)) {
+    // Every picture the world draws if it's missing, so the form looks for each once the world is written.
+    const allPictures = ["portrait", ...form.characters.map(npcPicture), "cover"];
+    keepBuilding(form.id, id);
+    try {
+      const { overview } = await work(id);
+      setDraft((current) => ({ ...current, world: { overview }, unreviewed: "", drawn: redrew(current.drawn, ...allPictures) }));
+      location.hash = "/new/overview";
+    } catch (failure) {
+      // It may still be going, and the player is told to reload.
+      if (failure instanceof Unreachable) return setError(failure.message);
       forgetBuilding();
-    });
+      // A cancel leaves the held world as it was. Any other failure, a world no longer held among them, leaves nothing to review.
+      if (!signal.aborted) set({ unreviewed: failure instanceof WorldUnreviewed ? builtFromOf(form) : "" });
+      throw failure;
+    }
+    forgetBuilding();
+  }
+  const build = (waiting: string, work: (id: string, signal: AbortSignal) => Promise<{ overview: string }>, id?: string) =>
+    run(waiting, (signal) => keptBuild(draft, signal, (build) => work(build, signal), id));
 
   // Once, as the page opens.
   useEffect(() => {
@@ -332,6 +358,11 @@ export function NewStory({ step }: { step?: string }) {
       )}
       {leaving && <LeaveWorld to={leaving} picturesOn={picturesOn} onClose={() => setLeaving(undefined)} />}
       {picking && <PickForMe onPick={fillForm} onClose={() => setPicking(false)} />}
+      {replacing && (
+        <ConfirmDialog title="Replace what's on this page?" confirm="Quick Start" onConfirm={startQuickly} onClose={() => setReplacing(false)}>
+          <p>Quick Start writes every box on this page again from your one line, so what's in them now is gone, with any pictures drawn from it.</p>
+        </ConfirmDialog>
+      )}
     </Sheet>
   );
 
@@ -610,8 +641,6 @@ export function NewStory({ step }: { step?: string }) {
     );
   }
 
-  const worldBoxes = [draft.worldBrief, draft.title, ...(draft.hookOn ? [draft.startingHook] : [])];
-
   return frame(
     0,
     <WorldForm
@@ -625,10 +654,11 @@ export function NewStory({ step }: { step?: string }) {
           step={1}
           of={steps.length}
           title="Your World and Characters"
-          help="Say what kind of story you want and who's in it. Fill in as much or as little as you like, and the Narrator invents the rest."
+          help="Start from one line, or set up as much as you like yourself."
           busy={!!busy}
         />
       }
+      quickStart={<QuickStartBox idea={draft.idea} onIdea={(idea) => set({ idea })} onStart={askQuickStart} />}
     />,
     null,
     <>
@@ -638,7 +668,7 @@ export function NewStory({ step }: { step?: string }) {
         title="Pick for me"
         aria-label="Pick for me"
         aria-haspopup="dialog"
-        disabled={!theme || [...worldBoxes, ...Object.values(draft.pc)].every((text) => text.trim())}
+        disabled={!theme || !hasBlanks(draft)}
         onClick={() => setPicking(true)}
       >
         {DecideIcon}

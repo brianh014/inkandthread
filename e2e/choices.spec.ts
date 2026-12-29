@@ -23,6 +23,17 @@ test("a new story opens with three Choices, and picking one sends it as the PC's
   await expect(choiceButtons(page)).toHaveCount(3);
 });
 
+test("on a short screen the Choices are in the story, and on a taller one under it", async ({ page }) => {
+  const inStory = page.getByRole("region", { name: "Story" }).getByRole("group", { name: "Choices" });
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openStory(page);
+  await expect(inStory).toBeVisible();
+
+  await page.setViewportSize({ width: 1366, height: 1000 });
+  await expect(inStory).toHaveCount(0);
+  await expect(choiceButtons(page)).toHaveCount(3);
+});
+
 test("the Choices button hides the Choices for typing, in every story, and shows them again without writing the reply again", async ({ page }) => {
   await openStory(page);
   const textbox = page.getByRole("textbox", { name: PC_INPUT });

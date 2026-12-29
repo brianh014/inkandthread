@@ -79,7 +79,7 @@ export const SettingsUpdate = z
     imageModel: z.string(),
     imageApiKey: z.string(),
     imagesEnabled: z.boolean(),
-    // Only pictures drawn this session open; a load or refresh shows every picture folded.
+    // Only pictures drawn this session open; a load or refresh shows every picture folded but the latest scene.
     openNewImages: z.boolean(),
     // On, a Narrator Message that had a Check shows a die with its difficulty, roll and result.
     showChecks: z.boolean(),

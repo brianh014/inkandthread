@@ -805,8 +805,9 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
         </p>
         <h3>Replies are slow, or cut off</h3>
         <p>
-          An AI on your own computer can take a minute a Turn. Raise <b>Longest reply, in tokens</b> if replies end early, or <b>in minutes</b> if a slow AI
-          times out. If a reply sometimes takes minutes and then fails, the AI may be stuck thinking: lower <b>Thinking</b> or <b>Longest thinking</b>.
+          An AI on your own computer can take a minute a Turn, so Ink & Thread gives it three times as long as an online one for the work around each reply.
+          Raise <b>Longest reply, in tokens</b> if replies end early, or <b>in minutes</b> if a slow AI times out. If a reply sometimes takes minutes and then
+          fails, the AI may be stuck thinking: lower <b>Thinking</b> or <b>Longest thinking</b>.
         </p>
         <h3>The Narrator forgot something</h3>
         <p>

@@ -28,7 +28,7 @@ import {
 } from "./prompt-assembler";
 import { readsPage } from "./pages-read";
 import { type Message, type Reply, type SaveStore, SharedHistory, StaleTurn } from "./save-store";
-import { modelName, type SettingsStore } from "./settings-store";
+import { modelName, patience, reviewerSettings, type SettingsStore } from "./settings-store";
 import type { NarratorTurn, UsageStore } from "./usage-store";
 import {
   alike,
@@ -1178,10 +1178,12 @@ export async function playTurn(
   mayCheck = true,
 ) {
   const times = { started: Date.now() };
-  // Before the world settles, as the player waits for both.
-  const sizing = replyWords(reviewProvider && { provider: reviewProvider, settings }, id, saves.messages(id), input, signal);
+  const size = () => replyWords(reviewProvider && { provider: reviewProvider, settings }, id, saves.messages(id), input, signal);
+  // Before the world settles, as the player waits for both. After it on a local server, as the two would share its one graphics card: in a
+  // 60-round play, 14 of 61 moves ran out of time beside World Moves On, which the Turn waits for anyway.
+  const sizing = patience(reviewerSettings(settings)) > 1 ? undefined : size();
   await settleJournal(saves, { textProvider, settings, images, reviewProvider }, id, signal, () => saves.latestState(id));
-  const words = await sizing;
+  const words = await (sizing ?? size());
   const basedOn = saves.latestMessageId(id);
   const state = saves.latestState(id);
   const messages = saves.messages(id);
@@ -1245,7 +1247,9 @@ export async function playTurn(
     // Lore and the folds beside the move, by the Scribe, as Upkeep is, so the next Turn waits on them all at most one MOVE_LIMIT, never one after the other.
     const mover = new AbortController();
     movers.set(id, mover);
-    const limit = AbortSignal.any([mover.signal, AbortSignal.timeout(MOVE_LIMIT.ms)]);
+    // As long as the slower of the two needs, as they share it.
+    const slower = Math.max(patience(settings), patience(reviewerSettings(settings)));
+    const limit = AbortSignal.any([mover.signal, AbortSignal.timeout(MOVE_LIMIT.ms * slower)]);
     // Settled both, as a move that threw let the next Turn start while the Lore was still being written, which then came too late.
     const move = Promise.allSettled([
       moveWorldOn(textProvider, settings, saves, id, limit, Object.values(state.threadsNow)),
@@ -1509,7 +1513,7 @@ export async function newChoices(
       // The latest only, as every press adds three and the prompt must stay lean; code checks against them all below.
       offered: offered.slice(-OFFERED_SENT),
     },
-    { throws: true, count: NEW_CHOICES_ASKED },
+    { throws: true, count: NEW_CHOICES_ASKED, slower: patience(reviewProvider ? reviewerSettings(settings) : settings) },
   ).catch((error) => {
     // Its own line, as the route's failure log alone read as a Turn that failed.
     if (!signal.aborted) log.warning("turn", "New Choices failed", { save: id, message: messageId, asked: before.asked + 1, ...errorFields(error) });
@@ -1788,31 +1792,40 @@ async function narrate(
       // As the Turn will save it, without one marked dead who speaks in this reply.
       const dead = stillDead(narration, narrated.next, state_operations);
       const knownDead = dead.filter((name) => narrated.next.pcKnown.npcs.includes(name));
+      const slower = upkeep ? patience(reviewerSettings(upkeep.settings)) : 1;
       const alone = () =>
         // The Scribe's, as the Choices see no secrets and are short, and a Narrator that can't think less, as Gemini 4 Neon,
         // thought about 900 tokens and 10 s on each at twice the Scribe's price.
-        writeChoices(upkeep?.provider ?? textProvider, narration, signal, previous, plainMessage({ role: "player", text: upkeep?.input ?? input }).text, {
-          about,
-          facts: narrated.next.pcKnown.facts,
-          looseEnds: narrated.next.looseEnds,
-          summary: narrated.next.summary,
-          // The last one, as State Upkeep writes this reply's beside the Choices, which read the reply itself.
-          recentSummary: narrated.next.recentSummary,
-          storyTime: narrated.next.storyTime,
-          moves: recentMoves,
-          settled: settledIn !== undefined && samePlace(settledIn, narrated.next.scene.location),
-          pc: {
-            name: pcName,
-            wearing: narrated.next.inventory.wearing,
-            carrying: narrated.next.inventory.carrying,
-            place: narrated.next.scene.location,
-            // Only those the PC knows by name, as a name the page never gave is a secret too.
-            present: narrated.next.scene.visibleCast.filter((name) => narrated.next.pcKnown.npcs.includes(name)),
-            // So a Choice dropped for asking something of one isn't written again. Only once someone has died, to keep the call lean.
-            ...(knownDead.length > 0 && { dead: knownDead }),
-            ...leftSent(narrated.next),
+        writeChoices(
+          upkeep?.provider ?? textProvider,
+          narration,
+          signal,
+          previous,
+          plainMessage({ role: "player", text: upkeep?.input ?? input }).text,
+          {
+            about,
+            facts: narrated.next.pcKnown.facts,
+            looseEnds: narrated.next.looseEnds,
+            summary: narrated.next.summary,
+            // The last one, as State Upkeep writes this reply's beside the Choices, which read the reply itself.
+            recentSummary: narrated.next.recentSummary,
+            storyTime: narrated.next.storyTime,
+            moves: recentMoves,
+            settled: settledIn !== undefined && samePlace(settledIn, narrated.next.scene.location),
+            pc: {
+              name: pcName,
+              wearing: narrated.next.inventory.wearing,
+              carrying: narrated.next.inventory.carrying,
+              place: narrated.next.scene.location,
+              // Only those the PC knows by name, as a name the page never gave is a secret too.
+              present: narrated.next.scene.visibleCast.filter((name) => narrated.next.pcKnown.npcs.includes(name)),
+              // So a Choice dropped for asking something of one isn't written again. Only once someone has died, to keep the call lean.
+              ...(knownDead.length > 0 && { dead: knownDead }),
+              ...leftSent(narrated.next),
+            },
           },
-        }).then((written) => {
+          { slower },
+        ).then((written) => {
           const storyInLog = upkeep?.settings.read().storyInLog ?? false;
           const alive = written && withoutLeftBehind(withoutTheDead(written, { ...narrated.next, dead }, storyInLog), narrated.next, narration, storyInLog);
           // Held to what the PC knows, as a Choice may still build on a word only the secrets hold.
@@ -1866,7 +1879,7 @@ async function narrate(
               const timer = setTimeout(() => {
                 lagging = true;
                 done(undefined);
-              }, UPKEEP_LIMIT.ms);
+              }, UPKEEP_LIMIT.ms * slower);
               keeping.then(done, failed).finally(() => clearTimeout(timer));
             }),
         ),

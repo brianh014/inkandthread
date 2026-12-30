@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { dirname, join } from "node:path";
+import { MOMENT_LIMIT } from "../src/moment";
 import { startServer } from "../src/rest-api";
 import { saveStore } from "../src/save-store";
 import { settingsStore } from "../src/settings-store";
@@ -19,7 +20,7 @@ import {
   turnThreadChanges,
 } from "../src/world-moves-on";
 import { threadPeople } from "../src/thread-people";
-import { ThinkingBudgetReached, ThoughtTooLong } from "../src/turn-engine";
+import { type TextProvider, ThinkingBudgetReached, ThoughtTooLong } from "../src/turn-engine";
 import { logOf, narration, scriptedDice, scriptedImages, scriptedTextProvider, tempFolder } from "./support";
 
 let folder: ReturnType<typeof tempFolder>;
@@ -38,6 +39,10 @@ afterEach(async () => {
 });
 
 function play(...replies: (string | Error | Promise<string>)[]) {
+  return playWith(undefined, ...replies);
+}
+
+function playWith(reviewProvider: TextProvider | undefined, ...replies: (string | Error | Promise<string>)[]) {
   const settings = settingsStore(join(dirname(savesDir), "settings.json"));
   settings.update({ textModel: "narrator/model" });
   const told = scriptedTextProvider(...replies);
@@ -45,6 +50,7 @@ function play(...replies: (string | Error | Promise<string>)[]) {
     savesDir,
     settings,
     textProvider: told.textProvider,
+    reviewProvider,
     imageAdapter: scriptedImages().imageAdapter,
     dice: scriptedDice(),
     nearMissMargin: 2,
@@ -219,6 +225,44 @@ test("a World Change sent while the world is moving on waits for the move, so it
 
   expect((await worldChange).ok).toBe(true);
   expect(told.prompts[2]!.map(({ content }) => content).join("\n")).toContain("hides the books on a barge");
+});
+
+test.each([
+  ["a hosted Scribe sizes the reply while the world moves on", "https://openrouter.ai/api/v1", 1],
+  ["a local Scribe sizes it after, as the two would share one graphics card", "http://127.0.0.1:8888/v1", 0],
+])("%s", async (_, textBaseUrl, beside) => {
+  const limit = MOMENT_LIMIT.ms;
+  let sized = 0;
+  let finish: (reply: string) => void = () => {};
+  const scribe: TextProvider = async (_prompt, { call }) => {
+    if (call !== "moment") return "{}";
+    sized++;
+    return '{"moment":"small"}';
+  };
+  settingsStore(join(folder.path, "settings.json")).update({ textBaseUrl });
+  const told = playWith(
+    scribe,
+    narration("Ash walks to the dock.", { op: "set_scene", location: "The dock", visible_cast: [] }, nextDay()),
+    new Promise<string>((resolve) => (finish = resolve)),
+    narration("Ash nods."),
+  );
+  const id = createSave();
+  await (await turn(id, "I walk to the dock.")).text();
+  while (told.prompts.length < 2) await Bun.sleep(1);
+
+  MOMENT_LIMIT.ms = 5_000;
+  try {
+    const next = turn(id, "I nod.");
+    await Bun.sleep(100);
+    expect(sized).toBe(beside);
+    finish(moved());
+    await (await next).text();
+  } finally {
+    MOMENT_LIMIT.ms = limit;
+  }
+
+  expect(sized).toBe(1);
+  expect(JSON.stringify(told.prompts[2])).toContain("This reply is 60 to 110 words long");
 });
 
 test("a Revert past the reply the world is moving on from stops the move, so the next Turn doesn't wait for it", async () => {

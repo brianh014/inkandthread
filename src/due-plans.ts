@@ -6,7 +6,7 @@ import { common } from "./known-choices";
 import { errorType, log } from "./logger";
 import { wholeWord } from "./lore-activation";
 import type { Prompt } from "./prompt-assembler";
-import { modelName, reviewerSettings, type TextSettings } from "./settings-store";
+import { modelName, patience, reviewerSettings, type TextSettings } from "./settings-store";
 import { clockOf, nameForms, type State } from "./state-applier";
 import { threadPeople } from "./thread-people";
 import { askForJson, type TextProvider } from "./turn-engine";
@@ -170,7 +170,7 @@ export async function planOnPage({ provider, settings }: { provider: TextProvide
     { role: "system", content: ON_PAGE_RULES },
     { role: "user", content: JSON.stringify({ deed: plan, page }) },
   ];
-  const limited = AbortSignal.any([signal, AbortSignal.timeout(ON_PAGE_LIMIT.ms)]);
+  const limited = AbortSignal.any([signal, AbortSignal.timeout(ON_PAGE_LIMIT.ms * patience(reviewerSettings(settings)))]);
   const asked = { call: "planShown", reviewer: true, thinkingOff: true, once: true };
   try {
     return (await askForJson(provider, prompt, z.object({ shown: z.boolean() }), "The Scribe refused to read the page.", limited, asked)).shown;

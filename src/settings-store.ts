@@ -273,6 +273,17 @@ export const reviewerSettings = (settings: TextSettings): TextSettings => ({
 /** Whether text calls run the player's command rather than reach a server. */
 export const usesCommand = ({ textCommand }: { textCommand: string[] }) => textCommand.length > 0;
 
+/**
+ * How many times a hosted model's time limits a call on this server gets: three on a local one, whose one graphics card shares its
+ * speed among the calls sent at once. A Qwen4 35B on an RTX 3080 sized a move in 2 s alone but ran past 5 s on 5 of 12 beside others.
+ * shortcut: http stands for a local server, as in the Text Provider, so one behind https gets the hosted limits; and one pace for
+ * every card, measure it from the server's own replies if a slower one still runs out.
+ */
+export const patience = (settings: TextSettings) => {
+  const all = settings.read();
+  return !usesCommand(all) && all.textBaseUrl.startsWith("http:") ? 3 : 1;
+};
+
 /** What a text call runs on, for logs and Usage: the command's program, or the chosen model. */
 export const modelName = (settings: { textCommand: string[]; textModel: string }) =>
   usesCommand(settings) ? basename(settings.textCommand[0]!) : settings.textModel;

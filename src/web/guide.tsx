@@ -229,7 +229,8 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
         <ul>
           <li>
             In <b>Settings → Text</b>, choose <b>Local / OpenAI server</b> and give the program's address: <code>http://localhost:11434/v1</code> for Ollama,{" "}
-            <code>http://localhost:1234/v1</code> for LM Studio.
+            <code>http://localhost:1234/v1</code> for LM Studio, <code>http://localhost:8888/v1</code> for Unsloth, which also needs an API key, or keyless
+            access turned on in its own settings.
           </li>
           <li>
             A 10 GB graphics card fits an AI of about 12B, with a context of 16,000 tokens (how much it can read at once). Set the context length in the program
@@ -598,10 +599,11 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             is used. A Scribe on another model has its own, <b>Use flex prices for the Scribe</b>.
           </li>
           <li>
-            <b>Thinking</b> (OpenRouter, NanoGPT and Google AI Studio): how long an AI that thinks before it writes may think. We recommend <b>Off</b>, the
-            default: in our tests thinking made the story slower and more expensive, and no better. An AI that can't turn it off is asked to think as little as
-            it can. The Scribe still thinks, at Low when this is Off, as it keeps the record worse without it. On High, some AIs think past{" "}
-            <b>Longest thinking</b>, and the reply is then stopped and asked again, which can fail every try: use Medium, or raise <b>Longest thinking</b>.
+            <b>Thinking</b>: how long an AI that thinks before it writes may think. We recommend <b>Off</b>, the default, or <b>Low</b>. Higher thinking takes
+            longer and can cost more, and the AIs we tried told no better a story for it, but yours may differ. An AI that can't turn it off is asked to think
+            as little as it can. The Scribe still thinks, at Low when this is Off, as it keeps the record worse without it. On High, some AIs think past{" "}
+            <b>Longest thinking</b>, and the reply is then stopped and asked again, which can fail every try: use Medium, or raise <b>Longest thinking</b>. Many
+            AIs on a local server only turn thinking on or off, so for them Low, Medium and High are all on.
           </li>
           <li>
             Each provider keeps its own key, model and settings, so switching back brings them back. Where a provider lists its models, choose{" "}

@@ -338,26 +338,23 @@ function Steps({ initial }: { initial: Settings }) {
               onChange={(textModel) => set({ textModel, textHost: textModel === draft.textModel ? draft.textHost : "" })}
             />
             {models?.length === 0 && <p className="muted">No models listed. Make sure the key or server is right, or type the model's name.</p>}
-            {!local && (
-              <>
-                <Picker
-                  label="Thinking"
-                  value={draft.textThinking}
-                  choices={[
-                    { value: "off", label: "Off" },
-                    { value: "default", label: "The model's own" },
-                    { value: "low", label: "Low" },
-                    { value: "medium", label: "Medium" },
-                    { value: "high", label: "High" },
-                  ]}
-                  onChange={(textThinking) => set({ textThinking })}
-                />
-                <p className="muted">
-                  How long a model that thinks before it writes may think. We recommend Off, which is quicker and cheaper and wrote as well in our tests; the
-                  Scribe still thinks. On High, some models think past their limit, and the reply is stopped and asked again, which can fail every try.
-                </p>
-              </>
-            )}
+            <Picker
+              label="Thinking"
+              value={draft.textThinking}
+              choices={[
+                { value: "off", label: "Off" },
+                { value: "default", label: "The model's own" },
+                { value: "low", label: "Low" },
+                { value: "medium", label: "Medium" },
+                { value: "high", label: "High" },
+              ]}
+              onChange={(textThinking) => set({ textThinking })}
+            />
+            <p className="muted">
+              How long a model that thinks before it writes may think. We recommend Off or Low. Higher thinking takes longer and can cost more, and the models
+              we tried told no better a story for it, but yours may differ. The Scribe still thinks at Off. On High, some models think past their limit, and the
+              reply is stopped and asked again, which can fail every try.
+            </p>
           </>
         )}
         <TestBox

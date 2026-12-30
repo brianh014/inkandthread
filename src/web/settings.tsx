@@ -1321,28 +1321,25 @@ function InstallSettings({
                   </p>
                 )}
                 {addressSaved && models?.length === 0 && <p className="muted">No models listed. Make sure the server is running, or type the model's name.</p>}
-                {!local && (
-                  <>
-                    <Picker
-                      label="Thinking"
-                      value={draft.textThinking}
-                      choices={[
-                        { value: "off", label: "Off" },
-                        { value: "default", label: "The model's own" },
-                        { value: "low", label: "Low" },
-                        { value: "medium", label: "Medium" },
-                        { value: "high", label: "High" },
-                      ]}
-                      onChange={(textThinking) => set({ textThinking })}
-                    />
-                    <p className="muted">
-                      How long a model that thinks before it writes may think. We recommend Off: in our tests thinking made the story slower and more expensive,
-                      and no better. The Scribe and State Upkeep still think, at Low when this is Off, as they keep the record worse without it. A model that
-                      doesn't take it is sent nothing. On High, some models think past Longest thinking, and the reply is then stopped and asked again, which
-                      can fail every try. Use Medium, or raise Longest thinking.
-                    </p>
-                  </>
-                )}
+                <Picker
+                  label="Thinking"
+                  value={draft.textThinking}
+                  choices={[
+                    { value: "off", label: "Off" },
+                    { value: "default", label: "The model's own" },
+                    { value: "low", label: "Low" },
+                    { value: "medium", label: "Medium" },
+                    { value: "high", label: "High" },
+                  ]}
+                  onChange={(textThinking) => set({ textThinking })}
+                />
+                <p className="muted">
+                  How long a model that thinks before it writes may think. We recommend Off or Low. Higher thinking takes longer and can cost more, and the
+                  models we tried told no better a story for it, but yours may differ. The Scribe and State Upkeep still think, at Low when this is Off, as they
+                  keep the record worse without it. A model that doesn't take it is sent nothing. On High, some models think past Longest thinking, and the
+                  reply is then stopped and asked again, which can fail every try. Use Medium, or raise Longest thinking.
+                  {local && " Many local models only turn thinking on or off, so for them Low, Medium and High are all on."}
+                </p>
                 {textChoice === "openrouter" && (
                   <>
                     <Picker

@@ -274,6 +274,40 @@ test("a server's error names what to check, and its detail stays on the server",
   expect(JSON.stringify(events)).not.toContain("PROVIDER-DETAIL");
 });
 
+const askLocal = (request: Partial<Parameters<ReturnType<typeof textProvider>>[1]> = {}, client = textProvider(settings)) =>
+  client([{ role: "user", content: "Hello" }], { signal: new AbortController().signal, onText: () => {}, ...request });
+const thinkingSent = () => provider.requests.map(({ body }) => [body.reasoning_effort, body.chat_template_kwargs]);
+
+test("a local server is sent the Thinking level, or that it's off, and nothing for the model's own", async () => {
+  playLocal([[delta("Aye.")], [delta("Aye.")], [delta("Aye.")]]);
+  for (const textThinking of ["medium", "off", "default"] as const) {
+    settings.update({ textThinking });
+    await askLocal();
+  }
+
+  expect(thinkingSent()).toEqual([
+    ["medium", { enable_thinking: true }],
+    ["none", { enable_thinking: false }],
+    [undefined, undefined],
+  ]);
+});
+
+test.each([400, 422])("a local server that refuses the Thinking level with a %d is sent none from then on, and keeps its schema", async (status) => {
+  playLocal([Response.json({ error: "unknown field" }, { status }), [delta("Aye.")], [delta("Aye.")]]);
+  settings.update({ textThinking: "low" });
+  const client = textProvider(settings);
+
+  expect(await askLocal({ schema: { type: "object" } }, client)).toBe("Aye.");
+  await askLocal({ schema: { type: "object" } }, client);
+
+  expect(thinkingSent()).toEqual([
+    ["low", { enable_thinking: true }],
+    [undefined, undefined],
+    [undefined, undefined],
+  ]);
+  expect(provider.requests.every(({ body }) => body.response_format)).toBe(true);
+});
+
 test("Settings can list the saved server's models", async () => {
   playLocal([], { models: { data: [{ id: "qwen-local" }, { id: "llama-local" }] } });
 

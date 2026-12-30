@@ -453,29 +453,32 @@ test.each([
 
 test("a model whose listing claims schema support but rejects the schema still plays, without schema mode", async () => {
   const rejected = () => Response.json({ error: { code: 400, message: "Invalid schema" } }, { status: 400 });
-  // Rejected again without the ask for usage, as it's the schema the server won't take.
-  play([rejected(), rejected(), narrated("Rain."), narrated("Wind.")], schemaModel);
+  // Rejected again without the thinking level, then the ask for usage, as it's the schema the server won't take.
+  play([rejected(), rejected(), rejected(), narrated("Rain."), narrated("Wind.")], schemaModel);
   const id = await app.createSave();
 
   const response = await app.post(`/saves/${id}/turns`, { input: "I wait." });
   await app.post(`/saves/${id}/turns`, { input: "I wait more." });
 
   expect(response.status).toBe(201);
-  expect(provider.requests.map(({ body }) => !!body.response_format)).toEqual([true, true, false, false]);
+  expect(provider.requests.map(({ body }) => !!body.response_format)).toEqual([true, true, true, false, false]);
   // Only the schema is given up for good.
-  expect(provider.requests.map(({ body }) => !!body.stream_options)).toEqual([true, false, false, true]);
+  expect(provider.requests.map(({ body }) => !!body.stream_options)).toEqual([true, true, false, false, true]);
+  expect(provider.requests.map(({ body }) => !!body.reasoning_effort)).toEqual([true, false, false, false, true]);
 });
 
 test("a server that refuses the ask for usage still plays, and isn't asked again", async () => {
   const refused = () => Response.json({ error: { code: 400, message: "Unknown field stream_options" } }, { status: 400 });
-  play([refused(), narrated("Rain."), narrated("Wind.")]);
+  // Refused again without the thinking level, which is tried first.
+  play([refused(), refused(), narrated("Rain."), narrated("Wind.")]);
   const id = await app.createSave();
 
   const response = await app.post(`/saves/${id}/turns`, { input: "I wait." });
   await app.post(`/saves/${id}/turns`, { input: "I wait more." });
 
   expect(response.status).toBe(201);
-  expect(provider.requests.map(({ body }) => !!body.stream_options)).toEqual([true, false, false]);
+  expect(provider.requests.map(({ body }) => !!body.stream_options)).toEqual([true, true, false, false]);
+  expect(provider.requests.map(({ body }) => !!body.reasoning_effort)).toEqual([true, false, false, true]);
 });
 
 test("an answer without OpenRouter's model list is not remembered, so schema mode is tried again", async () => {
@@ -1804,6 +1807,35 @@ test("the Settings text test says when the server can't be reached", async () =>
 
   expect(response.status).toBe(502);
   expect((await body(response)).error).toContain("can't be reached");
+});
+
+test.each([
+  ["an address missing its /v1", "", "", Response.json({ detail: "Not Found" }, { status: 404 }), /most end in \/v1 \(it said "Not Found"\)\.$/],
+  [
+    "a model it doesn't have",
+    "/v1",
+    "",
+    Response.json({ error: { message: "No such model." } }, { status: 404 }),
+    /the text model .* \(it said "No such model"\)\.$/,
+  ],
+  ["a key it needs", "/v1", "", Response.json({ error: "Not authenticated" }, { status: 401 }), /wants an API key.* \(it said "Not authenticated"\)\.$/],
+  [
+    "a key it won't take",
+    "/v1",
+    "sk-wrong",
+    Response.json({ detail: "Bad key sk-wrong" }, { status: 401 }),
+    /wouldn't take the API key.* \(it said "Bad key \[key\]"\)\.$/,
+  ],
+])("the Settings text test says when the fault is %s, in the server's own words too", async (_, path, textApiKey, answer, expected) => {
+  play([]);
+  const server = Bun.serve({ port: 0, fetch: (req) => (req.method === "POST" ? answer.clone() : new Response(null, { status: 404 })) });
+  settingsStore(join(folder.path, "settings.json")).update({ textBaseUrl: `${server.url.origin}${path}`, textApiKey, textModel: "fake/model" });
+
+  const response = await textTest("Say hello");
+  await server.stop(true);
+
+  expect(response.status).toBe(502);
+  expect((await body(response)).error).toMatch(expected);
 });
 
 const broken = ['data: {"choices":[{"delta":{"content":"The ti\n\n'];

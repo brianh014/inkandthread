@@ -22,6 +22,9 @@ const STOPPED = "The Text Provider stopped responding, so make sure it isn't stu
 const TOO_LONG = "The Narrator's reply ran far too long and was stopped, so nothing was saved";
 const THOUGHT_TOO_LONG = "The AI thought for too long without writing and was stopped, so nothing was saved";
 const REJECTED = "The Text Provider returned an error, so look over its address, the text model and any API key in Settings";
+const NO_KEY = "The Text Provider wants an API key, so add one in Settings";
+const BAD_KEY = "The Text Provider wouldn't take the API key, so check it in Settings";
+const WRONG_ADDRESS = "The Text Provider has nothing at that address, so check it in Settings, as most end in /v1";
 // The key, payment, access or model, which no wait mends; other 4xx, such as a prompt past the model's context, are one call's.
 const SETTINGS_STATUSES = [401, 402, 403, 404];
 const REPEATS_PROMPT = "[it repeats the prompt]";
@@ -248,7 +251,7 @@ export function textProvider(
 
   /**
    * Whether a model's provider says it thinks, from OpenRouter's, NanoGPT's or Google's listing. Any other server, such as a
-   * local one, is never sent a Thinking level, as the setting isn't shown for it. NanoGPT and Google are asked once, as a
+   * local one, doesn't say, so it's sent the level until it refuses one. NanoGPT and Google are asked once, as a
    * failed lookup would otherwise delay every call: without an answer, no level is sent until the app restarts. OpenRouter's
    * comes with the schema lookup, which asks again on the next call, and `listed` says this call already asked.
    */
@@ -273,7 +276,7 @@ export function textProvider(
     } else if (isNanoGpt(url)) {
       const models = (await list(`${url}/models?detailed=true`, CapabilityList, headers, signal, listMs))?.data;
       takes = models && !!models.find(({ id }) => id === model)?.capabilities.reasoning;
-    } else return false;
+    } else return true;
     if (takes === undefined) log.warning("text", "Thinking level not sent", { model, reason: "the provider's model list didn't answer" });
     thinks.set(key, takes ?? false);
     return takes ?? false;
@@ -323,6 +326,7 @@ export function textProvider(
     const lowered = lessThinking || (thinkingOff && thinkingMs && !thinkingBudget) ? lowerThinking(level, lessThinking) : level;
     let textThinking = LEVELS.includes(lowered) ? LEVELS[Math.max(LEVELS.indexOf(lowered), lowestTaken.get(modelKey) ?? 0)]! : lowered;
     const openRouter = url.includes("openrouter.ai");
+    const unlisted = !openRouter && !isGoogle(url) && !isNanoGpt(url);
     // shortcut: https stands for a hosted API, as local servers run on http; a self-hosted server behind https that loads models
     // slowly gets the hosted limit too, give it a setting if a player hits that.
     const quiet = url.startsWith("https:") ? hostedSilenceMs : silenceMs;
@@ -351,7 +355,10 @@ export function textProvider(
       // The HTTP status only, so an error mid-stream (status 200) is the provider's own, which passes, as is a 400 for one prompt.
       if (!SETTINGS_STATUSES.includes(status)) return new TextProviderFailed(REJECTED);
       const said = error?.message && redacted(error.message);
-      return new SettingsFault(REJECTED, said && said !== REPEATS_PROMPT ? said : "");
+      // An address with its version was at least typed whole, so there a 404 is more likely the model.
+      const unversioned = status === 404 && !/\/v\d/.test(url);
+      const message = status === 401 ? (textApiKey ? BAD_KEY : NO_KEY) : unversioned ? WRONG_ADDRESS : REJECTED;
+      return new SettingsFault(message, said && said !== REPEATS_PROMPT ? said : "");
     };
 
     // For the Server Log, so it holds how the reply went and none of its text.
@@ -422,7 +429,10 @@ export function textProvider(
           ...(withThinking &&
             (isGoogle(url)
               ? { reasoning_effort: off ? "none" : textThinking }
-              : { reasoning: off ? { enabled: false } : budget ? { max_tokens: budget } : { effort: textThinking } })),
+              : unlisted
+                ? // Ollama and Unsloth read the first. llama.cpp and vLLM hand the second to the model's chat template, which knows only on and off.
+                  { reasoning_effort: off ? "none" : textThinking, chat_template_kwargs: { enable_thinking: !off } }
+                : { reasoning: off ? { enabled: false } : budget ? { max_tokens: budget } : { effort: textThinking } })),
           ...(useSchema && { response_format: { type: "json_schema", json_schema: { name: "narrator_response", strict: true, schema } } }),
           ...(flex && { service_tier: "flex" }),
           // OpenRouter only: a strict server such as OpenAI refuses a field it does not know.
@@ -455,7 +465,19 @@ export function textProvider(
       }
       if (flex) seen.flex = true;
       // Tried first, as a host or model that won't take the level would otherwise be read below as refusing the schema, which then goes for good.
-      const refused = () => response.status === 400 || response.status === 404;
+      // Not from an unlisted server, handled just below, where a 404 is the address or the model.
+      const refused = () => !unlisted && (response.status === 400 || response.status === 404);
+      // shortcut: a server that takes only one of the two fields is sent neither; send them apart if one turns up.
+      if (withThinking && unlisted && (response.status === 400 || response.status === 422)) {
+        const { status } = response;
+        await response.body?.cancel();
+        withThinking = offable = false;
+        response = await send(useSchema, askUsage);
+        if (response.ok) {
+          log.warning("text", "Thinking level refused", { ...named, model: textModel, thinking: off ? "off" : textThinking, status });
+          thinks.set(modelKey, false);
+        }
+      }
       // A model that must think refuses thinking off, so it's sent its level instead, and never asked for none again.
       if (withThinking && off && refused()) {
         await response.body?.cancel();
@@ -513,8 +535,10 @@ export function textProvider(
       seen.status = response.status;
       if (!response.ok || !response.body) {
         // Google AI Studio sends its error body wrapped in an array.
-        const { error } = ([await response.json().catch(() => ({}))].flat()[0] ?? {}) as Chunk;
-        throw failure(error, response.status);
+        const { error, detail } = ([await response.json().catch(() => ({}))].flat()[0] ?? {}) as { error?: ProviderError | string; detail?: string };
+        // Some local servers give their reason as plain text, under either name.
+        const reason = error ?? detail;
+        throw failure(typeof reason === "string" ? { message: reason } : reason, response.status);
       }
 
       // Some servers ignore `stream` and send the whole reply as one JSON body.

@@ -8,7 +8,7 @@ import { defaultLogLevel, errorFields, errorType, log, setLogLevel } from "./log
 import { estimateTokens } from "./lore-activation";
 import { commandSeenFrom, modelName, OnlineImageProvider, reviewerSettings, type SettingsChange, SettingsUpdate } from "./settings-store";
 import { textHosts, textModels } from "./text-provider";
-import { ContentRefused, TextProviderFailed } from "./turn-engine";
+import { ContentRefused, SettingsFault, TextProviderFailed } from "./turn-engine";
 import { GOOGLE_URL, NANOGPT_URL, OPENROUTER_URL, storyName, UNREADABLE_SAVE } from "./web/api";
 
 // Only the online providers have a list. ComfyUI's models come from /settings/comfy-models.
@@ -308,7 +308,8 @@ export function settingsRoutes({ options, images, saves, scribe }: ServerContext
           else log.error("text", "The text test failed", errorFields(error));
           if (error instanceof ContentRefused) return Response.json({ error: "The model refused this prompt." }, { status: 422 });
           const message = error instanceof TextProviderFailed ? error.message : "The Text Provider request failed";
-          return Response.json({ error: message }, { status: 502 });
+          const said = error instanceof SettingsFault && error.said ? ` (it said "${error.said.replace(/\.$/, "")}")` : "";
+          return Response.json({ error: `${message}${said}.` }, { status: 502 });
         }
       },
     },

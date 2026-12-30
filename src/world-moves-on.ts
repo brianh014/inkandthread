@@ -6,7 +6,7 @@ import { olderLooseEnds } from "./loose-ends-check";
 import { activateLore, wholeWord } from "./lore-activation";
 import { type Prompt, SUMMARY_EVERY, TURN_LORE_TOKENS, withClock } from "./prompt-assembler";
 import type { SaveStore } from "./save-store";
-import type { SettingsStore } from "./settings-store";
+import { patience, type SettingsStore } from "./settings-store";
 import {
   clockOf,
   closestThread,
@@ -344,6 +344,7 @@ export async function moveWorldOn(
   nowsBefore?: string[],
 ) {
   const basedOn = saves.latestMessageId(id);
+  const slower = patience(settings);
   const state = saves.latestState(id);
   const { plotThreads, threadsNow, threadsPlan, threadsQuestion, threadsDue } = state;
   const clock = clockOf(state.storyTime);
@@ -800,8 +801,8 @@ export async function moveWorldOn(
     // Past half the limit a re-ask that thinks won't fit, as two finished at 117 and 119 seconds of 120, and two more at 85 and 101
     // were cut off. One for nows goes without thinking, so it fits in less, as a model that took 77 s a move was never asked one.
     const elapsed = Date.now() - started;
-    const late = elapsed > MOVE_LIMIT.ms / 2;
-    const lateForNows = elapsed > MOVE_LIMIT.ms - NOWS_REASK.ms;
+    const late = elapsed > (MOVE_LIMIT.ms * slower) / 2;
+    const lateForNows = elapsed > (MOVE_LIMIT.ms - NOWS_REASK.ms) * slower;
     const forParts = !partsAsked && !late && partsMissing(kept) > 0;
     if (!partsAsked && partsMissing(kept) > 0) {
       partsAsked = true;
@@ -1065,7 +1066,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     const reply = await askForJson(textProvider, prompt, Reply, "The Narrator refused to move the world on.", signal, {
       call: "moveWorld",
       thinkingScale: MOVE_THINKING,
-      thinkingMs: MOVE_THINKING_MS,
+      thinkingMs: MOVE_THINKING_MS * slower,
       onOverthought: () => (overthought = true),
       onOverBudget: () => (overthought = true),
       // Only the re-ask for nows, which takes no more than its faulted threads, never one for parts, which takes the whole move.

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { errorType, log } from "./logger";
 import { isContinueInput, OPENING_INPUT, type Prompt, plainMessage } from "./prompt-assembler";
 import type { Message } from "./save-store";
-import { modelName, reviewerSettings, type TextSettings } from "./settings-store";
+import { modelName, patience, reviewerSettings, type TextSettings } from "./settings-store";
 import { askForJson, type TextProvider } from "./turn-engine";
 
 const WORDS = { small: "60 to 110", middle: "130 to 190", big: "200 to 260" };
@@ -35,7 +35,7 @@ export async function replyWords(
     { role: "system", content: RULES },
     { role: "user", content: JSON.stringify({ before: before.map(({ role, text }) => ({ [role === "player" ? "player" : "page"]: text })), move: input }) },
   ];
-  const limited = AbortSignal.any([signal, AbortSignal.timeout(MOMENT_LIMIT.ms)]);
+  const limited = AbortSignal.any([signal, AbortSignal.timeout(MOMENT_LIMIT.ms * patience(reviewerSettings(scribe.settings)))]);
   const started = Date.now();
   try {
     const shape = z.object({ moment: z.enum(["small", "middle", "big"]) });

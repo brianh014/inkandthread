@@ -304,8 +304,9 @@ export async function writeChoices(
   /**
    * For New Choices: a failure throws, as their player should hear why, and `count` are asked for, so one dropped as a repeat of
    * those offered or for a secret's word still leaves three, as two asks in a row lost one each and gave the player none.
+   * `slower` is the provider's patience(), which lengthens the limits.
    */
-  { throws = false, count = 3 } = {},
+  { throws = false, count = 3, slower = 1 } = {},
 ) {
   const Reply = z
     .object({
@@ -346,7 +347,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
     },
   ];
   // One limit for both asks, so waiting out a busy provider never holds the Turn past it.
-  const limit = AbortSignal.any([signal, AbortSignal.timeout(UPKEEP_LIMIT.ms)]);
+  const limit = AbortSignal.any([signal, AbortSignal.timeout(UPKEEP_LIMIT.ms * slower)]);
   const ask = () =>
     askForJson(
       provider,
@@ -364,7 +365,7 @@ Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(Reply))
         thinkingOff: true,
         lessThinking: 1,
         thinkingBudget: CHOICES_THINKING,
-        thinkingMs: CHOICES_THINKING_MS,
+        thinkingMs: CHOICES_THINKING_MS * slower,
         firstByteMs: CHOICES_FIRST_BYTE_MS,
       },
     );

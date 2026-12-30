@@ -4,7 +4,7 @@ import { countWords } from "./limits";
 import { notShownGoing, takenBack } from "./known-choices";
 import { errorType, log } from "./logger";
 import { daysToGo, knowsOfPresent, npcsWithLooks, plainMessage, presentOf, type Prompt, withClock } from "./prompt-assembler";
-import { modelName, reviewerSettings, type TextSettings } from "./settings-store";
+import { modelName, patience, reviewerSettings, type TextSettings } from "./settings-store";
 import { findNamed, sameItem, type State, StateOperation, StoryTimeMove } from "./state-applier";
 import { lowerThinking } from "./text-provider";
 import { askForJson, isJunk, jsonSchemaOf, StoppedOnPurpose, type TextProvider, withoutThinking } from "./turn-engine";
@@ -145,7 +145,6 @@ export const UPKEEP_LIMIT = { ms: 25_000, most: 120_000 };
 // UPKEEP_LIMIT.most from its first token, which leaves a hurried second try its time: at a third of 25 s, 112 tries of one model in
 // real play were cut at about 10 s, while the 154 that finished took 16 s at most.
 const UPKEEP_THINKING = 1_000;
-const upkeepThinkingMs = () => UPKEEP_LIMIT.most / 3;
 
 /** Why an Upkeep still running once its Turn was saved is stopped, as its reply is then the past, or gone. */
 export const MOVED_ON = "the story moved on";
@@ -307,7 +306,8 @@ export async function upkeepOperations(
     },
   ];
   const started = Date.now();
-  const limited = AbortSignal.any([signal, AbortSignal.timeout(UPKEEP_LIMIT.most)]);
+  const most = UPKEEP_LIMIT.most * patience(reviewerSettings(settings));
+  const limited = AbortSignal.any([signal, AbortSignal.timeout(most)]);
   const key = upkeepKey(settings);
   // Counted as the call starts, so Upkeeps of other Saves at once and the bench's startUpkeepThinking see it.
   const count = overthinkingUpkeep.get(key) ?? 0;
@@ -347,7 +347,7 @@ export async function upkeepOperations(
         call: "upkeep",
         lessThinking: slowReviewer.steps,
         thinkingBudget: UPKEEP_THINKING,
-        thinkingMs: upkeepThinkingMs(),
+        thinkingMs: most / 3,
         thinkingOff: unthinking,
         ...(unthinking && { firstByteMs: UNTHINKING_FIRST_BYTE_MS }),
         onOverBudget: overthought,
@@ -431,7 +431,7 @@ export async function upkeepOperations(
     // Too slow for this player's pace, so after three in a row Upkeep is hurried rather than never done.
     if (signal.reason === MOVED_ON) overthought();
     if (signal.aborted) throw error;
-    log.warning("turn", "State Upkeep skipped", { model, ...(limited.aborted ? { type: "time limit", ms: UPKEEP_LIMIT.most } : errorType(error)) });
+    log.warning("turn", "State Upkeep skipped", { model, ...(limited.aborted ? { type: "time limit", ms: most } : errorType(error)) });
     if (limited.aborted) reviewTimedOut("State Upkeep", settings);
     if (limited.aborted && unthinking && overthinkingUpkeep.delete(key)) log.info("turn", "Upkeep thinking asked again", { model });
     return undefined;

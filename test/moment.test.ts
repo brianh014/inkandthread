@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
-import { MOMENT_LIMIT } from "../src/moment";
+import { MOMENT_LIMIT, replyWords } from "../src/moment";
 import { CONTINUE } from "../src/prompt-assembler";
 import { saveStore } from "../src/save-store";
-import { settingsStore } from "../src/settings-store";
+import { patience, reviewerSettings, settingsStore } from "../src/settings-store";
 import type { TextProvider } from "../src/turn-engine";
 import { logOf, narration, scriptedTextProvider, startApp, tempFolder } from "./support";
 
@@ -46,4 +46,35 @@ test.each([
     MOMENT_LIMIT.ms = limit;
     await app.stop();
   }
+});
+
+test.each([
+  ["https://openrouter.ai/api/v1", undefined],
+  ["http://127.0.0.1:8888/v1", "60 to 110"],
+])("a Scribe at %s that answers past the hosted limit is waited for only on a local server", async (textBaseUrl, words) => {
+  const limit = MOMENT_LIMIT.ms;
+  MOMENT_LIMIT.ms = 200;
+  const settings = settingsStore(join(tempFolder().path, "settings.json"));
+  settings.update({ textBaseUrl, textModel: "narrator/model" });
+  const provider: TextProvider = (_, { signal }) =>
+    new Promise((done, reject) => {
+      setTimeout(() => done('{"moment":"small"}'), 350);
+      signal.addEventListener("abort", () => reject(signal.reason));
+    });
+
+  try {
+    expect(await replyWords({ provider, settings }, "a-save", [], "I nod.", new AbortController().signal)).toBe(words);
+  } finally {
+    MOMENT_LIMIT.ms = limit;
+  }
+});
+
+test("the longer limits go by each AI's own server, and a command keeps the usual ones", () => {
+  const settings = settingsStore(join(tempFolder().path, "settings.json"));
+  settings.update({ textBaseUrl: "http://192.168.1.5:8888/v1", textModel: "local" });
+  expect([patience(settings), patience(reviewerSettings(settings))]).toEqual([3, 3]);
+  settings.update({ reviewOtherModel: true, reviewModel: "a/scribe", reviewSameProvider: false, reviewBaseUrl: "https://openrouter.ai/api/v1" });
+  expect([patience(settings), patience(reviewerSettings(settings))]).toEqual([3, 1]);
+  settings.update({ textCommand: ["claude", "-p"] });
+  expect(patience(settings)).toBe(1);
 });

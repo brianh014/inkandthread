@@ -3,13 +3,14 @@ import { countWords } from "./limits";
 import { errorType, log } from "./logger";
 import { HOOK_REPLIES, narratorReplies, OPENING_INPUT, plainMessage, type Prompt, SUMMARY_EVERY } from "./prompt-assembler";
 import type { Message, SaveStore } from "./save-store";
-import { modelName, reviewerSettings, type TextSettings } from "./settings-store";
+import { modelName, patience, reviewerSettings, type TextSettings } from "./settings-store";
 import { memoriesSent, type State } from "./state-applier";
 import { slowReviewer } from "./state-upkeep";
 import { askForJson, jsonSchemaOf, type TextProvider, TurnFailed } from "./turn-engine";
 import { readable } from "./web/chat-style";
 
 const SUMMARY_LIMIT_MS = 60_000;
+const limitMs = (settings: TextSettings) => SUMMARY_LIMIT_MS * patience(reviewerSettings(settings));
 const SUMMARY_THINKING = 1_000;
 
 const Reply = z.object({ summary: z.string().trim().min(1) });
@@ -92,7 +93,7 @@ export async function nextSummary(
         call: "summary",
         lessThinking: slowReviewer.steps,
         thinkingBudget: SUMMARY_THINKING,
-        thinkingMs: SUMMARY_LIMIT_MS / 3,
+        thinkingMs: limitMs(settings) / 3,
         reviewer,
       });
     const { summary } = await write(provider, true).catch((error: unknown) => {
@@ -109,7 +110,7 @@ export async function nextSummary(
     }
     return { summary, replies: covered, last, log: { model, replies: covered - from, ...words, hook: !!hook, ms: Date.now() - started } };
   } catch (error) {
-    log.warning("turn", "Summary missed", { model, ...(signal.aborted ? { type: "time limit", ms: SUMMARY_LIMIT_MS } : errorType(error)) });
+    log.warning("turn", "Summary missed", { model, ...(signal.aborted ? { type: "time limit", ms: limitMs(settings) } : errorType(error)) });
     return null;
   }
 }
@@ -136,7 +137,7 @@ export async function keepSummary(scribe: Scribe, saves: SaveStore, id: string) 
     const then = before ? saves.snapshot(id, before.id).pcKnown.facts : [];
     const known = { ...state, pcKnown: { ...state.pcKnown, facts: state.pcKnown.facts.filter((fact) => then.includes(fact)) } };
     const { pc, startingHook } = saves.read(id);
-    const written = await nextSummary(scribe, pc.name, known, messages, AbortSignal.timeout(SUMMARY_LIMIT_MS), own, startingHook);
+    const written = await nextSummary(scribe, pc.name, known, messages, AbortSignal.timeout(limitMs(scribe.settings)), own, startingHook);
     if (!written) return;
     const now = saves.messages(id);
     const told = messages.filter((message) => message.id <= written.last);

@@ -604,36 +604,30 @@ const distinct = <T>(items: ArrayLike<T>, count: number) => {
   return [...drawn];
 };
 
-/** A secret Spark for a thread World Moves On adds mid-story, which gets none of the world's own (ticket 176). */
-export const drawSecretSpark = () => pick(SPARKS.secret);
+/** Secret Sparks offered for a thread World Moves On adds mid-story, which gets none of the world's own (ticket 176). */
+export const drawSecretSparks = () => distinct(SPARKS.secret, OFFERED);
 
 type SparkKind = keyof typeof SPARKS | "nameLetters";
 export type Sparks = Partial<Record<SparkKind, string>>;
 
-const drawOne = (kind: SparkKind) => (kind === "nameLetters" ? distinct(NAME_LETTERS, 5).join(", ") : pick(SPARKS[kind]));
+/** How many of a Spark are offered to a story the player has begun to tell, to use the one that fits: one alone was built in whether it did or not. */
+const OFFERED = 5;
 
-/** The words of the player's own setup from which their world is particular enough without a drawn pressure or constraint. */
-const SET_UP_WORDS = 40;
-
-/**
- * The Sparks a world build draws. Not a pressure or constraint once the player's setup says what the story is about, as models build
- * in every Spark they are handed, and those two reshape the world around a story the player had already set.
- */
-export function worldSparks({ worldBrief, startingHook, authorsNotes = "", basedOn, ownPlots, characters = [] }: WorldChoices): SparkKind[] {
-  // Every other Spark is a plot of the Narrator's own.
-  if (ownPlots) return ["nameLetters"];
-  const setup = [worldBrief, startingHook, authorsNotes, ...characters.map(({ description }) => description)].join(" ");
-  if (setup.split(/\s+/).filter(Boolean).length >= SET_UP_WORDS) return ["secret", "nameLetters"];
-  // Nor a constraint with a work the player named, whose own rules and history are its constraints: one rewrote how its world works.
-  return basedOn ? ["pressure", "secret", "nameLetters"] : ["pressure", "constraint", "secret", "nameLetters"];
-}
+/** The Sparks a world build is offered: a secret for the people it's given, and none with Own Plots, as it would be a plot of the Narrator's own. */
+export const worldSparks = ({ ownPlots }: WorldChoices): SparkKind[] => (ownPlots ? ["nameLetters"] : ["secret", "nameLetters"]);
 
 /** A Spark of each kind asked for, logged with `about`, such as the world's id, so a world can be traced to what it was built from. */
 export function drawSparks(about: Record<string, string | boolean>, kinds: SparkKind[]): Sparks {
-  const sparks = Object.fromEntries(kinds.map((kind) => [kind, drawOne(kind)]));
+  // Only a form with nothing written yet, where the story centres on a place drawn for it, has no story for a Spark to fit.
+  const draw = (kind: keyof typeof SPARKS) => (kinds.includes("place") ? pick(SPARKS[kind]) : distinct(SPARKS[kind], OFFERED).join(" | "));
+  const sparks = Object.fromEntries(kinds.map((kind) => [kind, kind === "nameLetters" ? distinct(NAME_LETTERS, 5).join(", ") : draw(kind)]));
   log.info("world", "Sparks drawn", { ...about, ...sparks });
   return sparks;
 }
+
+/** For what the Narrator writes around the player's own words. */
+const FROM_THEIRS =
+  "The story is the one the player's words describe: everything you add grows from their people and situation and makes more of it, never a crisis, past or mystery from outside it.";
 
 const SPARK_WORDS: Record<SparkKind, string> = {
   pressure: "a pressure on the world now:",
@@ -654,7 +648,7 @@ const sparksLine = (sparks: Sparks) =>
     .join("; ")}. ${
     sparks.place
       ? "Build the world from them, but the theme and what the player wrote come first: bend each Spark to them, and leave out any they rule out."
-      : "Bend each to fit the people and situation the player's choices give, leaving one out where it contradicts them or could only be a story about someone else."
+      : "Where several are offered, split by |, use only the one that fits the player's story best, as something that could happen to its own people where they are, in its own terms. Use none where each would bring in a story of another kind."
   }`;
 
 /** The player's choices a world is built from, as the Narrator is sent them. */
@@ -725,8 +719,7 @@ const boxAsked = (field: WorldField | keyof PcDraft) =>
   `${field} is ${ABOUT[field]}${WORD_LIMITS[field] ? `, in at most ${WORD_LIMITS[field]} words` : ""}${field === "inventory" ? ", about four to eight items that suit the world and their background" : ""}.`;
 
 const QuickStartReply = z.object({
-  // First, as the rest follows from them.
-  theme: text.max(300),
+  // First, as the rest follows from it.
   basedOn: z.string().trim().max(200),
   title: boxReply("title"),
   worldBrief: boxReply("worldBrief"),
@@ -739,25 +732,34 @@ const QuickStartReply = z.object({
 });
 export type QuickStart = z.infer<typeof QuickStartReply>;
 
-/** Quick Start: every box of the form, written from the player's one line on the story they want. Like `pickForMe`, it holds no secrets. */
-export async function quickStart(context: Context, idea: string, signal: AbortSignal): Promise<QuickStart> {
+/**
+ * Quick Start: every box of the form below it, written from the player's one line on the story they want and what they picked above it.
+ * Like `pickForMe`, it holds no secrets.
+ */
+export async function quickStart(
+  context: Context,
+  { idea, theme, tone, basedOn }: { idea: string; theme: string; tone: string; basedOn: string },
+  signal: AbortSignal,
+): Promise<QuickStart> {
   const words = countWords(idea);
-  // None once the idea says what the story is about, as worldSparks has it.
-  const sparks = words < SET_UP_WORDS ? drawSparks({ call: "quickStart" }, ["region", "place", "pressure", "constraint"]) : {};
+  // Not a region, place or constraint, which reshape the world around a story the player has already set.
+  const sparks = drawSparks({ call: "quickStart" }, ["pressure", "nameLetters"]);
   const prompt: Prompt = [
     {
       role: "system",
       content: `You are the Narrator of a story, setting up its world and PC from the player's idea. ${CHOICES_ARE_DATA}
-idea is the player's own words for the story they want to play. Keep everything it says, with whomever it calls I, me or you as the PC, and invent the rest, fresh and specific. ${OWN_PART} Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(QuickStartReply))}
-theme is the kind of story: its genre in one to three words, a colon, and what such a story holds, in one sentence. basedOn is the existing book, show, film or game the idea sets the story in, whose canon you then keep to, or empty when it names none. ${[...WORLD_FIELDS, ...PC_FIELDS].map(boxAsked).join(" ")} characters are the people besides the PC whom the idea names or asks for, each with who they are in a sentence or two, or none.
-${Object.keys(sparks).length ? `${sparksLine(sparks)}\n` : ""}${modelInstructions(context)}`,
+idea is the player's own words for the story they want to play. Keep everything it says, with whomever it calls I, me or you as the PC, and invent the rest, fresh and specific, fitting the theme${tone ? " and tone" : ""} they picked. ${FROM_THEIRS}${basedOn ? BASED_ON_BOXES : ""} ${OWN_PART} Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(QuickStartReply))}
+${basedOn ? "Give basedOn as the player wrote it." : "basedOn is the existing book, show, film or game the idea sets the story in, whose canon you then keep to, or empty when it names none."} ${[...WORLD_FIELDS, ...PC_FIELDS].map(boxAsked).join(" ")} characters are the people besides the PC whom the idea names or asks for, each with who they are in a sentence or two, or none.
+${sparksLine(sparks)}
+${modelInstructions(context)}`,
     },
-    playerChoices({ idea }),
+    playerChoices({ theme, ...written({ tone, basedOn }), idea }),
   ];
   const reply = await askForJson(context.textProvider, prompt, QuickStartReply, REFUSAL, signal, { call: "quickStart" });
+  if (basedOn) reply.basedOn = basedOn;
   // The PC given again as one of them would become a second person of that name.
   reply.characters = reply.characters.filter((character) => character.name.toLowerCase() !== reply.name.toLowerCase());
-  log.info("world", "Quick Start written", { ideaWords: words, basedOn: reply.basedOn !== "", characters: reply.characters.length });
+  log.info("world", "Quick Start written", { ideaWords: words, tone: tone !== "", basedOn: reply.basedOn !== "", characters: reply.characters.length });
   return reply;
 }
 
@@ -767,31 +769,43 @@ ${Object.keys(sparks).length ? `${sparksLine(sparks)}\n` : ""}${modelInstruction
  */
 export async function pickForMe(
   context: Context,
-  { theme, pc, basedOn = "", ...world }: { theme: string; pc?: PcDraft; basedOn?: string } & Partial<Record<WorldField, string>>,
+  {
+    theme,
+    pc,
+    basedOn = "",
+    characters = [],
+    ...world
+  }: { theme: string; pc?: PcDraft; basedOn?: string; characters?: Character[] } & Partial<Record<WorldField, string>>,
   signal: AbortSignal,
 ) {
   const empty = [...WORLD_FIELDS.filter((field) => world[field] === ""), ...PC_FIELDS.filter((field) => pc?.[field] === "")];
   const reply = z.object(Object.fromEntries(empty.map((field) => [field, boxReply(field)])));
+  /** Whether the player has written anything of the story itself, past a name or looks. */
+  const told = [basedOn, pc?.background, ...WORLD_FIELDS.map((field) => world[field])].some(Boolean) || characters.length > 0;
   // Only the kinds its empty boxes can hold, and never the secret, as these boxes are the player's to read.
-  const kinds: SparkKind[] = [
-    // Nor where and when, with a named work, whose canon says those.
-    ...(world.worldBrief === "" && !basedOn && ERA_OPEN.includes(theme.split(":")[0]!) ? (["era"] as const) : []),
-    ...(world.worldBrief === "" && !basedOn ? (["region", "place"] as const) : []),
-    ...(world.worldBrief === "" || world.startingHook === "" ? (["pressure", ...(basedOn ? [] : ["constraint"])] as SparkKind[]) : []),
-    // Not with a region, whose own sound of names the letters would fight.
-    ...(pc?.name === "" && world.worldBrief !== "" ? (["nameLetters"] as const) : []),
-  ];
+  const kinds: SparkKind[] = told
+    ? [
+        ...(world.worldBrief === "" || world.startingHook === "" ? (["pressure"] as const) : []),
+        ...(pc?.name === "" || world.worldBrief === "" ? (["nameLetters"] as const) : []),
+      ]
+    : // Not the letters, which a region's own sound of names would fight.
+      [...(ERA_OPEN.includes(theme.split(":")[0]!) ? (["era"] as const) : []), "region", "place", "pressure", "constraint"];
   const sparks = kinds.length ? drawSparks({ call: "pickForMe" }, kinds) : {};
   const prompt: Prompt = [
     {
       role: "system",
       content: `You are the Narrator of a story, helping a player set up its world and their PC. ${CHOICES_ARE_DATA}
-Write what's missing, fresh and specific, fitting the theme and agreeing with everything the player already wrote.${basedOn ? BASED_ON_BOXES : ""} ${OWN_PART} Reply only with JSON matching this schema, which holds only the empty fields: ${JSON.stringify(jsonSchemaOf(reply))}
+Write what's missing, fresh and specific, fitting the theme and agreeing with everything the player already wrote.${told ? ` ${FROM_THEIRS}` : ""}${basedOn ? BASED_ON_BOXES : ""} ${OWN_PART} Reply only with JSON matching this schema, which holds only the empty fields: ${JSON.stringify(jsonSchemaOf(reply))}
 ${empty.map(boxAsked).join(" ")}
 ${Object.keys(sparks).length ? `${sparksLine(sparks)}\n` : ""}${modelInstructions(context)}`,
     },
     // Only the boxes that hold something, as empty ones came back empty, all seven twice in a row.
-    playerChoices({ theme, ...written({ ...world, basedOn }), ...(pc && { pc: written(pc.background === "" ? withoutLooks(pc) : pc) }) }),
+    playerChoices({
+      theme,
+      ...written({ ...world, basedOn }),
+      ...(characters.length && { important_characters: characters }),
+      ...(pc && { pc: written(pc.background === "" ? withoutLooks(pc) : pc) }),
+    }),
   ];
   const picked = await askForJson(context.textProvider, prompt, reply, REFUSAL, signal, { call: "pickForMe" });
   log.info("world", "Empty boxes written", { fields: empty });

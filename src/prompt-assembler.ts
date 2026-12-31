@@ -14,6 +14,7 @@ import {
 } from "./state-applier";
 import type { PromptStyle } from "./graph-builder";
 import { SCENE_PEOPLE } from "./limits";
+import type { Moment } from "./moment";
 import { z } from "zod";
 
 export type Prompt = { role: "system" | "user" | "assistant"; content: string }[];
@@ -84,13 +85,13 @@ const WAITS = `Let a conversation or quiet moment run as long as the player keep
 const DUE_WAITS = "Bring on what's due only once the player moves toward it, waits for it or lets the moment end. ";
 // Without those two on the one Turn a plan brings someone to the PC, as replies kept to them and left the arrival out (ticket 301).
 const pace = (arrives: boolean, words?: string) =>
-  `Write only the next moment, then stop for the player where the PC has something to choose or answer. Carry a routine step the player gave, such as opening, reading or searching, through to what it turns up. ${words ? `This reply is ${words} words long in all,` : `Apart from the story's opening, a reply is usually 80 to 180 words and never over ${REPLY_WORDS},`} with a few spoken lines, no one's more than three. End where the PC would next act, holding at most one thing for them to answer, with nothing after it. Move the PC's body only as the player said. Hours pass for the PC only when the player says so, as a move to wait, rest, travel, leave or be done does: then skip in this reply to what the PC waits for, or whatever cuts it short first, and set the time it took. ${arrives ? "" : WAITS}What others mean to do whether the PC is ready or not, such as an attack, a search or a pursuit, still comes once the story time reaches it. Let people talk as they would, answer what was said and bring up things of their own. ${arrives ? "" : DUE_WAITS}In close action, such as a fight or sex, write one step and stop. When the PC first sees someone, show how they look, from looks_in_view below.`;
+  `Write only the next moment, then stop for the player where the PC has something to choose or answer. Carry a routine step the player gave, such as opening, reading or searching, through to what it turns up. ${words ? `This reply is ${words} words long in all,` : `Apart from the story's opening, a reply is usually 80 to 180 words and never over ${REPLY_WORDS},`} with a few spoken lines where people are talking, no one's more than three, and none where the moment is a quiet one. End where the PC would next act, holding at most one thing for them to answer, with nothing after it. Move the PC's body only as the player said. Hours pass for the PC only when the player says so, as a move to wait, rest, travel, leave or be done does: then skip in this reply to what the PC waits for, or whatever cuts it short first, and set the time it took. ${arrives ? "" : WAITS}What others mean to do whether the PC is ready or not, such as an attack, a search or a pursuit, still comes once the story time reaches it. Let people talk as they would, answer what was said and bring up things of their own. ${arrives ? "" : DUE_WAITS}In close action, such as a fight or sex, write one step and stop. When the PC first sees someone, show how they look, from looks_in_view below.`;
 
 // Fixed, so in the cached start: they sat last only for the cache, while the pace rules and "Right now" stay last as play showed they must (ticket 148).
-const END_RULES = `The player alone decides what the PC says, chooses and does. Narrate the action they gave and how the world answers it, telling what the PC says in the narration's own words, never as a spoken line, and adding no decision, words or change of plan for the PC, though what the PC senses and how their body answers belong in. What the player says the PC thinks stays unspoken. Never repeat the player's words back, in the narration or in anyone's answer. If their words assume something that isn't so or the PC was never shown, the PC still says or does it, and what the PC sees, hears or is told in this reply makes clear what is true, keeping every secret.
+const END_RULES = `The player alone decides what the PC says, chooses and does. Narrate the action they gave and how the world answers what others there could notice of it, telling what the PC says in the narration's own words, never as a spoken line, and adding no decision, words or change of plan for the PC, though what the PC senses and how their body answers belong in. What the player says the PC thinks stays unspoken. Never repeat the player's words back, in the narration or in anyone's answer. If their words assume something that isn't so or the PC was never shown, the PC still says or does it, and what the PC sees, hears or is told in this reply makes clear what is true, keeping every secret.
 People act, talk, want things and make plans unasked, but while one matter waits on the PC no one brings up another. Their goals and limits are their own: they feel what the PC does to them as they truly would, and correct, refuse, stop or confront a PC who is wrong or goes too far, only as strongly as what is at stake for them warrants. Those against the PC work ably, by guile as readily as force. People stay true to what they have said, intend and feel, and let rest what the PC has answered, refused, put off or ended, until something new gives them reason.
 Invent new people, places, events and details freely, never against the Lore Entries and the state. Anything the PC did, said or was told earlier that anyone refers to must be in the Messages, Scene Memories, summary or known facts.
-People know only what they have seen, heard or been told themselves, so they can't act on the PC's private thoughts or anything out of their sight and hearing. npcKnows holds what those it names have learned or lived through, and they act on it; of a hidden Plot Thread they know only the part npcKnows gives them. Record what play shows someone learning, or living through that will shape how they act, with npc_learns in one short sentence unless npcKnows holds it, and a death with npc_dies. What the PC shared or kept secret reaches others only when play shows it passed on, and people keep a secret, even one the PC shares, until something said or done in play gives them real reason to tell it.
+People know only what they have seen, heard or been told themselves, so nothing they say or do answers the PC's private thoughts or anything out of their sight and hearing. npcKnows holds what those it names have learned or lived through, and they act on it; of a hidden Plot Thread they know only the part npcKnows gives them. Record what play shows someone learning, or living through that will shape how they act, with npc_learns in one short sentence unless npcKnows holds it, and a death with npc_dies. What the PC shared or kept secret reaches others only when play shows it passed on, and people keep a secret, even one the PC shares, until something said or done in play gives them real reason to tell it.
 Anything left unfinished, such as an action, a question or a person waiting, stays in play even if the player doesn't mention it.
 Write natural, grounded prose: the concrete thing over the abstract, told in order with strong verbs. Give each scene something new to notice, vary how replies open and end, and don't reuse the images, gestures or lines of earlier replies. End on what a person in the scene does, says or now faces, seldom a question. Show a feeling and leave it unexplained. Say what is so, never against something nobody supposed ("not X but Y"). Give each person their own voice. Never use em-dashes.`;
 
@@ -617,7 +618,7 @@ export function assembleTurn({
   duePlan,
   comingDoer,
   pageRead = false,
-  replyWords,
+  moment,
   memoryTimes = {},
   input,
   responseSchema,
@@ -638,8 +639,8 @@ export function assembleTurn({
   directions?: string[];
   /** Made since the last reply, or before the reply being replaced. */
   journalEdits?: WorldEdit[];
-  /** The words this reply runs to, such as "60 to 110", when its moment was sized. The usual length without it. */
-  replyWords?: string;
+  /** The words this reply runs to, such as "90 to 140", and whether nobody could notice the move, when the Scribe read it. The usual length and rules without it. */
+  moment?: Moment;
   /** The hidden plan whose hour this reply reaches while the PC is near. */
   duePlan?: string;
   /** Who that plan brings to the PC from elsewhere, if anyone. */
@@ -795,7 +796,7 @@ Give each person in how_they_speak below the voice their earlier lines there sho
           : ""
       }
 The older replies above are shortened, so fill in every field of the schema. When anyone's clothing or looks change in this response, such as clothes coming off or going on, give update_npc with that NPC's whole appearance now, as pictures are painted from them, and what goes back on is what came off, as looks_before keeps it.${fillStoryTime(currentState.storyTime, messages)}${journalNote(journalEdits)}
-${pace(!!comingDoer, replyWords)}${
+${pace(!!comingDoer, moment?.words)}${
   duePlan
     ? `
 Happening now, unseen by the PC so far: ${JSON.stringify(duePlan)} ${
@@ -808,6 +809,11 @@ Happening now, unseen by the PC so far: ${JSON.stringify(duePlan)} ${
   pageRead
     ? `
 The PC reads or hears read something written in this response. Give its words on a line of their own under what it is, as [Note on the door]: “its words”, the lines that matter most if it is long and the same words if it was read before, as far as the PC can make them out.`
+    : ""
+}${
+  moment?.unnoticed
+    ? `
+Nobody but the PC could notice this move, so nobody answers it, asks about it or remarks on the PC being quiet. The people there go on as they were: in the middle of a talk they keep talking, to each other or to the PC, and in a quiet moment they stay with what they are doing and no one need speak. The response may end with nothing for the PC to answer.`
     : ""
 }${
   directions.length > 0

@@ -31,7 +31,8 @@
 //                                kept in bench/live, graded apart, and never in the table or charts
 //   bun bench build --idea <file> --out <world file> [--yes]   builds a bench world as a player would: the idea file is a world
 //                                file with no opening, whose save holds only the boxes the player wrote (theme, a theme's name,
-//                                and any of title, worldBrief, basedOn, ownPlots, startingHook, tone, artStyle, pc); Pick for me writes the rest
+//                                and any of title, worldBrief, basedOn, ownPlots, startingHook, tone, artStyle, pc); Pick for me writes the rest, or
+//                                quickStart, one line, writes them all in its place,
 //                                and the real Narrator builds the world, which is written to --out to play with --world
 //   bun bench do <folder> <tool> [arg]   plays one action of it, and prints only what a player would see
 //   bun bench grade <folder> [--by <model> --scores <scores.json>]   notes its scores by the rubric in its counts.json; with no
@@ -1298,6 +1299,8 @@ const Idea = World.omit({ save: true, opening: true }).extend({
     artStyle: z.string().optional(),
     // The PC's boxes the player wrote, such as only a name; Pick for me writes the rest.
     pc: z.object({ name: z.string(), background: z.string(), physicalTraits: z.string(), inventory: z.string() }).partial().optional(),
+    // Quick Start's one line, which writes the form in place of Pick for me; only the theme, tone and basedOn go with it.
+    quickStart: z.string().optional(),
     // Important Characters added after Pick for me, each written by Enhance from an empty row.
     characters: z.number().int().min(0).max(10).optional(),
   }),

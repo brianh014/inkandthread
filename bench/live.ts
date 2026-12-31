@@ -62,6 +62,8 @@ export type GivenBoxes = {
   tone?: string;
   artStyle?: string;
   pc?: Partial<PcDraft>;
+  /** Quick Start's one line, with only the theme, tone and basedOn beside it. */
+  quickStart?: string;
   /** How many Important Characters to add after Pick for me, each an empty row filled by Enhance, as a player would. */
   characters?: number;
 };
@@ -80,6 +82,14 @@ export async function randomStory(url: URL, themeName = pickOne(Object.keys(THEM
     if (!response.ok) throw new Error(`${path} answered ${response.status}: ${await response.text()}`);
     return (await response.json()) as Record<string, string>;
   };
+  const { quickStart: idea } = given;
+  if (idea) {
+    const tone = toneText(toneName, "");
+    const form = await post("/worlds/quick-start", { idea, theme, tone, basedOn: given.basedOn ?? "" });
+    const { name, background, physicalTraits, ...world } = form;
+    const built = await post("/worlds", { ...world, theme, tone, artStyle, pc: { name, background, physicalTraits } });
+    return (await post(`/worlds/${built.id}/begin`, { artStyle })).id!;
+  }
   const boxes = { title: "", worldBrief: "", startingHook: "", basedOn: "", ...given };
   const givenPc = { ...blank.pc, ...given.pc };
   const picked = await post("/worlds/pick", {

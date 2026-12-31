@@ -262,7 +262,7 @@ test.each([
   }
 
   expect(sized).toBe(1);
-  expect(JSON.stringify(told.prompts[2])).toContain("This reply is 60 to 110 words long");
+  expect(JSON.stringify(told.prompts[2])).toContain("This reply is 90 to 140 words long");
 });
 
 test("a Revert past the reply the world is moving on from stops the move, so the next Turn doesn't wait for it", async () => {
@@ -304,17 +304,17 @@ test("a move reads the Lore Entries the story names too, not only its threads', 
   expect(told.prompts[1]!.at(-1)!.content).toContain("Gulls nest");
 });
 
-test("a move is handed a secret Spark for any thread it adds, as world creation is, and logs it only when one was added", async () => {
+test("a move is offered secret Sparks for any thread it adds, as world creation is, and logs them only when one was added", async () => {
   const told = play(narration("Ash climbs the dome.", nextDay()), moved(), narration("Ash looks out."));
   const id = createSave([], undefined, [THIEF, "A smuggler pays the harbour watch.", "The mayor's seal is forged."]);
   const log = await logOf(async () => {
     expect((await turn(id, "I climb to the dome.")).ok).toBe(true);
     expect((await turn(id, "I look out.")).ok).toBe(true);
   }, "info");
-  expect(JSON.parse(told.prompts[1]!.at(-1)!.content).new_thread_spark).toEqual(expect.any(String));
-  expect(told.prompts[1]![0]!.content).toContain("its truth built on new_thread_spark");
+  expect(JSON.parse(told.prompts[1]!.at(-1)!.content).new_thread_sparks).toEqual(Array(5).fill(expect.any(String)));
+  expect(told.prompts[1]![0]!.content).toContain("the one of new_thread_sparks that fits them best, or on none where none does");
   expect(log).toContain("World moved on");
-  expect(log).not.toContain('"spark":');
+  expect(log).not.toContain('"sparks":');
 });
 
 test("a move names threads by label, a pasted truth still finds its thread, and a now of none of its thread's people is counted", async () => {
@@ -355,11 +355,11 @@ test("a move names threads by label, a pasted truth still finds its thread, and 
   expect(log).toContain('"a change misquotes a thread":1');
 });
 
-test("a move is handed no Spark with more than three threads open, as a thread added then is refused", async () => {
+test("a move is offered no Spark with more than three threads open, as a thread added then is refused", async () => {
   const told = play(narration("Ash climbs the dome.", nextDay()), moved(), narration("Ash looks out."));
   const id = createSave([], undefined, [THIEF, "A smuggler pays the harbour watch.", "The mayor's seal is forged.", "A tide gauge was moved."]);
   for (const input of ["I climb to the dome.", "I look out."]) expect((await turn(id, input)).ok).toBe(true);
-  expect(JSON.parse(told.prompts[1]!.at(-1)!.content)).not.toHaveProperty("new_thread_spark");
+  expect(JSON.parse(told.prompts[1]!.at(-1)!.content)).not.toHaveProperty("new_thread_sparks");
 });
 
 test("a move is told which of each thread's people are with the PC, so it never puts them elsewhere", async () => {

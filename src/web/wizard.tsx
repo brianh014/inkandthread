@@ -158,7 +158,10 @@ export function NewStory({ step }: { step?: string }) {
   async function withBlanksWritten(form: Draft, signal: AbortSignal): Promise<Draft> {
     if (!hasBlanks(form)) return form;
     const { title, worldBrief, startingHook, pc } = form;
-    const boxes = { title, worldBrief, basedOn: form.basedOn.trim(), ...(form.hookOn && { startingHook }), pc };
+    const characters = form.characters
+      .map(({ name, description }) => ({ name, description }))
+      .filter((each) => Object.values(each).some((text) => text.trim()));
+    const boxes = { title, worldBrief, basedOn: form.basedOn.trim(), ...(form.hookOn && { startingHook }), pc, characters };
     const picked = Object.entries(await pickForMe(themeToSend(form), boxes, signal));
     const isPc = ([field]: [string, unknown]) => field in blank.pc;
     return { ...form, ...Object.fromEntries(picked.filter((box) => !isPc(box))), pc: { ...pc, ...Object.fromEntries(picked.filter(isPc)) } };
@@ -199,15 +202,20 @@ export function NewStory({ step }: { step?: string }) {
       });
   }
 
-  /** Quick Start: the whole form written from the player's one line, then its world. */
+  /** Quick Start: the form written from the player's one line and what they picked above it, then its world. */
   function startQuickly() {
     run(BUILDING, async (signal) => {
-      const form = draftFromIdea(draft, await quickStart(draft.idea, signal));
+      const form = draftFromIdea(
+        draft,
+        await quickStart({ idea: draft.idea, theme: themeForNarrator, tone: worldChoices.tone, basedOn: worldChoices.basedOn }, signal),
+      );
       setDraft(form);
       await buildFrom(form, signal);
     });
   }
   function askQuickStart() {
+    const problem = formProblem();
+    if (problem) return setError(problem);
     if (!draft.idea.trim()) return setError("Say what story you want to play first. A few words will do.");
     if (isFilledIn(draft)) return setReplacing(true);
     startQuickly();
@@ -360,7 +368,7 @@ export function NewStory({ step }: { step?: string }) {
       {picking && <PickForMe onPick={fillForm} onClose={() => setPicking(false)} />}
       {replacing && (
         <ConfirmDialog title="Replace what's on this page?" confirm="Quick Start" onConfirm={startQuickly} onClose={() => setReplacing(false)}>
-          <p>Quick Start writes every box on this page again from your one line, so what's in them now is gone, with any pictures drawn from it.</p>
+          <p>Quick Start writes every box below it again from your one line, so what's in them now is gone, with any pictures drawn from it.</p>
         </ConfirmDialog>
       )}
     </Sheet>
@@ -654,7 +662,7 @@ export function NewStory({ step }: { step?: string }) {
           step={1}
           of={steps.length}
           title="Your World and Characters"
-          help="Start from one line, or set up as much as you like yourself."
+          help="Pick the kind of story, then start from one line or set up as much as you like yourself."
           busy={!!busy}
         />
       }

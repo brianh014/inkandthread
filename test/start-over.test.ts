@@ -15,10 +15,13 @@ const setup = (fields: Partial<Parameters<typeof draftFrom>[0]> = {}): Parameter
   ...fields,
 });
 
-test("Quick Start fills a fresh form, with the theme picked where the Narrator named one of ours, and keeps only the idea and art style", () => {
+test("Quick Start fills a fresh form, and keeps only the idea, the picks above it and the art style", () => {
   const before = {
     ...structuredClone(blank),
     idea: "A diver's debt",
+    theme: OWN_THEME,
+    ownTheme: "Salvage",
+    tone: "Wry",
     id: "old",
     artStyle: "Ink",
     authorsNotes: "Old",
@@ -26,8 +29,7 @@ test("Quick Start fills a fresh form, with the theme picked where the Narrator n
     nudges: { cover: "darker" },
   };
   const written = {
-    theme: "noir: Crooked harbours.",
-    basedOn: "",
+    basedOn: "Middle-earth",
     title: "Tides",
     worldBrief: "A drowned city",
     startingHook: "The tide is late.",
@@ -41,7 +43,10 @@ test("Quick Start fills a fresh form, with the theme picked where the Narrator n
   const draft = draftFromIdea(before, written);
 
   expect(draft).toMatchObject({
-    theme: "Noir",
+    theme: OWN_THEME,
+    ownTheme: "Salvage",
+    tone: "Wry",
+    basedOn: "Middle-earth",
     idea: "A diver's debt",
     artStyle: "Ink",
     authorsNotes: "",
@@ -56,13 +61,10 @@ test("Quick Start fills a fresh form, with the theme picked where the Narrator n
   expect(hasBlanks(draft)).toBe(false);
   expect(isFilledIn(draft)).toBe(true);
   expect(isFilledIn(blank)).toBe(false);
-  expect(isFilledIn({ ...blank, tone: "Wry" })).toBe(true);
+  // Quick Start keeps these, so they need no asking.
+  expect(isFilledIn({ ...blank, theme: "Noir", tone: "Wry", basedOn: "Middle-earth" })).toBe(false);
   // A style of their own left blank can't draw the world's pictures.
   expect(draftFromIdea({ ...before, artStyle: OWN_ART_STYLE }, written).artStyle).toBe(blank.artStyle);
-  expect(draftFromIdea(before, { ...written, theme: "Salvage: Wrecks and debts." })).toMatchObject({
-    theme: OWN_THEME,
-    ownTheme: "Salvage: Wrecks and debts.",
-  });
 });
 
 test("a built-in theme comes back as itself, and anything else as the player's own", () => {

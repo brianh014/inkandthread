@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
-import { MOMENT_LIMIT, replyWords } from "../src/moment";
+import { MOMENT_LIMIT, momentOf } from "../src/moment";
 import { CONTINUE } from "../src/prompt-assembler";
 import { saveStore } from "../src/save-store";
 import { patience, reviewerSettings, settingsStore } from "../src/settings-store";
@@ -11,8 +11,14 @@ const folder = tempFolder();
 const USUAL = "a reply is usually 80 to 180 words";
 
 test.each([
-  ["a small moment asks for a short reply", "I nod.", '{"moment":"small"}', "This reply is 60 to 110 words long in all,"],
-  ["a big moment asks for a long reply", "I open the sealed door.", '{"moment":"big"}', "This reply is 200 to 260 words long in all,"],
+  ["a small moment asks for a short reply", "I nod.", '{"moment":"small"}', "This reply is 90 to 140 words long in all,"],
+  ["a big moment asks for a long reply", "I open the sealed door.", '{"moment":"big"}', "This reply is 220 to 300 words long in all,"],
+  [
+    "a move nobody could notice is told to go unanswered",
+    "I wonder if he knows.",
+    '{"moment":"small","unnoticed":true}',
+    "This reply is 90 to 140 words long in all,",
+  ],
   ["an answer that is none of the three leaves the usual length", "I nod.", '{"moment":"huge"}', USUAL],
   ["an answer that comes too late leaves the usual length", "I nod.", "late", USUAL],
   ["a Continue is not sized", CONTINUE, "never asked", USUAL],
@@ -39,6 +45,7 @@ test.each([
     expect(sent).toContain(told);
     if (told !== USUAL) expect(sent).not.toContain(USUAL);
     expect(asked).toEqual(input === CONTINUE ? [] : [JSON.stringify({ before: [], move: input })]);
+    expect(sent.includes("Nobody but the PC could notice this move")).toBe(answer.includes('"unnoticed":true'));
     if (told !== USUAL) expect(log).toContain("Moment sized");
     // What the player wrote stays out of the log.
     expect(log).not.toContain("sealed door");
@@ -50,8 +57,8 @@ test.each([
 
 test.each([
   ["https://openrouter.ai/api/v1", undefined],
-  ["http://127.0.0.1:8888/v1", "60 to 110"],
-])("a Scribe at %s that answers past the hosted limit is waited for only on a local server", async (textBaseUrl, words) => {
+  ["http://127.0.0.1:8888/v1", { words: "90 to 140", unnoticed: false }],
+])("a Scribe at %s that answers past the hosted limit is waited for only on a local server", async (textBaseUrl, moment) => {
   const limit = MOMENT_LIMIT.ms;
   MOMENT_LIMIT.ms = 200;
   const settings = settingsStore(join(tempFolder().path, "settings.json"));
@@ -63,7 +70,7 @@ test.each([
     });
 
   try {
-    expect(await replyWords({ provider, settings }, "a-save", [], "I nod.", new AbortController().signal)).toBe(words);
+    expect(await momentOf({ provider, settings }, "a-save", [], "I nod.", new AbortController().signal)).toEqual(moment);
   } finally {
     MOMENT_LIMIT.ms = limit;
   }

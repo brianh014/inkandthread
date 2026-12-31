@@ -85,7 +85,7 @@ A second AI call that checks a new world, or a World Change before it is applied
 _Avoid_: Critic, judge, validator
 
 **Scribe**:
-The AI that keeps the story's record and reviews the world: the length of each reply, from the kind of moment the player's move makes, State Upkeep after every reply, the summary every fifth, the Review of a new world and of each World Change, and, at each pause when the world moves on, new Lore, the folding of What an NPC Knows and the closing of settled Loose Ends and dropping of outdated known facts. It is the Narrator's model unless the player chooses another in Settings. The stored settings keep their old `review` names.
+The AI that keeps the story's record and reviews the world: the length of each reply, from the kind of moment the player's move makes, and whether anyone could have noticed that move, State Upkeep after every reply, the summary every fifth, the Review of a new world and of each World Change, and, at each pause when the world moves on, new Lore, the folding of What an NPC Knows and the closing of settled Loose Ends and dropping of outdated known facts. It is the Narrator's model unless the player chooses another in Settings. The stored settings keep their old `review` names.
 _Avoid_: Reviewer, Review model, Lore Keeper (Lore is the World Bible's)
 
 **State Upkeep**:
@@ -131,11 +131,11 @@ The mood and voice the Narrator tells the story in, such as wry or grim, picked 
 _Avoid_: Mood, style (the Art Style and Chat style), intensity
 
 **Quick Start**:
-A whole new Story from one line: the player says on the New Story form what they want to play, and the Narrator writes every box of the form from it, Important Characters it names among them, and then builds the world. The player reads that world and Begins it as any other, or goes back to change the boxes.
+A whole new Story from one line: under the theme, the work it is based on and the Tone on the New Story form, the player says what they want to play, and the Narrator writes every box below from the line and those picks, Important Characters it names among them, and then builds the world. The picks stay as the player made them; only a based-on left empty is filled, when the line names a work. The player reads that world and Begins it as any other, or goes back to change the boxes.
 _Avoid_: Setup (the first run's pages), instant start
 
 **Sparks**:
-Starting points drawn at random in code each time a world is built, Regenerated or written by Pick for me or Quick Start: a pressure on the world, a constraint it lives under, a secret (never for those two, whose boxes the player reads) and the first letters of invented names of people and places; and for a World Brief Pick for me writes from nothing, a real region whose land, livelihoods and sound of names it takes after, the kind of place the story centres on, and, for a theme that doesn't say, when it is set. The Narrator builds them in where the player's choices leave room, so the same idea doesn't build the same world. A world whose setup the player has written out draws no pressure or constraint, only the secret, for a Plot Thread among the people they gave. World Moves On is handed a secret one too, for any thread it adds mid-story. Unseen, with no setting.
+Starting points drawn at random in code each time a world is built, Regenerated or written by Pick for me or Quick Start: a pressure on the world (for the boxes), a secret (for the world build only, as the player reads the boxes) and the first letters of invented names of people and places; and for a form with nothing of the story written yet, a constraint the world lives under, a real region whose land, livelihoods and sound of names it takes after, the kind of place the story centres on, and, for a theme that doesn't say, when it is set. They are there for invention, but must fit the story the player described: once they have written anything of it, several of each are offered, and the Narrator uses only the one that suits it, or none. With nothing written yet, one of each is given to build from, so the same theme doesn't build the same world. World Moves On is offered secret ones the same way, for any thread it adds mid-story. Unseen, with no setting.
 _Avoid_: Seeds (the image seed and the bench's Seeded Choices)
 
 **Important Characters**:

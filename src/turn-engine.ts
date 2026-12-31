@@ -4,7 +4,7 @@ import { type ImagePipeline, movedScene, passingLooks, portraitsDue, restyledBy,
 import { promptStyle } from "./graph-builder";
 import { withArtStyleFor } from "./web/art-styles";
 import { errorFields, errorType, log } from "./logger";
-import { replyWords } from "./moment";
+import { type Moment, momentOf } from "./moment";
 import {
   assembleTurn,
   chapterTitlePrompt,
@@ -524,9 +524,11 @@ const ResponseShape = z.object({
     ),
 });
 // For the Choices, written apart from the reply in a call that sees no secret, and beside their field, as a rule mid-prompt gets ignored.
-// None only gets ready, as 36% of the Choices on 288 pages arranged who stands where or put the deed off (ticket 308).
+// None only gets ready, as 36% of the Choices on 288 pages arranged who stands where or put the deed off (ticket 308), but one may
+// stay in the moment: with none allowed to, 44% of a player's Choices were questions, while about one in five of the moves they made
+// carried on, watched or kept a thought.
 export const CHOICES_RULE =
-  "exactly three things the PC might say or do next, each one first-person sentence of at most 25 words naming the deed or what is asked, not repeating the details of what the PC knows, built only on what the replies show has happened and the PC knows, naming no event, place or thing they don't show, and never stating as fact a name, amount, cause or link the PC was never given, which the PC may ask about or guess at instead, fitting what they now hold, wear and have just done, never one offering again a deed the PC has finished, though one that failed may be tried a different way, nor an ask someone refused, stopped or put off unless something new gives reason to ask again, and each taking a clearly different approach, each of them changing where things stand or asking what the PC doesn't know, never only watching, waiting, sending word, putting off or getting ready for a deed the PC could do now, and at least one of them moving the story on toward what comes next that the PC knows of, such as setting out, acting on a plan, facing what waits, letting the hours pass until what the PC expects, or taking up what someone offers or the PC wants. Never hint at risk, difficulty, dice or a Check";
+  "exactly three things the PC might say, do or think next, each one first-person sentence of at most 25 words naming the deed, thought or what is asked, not repeating the details of what the PC knows, built only on what the replies show has happened and the PC knows, naming no event, place or thing they don't show, and never stating as fact a name, amount, cause or link the PC was never given, which the PC may ask about or guess at instead, fitting what they now hold, wear and have just done, never one offering again a deed the PC has finished, though one that failed may be tried a different way, nor an ask someone refused, stopped or put off unless something new gives reason to ask again, and each taking a clearly different approach: at most one only asks a question; one, unless the moment presses the PC to act, stays in it, the PC carrying on with what they are doing, letting others act, or having a feeling or thought they keep to themselves, in a few plain words; none of the others only watches, waits, sends word, puts off or gets ready for a deed the PC could do now; and at least one moves the story on toward what comes next that the PC knows of, such as setting out, acting on a plan, facing what waits, letting the hours pass until what the PC expects, or taking up what someone offers or the PC wants. Never hint at risk, difficulty, dice or a Check";
 // Once a Check is rolled, or none can be, the schema itself forbids one and asks for the story, as the prompt's "Do not request another check" was ignored three times running.
 // Never with Choices, as Choices the Narrator wrote beside the secrets in its prompt named them in everyday words.
 // Described, as a strict mode drops minLength and a Check's result call came back with an empty narration twice in 48 Checks.
@@ -871,8 +873,9 @@ function turnPrompt(
     journalEdits,
     picture,
     written = false,
-    replyWords,
-  }: Pick<Parameters<typeof assembleTurn>[0], "state" | "messages" | "input" | "directions" | "journalEdits" | "replyWords"> & {
+    moment,
+  }: Pick<Parameters<typeof assembleTurn>[0], "state" | "messages" | "input" | "directions" | "journalEdits"> & {
+    moment?: Moment;
     picture: boolean;
     /** Whether the player has written the reply, which nothing can be brought on in. */
     written?: boolean;
@@ -909,7 +912,7 @@ function turnPrompt(
     comingDoer: coming,
     pageRead,
     // A plan that comes due, or something the PC reads, needs the room it needs, whatever the move.
-    replyWords: due || pageRead ? undefined : replyWords,
+    moment: due || pageRead ? undefined : moment,
     memoryTimes: saves.storyTimesAt(
       id,
       state.sceneMemories.map(({ firstMessage }) => firstMessage),
@@ -979,7 +982,8 @@ function turnPrompt(
     ),
     settledIn: settledIn(saves, id, messages),
     longChapter: openChapter(state, messages) >= LONG_CHAPTER_MESSAGES,
-    // The player's moves before this one, so the Choices offer none again, as the same safe beat was offered three times in nine rounds.
+    // The player's moves before this one, so the Choices are ones this PC would make, and offer none again, as the same safe beat was
+    // offered three times in nine rounds.
     recentMoves: messages
       .filter(({ role, text }) => role === "player" && text !== OPENING_INPUT)
       .slice(-RECENT_MOVES)
@@ -1003,7 +1007,8 @@ function openChapter({ chapters }: Pick<State, "chapters">, messages: Pick<Messa
 const SETTLED_REPLIES = 8;
 // The most story hours that may have passed since a plan's hour for it to wait as its doer comes into view, past which a skip passed it.
 const PUT_OFF_HOURS = 0.5;
-const RECENT_MOVES = 4;
+// Enough to show how the player plays the PC. The Choices are told to repeat none of the last four alone, as a habit may come back.
+const RECENT_MOVES = 20;
 const samePlace = (one: string, other: string) => one.trim().toLowerCase() === other.trim().toLowerCase();
 /**
  * The place every one of the last replies was in, undefined when the PC has moved or the story is short.
@@ -1178,12 +1183,12 @@ export async function playTurn(
   mayCheck = true,
 ) {
   const times = { started: Date.now() };
-  const size = () => replyWords(reviewProvider && { provider: reviewProvider, settings }, id, saves.messages(id), input, signal);
+  const size = () => momentOf(reviewProvider && { provider: reviewProvider, settings }, id, saves.messages(id), input, signal);
   // Before the world settles, as the player waits for both. After it on a local server, as the two would share its one graphics card: in a
   // 60-round play, 14 of 61 moves ran out of time beside World Moves On, which the Turn waits for anyway.
   const sizing = patience(reviewerSettings(settings)) > 1 ? undefined : size();
   await settleJournal(saves, { textProvider, settings, images, reviewProvider }, id, signal, () => saves.latestState(id));
-  const words = await (sizing ?? size());
+  const moment = await (sizing ?? size());
   const basedOn = saves.latestMessageId(id);
   const state = saves.latestState(id);
   const messages = saves.messages(id);
@@ -1194,7 +1199,7 @@ export async function playTurn(
     directions: saves.directions(id, basedOn),
     journalEdits: saves.pendingEdits(id),
     picture: images.ready(),
-    replyWords: words,
+    moment,
   });
   const kind = input === OPENING_INPUT ? "opening" : "turn";
   // Read before the call, as it's the model asked. shortcut: a Rewrite, Regenerate, Edit or Revert keeps the first reply's counts (a Revert restarts the counts since), recount them if the report needs to match the story exactly.
@@ -1306,7 +1311,7 @@ export async function replaceResponse(
     journalEdits,
     picture: images.ready(),
     // Not in a Rewrite, whose direction may ask for more or less.
-    replyWords: feedback === undefined ? await replyWords(reviewProvider && { provider: reviewProvider, settings }, id, messages, input, signal) : undefined,
+    moment: feedback === undefined ? await momentOf(reviewProvider && { provider: reviewProvider, settings }, id, messages, input, signal) : undefined,
   });
   const kind = feedback === undefined ? "regenerate" : "rewrite";
   // As in playTurn: nothing is attempted in the opening or a Continue.

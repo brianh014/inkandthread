@@ -120,6 +120,8 @@ const DrawRequest = z.discriminatedUnion("kind", [
 
 const PcBoxes = z.record(z.enum(PC_FIELDS), longText);
 
+const CharacterBoxes = z.object({ name: z.string().trim().max(80), description: longText });
+
 const PickRequest = z.object({
   theme: z.string().trim().min(1),
   title: z.string().trim().max(80),
@@ -127,11 +129,11 @@ const PickRequest = z.object({
   basedOn: z.string().trim().max(200).default(""),
   startingHook: longText.optional(),
   pc: PcBoxes.optional(),
+  // Never written here, only sent so that what is written fits them.
+  characters: CharacterBoxes.array().max(10).default([]),
 });
 
-const QuickStartRequest = z.object({ idea: longText.min(1) });
-
-const CharacterBoxes = z.object({ name: z.string().trim().max(80), description: longText });
+const QuickStartRequest = WorldRequest.pick({ theme: true, tone: true, basedOn: true }).extend({ idea: longText.min(1) });
 
 // Any box may be empty, and an empty `text` asks for that box to be written from scratch. `character` is the row an Important Character's box is in.
 const EnhanceRequest = z.object({
@@ -591,7 +593,7 @@ export function worldRoutes({ options, saves, images, builds }: ServerContext) {
     },
     // The form's boxes alone, which the page then builds the world from as it does the player's own.
     "/worlds/quick-start": {
-      POST: async (req) => Response.json(await quickStart(options, (await parseBody(req, QuickStartRequest)).idea, req.signal)),
+      POST: async (req) => Response.json(await quickStart(options, await parseBody(req, QuickStartRequest), req.signal)),
     },
     "/enhance": {
       POST: async (req) => Response.json({ text: await enhance(options, await parseBody(req, EnhanceRequest), req.signal) }),

@@ -43,7 +43,7 @@ export const withCoverChoice = (characters: FormCharacter[]) => characters.map((
 export const newRef = (length = 8) => Array.from({ length }, () => Math.floor(Math.random() * 36).toString(36)).join("");
 
 export const blank = {
-  /** Quick Start's one box, which the rest of the form is written from. */
+  /** Quick Start's one box, which the form below it is written from. */
   idea: "",
   theme: "High Fantasy",
   ownTheme: "",
@@ -173,21 +173,17 @@ const blankText = (text: string) => !text.trim();
 export const hasBlanks = ({ title, worldBrief, hookOn, startingHook, pc }: Draft) =>
   [title, worldBrief, ...(hookOn ? [startingHook] : []), ...Object.values(pc)].some(blankText);
 /** Whether the player has written or picked anything on the form that Quick Start would replace. */
-export const isFilledIn = ({ title, worldBrief, startingHook, authorsNotes, basedOn, theme, ownTheme, tone, ownTone, ownPlots, pc, characters }: Draft) =>
-  theme !== blank.theme ||
-  tone !== blank.tone ||
-  ownPlots ||
-  characters.length > 0 ||
-  [title, worldBrief, startingHook, authorsNotes, basedOn, ownTheme, ownTone, ...Object.values(pc)].some((text) => !blankText(text));
+export const isFilledIn = ({ title, worldBrief, startingHook, authorsNotes, ownPlots, pc, characters }: Draft) =>
+  ownPlots || characters.length > 0 || [title, worldBrief, startingHook, authorsNotes, ...Object.values(pc)].some((text) => !blankText(text));
 
-/** Quick Start: a fresh form, holding what the Narrator wrote from the idea and only the art style of the one before. */
-export function draftFromIdea(before: Draft, { theme, characters, name, background, physicalTraits, inventory, ...world }: QuickStart): Draft {
-  // Told by its genre, as the Narrator puts its own words after it.
-  const genre = theme.split(":")[0]!.trim().toLowerCase();
-  const known = Object.keys(THEMES).find((name) => name.toLowerCase() === genre);
+/** Quick Start: a fresh form, holding what the Narrator wrote from the idea, and of the one before only what the player picked above it and the art style. */
+export function draftFromIdea(before: Draft, { characters, name, background, physicalTraits, inventory, ...world }: QuickStart): Draft {
   return {
     ...structuredClone(blank),
-    ...(known ? { theme: known } : { theme: OWN_THEME, ownTheme: theme }),
+    theme: before.theme,
+    ownTheme: before.ownTheme,
+    tone: before.tone,
+    ownTone: before.ownTone,
     ...world,
     idea: before.idea,
     // The world is built straight away, so a style of their own not yet described can't wait for the Art step.

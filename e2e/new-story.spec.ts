@@ -103,6 +103,9 @@ test("Quick Start makes the whole world from one line, and asks before it replac
   await start.click();
   await expect(page.getByRole("alert")).toContainText("Say what story you want to play first");
 
+  await page.getByText("Noir", { exact: true }).click();
+  await page.getByText("Wry", { exact: true }).click();
+  await page.getByLabel("Set it in a world you already know").fill("Middle-earth");
   await page.getByLabel("What is your story called?").fill("My own title");
   await page.getByLabel("What story do you want to play?").fill("A diver in debt to the sea");
   await start.click();
@@ -113,7 +116,12 @@ test("Quick Start makes the whole world from one line, and asks before it replac
   const asked = page.waitForRequest((request) => new URL(request.url()).pathname === "/worlds/quick-start");
   await start.click();
   await replace.getByRole("button", { name: "Quick Start" }).click();
-  expect((await asked).postDataJSON()).toEqual({ idea: "A diver in debt to the sea" });
+  expect((await asked).postDataJSON()).toEqual({
+    idea: "A diver in debt to the sea",
+    theme: expect.stringMatching(/^Noir: /),
+    tone: expect.stringMatching(/^Wry: /),
+    basedOn: "Middle-earth",
+  });
   await page.getByRole("button", { name: "Begin" }).click({ timeout: 30_000 });
   await expect(page).toHaveURL(/#\/play\//);
   await expect(page.getByTestId("message-narrator")).toHaveCount(1);

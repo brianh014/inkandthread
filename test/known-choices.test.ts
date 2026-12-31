@@ -259,6 +259,7 @@ test("Choices asked for alone see the player's earlier moves, and one more that 
   expect(await ask(true)).toEqual(choices);
   expect(await ask(false)).toEqual(choices);
   expect(JSON.parse(prompts[0]!.at(-1)!.content)).toMatchObject({ earlier_moves: ["I wait by the well."] });
+  expect(prompts[0]![0]!.content).toContain("which show how the player plays the PC");
   expect(prompts.map(([system]) => system!.content.includes("moves_on"))).toEqual([true, true, false]);
 });
 

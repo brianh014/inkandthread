@@ -76,7 +76,7 @@ test("the rules every story needs are built in, the fixed ones in the cached sta
   expect(prompts.at(-1)!.at(-1)!.role).toBe("user");
 
   // A reply is held to one thing for the PC to answer, in numbers the Narrator can count.
-  expect(lastSystem()).toContain("with a few spoken lines, no one's more than three.");
+  expect(lastSystem()).toContain("with a few spoken lines where people are talking, no one's more than three, and none where the moment is a quiet one.");
   expect(lastSystem()).toContain("holding at most one thing for them to answer");
 
   // No one echoes the PC, re-argues a case the PC turned down, or ends most replies on a choice of two.

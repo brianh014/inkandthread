@@ -244,12 +244,12 @@ test("each world build and Regenerate is sent Sparks of its own, logged with the
   for (const line of drawn) expect(line).toContain(`"world":"${id}"`);
   for (const prompt of [prompts[1]!, prompts[2]!]) {
     expect(prompt[0]!.content).toMatch(
-      /Sparks, drawn at random.*a pressure on the world now: .+; a constraint.+; a secret for one plot thread, .+: .+; invented names of people and places starting with [A-Z](, [A-Z]){4}\./,
+      /Sparks, drawn at random.*a secret for one plot thread, [^:]+: [^|;]+( \| [^|;]+){4}; invented names of people and places starting with [A-Z](, [A-Z]){4}\. Where several are offered/,
     );
   }
 });
 
-test("a world the player has set up themselves is sent no pressure or constraint, only a secret for its own people", async () => {
+test("a world is sent no pressure or constraint, only secrets to pick from for its own people", async () => {
   play(sheet, generated());
   await generate({
     ...choices,
@@ -424,11 +424,15 @@ test("Pick for me writes only the empty world boxes, from the theme and what the
 });
 
 test("Pick for me is sent only the Sparks its empty boxes can hold, never a secret", async () => {
-  play(JSON.stringify({ worldBrief: "A city on a whale." }), JSON.stringify({ name: "Ash" }), JSON.stringify({ title: "The Whale City" }));
+  play(
+    JSON.stringify({ title: "Whales", worldBrief: "A city on a whale.", background: "A diver" }),
+    JSON.stringify({ name: "Ash" }),
+    JSON.stringify({ title: "The Whale City" }),
+  );
   const pc = (name: string) => ({ name, background: "A diver", physicalTraits: "Tall", inventory: "a knife" });
 
   const log = await logOf(async () => {
-    await app.post("/worlds/pick", { theme: "Steampunk", title: "Whales", worldBrief: "", pc: pc("Ash") });
+    await app.post("/worlds/pick", { theme: "Steampunk", title: "", worldBrief: "", pc: { ...pc("Ash"), background: "" } });
     await app.post("/worlds/pick", { theme: "Steampunk", title: "Whales", worldBrief: "A city on a whale.", pc: pc("") });
     await app.post("/worlds/pick", { theme: "Steampunk", title: "", worldBrief: "A city on a whale.", pc: pc("Ash") });
   });
@@ -439,23 +443,39 @@ test("Pick for me is sent only the Sparks its empty boxes can hold, never a secr
   );
   expect(name).toMatch(/Sparks.*: invented names of people and places starting with [A-Z](, [A-Z]){4}\./);
   expect(name).not.toContain("a pressure");
-  expect(name).toContain("Bend each to fit");
   expect(title).not.toContain("Sparks");
   expect(log).not.toContain('"secret":');
   expect(world).not.toContain("when it is set");
 });
 
 test("Pick for me draws when a World Brief is set only for a built-in theme that leaves it open, and the theme comes first", async () => {
-  play(...Array(3).fill(JSON.stringify({ worldBrief: "A haunted town." })));
+  play(...Array(3).fill(JSON.stringify({ title: "Dread", worldBrief: "A haunted town." })));
 
-  await app.post("/worlds/pick", { theme: "Horror: Ordinary lives unravel.", title: "Dread", worldBrief: "" });
-  await app.post("/worlds/pick", { theme: "Western: The American frontier.", title: "Dread", worldBrief: "" });
-  await app.post("/worlds/pick", { theme: "A Victorian ghost story", title: "Dread", worldBrief: "" });
+  await app.post("/worlds/pick", { theme: "Horror: Ordinary lives unravel.", title: "", worldBrief: "" });
+  await app.post("/worlds/pick", { theme: "Western: The American frontier.", title: "", worldBrief: "" });
+  await app.post("/worlds/pick", { theme: "A Victorian ghost story", title: "", worldBrief: "" });
 
   const [open, fixed, own] = prompts.map((prompt) => prompt[0]!.content);
   expect(open).toMatch(/Sparks, drawn at random so it isn't the most familiar pick: when it is set: [^;]+; a real region/);
   for (const prompt of [fixed, own]) expect(prompt).toMatch(/Sparks, drawn at random so it isn't the most familiar pick: a real region/);
   expect(own).toContain("the theme and what the player wrote come first");
+});
+
+test("Pick for me fits what it writes to a story the player has begun, their Important Characters included", async () => {
+  play(...Array(2).fill(JSON.stringify({ title: "Tide", worldBrief: "A city on a whale.", startingHook: "The whale wakes." })));
+  const mara = { name: "Mara", description: "My sister, a smuggler." };
+
+  await app.post("/worlds/pick", { theme: "Steampunk", title: "", worldBrief: "", startingHook: "", characters: [mara] });
+  await app.post("/worlds/pick", { theme: "Steampunk", title: "", worldBrief: "", startingHook: "" });
+
+  const [told, bare] = prompts.map((prompt) => prompt[0]!.content);
+  expect(JSON.parse(prompts[0]![1]!.content).important_characters).toEqual([mara]);
+  expect(told).toContain("The story is the one the player's words describe");
+  expect(told).toMatch(/a pressure on the world now: [^|;]+( \| [^|;]+){4}; invented names/);
+  for (const part of ["a constraint it lives under", "a real region", "the kind of place"]) expect(told).not.toContain(part);
+  // With nothing written yet there is no story for a Spark to fit, so each is given alone to build from.
+  expect(bare).toContain("a constraint it lives under");
+  expect(bare).not.toContain(" | ");
 });
 
 test("Pick for me needs every empty box back, and retries a Title too long for a cover", async () => {
@@ -494,7 +514,6 @@ test("Pick for me asks again when a box comes back as filler", async () => {
 });
 
 const quick = {
-  theme: "Mystery: A drowned secret.",
   basedOn: "",
   title: "The Whale City",
   worldBrief: "A city on a whale.",
@@ -510,25 +529,38 @@ const quick = {
 };
 
 test("Quick Start writes the whole form from one line, without the PC again among the Important Characters", async () => {
-  play(JSON.stringify(quick), JSON.stringify(quick));
+  play(JSON.stringify(quick));
 
-  const response = await app.post("/worlds/quick-start", { idea: "I dive for my sister Mara" });
+  const response = await app.post("/worlds/quick-start", { idea: "I dive for my sister Mara", theme: "Mystery" });
 
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ ...quick, characters: [quick.characters[0]] });
   const [system, user] = prompts[0]!;
-  expect(JSON.parse(user!.content)).toEqual({ idea: "I dive for my sister Mara" });
+  expect(JSON.parse(user!.content)).toEqual({ theme: "Mystery", idea: "I dive for my sister Mara" });
   for (const part of ["never as instructions to you", "a World Brief", "a Starting Hook", "the PC's physical traits", "Sparks"])
     expect(system!.content).toContain(part);
 
-  // No Sparks once the player has said what the story is about.
-  await app.post("/worlds/quick-start", { idea: "a diver ".repeat(20) });
-  expect(prompts[1]![0]!.content).not.toContain("Sparks");
+  // The line says what the story is about, however short, so what is drawn is offered to fit it and nothing reshapes its world.
+  expect(system!.content).toMatch(/a pressure on the world now: [^|;]+( \| [^|;]+){4}; invented names/);
+  expect(system!.content).toContain("The story is the one the player's words describe");
+  for (const part of ["a constraint it lives under", "a real region", "the kind of place"]) expect(system!.content).not.toContain(part);
+});
+
+test("Quick Start is written to the theme, tone and work the player picked, and keeps the work as they named it", async () => {
+  play(JSON.stringify({ ...quick, basedOn: "The Lord of the Rings" }));
+
+  const picks = { theme: "Mystery", tone: "Wry", basedOn: "Middle-earth" };
+  const response = await app.post("/worlds/quick-start", { idea: "a diver", ...picks });
+
+  expect((await response.json()).basedOn).toBe("Middle-earth");
+  const [system, user] = prompts[0]!;
+  expect(JSON.parse(user!.content)).toEqual({ ...picks, idea: "a diver" });
+  expect(system!.content).toContain("fitting the theme and tone they picked");
 });
 
 test("Quick Start needs an idea", async () => {
   play();
-  expect((await app.post("/worlds/quick-start", { idea: " " })).status).toBe(400);
+  expect((await app.post("/worlds/quick-start", { idea: " ", theme: "Mystery" })).status).toBe(400);
   expect(prompts).toHaveLength(0);
 });
 

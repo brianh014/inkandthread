@@ -95,8 +95,8 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             which to pick.
           </li>
           <li>
-            When it's done, choose <b>Begin a New Story</b>. Say what you want to play in a line and press <b>Quick Start</b>, or set it up yourself in as much
-            or as little detail as you like. See {link("new", "Making a story")}.
+            When it's done, choose <b>Begin a New Story</b>. Pick the kind of story, then say what you want to play in a line and press <b>Quick Start</b>, or
+            set it up yourself in as much or as little detail as you like. See {link("new", "Making a story")}.
           </li>
           <li>Read the Opening, then type what your PC does or says and send it. See {link("play", "Playing")}.</li>
         </ol>
@@ -271,9 +271,9 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
         </p>
         <h3>Quick Start</h3>
         <p>
-          The quickest way in: say in a line or two what you want to play and press <b>Quick Start</b>. The Narrator writes every box below from it, builds the
-          world and shows it to you, ready to begin. If something isn't as you want it, go back and change its box. Your line can say as much as you like, such
-          as who you are, who is with you, or a book or film to set it in.
+          The quickest way in: pick a theme, and a world you already know and a tone if you like, then say in a line or two what you want to play and press{" "}
+          <b>Quick Start</b>. The Narrator writes every box below it from those, builds the world and shows it to you, ready to begin. If something isn't as you
+          want it, go back and change its box. Your line can say as much as you like, such as who you are, who is with you, or a book or film to set it in.
         </p>
         <h3>1. World and Characters</h3>
         <p>To set a story up yourself, only the theme is needed: the Narrator writes any box you leave empty.</p>
@@ -369,11 +369,12 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
         </p>
         <h3>Choices</h3>
         <p>
-          Every reply comes with three things your PC might do; pick one to send it, or type your own in the box under them. The {tool(ChoicesIcon, "Choices")}{" "}
-          button hides them, so you type every move, and shows them again, in every story. {tool(ShuffleIcon, "New Choices")} beside it asks for three others
-          when none of these appeal, unlike any offered for that reply before; the reply itself stays as it is. Decide for me and Enhance are there while the
-          Choices are hidden. The Choices show as soon as they're written, while the AI is still noting what the reply changed; a move you make then is sent
-          once it's done, and {tool(StopIcon, "Take back your move")} returns it to the box. Decide for me and Enhance wait until it's done.
+          Every reply comes with three things your PC might do, say or just think; pick one to send it, or type your own in the box under them. The{" "}
+          {tool(ChoicesIcon, "Choices")} button hides them, so you type every move, and shows them again, in every story. {tool(ShuffleIcon, "New Choices")}{" "}
+          beside it asks for three others when none of these appeal, unlike any offered for that reply before; the reply itself stays as it is. Decide for me
+          and Enhance are there while the Choices are hidden. The Choices show as soon as they're written, while the AI is still noting what the reply changed;
+          a move you make then is sent once it's done, and {tool(StopIcon, "Take back your move")} returns it to the box. Decide for me and Enhance wait until
+          it's done.
         </p>
         <h3>The tools by the box</h3>
         <ul>
@@ -616,17 +617,18 @@ const SECTIONS: { slug: string; name: string; body: ReactNode }[] = [
             <b>Scribe</b>: after every reply, the Scribe keeps the story's record straight: where you are, who's there, what you wear and carry, what people
             have learned, and the time, so the next reply starts from what's true. It writes the Choices too. Every few replies it also writes the Story
             Summary. It also looks over your new world, and any change to it, for contradictions and plot holes, and quietly fixes them, keeping its secrets
-            from you. Before a reply, it takes a moment to judge how much your move calls for, so a nod gets a short reply and a big scene a longer one. The
-            rest it does after the reply shows, so you don't wait on it. Tick <b>Use another model as the Scribe</b> to have a different AI do it. A low-cost
-            Narrator can be the Scribe too. With a more expensive one, use a cheaper AI as the Scribe to save money: in our tests cheap ones kept the record
-            about as well. A stronger Scribe than a low-cost Narrator can make the story a little better, but can double the cost of a Turn.{" "}
-            {link("models", "How the AIs compare")} shows what each costs. We recommend Low thinking and a fast provider, as work not done by your next move is
-            skipped: a line under the story says when the Journal is behind, and the Scribe catches up with your next move. It uses the Narrator's provider
-            unless you untick <b>Same provider as the Narrator</b> and give it its own. On OpenRouter, <b>Scribe's OpenRouter provider</b> pins the company that
-            runs it, as the Narrator's <b>Provider</b> does, and with none pinned, <b>Scribe's routing</b> picks how OpenRouter chooses one, as the Narrator's{" "}
-            <b>Routing</b> does. Its calls show in Usage under its own model. <b>Scribe thinking</b> lets it think harder, or less, than the story. On High,
-            some AIs think past <b>Longest thinking</b>, and its work is then skipped. If its provider refuses its key, model or address, a notice over the
-            story says so, as the story goes on without its record, until one of its calls works again or you save Settings.
+            from you. Before a reply, it takes a moment to judge how much your move calls for, so a nod gets a short reply and a big scene a longer one, and
+            nobody answers what only you could know, such as a private thought. The rest it does after the reply shows, so you don't wait on it. Tick{" "}
+            <b>Use another model as the Scribe</b> to have a different AI do it. A low-cost Narrator can be the Scribe too. With a more expensive one, use a
+            cheaper AI as the Scribe to save money: in our tests cheap ones kept the record about as well. A stronger Scribe than a low-cost Narrator can make
+            the story a little better, but can double the cost of a Turn. {link("models", "How the AIs compare")} shows what each costs. We recommend Low
+            thinking and a fast provider, as work not done by your next move is skipped: a line under the story says when the Journal is behind, and the Scribe
+            catches up with your next move. It uses the Narrator's provider unless you untick <b>Same provider as the Narrator</b> and give it its own. On
+            OpenRouter, <b>Scribe's OpenRouter provider</b> pins the company that runs it, as the Narrator's <b>Provider</b> does, and with none pinned,{" "}
+            <b>Scribe's routing</b> picks how OpenRouter chooses one, as the Narrator's <b>Routing</b> does. Its calls show in Usage under its own model.{" "}
+            <b>Scribe thinking</b> lets it think harder, or less, than the story. On High, some AIs think past <b>Longest thinking</b>, and its work is then
+            skipped. If its provider refuses its key, model or address, a notice over the story says so, as the story goes on without its record, until one of
+            its calls works again or you save Settings.
           </li>
           <li>
             <b>Longest reply, in tokens</b> and <b>in minutes</b>: limits on one reply.

@@ -438,11 +438,15 @@ export const beginStory = (id: string, artStyle: string, signal?: AbortSignal) =
   request<{ id: string }>(`/worlds/${id}/begin`, { ...jsonBody({ artStyle }), signal });
 
 /** Writes the empty boxes of the form. Leave out a box that shouldn't be written. */
-export const pickForMe = (theme: string, form: Partial<Record<WorldField, string>> & { pc: PcDraft; basedOn?: string }, signal?: AbortSignal) =>
-  request<Partial<Record<WorldField, string> & PcDraft>>("/worlds/pick", { ...jsonBody({ theme, ...form }), signal });
+export const pickForMe = (
+  theme: string,
+  form: Partial<Record<WorldField, string>> & { pc: PcDraft; basedOn?: string; characters?: Character[] },
+  signal?: AbortSignal,
+) => request<Partial<Record<WorldField, string> & PcDraft>>("/worlds/pick", { ...jsonBody({ theme, ...form }), signal });
 
-/** Quick Start: every box of the form, written from the player's one line. */
-export const quickStart = (idea: string, signal?: AbortSignal) => request<QuickStart>("/worlds/quick-start", { ...jsonBody({ idea }), signal });
+/** Quick Start: every box of the form below it, written from the player's one line and what they picked above it. */
+export const quickStart = (choices: { idea: string; theme: string; tone: string; basedOn: string }, signal?: AbortSignal) =>
+  request<QuickStart>("/worlds/quick-start", { ...jsonBody(choices), signal });
 
 export const enhance = (
   field: EnhanceField,

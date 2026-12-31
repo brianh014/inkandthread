@@ -1061,11 +1061,59 @@ input {
   gap: 18px;
 }
 
-/* Set apart, as it does the whole form's work by itself. */
+/* A way past the rest of the form, so it's a plate in the cover's colours, as one more box on the page read as one more to fill in. */
 .fields.quick-start {
-  padding: 16px;
+  --accent: light-dark(#e2d0a2, #c3c79f);
+  --on-accent: light-dark(#23382c, #16180f);
+  --muted: light-dark(#d4bf8b, #b5b2a6);
+  padding: 24px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  background: var(--desk);
+}
+
+.quick-start h2 {
+  margin-bottom: 6px;
+  font: 400 30px / 1.15 var(--display);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Outlined, so the button is the one thing filled in. */
+.quick-start textarea {
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--muted);
+  color: light-dark(#efe2bf, #e8e4d8);
+}
+
+.quick-start .action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  font-size: 17px;
+}
+
+.quick-start .action svg {
+  width: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+
+.or {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.or::before,
+.or::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--line);
 }
 
 .wizard fieldset,

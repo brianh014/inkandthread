@@ -178,8 +178,8 @@ const PC_IS_CANON =
 /** For the form's boxes, written before the world is. */
 const BASED_ON_BOXES = " basedOn names an existing work the player wants the story set in, so set what you write within it, keeping to its canon.";
 
-/** The most Plot Threads a new world is asked for. */
-const WORLD_THREADS = 6;
+/** The most Plot Threads a new world is asked for, as many as World Moves On fills up to: models write the most they may, and at six most had nothing to do with the player's setup. */
+const WORLD_THREADS = 3;
 
 /** What makes a world one a story grows from, for the Narrator that builds it and the review that strengthens it. */
 const SHORT_LINES = "Keep each world rule and plot thread to a sentence or two, because they sit in every prompt.";
@@ -678,7 +678,7 @@ Reply only with JSON matching this schema, with its keys in the same order: ${JS
 naming says in a sentence or two how people here name people and places and how those names sound. Give every name in the world by it, and in play new names will follow it too.
 lore_entries is the World Bible, which is secret. Write at least twelve entries covering places, factions, people, history and how the world works. Each must make sense on its own, because in play you only see the entries a recent Message activates. Give each at least three keywords, including names, nicknames and everyday paraphrases, so that a player's wording still activates it. Put in content only what is common knowledge there, what a stranger would see or be told for the asking, a person's looks, temperament, manner and way of talking included, and in hidden whatever some keep from others and only play may reveal, such as a person's secret, what a place hides or who is really behind something, or null when it hides nothing: in play the hidden part stays out of sight until the PC earns it.
 world_rules are strict statements of what is and is not possible in this world. Start with its theme and tone${choices.tone ? ", taking the tone from tone, and build a world it fits" : ""}, because you will see these on every Turn and nothing else carries them. If the player's choices bring anyone from elsewhere, one rule says who, as the starting_hook is not seen again once the story is under way.
-plot_threads are secret storylines for play to reveal. Write one to ${WORLD_THREADS}, as many as the story the player set up has room for.
+plot_threads are secret storylines for play to reveal. Write one to ${WORLD_THREADS}, as many as the story the player set up has room for, and more only where the player's choices hold more of their own.
 ${STORY_CRAFT}
 ${sparksLine(sparks)}
 ${choices.ownPlots ? `${OWN_PLOTS}\n` : ""}${SHORT_LINES}

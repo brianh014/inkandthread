@@ -280,6 +280,8 @@ test("without Own Plots the Narrator may invent", async () => {
   await generate();
 
   expect(prompts[1]![0]!.content).not.toContain("no hidden plots of your invention");
+  // No more than World Moves On fills up to, as models write the most they may.
+  expect(prompts[1]![0]!.content).toContain("Write one to 3, as many as the story the player set up has room for, and more only where");
 });
 
 test("a failed Regenerate keeps the world it would have replaced", async () => {

@@ -244,7 +244,7 @@ test("each world build and Regenerate is sent Sparks of its own, logged with the
   for (const line of drawn) expect(line).toContain(`"world":"${id}"`);
   for (const prompt of [prompts[1]!, prompts[2]!]) {
     expect(prompt[0]!.content).toMatch(
-      /Sparks, drawn at random.*a secret for one plot thread, [^:]+: [^|;]+( \| [^|;]+){4}; invented names of people and places starting with [A-Z](, [A-Z]){4}\. Where several are offered/,
+      /Sparks, drawn at random.*a secret for one plot thread, [^:]+: [^|;]+( \| [^|;]+){4}; invented names of people and places starting with [A-Z][a-z]…(, [A-Z][a-z]…){4}\. Where several are offered/,
     );
   }
 });
@@ -280,6 +280,8 @@ test("without Own Plots the Narrator may invent", async () => {
   await generate();
 
   expect(prompts[1]![0]!.content).not.toContain("no hidden plots of your invention");
+  // No more than World Moves On fills up to, as models write the most they may.
+  expect(prompts[1]![0]!.content).toContain("Write one to 3, as many as the story the player set up has room for, and more only where");
 });
 
 test("a failed Regenerate keeps the world it would have replaced", async () => {
@@ -441,9 +443,9 @@ test("Pick for me is sent only the Sparks its empty boxes can hold, never a secr
   expect(world).toMatch(
     /Sparks.*a real region whose .+?: [^;]+; the kind of place the story centres on: [^;]+; a pressure on the world now: .+; a constraint it lives under: [^;]+\. Build the world from them/,
   );
-  expect(name).toMatch(/Sparks.*: invented names of people and places starting with [A-Z](, [A-Z]){4}\./);
-  expect(name).not.toContain("a pressure");
-  expect(title).not.toContain("Sparks");
+  expect(name).toMatch(/a first name's and then a surname's: [A-Z][a-z]… [A-Z][a-z]…\. Each is/);
+  expect(name).not.toContain("Sparks");
+  expect(title).not.toMatch(/Sparks|openings/);
   expect(log).not.toContain('"secret":');
   expect(world).not.toContain("when it is set");
 });
@@ -541,7 +543,9 @@ test("Quick Start writes the whole form from one line, without the PC again amon
     expect(system!.content).toContain(part);
 
   // The line says what the story is about, however short, so what is drawn is offered to fit it and nothing reshapes its world.
-  expect(system!.content).toMatch(/a pressure on the world now: [^|;]+( \| [^|;]+){4}; invented names/);
+  expect(system!.content).toMatch(/a pressure on the world now: [^|;]+( \| [^|;]+){4}\. Where several/);
+  // A first name and a surname for the PC and each of up to five others, drawn in code, as models reach for the same few.
+  expect(system!.content).toMatch(/the PC's first: [A-Z][a-z]… [A-Z][a-z]…(, [A-Z][a-z]… [A-Z][a-z]…){5}\. Each is/);
   expect(system!.content).toContain("The story is the one the player's words describe");
   for (const part of ["a constraint it lives under", "a real region", "the kind of place"]) expect(system!.content).not.toContain(part);
 });
@@ -633,7 +637,8 @@ test("a Nudge to a name rewrites it whole, and an empty box or an overlong Nudge
   expect(await (await app.post("/enhance", { ...setup, pc, field: "name", text: "Ashford Vale", nudge: "shorter" })).json()).toEqual({ text: "Ash" });
   expect(prompts[0]![0]!.content).toContain("keep about the same length");
   await app.post("/enhance", { ...setup, pc, field: "name", text: "", nudge: "shorter" });
-  expect(prompts[1]![0]!.content).toContain("from scratch");
+  expect(prompts[1]![0]!.content).toMatch(/from scratch.* a first name's and then a surname's: [A-Z][a-z]… [A-Z][a-z]…\. Each is/);
+  expect(prompts[0]![0]!.content).not.toContain("openings");
   expect(JSON.parse(prompts[1]![1]!.content).change).toBeUndefined();
   expect((await app.post("/enhance", { ...setup, field: "worldBrief", text: "A city", nudge: "x".repeat(201) })).status).toBe(400);
 });

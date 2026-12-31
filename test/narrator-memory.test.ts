@@ -448,6 +448,7 @@ test("the first Turn is sent the player's own words on each Important Character 
     );
 
   expect(promptWith([])).toContain('"people":[{"name":"Mora Vane","description":"She wears a blue V-neck shirt."}]');
+  expect(promptWith([])).toContain("When each of them first appears, the narration names what they are to the PC");
   expect(promptWith([])).not.toContain("A ferry pilot.");
   expect(promptWith([{ role: "narrator", text: "The road is long." }])).not.toContain("blue V-neck");
 });

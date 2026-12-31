@@ -596,6 +596,9 @@ const SPARKS = {
 const ERA_OPEN = ["Romance", "Horror", "Noir", "Mystery", "Spy Thriller"];
 // Not Q, X or Z, which models reach for when told to be unusual.
 const NAME_LETTERS = "ABCDEFGHIJKLMNOPRSTVWY";
+/** Two letters, as each letter alone has one name models reach for, such as Marisol, Priya and Theo. */
+// With the dots, as bare letters were taken for whole names, such as "Ca Ko".
+const NAME_OPENINGS = [...NAME_LETTERS].flatMap((first) => [...("AEIO".includes(first) ? "dlmnrs" : "aeiou")].map((next) => `${first}${next}…`));
 
 const pick = <T>(items: ArrayLike<T>) => items[Math.floor(Math.random() * items.length)]!;
 const distinct = <T>(items: ArrayLike<T>, count: number) => {
@@ -620,9 +623,17 @@ export const worldSparks = ({ ownPlots }: WorldChoices): SparkKind[] => (ownPlot
 export function drawSparks(about: Record<string, string | boolean>, kinds: SparkKind[]): Sparks {
   // Only a form with nothing written yet, where the story centres on a place drawn for it, has no story for a Spark to fit.
   const draw = (kind: keyof typeof SPARKS) => (kinds.includes("place") ? pick(SPARKS[kind]) : distinct(SPARKS[kind], OFFERED).join(" | "));
-  const sparks = Object.fromEntries(kinds.map((kind) => [kind, kind === "nameLetters" ? distinct(NAME_LETTERS, 5).join(", ") : draw(kind)]));
+  const sparks = Object.fromEntries(kinds.map((kind) => [kind, kind === "nameLetters" ? distinct(NAME_OPENINGS, 5).join(", ") : draw(kind)]));
   log.info("world", "Sparks drawn", { ...about, ...sparks });
   return sparks;
+}
+
+/** Openings for up to `people` names, a pair each and in order, as a few letters to share out were left unused by most (ticket 80). */
+function nameOpenings(call: string, people: number) {
+  const drawn = distinct(NAME_OPENINGS, people * 2);
+  const openings = Array.from({ length: people }, (_, at) => `${drawn[at * 2]} ${drawn[at * 2 + 1]}`).join(", ");
+  log.info("world", "Name openings drawn", { call, openings });
+  return `Each name you invent begins with the next of these openings, a first name's and then a surname's${people > 1 ? ", the PC's first" : ""}: ${openings}. Each is only a name's first two letters, never the whole of it: finish it into a full name that fits the person and their world, and use other letters only where no name there opens so. A name the player gave, or one from a work the story is based on, stays as it is.`;
 }
 
 /** For what the Narrator writes around the player's own words. */
@@ -718,6 +729,8 @@ const boxReply = (field: WorldField | keyof PcDraft) =>
 const boxAsked = (field: WorldField | keyof PcDraft) =>
   `${field} is ${ABOUT[field]}${WORD_LIMITS[field] ? `, in at most ${WORD_LIMITS[field]} words` : ""}${field === "inventory" ? ", about four to eight items that suit the world and their background" : ""}.`;
 
+/** The most Important Characters Quick Start writes. */
+const MOST_CHARACTERS = 5;
 const QuickStartReply = z.object({
   // First, as the rest follows from it.
   basedOn: z.string().trim().max(200),
@@ -728,7 +741,7 @@ const QuickStartReply = z.object({
   background: boxReply("background"),
   physicalTraits: boxReply("physicalTraits"),
   inventory: boxReply("inventory"),
-  characters: z.array(z.object({ name, description: fits(atMost(WORD_LIMITS.characterDescription!)) })).max(5),
+  characters: z.array(z.object({ name, description: fits(atMost(WORD_LIMITS.characterDescription!)) })).max(MOST_CHARACTERS),
 });
 export type QuickStart = z.infer<typeof QuickStartReply>;
 
@@ -743,13 +756,14 @@ export async function quickStart(
 ): Promise<QuickStart> {
   const words = countWords(idea);
   // Not a region, place or constraint, which reshape the world around a story the player has already set.
-  const sparks = drawSparks({ call: "quickStart" }, ["pressure", "nameLetters"]);
+  const sparks = drawSparks({ call: "quickStart" }, ["pressure"]);
   const prompt: Prompt = [
     {
       role: "system",
       content: `You are the Narrator of a story, setting up its world and PC from the player's idea. ${CHOICES_ARE_DATA}
 idea is the player's own words for the story they want to play. Keep everything it says, with whomever it calls I, me or you as the PC, and invent the rest, fresh and specific, fitting the theme${tone ? " and tone" : ""} they picked. ${FROM_THEIRS}${basedOn ? BASED_ON_BOXES : ""} ${OWN_PART} Reply only with JSON matching this schema: ${JSON.stringify(jsonSchemaOf(QuickStartReply))}
 ${basedOn ? "Give basedOn as the player wrote it." : "basedOn is the existing book, show, film or game the idea sets the story in, whose canon you then keep to, or empty when it names none."} ${[...WORLD_FIELDS, ...PC_FIELDS].map(boxAsked).join(" ")} characters are the people besides the PC whom the idea names or asks for, each with who they are in a sentence or two, or none.
+${nameOpenings("quickStart", MOST_CHARACTERS + 1)}
 ${sparksLine(sparks)}
 ${modelInstructions(context)}`,
     },
@@ -784,10 +798,7 @@ export async function pickForMe(
   const told = [basedOn, pc?.background, ...WORLD_FIELDS.map((field) => world[field])].some(Boolean) || characters.length > 0;
   // Only the kinds its empty boxes can hold, and never the secret, as these boxes are the player's to read.
   const kinds: SparkKind[] = told
-    ? [
-        ...(world.worldBrief === "" || world.startingHook === "" ? (["pressure"] as const) : []),
-        ...(pc?.name === "" || world.worldBrief === "" ? (["nameLetters"] as const) : []),
-      ]
+    ? [...(world.worldBrief === "" || world.startingHook === "" ? (["pressure"] as const) : []), ...(world.worldBrief === "" ? (["nameLetters"] as const) : [])]
     : // Not the letters, which a region's own sound of names would fight.
       [...(ERA_OPEN.includes(theme.split(":")[0]!) ? (["era"] as const) : []), "region", "place", "pressure", "constraint"];
   const sparks = kinds.length ? drawSparks({ call: "pickForMe" }, kinds) : {};
@@ -796,7 +807,7 @@ export async function pickForMe(
       role: "system",
       content: `You are the Narrator of a story, helping a player set up its world and their PC. ${CHOICES_ARE_DATA}
 Write what's missing, fresh and specific, fitting the theme and agreeing with everything the player already wrote.${told ? ` ${FROM_THEIRS}` : ""}${basedOn ? BASED_ON_BOXES : ""} ${OWN_PART} Reply only with JSON matching this schema, which holds only the empty fields: ${JSON.stringify(jsonSchemaOf(reply))}
-${empty.map(boxAsked).join(" ")}
+${empty.map(boxAsked).join(" ")}${told && pc?.name === "" ? `\n${nameOpenings("pickForMe", 1)}` : ""}
 ${Object.keys(sparks).length ? `${sparksLine(sparks)}\n` : ""}${modelInstructions(context)}`,
     },
     // Only the boxes that hold something, as empty ones came back empty, all seven twice in a row.
@@ -867,7 +878,7 @@ export async function enhance(
     : change
       ? `idea is what the box holds now: ${ABOUT[field]}. change is what the player wants different about it. Make that change, keep everything else in idea as it is, and keep about the same length.${isName ? nameOnly : ""}`
       : isName
-        ? `${idea ? `idea is the player's own draft of ${ABOUT[field]}. Give a fuller or more fitting name in its spirit, keeping any part of it they chose.` : `Write ${ABOUT[field]} from scratch, fresh and fitting their other choices.`}${nameOnly}`
+        ? `${idea ? `idea is the player's own draft of ${ABOUT[field]}. Give a fuller or more fitting name in its spirit, keeping any part of it they chose.` : `Write ${ABOUT[field]} from scratch, fresh and fitting their other choices. ${nameOpenings("enhance", 1)}`}${nameOnly}`
         : field === "inventory"
           ? idea
             ? `idea is the player's own draft of ${ABOUT[field]}. Give each item in it a few words of detail that fit their other choices. Keep every item, and never add one.`

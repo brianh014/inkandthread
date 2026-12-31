@@ -64,8 +64,8 @@ The prompts in `src/prompt-assembler.ts` and `src/world-creation.ts` go into eve
 ### Testing the app
 
 - To try the app in a browser, start `inkandthread-dev` from `.claude/launch.json` (port 4610). It runs with `--fake`: a stand-in Narrator and image model (`src/fake-services.ts`), no key or network, and its own Saves, Settings and logs under `fake/`.
-- Agents always test with `--fake`. Never send a request to a real text model, image model or ComfyUI: they cost real money, so only a human tests real connections, with `inkandthread-dev-real` (port 4620). When a change needs that, finish it with fakes and tell the user what to try for real. The exceptions are the bench (the `bench` skill) and the local model below.
-- For live testing that costs nothing, agents may use the player's local Unsloth server, through the bench with `--settings bench/settings-local.json` (git-ignored). Its pictures are stand-ins: never use it and local ComfyUI in the same test, as they share one graphics card. Story quality comparisons and the final check on a prompt change stay on the hosted model, as the baselines are.
+- Agents always test with `--fake`. Never send a request to a real text model, image model or ComfyUI: they cost real money, so only a human tests real connections, with `inkandthread-dev-real` (port 4620). When a change needs that, finish it with fakes and tell the user what to try for real. The one exception is the bench (the `bench` skill).
+- Never test on the player's local text model, or on a hosted copy of it (Qwen4 35B): it is too weak to judge a change by, as its slips look like the app's faults, and the player may be using the card. For live testing, use the bench on the hosted DeepSeek model that `bench/LIVE.md` names.
 - Never test against port 4600, which is the user's own server.
 - Automated tests use the fakes in `test/` and never a real key.
 - `bun run check` runs what CI runs: Biome lint and format check, the typecheck and the unit tests. `bun run format` fixes formatting. A lint suppression needs a reason (see `CONTRIBUTING.md`).
